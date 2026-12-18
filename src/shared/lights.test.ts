@@ -1,5 +1,5 @@
-import { hexToHue, hueToHex, addFixtures, lookColor, nextAddress } from './lights'
-import type { Profile } from './types'
+import { addFixtures, hexToHue, hueToHex, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
+import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
 
@@ -15,6 +15,39 @@ describe('lights helpers', () => {
   it('previews colour with the dimmer', () => {
     expect(lookColor({ dimmer: 1, r: 1, g: 0, b: 0, w: 0, uv: 0, strobe: 0, pan: 0, tilt: 0 })).toBe('rgb(255, 0, 0)')
     expect(lookColor({ dimmer: 0, r: 1, g: 1, b: 1, w: 1, uv: 0, strobe: 0, pan: 0, tilt: 0 })).toBe('rgb(0, 0, 0)')
+  })
+
+  it('saves a fixture type and updates every fixture of that type', () => {
+    const config: LightConfig = {
+      output: { kind: 'off' },
+      show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+      profiles: [],
+      lyrics: { enabled: false, cues: [] },
+      palette: { fromVideo: true, fromLyrics: false },
+      patch: addFixtures([], rgb, 2),
+    }
+    const laser: Profile = {
+      name: 'My laser',
+      description: 'Two lasers left and right',
+      channels: [{ type: 'pattern', description: 'Figure', default: 0, ranges: [{ from: 0, to: 15, name: 'Circle', description: 'calm' }] }],
+    }
+    const renamed = saveProfile(config, rgb.name, { ...rgb, name: 'RGB wash' })
+    expect(renamed.patch.every((f) => f.profile.name === 'RGB wash')).toBe(true)
+    expect(config.patch[0]!.profile.name).toBe(rgb.name)
+    const both = saveProfile(renamed, '', laser)
+    expect(both.profiles.map((p) => p.name)).toEqual(['My laser', 'RGB wash'])
+    // Saved copies do not share objects with the editor.
+    laser.channels[0]!.ranges![0]!.name = 'changed'
+    expect(both.profiles[0]!.channels[0]!.ranges![0]!.name).toBe('Circle')
+  })
+
+  it('checks and continues value ranges', () => {
+    const r = (from: number, to: number) => ({ from, to, name: '', description: '' })
+    expect(rangeProblems([r(0, 15), r(16, 31)])).toEqual([])
+    expect(rangeProblems([r(0, 15), r(10, 31), r(40, 300), r(50, 45)])).toEqual([0, 1, 2, 3])
+    expect(nextRange([r(0, 15), r(16, 31)])).toMatchObject({ from: 32, to: 47 })
+    expect(nextRange([])).toMatchObject({ from: 0, to: 15 })
+    expect(nextRange([r(0, 250)])).toMatchObject({ from: 251, to: 255 })
   })
 })
 
