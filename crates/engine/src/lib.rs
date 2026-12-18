@@ -15,6 +15,7 @@ pub mod lights;
 pub mod lightshow;
 pub mod lyrics;
 pub mod mixer;
+pub mod mood;
 pub mod output;
 pub mod player;
 pub mod remote;

@@ -7,6 +7,8 @@ import type {
   GuestSettings,
   LightConfig,
   LightStatus,
+  Mood,
+  MoodSettings,
   PlayerState,
   PlaylistRequest,
   Profile,
@@ -102,3 +104,9 @@ export async function pickVideoFolder(): Promise<string | null> {
   const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
   return typeof dir === 'string' ? dir : null
 }
+
+export const moodSettings = () => invoke<MoodSettings>('mood_settings')
+export const setMoodSettings = (settings: MoodSettings) => invoke<void>('mood_set_settings', { settings })
+export const moodReport = (sample: { movement: number; spread: number }) => invoke<Mood | null>('mood_report', { sample })
+export const moodSteer = () => invoke<string>('mood_steer')
+export const onMoodSteered = (cb: (reason: string) => void) => listen<string>('mood-steered', (e) => cb(e.payload))

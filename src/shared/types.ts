@@ -210,3 +210,18 @@ export interface ShowFrame {
 export type ScreenMessage =
   | { type: 'frame'; frame: ShowFrame; screen: Screen | null }
   | { type: 'pong'; clientMs: number; serverMs: number }
+
+// Crowd mood (crates/engine/src/mood.rs)
+export type MoodLevel = 'calm' | 'warmingUp' | 'dancing' | 'wild'
+
+export interface Mood {
+  energy: number
+  level: MoodLevel
+  steadySecs: number
+}
+
+export interface MoodSettings {
+  enabled: boolean
+  lights: boolean
+  steer: boolean
+}

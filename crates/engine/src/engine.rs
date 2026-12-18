@@ -8,10 +8,12 @@ use crate::library::{self, Track};
 use crate::lights::LightConfig;
 use crate::lightshow::LightShow;
 use crate::mixer::Mixer;
+use crate::mood::{Mood, MoodLevel, MoodSample, MoodTracker};
 use crate::output::{self, AudioOutput};
 use crate::player::Player;
 use crate::remote::auth::{Sessions, StoredPassword, MIN_PASSWORD_LEN};
 use crate::requests::{self, NewWish, Verdict, Wish, WishError, WishStatus, Wishes};
+use crate::settings::MoodSettings;
 use crate::settings::{GuestSettings, Settings};
 use crate::video::{ShowFrame, VideoSettings};
 
@@ -32,7 +34,15 @@ pub struct Engine {
     videos: Mutex<std::collections::HashMap<String, Option<PathBuf>>>,
     /// Start of the show clock that screens sync to.
     started: std::time::Instant,
+    mood: Mutex<MoodTracker>,
+    /// When and for which mood the playlist was last adapted.
+    last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
 }
+
+/// Mood must hold this long before the playlist adapts by itself.
+const STEER_STEADY_SECS: f64 = 90.0;
+/// Minimum time between two automatic adaptations.
+const STEER_GAP: Duration = Duration::from_secs(300);
 
 /// A song as guests see it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -129,6 +139,8 @@ impl Engine {
             wishes: Mutex::new(Wishes::default()),
             videos: Mutex::new(std::collections::HashMap::new()),
             started: std::time::Instant::now(),
+            mood: Mutex::new(MoodTracker::default()),
+            last_steer: Mutex::new(None),
         });
         if engine.settings().video.key.is_empty() {
             engine.update_settings(|s| s.video.key = crate::video::new_key());
@@ -322,6 +334,7 @@ impl Engine {
                 occasion: &occasion,
                 recent: &recent,
                 upcoming: &upcoming,
+                mood: self.mood().map(|m| m.level),
             };
             let analyses = self.lights.analyses();
             match crate::ai::judge_wish(&key, &library, &analyses, &ctx, wish.kind, &wish.text)
@@ -481,6 +494,111 @@ impl Engine {
         }
     }
 
+    pub fn mood_settings(&self) -> MoodSettings {
+        lock(&self.settings).mood.clone()
+    }
+
+    pub fn set_mood_settings(&self, m: MoodSettings) {
+        if !m.enabled || !m.lights {
+            self.lights.set_crowd(None);
+        }
+        if !m.enabled {
+            *lock(&self.mood) = MoodTracker::default();
+        }
+        self.update_settings(|s| s.mood = m);
+    }
+
+    /// A camera measurement from the desktop UI (numbers only, no images).
+    pub fn report_mood(&self, sample: MoodSample) -> Option<Mood> {
+        let cfg = self.mood_settings();
+        if !cfg.enabled {
+            return None;
+        }
+        let now = std::time::Instant::now();
+        let mood = {
+            let mut t = lock(&self.mood);
+            t.add(sample, now);
+            t.mood(now)
+        };
+        if cfg.lights {
+            self.lights.set_crowd(mood.map(|m| m.energy));
+        }
+        mood
+    }
+
+    /// Current crowd mood; `None` when the camera is off.
+    pub fn mood(&self) -> Option<Mood> {
+        if !self.mood_settings().enabled {
+            return None;
+        }
+        lock(&self.mood).mood(std::time::Instant::now())
+    }
+
+    /// Lets Claude pick the next songs for the crowd's mood and puts them
+    /// after the next song (and after scheduled guest wishes).
+    pub async fn steer_to_mood(&self) -> Result<String, crate::ai::AiError> {
+        let key = crate::secrets::anthropic_api_key().ok_or(crate::ai::AiError::NoKey)?;
+        let mood = self.mood();
+        let state = self.player.state();
+        let library = self.library();
+        let recent: Vec<_> = state
+            .current
+            .and_then(|c| state.playlist.get(c.saturating_sub(8)..=c))
+            .map(<[_]>::to_vec)
+            .unwrap_or_default();
+        let upcoming: Vec<_> = state
+            .playlist
+            .iter()
+            .skip(state.current.map(|c| c + 1).unwrap_or(0))
+            .take(6)
+            .cloned()
+            .collect();
+        let occasion = self.guest_settings().occasion;
+        let ctx = crate::ai::WishContext {
+            occasion: &occasion,
+            recent: &recent,
+            upcoming: &upcoming,
+            mood: mood.map(|m| m.level),
+        };
+        let analyses = self.lights.analyses();
+        let (tracks, reason) = crate::ai::steer_playlist(&key, &library, &analyses, &ctx).await?;
+        let pos = lock(&self.wishes).insert_position(&self.player.state());
+        self.player.insert(pos, tracks);
+        if let Some(m) = mood {
+            *lock(&self.last_steer) = Some((std::time::Instant::now(), m.level));
+        }
+        Ok(reason)
+    }
+
+    /// Called every few seconds: adapts the playlist when the DJ allows it
+    /// and the mood has changed and held for a while.
+    pub async fn auto_steer_tick(&self) -> Option<String> {
+        let cfg = self.mood_settings();
+        if !(cfg.enabled && cfg.steer) || crate::secrets::anthropic_api_key().is_none() {
+            return None;
+        }
+        let mood = self.mood()?;
+        if mood.steady_secs < STEER_STEADY_SECS {
+            return None;
+        }
+        let due = match *lock(&self.last_steer) {
+            None => true,
+            Some((at, level)) => level != mood.level && at.elapsed() >= STEER_GAP,
+        };
+        if !due || self.player.state().current.is_none() {
+            return None;
+        }
+        match self.steer_to_mood().await {
+            Ok(reason) => Some(reason),
+            Err(e) => {
+                tracing::warn!("mood steering failed: {e}");
+                // Do not retry at once.
+                *lock(&self.last_steer) = Some((std::time::Instant::now(), mood.level));
+                None
+            }
+        }
+    }
+
     /// Stops audio output.
     pub fn shutdown(&self) {
         lock(&self.output).take();
@@ -497,4 +615,29 @@ fn spawn_control_loop(engine: Weak<Engine>) {
             std::thread::sleep(Duration::from_millis(100));
         })
         .expect("spawn control loop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mood_is_off_by_default_and_needs_no_images() {
+        let e = Engine::headless(None);
+        let s = MoodSample {
+            movement: 0.2,
+            spread: 0.9,
+        };
+        assert!(e.report_mood(s).is_none(), "camera mood is opt-in");
+        assert!(e.mood().is_none());
+        e.set_mood_settings(MoodSettings {
+            enabled: true,
+            ..Default::default()
+        });
+        let m = e.report_mood(s).unwrap();
+        assert_eq!(m.level, MoodLevel::Wild);
+        assert_eq!(e.mood().unwrap().level, MoodLevel::Wild);
+        e.set_mood_settings(MoodSettings::default());
+        assert!(e.mood().is_none());
+    }
 }

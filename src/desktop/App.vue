@@ -11,6 +11,7 @@ import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import VideoPanel from './components/VideoPanel.vue'
+import CrowdPanel from './components/CrowdPanel.vue'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -96,6 +97,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           Wishes<span v-if="waitingWishes" class="badge" :aria-label="`${waitingWishes} waiting`">{{ waitingWishes }}</span>
         </button>
       </nav>
+      <CrowdPanel v-if="info" class="push" />
       <RemotePanel v-if="info" />
     </header>
     <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
@@ -141,6 +143,7 @@ main.single { grid-template-columns: 1fr; }
 .col { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .col > :last-child { flex: 1; }
 nav { display: flex; gap: 0.25rem; }
+.push { margin-left: auto; }
 .badge { margin-left: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
 nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }
