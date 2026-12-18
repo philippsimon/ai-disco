@@ -87,3 +87,16 @@ export interface LightStatus {
   analyzing: string[]
   outputError: string | null
 }
+
+export interface PlaylistRequest {
+  occasion: string
+  minutes: number
+}
+
+export interface GeneratedPlaylist {
+  title: string
+  summary: string
+  tracks: Track[]
+  reasons: string[]
+  minutes: number
+}

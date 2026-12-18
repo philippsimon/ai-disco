@@ -76,6 +76,11 @@ impl LightShow {
         s
     }
 
+    /// All analyses so far (for AI playlist planning).
+    pub fn analyses(&self) -> HashMap<String, Arc<Analysis>> {
+        lock(&self.analyses).clone()
+    }
+
     pub fn analysis(&self, track_id: &str) -> Option<Arc<Analysis>> {
         lock(&self.analyses).get(track_id).cloned()
     }
