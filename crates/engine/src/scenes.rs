@@ -54,7 +54,7 @@ pub enum SceneError {
     UnknownTrack,
     #[error("The song is not analysed yet.")]
     NotAnalysed,
-    #[error("No Claude API key. Add one in Settings or set ANTHROPIC_API_KEY.")]
+    #[error("No AI provider is set up. Choose one and add its key in the AI panel.")]
     NoKey,
     #[error("Describe value ranges (e.g. laser figures) first: the AI has nothing to choose.")]
     NothingToChoose,
@@ -96,7 +96,7 @@ impl Engine {
         if self.load_scene(&track.id, rig) || !cfg.show.ai_plans {
             return;
         }
-        if lightplan::has_choices(&cfg.patch) && crate::secrets::anthropic_api_key().is_some() {
+        if lightplan::has_choices(&cfg.patch) && self.llm().is_ok() {
             let _ = self.start_job(track.clone(), analysis, Job::New, true);
         }
     }
@@ -129,7 +129,7 @@ impl Engine {
         job: Job,
         debounce: bool,
     ) -> Result<(), SceneError> {
-        let key = crate::secrets::anthropic_api_key().ok_or(SceneError::NoKey)?;
+        let llm = self.llm().map_err(|_| SceneError::NoKey)?;
         let cfg = self.lights.config();
         if !lightplan::has_choices(&cfg.patch) {
             return Err(SceneError::NothingToChoose);
@@ -149,7 +149,7 @@ impl Engine {
                 let Some(e) = weak.upgrade() else { return };
                 let cfg = e.lights.config();
                 if lightplan::rig_hash(&cfg.patch) == rig {
-                    let result = e.run_job(&key, &cfg.patch, rig, &track, &analysis, &job);
+                    let result = e.run_job(&llm, &cfg.patch, rig, &track, &analysis, &job);
                     match result {
                         Ok(scene) => {
                             let plan = songdb::scene_plan(&scene.sections, &cfg.patch);
@@ -176,7 +176,7 @@ impl Engine {
 
     fn run_job(
         &self,
-        key: &str,
+        llm: &crate::llm::Llm,
         patch: &[crate::lights::PatchedFixture],
         rig: u64,
         track: &Track,
@@ -224,7 +224,7 @@ impl Engine {
             .map_err(|e| e.to_string())?;
         let plan = rt
             .block_on(lightplan::plan_song(
-                key, patch, track, analysis, &occasion, task,
+                llm, patch, track, analysis, &occasion, task,
             ))
             .map_err(|e| e.to_string())?;
         let origin = match job {
@@ -493,7 +493,10 @@ mod tests {
             db.put_rig(rig, &patch);
             db.put_scene(&track.id, new_scene(&plan, &patch, rig, SceneOrigin::Ai));
         }
-        assert!(matches!(e.scene_approve("nope", true), Err(SceneError::NoScene)));
+        assert!(matches!(
+            e.scene_approve("nope", true),
+            Err(SceneError::NoScene)
+        ));
         e.scene_approve(&track.id, true).unwrap();
         let info = e.scene_info(&track.id).unwrap();
         assert_eq!(info.scene.unwrap().status, SceneStatus::Approved);
@@ -509,7 +512,7 @@ mod tests {
         assert_eq!(info.adaptable_from, Some(vec!["Laser left".to_string()]));
         assert_eq!(e.scenes_to_adapt().len(), 1);
         // Without a key the AI jobs fail fast.
-        if crate::secrets::anthropic_api_key().is_none() {
+        if e.llm().is_err() {
             assert!(matches!(e.scene_adapt(&track.id), Err(SceneError::NoKey)));
         }
     }

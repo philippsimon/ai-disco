@@ -99,6 +99,34 @@
       ]
     },
     {
+      "id": "desktop-ai-providers",
+      "page": "index.html",
+      "viewport": "desktop",
+      "ipc": {
+        "ai_status": {
+          "settings": {
+            "provider": "ollama",
+            "geminiModel": "gemini-3.8-flash",
+            "ollamaUrl": "http://localhost:11434",
+            "ollamaModel": "qwen3.5:9b",
+            "localMaxSongs": 300
+          },
+          "keys": [
+            "claude"
+          ],
+          "ready": true
+        }
+      },
+      "steps": [
+        {
+          "click": "button:has-text('AI: ')"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-wishes",
       "page": "index.html",
       "viewport": "desktop",

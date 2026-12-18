@@ -396,11 +396,7 @@ impl SongDb {
         let file = match self.songs.get(&r.id) {
             Some((p, _)) => p.clone(),
             None => {
-                let name = format!(
-                    "{} {}",
-                    r.artist.as_deref().unwrap_or_default(),
-                    r.title
-                );
+                let name = format!("{} {}", r.artist.as_deref().unwrap_or_default(), r.title);
                 let short: String = r.id.chars().take(8).collect();
                 let stem = match slug(&name) {
                     s if s.is_empty() => short,
@@ -522,10 +518,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut db = SongDb::open(Some(dir.path().into()));
         db.upsert_track(&track(), Some(&analysis()));
-        let file = dir.path().join("lena-the-lights-golden-hour-groove-01234567.yaml");
+        let file = dir
+            .path()
+            .join("lena-the-lights-golden-hour-groove-01234567.yaml");
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.starts_with("# AI Disco song file"), "{text}");
-        assert!(text.contains("title: 'Golden Hour: Groove!'") || text.contains("title: \"Golden Hour: Groove!\""), "{text}");
+        assert!(
+            text.contains("title: 'Golden Hour: Groove!'")
+                || text.contains("title: \"Golden Hour: Groove!\""),
+            "{text}"
+        );
         assert!(text.contains("bpm: 122"), "{text}");
 
         // The DJ edits the notes by hand; the app keeps them.
@@ -535,7 +537,10 @@ mod tests {
         assert_eq!(db.get(&track().id).unwrap().notes, "Great opener");
         let patch = rig();
         let rig_hash = crate::lightplan::rig_hash(&patch);
-        assert!(db.put_scene(&track().id, new_scene(&plan(), &patch, rig_hash, SceneOrigin::Ai)));
+        assert!(db.put_scene(
+            &track().id,
+            new_scene(&plan(), &patch, rig_hash, SceneOrigin::Ai)
+        ));
         db.upsert_track(&track(), Some(&analysis()));
 
         let db = SongDb::open(Some(dir.path().into()));

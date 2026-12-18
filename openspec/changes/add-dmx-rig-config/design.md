@@ -1,7 +1,7 @@
 # Design: DMX rig description and AI light plans
 
-Relies on ADR-0004 (Tauri 2 + Rust engine + Vue 3) and the Claude usage of
-the AI playlist change (structured output, key from the OS keychain).
+Relies on ADR-0004 (Tauri 2 + Rust engine + Vue 3) and ADR-0005 (Claude,
+Gemini or Ollama via `llm.rs`, keys from the OS keychain).
 
 ## Data model (`crates/engine/src/lights/fixture.rs`)
 
@@ -35,7 +35,8 @@ channels with ranges and the set of fixtures to keep dark.
   with numbers), song (title, artist, genre, bpm), section list with times and
   energy, occasion. Structured output: per section kind a list of cues
   (fixture, channel, range numbers), a bar interval, dark fixtures and a short
-  idea. Model: Claude Sonnet 5.5 at low effort (one request per song).
+  idea. Model: the provider the DJ chose for the AI features (ADR-0005: Claude,
+  Gemini or Ollama) at low effort; the rig description is the cached part.
 - Answers are validated: unknown fixtures, channels and ranges are dropped.
 - Plans are cached in memory and on disk (`lightplans/<track>-<rig hash>.json`),
   so a song is planned once per rig. Planning starts when a song's analysis

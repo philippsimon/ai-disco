@@ -30,6 +30,7 @@
     "pitch": "Dile a AI Disco qué celebras. Crea la playlist, mezcla las canciones como un DJ y convierte tus luces en un show que sigue el ritmo, el estribillo y la letra. Los invitados envían sus peticiones desde el móvil y tú mantienes el control desde el tuyo.",
     "features": {
       "playlist": { "title": "Una playlist para la ocasión", "text": "Describe el evento con tus propias palabras, como «40 cumpleaños, años 80 y 90, lentas al final», y la IA elige y ordena las canciones de tu biblioteca." },
+      "providers": { "title": "Tú eliges la IA", "text": "Planifica con Claude, con una clave gratuita de Gemini o con un modelo local mediante Ollama que funciona sin conexión en tu ordenador. Los deseos de los invitados usan la misma IA." },
       "mixing": { "title": "Mezcla como un DJ", "text": "Dos platos con fundidos suaves. Pasa a cualquier canción con un fundido o córtala al instante, y mira cuándo empieza cada canción siguiente." },
       "remote": { "title": "Control desde el móvil", "text": "Abre el control remoto en tu móvil por wifi. Mira qué suena y qué viene después, y haz fundidos o cambia de canción desde la pista de baile. Protegido con contraseña." },
       "lights": { "title": "Un show de luces que escucha", "text": "Un show de luces DMX generado a partir de cada canción: los beats marcan los destellos y el estribillo se lleva los grandes momentos. Interfaces Art-Net, sACN y DMX por USB." },

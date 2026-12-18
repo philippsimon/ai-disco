@@ -338,7 +338,10 @@ impl LightShow {
 }
 
 /// Names of the ranges a selection shows.
-pub fn active_figures(patch: &[crate::lights::PatchedFixture], sel: &Selection) -> Vec<ActiveFigure> {
+pub fn active_figures(
+    patch: &[crate::lights::PatchedFixture],
+    sel: &Selection,
+) -> Vec<ActiveFigure> {
     sel.ranges
         .iter()
         .filter_map(|((fi, ci), ri)| {
