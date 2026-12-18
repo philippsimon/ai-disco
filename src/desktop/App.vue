@@ -10,6 +10,7 @@ import RemotePanel from './components/RemotePanel.vue'
 import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import ImagesPanel from './components/ImagesPanel.vue'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
@@ -29,7 +30,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const tab = ref<'music' | 'lights' | 'wishes'>('music')
+const tab = ref<'music' | 'lights' | 'images' | 'wishes'>('music')
 const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
@@ -92,6 +93,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <nav :aria-label="t('desktop.views')">
         <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">{{ t('desktop.musicView') }}</button>
         <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">{{ t('desktop.lightsView') }}</button>
+        <button type="button" :aria-pressed="tab === 'images'" @click="tab = 'images'">{{ t('desktop.imagesView') }}</button>
         <button type="button" :aria-pressed="tab === 'wishes'" @click="tab = 'wishes'">
           {{ t('desktop.wishesView') }}<span v-if="waitingWishes" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
         </button>
@@ -103,6 +105,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <main v-if="tab === 'lights' && info" class="single">
       <LightsPanel />
+    </main>
+    <main v-else-if="tab === 'images' && info" class="single">
+      <ImagesPanel />
     </main>
     <main v-else-if="tab === 'wishes' && info" class="single">
       <WishesPanel @waiting="(n) => (waitingWishes = n)" />

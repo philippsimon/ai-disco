@@ -162,6 +162,74 @@
         ],
         "ageSecs": 310
       }
+    ],
+    "images": [
+      {
+        "id": "a1",
+        "name": "lena-and-max-logo.svg",
+        "mime": "image/svg+xml",
+        "width": 200,
+        "height": 120,
+        "tags": [
+          "watermark"
+        ],
+        "priority": 5,
+        "colors": [
+          [
+            255,
+            45,
+            149
+          ],
+          [
+            45,
+            123,
+            255
+          ]
+        ]
+      },
+      {
+        "id": "b2",
+        "name": "wedding-photo.jpg",
+        "mime": "image/svg+xml",
+        "width": 200,
+        "height": 120,
+        "tags": [
+          "calm",
+          "chorus"
+        ],
+        "priority": 4,
+        "colors": [
+          [
+            255,
+            180,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "c3",
+        "name": "sponsor-sunrise.png",
+        "mime": "image/svg+xml",
+        "width": 200,
+        "height": 120,
+        "tags": [
+          "party",
+          "pop"
+        ],
+        "priority": 2,
+        "colors": [
+          [
+            255,
+            120,
+            40
+          ],
+          [
+            250,
+            220,
+            60
+          ]
+        ]
+      }
     ]
   },
   "ipc": {
@@ -703,7 +771,11 @@
       "bpm": 122.0,
       "section": "chorus",
       "analyzing": [],
-      "outputError": null
+      "outputError": null,
+      "image": {
+        "id": "b2",
+        "scale": 0.85
+      }
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
@@ -713,7 +785,41 @@
       "autoAccept": true,
       "occasion": "40th birthday, 80s disco and synthwave"
     },
-    "guests_set_settings": null
+    "guests_set_settings": null,
+    "images_list": "@images",
+    "images_add": [
+      [],
+      []
+    ],
+    "images_update": {
+      "id": "a1",
+      "name": "lena-and-max-logo.svg",
+      "mime": "image/svg+xml",
+      "width": 200,
+      "height": 120,
+      "tags": [
+        "watermark"
+      ],
+      "priority": 5,
+      "colors": [
+        [
+          255,
+          45,
+          149
+        ],
+        [
+          45,
+          123,
+          255
+        ]
+      ]
+    },
+    "images_remove": null,
+    "images_file": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\"><rect width=\"200\" height=\"120\" rx=\"16\" fill=\"#1b1033\"/><circle cx=\"60\" cy=\"60\" r=\"36\" fill=\"#ff2d95\"/><circle cx=\"90\" cy=\"60\" r=\"36\" fill=\"#2d7bff\" opacity=\"0.85\"/><text x=\"135\" y=\"72\" font-family=\"sans-serif\" font-size=\"30\" font-weight=\"700\" fill=\"#fff\">L&amp;M</text></svg>",
+    "images_settings": {
+      "lightColors": true
+    },
+    "images_set_settings": null
   },
   "http": {
     "GET /api/info": {

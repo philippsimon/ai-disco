@@ -34,6 +34,7 @@
       "remote": { "title": "Handy-Fernbedienung", "text": "Öffne die Fernbedienung über WLAN auf deinem Handy. Sieh, was läuft und was als Nächstes kommt, und blende oder wechsle Songs direkt von der Tanzfläche. Mit Passwort geschützt." },
       "lights": { "title": "Lichtshow, die zuhört", "text": "Eine DMX-Lichtshow, die aus jedem Song erzeugt wird: Beats steuern die Blitze, der Refrain bekommt die großen Momente. Art-Net, sACN und USB-DMX-Interfaces." },
       "requests": { "title": "Gästewünsche", "text": "Gäste wünschen sich Songs, Genres oder einfach eine Stimmung vom Handy und sehen, wann ihr Song kommt. Du gibst frei, was nicht passt, und die Playlist passt sich an." },
+      "branding": { "title": "Dein Logo in der Show", "text": "Füge Event-Logo, Fotos oder Sponsoren hinzu, vergib Tags und Prioritäten. Die Bildschirme zeigen sie in passenden Momenten, und das Licht übernimmt die Farben des Logos." },
       "mood": { "title": "Liest die Stimmung", "text": "Optionale Stimmungserkennung per Webcam, nur auf deinem Computer verarbeitet, schiebt die Playlist an, wenn die Tanzfläche Energie braucht." },
       "videos": { "title": "Videos auf jedem Bildschirm", "text": "Musikvideos und visuelle Effekte auf einem oder vielen Bildschirmen, synchron über mehrere Computer, sogar über mehrere Monitore hinweg." },
       "platforms": { "title": "Windows, macOS und Linux", "text": "Eine App für jeden Desktop. Deine Musik bleibt lokal; nichts wird hochgeladen." },

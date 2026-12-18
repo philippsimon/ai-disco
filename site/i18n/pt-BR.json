@@ -34,6 +34,7 @@
       "remote": { "title": "Controle pelo celular", "text": "Abra o controle remoto no celular pelo Wi-Fi. Veja o que está tocando e o que vem a seguir, e faça transições ou troque de música direto da pista. Protegido por senha." },
       "lights": { "title": "Show de luzes que escuta", "text": "Um show de luzes DMX gerado a partir de cada música: as batidas comandam os flashes e o refrão ganha os grandes momentos. Interfaces Art-Net, sACN e DMX USB." },
       "requests": { "title": "Pedidos dos convidados", "text": "Os convidados pedem músicas, gêneros ou só uma vibe pelo celular e veem quando a música deles vai tocar. Você aprova o que não combina e a playlist se ajusta." },
+      "branding": { "title": "Seu logo no show", "text": "Adicione o logo do evento, fotos ou patrocinadores, com tags e prioridades. As telas os mostram nos momentos certos e as luzes assumem as cores do logo." },
       "mood": { "title": "Sente o clima", "text": "Detecção opcional do clima pela webcam, processada só no seu computador, que dá um empurrão na playlist quando a pista precisa de energia." },
       "videos": { "title": "Vídeos em todas as telas", "text": "Clipes e efeitos visuais em uma ou várias telas, sincronizados entre computadores, até mesmo distribuídos por vários monitores." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Um app para qualquer computador. Sua música fica no seu computador; nada é enviado." },

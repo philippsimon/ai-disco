@@ -61,6 +61,19 @@
       ]
     },
     {
+      "id": "desktop-images",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Images')"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
       "id": "desktop-ai-plan",
       "page": "index.html",
       "viewport": "desktop",

@@ -13,12 +13,13 @@ const errors = ref<string[]>([])
 const adding = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
-const SUGGESTED = [...MOMENT_TAGS, WATERMARK_TAG]
+const SUGGESTED = [...MOMENT_TAGS, WATERMARK_TAG] as const
+type BuiltinTag = (typeof SUGGESTED)[number]
+const isBuiltin = (tag: string): tag is BuiltinTag => (SUGGESTED as readonly string[]).includes(tag)
 const showingName = computed(() => images.value.find((i) => i.id === showing.value)?.name ?? null)
 
 /** Translated name of a built-in tag, the tag itself for free tags. */
-const tagLabel = (tag: string) =>
-  (SUGGESTED as readonly string[]).includes(tag) ? t(`desktop.images.tags.${tag as (typeof SUGGESTED)[number]}`) : tag
+const tagLabel = (tag: string) => (isBuiltin(tag) ? t(`desktop.images.tags.${tag}`) : tag)
 
 async function loadUrls() {
   for (const img of images.value) {

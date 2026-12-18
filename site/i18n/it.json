@@ -34,6 +34,7 @@
       "remote": { "title": "Telecomando dal telefono", "text": "Apri il telecomando sul telefono tramite Wi-Fi. Vedi cosa suona e cosa viene dopo, e cambia brano dalla pista da ballo. Protetto da password." },
       "lights": { "title": "Un light show che ascolta", "text": "Un light show DMX generato da ogni brano: i beat guidano i flash, il ritornello si prende i momenti clou. Interfacce Art-Net, sACN e DMX USB." },
       "requests": { "title": "Richieste degli ospiti", "text": "Gli ospiti richiedono brani, generi o semplicemente un’atmosfera dal telefono e vedono quando arriva il loro brano. Tu approvi ciò che non si adatta e la playlist si aggiorna." },
+      "branding": { "title": "Il tuo logo nello show", "text": "Aggiungi il logo dell'evento, foto o sponsor, con tag e priorità. Gli schermi li mostrano nei momenti giusti e le luci prendono i colori del logo." },
       "mood": { "title": "Legge l’atmosfera", "text": "Rilevamento facoltativo dell’atmosfera tramite webcam, elaborato solo sul tuo computer, che dà una spinta alla playlist quando la pista ha bisogno di energia." },
       "videos": { "title": "Video su ogni schermo", "text": "Videoclip ed effetti visivi su uno o più schermi, sincronizzati tra computer, anche distribuiti su più monitor." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Un’unica app per ogni computer. La tua musica resta in locale; non viene caricato nulla." },
