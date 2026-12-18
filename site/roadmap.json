@@ -10,24 +10,17 @@
     },
     {
       "version": "0.2.0",
-      "title": "Your light rig",
-      "summary": "Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.",
-      "features": ["rig", "preview"],
-      "issues": [31, 40, 41, 42, 45, 46, 52, 58]
+      "title": "Light rig, karaoke and your brand",
+      "summary": "Describe your DMX fixtures, channels and lasers, preview the show without hardware, approve light scenes and change them by telling the AI, and let the AI adapt them to a new rig; song data lives in a readable local YAML library. Plus karaoke lyrics on the big screen and your event logos and images in the show.",
+      "features": ["rig", "preview", "karaoke", "branding"],
+      "issues": [31, 32, 35, 40, 41, 42, 46, 52, 58]
     },
     {
       "version": "0.3.0",
-      "title": "Sing along",
-      "summary": "Karaoke mode: synced lyrics on the big screen so everybody can sing along.",
-      "features": ["karaoke"],
-      "issues": [35, 57]
-    },
-    {
-      "version": "0.4.0",
-      "title": "Your event, your brand",
-      "summary": "Show event logos and images between and during songs, tagged and prioritised for the moment.",
-      "features": ["branding"],
-      "issues": [32]
+      "title": "Light groups and a cleaner desktop",
+      "summary": "Group your lamps with their own synced effects and colour schemes, move moving heads in parallel or mirrored, see where they point in the preview, and a redesigned desktop that fits the window with one settings menu.",
+      "features": ["groups", "desktop"],
+      "issues": [57, 60, 62]
     }
   ],
   "later": {
