@@ -19,7 +19,7 @@ The engine SHALL smooth movement and spread into an energy 0..1 and a level (cal
 - **THEN** the level stays calm
 
 ### Requirement: Lights and playlist follow the crowd
-When enabled, the lights SHALL be dimmed to 70 % for a calm room and run at full level from dancing upwards. The DJ SHALL be able to let Claude adapt the next songs to the mood, on demand or automatically after the level changed and held for 90 seconds, at most every 5 minutes. Adapted songs SHALL be placed after the next song and after scheduled guest wishes.
+When enabled, the lights SHALL be dimmed to 70 % for a calm room and run at full level from dancing upwards. The DJ SHALL be able to let the chosen AI adapt the next songs to the mood, on demand or automatically after the level changed and held for 90 seconds, at most every 5 minutes. Adapted songs SHALL be placed after the next song and after scheduled guest wishes.
 
 #### Scenario: Calm room
 - **WHEN** the crowd is calm and the light option is on

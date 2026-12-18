@@ -15,7 +15,7 @@ people dance and adapt the lights and the next songs.
 - The engine smooths the numbers (20 s) into an energy 0..1 and a level:
   calm, warming up, dancing, wild (with hysteresis).
 - Lights: optionally softer (70 %) for a calm room, full when people dance.
-- Playlist: "Adapt next songs now" asks Claude for 3 to 5 songs that fit
+- Playlist: "Adapt next songs now" asks the chosen AI (ADR-0005) for 3 to 5 songs that fit
   the crowd and the occasion; optionally this happens by itself when the
   level changed and held for 90 s (at most every 5 minutes). The songs go
   after the next song and after scheduled guest wishes. Guest wish judging
