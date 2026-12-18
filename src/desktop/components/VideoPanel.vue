@@ -159,13 +159,13 @@ async function newKey() {
     <fieldset>
       <legend>{{ t('desktop.video.screens') }}</legend>
       <table>
-        <thead>
+        <thead class="sr-only">
           <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.lyrics') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>
         </thead>
         <tbody>
           <tr v-for="(sc, i) in settings.screens" :key="sc.id">
-            <td><input v-model="sc.name" :aria-label="t('desktop.video.screenName', { id: sc.id })" @change="save" /></td>
-            <td>
+            <td :data-label="t('desktop.video.name')"><input v-model="sc.name" :aria-label="t('desktop.video.screenName', { id: sc.id })" @change="save" /></td>
+            <td :data-label="t('desktop.video.part')">
               <select
                 :aria-label="t('desktop.video.partOf', { name: sc.name })"
                 :value="sc.crop.w === 1 ? 'full' : `${Math.round(sc.crop.x / sc.crop.w)}/${Math.round(1 / sc.crop.w)}`"
@@ -178,14 +178,14 @@ async function newKey() {
               </select>
               <small class="muted">{{ cropLabel(sc.crop) }}</small>
             </td>
-            <td>
+            <td :data-label="t('desktop.video.shows')">
               <select v-model="sc.content" :aria-label="t('desktop.video.contentOf', { name: sc.name })" @change="save">
                 <option value="videoOrVisuals">{{ t('desktop.video.videoOrVisuals') }}</option>
                 <option value="visuals">{{ t('desktop.video.visualsOnly') }}</option>
                 <option value="lyrics">{{ t('desktop.video.lyricsContent') }}</option>
               </select>
             </td>
-            <td class="lyrics">
+            <td class="lyrics" :data-label="t('desktop.video.lyrics')">
               <label v-if="sc.content !== 'lyrics'" class="check">
                 <input v-model="sc.lyrics.overlay" type="checkbox" @change="save" /> {{ t('desktop.video.lyricsOnTop') }}
               </label>
@@ -198,7 +198,7 @@ async function newKey() {
                 </select>
               </template>
             </td>
-            <td class="here">
+            <td class="here" :data-label="t('desktop.video.thisComputer')">
               <select v-model.number="chosenMonitor[sc.id]" :aria-label="t('desktop.video.monitorFor', { name: sc.name })">
                 <option v-for="m in monitors" :key="m.index" :value="m.index">
                   {{ m.name }} ({{ m.width }}×{{ m.height }}){{ m.primary ? ` · ${t('desktop.video.mainMonitor')}` : '' }}
@@ -206,7 +206,7 @@ async function newKey() {
               </select>
               <button type="button" :disabled="!monitors.length" @click="openHere(sc)">{{ t('desktop.video.show') }}</button>
             </td>
-            <td>
+            <td class="end">
               <button type="button" @click="share(sc)">{{ t('desktop.video.otherComputer') }}</button>
               <button type="button" :aria-label="t('desktop.video.remove', { name: sc.name })" @click="removeScreen(i)">×</button>
             </td>
@@ -268,22 +268,27 @@ async function newKey() {
 </template>
 
 <style scoped>
-.video { overflow: auto; background: var(--surface); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.video { overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
 h2 { margin: 0; font-size: 1.1rem; }
 .muted { color: var(--muted); margin: 0; font-size: 0.85rem; }
 .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-fieldset { border: 1px solid #3a3352; border-radius: 10px; display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
+fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 10px; display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
 label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 label.check, label.inline { flex-direction: row; align-items: center; }
 label.grow { flex: 1; }
-input, select { font: inherit; padding: 0.3rem; border-radius: 6px; border: 1px solid #3a3352; background: var(--bg); color: var(--text); }
 input[type='number'] { width: 4rem; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; color: var(--muted); font-weight: normal; }
-td { padding: 0.2rem 0.3rem; vertical-align: top; }
+/* Screens as cards that wrap with the window instead of a wide table. */
+table, tbody { display: flex; flex-direction: column; gap: 0.6rem; width: 100%; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem 0.9rem; padding: 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+td { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.75rem; }
+td select, td input:not([type='checkbox']) { width: 100%; }
 td small { display: block; }
-.here { display: flex; gap: 0.3rem; }
-.lyrics { display: flex; flex-direction: column; gap: 0.2rem; }
+.here { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 0.3rem; }
+.here::before { flex-basis: 100%; }
+.here select { flex: 1; width: auto; min-width: 0; }
+.end { flex-direction: row; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 0.3rem; }
 .qr { width: 180px; }
 .qr :deep(svg) { width: 100%; height: auto; border-radius: 8px; }
 code { word-break: break-all; }

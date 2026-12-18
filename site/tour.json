@@ -21,7 +21,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Phone remote')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=remote]"
         },
         {
           "waitMs": 300
@@ -53,7 +56,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Lights')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=lights]"
         },
         {
           "waitMs": 400
@@ -66,7 +72,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Images')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=images]"
         },
         {
           "waitMs": 400
@@ -79,7 +88,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Lights')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=lights]"
         },
         {
           "waitMs": 300
@@ -98,13 +110,35 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Lights')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=lights]"
         },
         {
           "waitMs": 1500
         },
         {
           "scrollTo": "[data-testid='scene-song']"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-groups",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Lights')"
+        },
+        {
+          "waitMs": 800
+        },
+        {
+          "scrollTo": "[data-testid='groups']"
         },
         {
           "waitMs": 400
@@ -151,7 +185,10 @@
       },
       "steps": [
         {
-          "click": "button:has-text('AI: ')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=ai]"
         },
         {
           "waitMs": 300
@@ -164,7 +201,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Wishes')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=guests]"
         },
         {
           "waitMs": 400
@@ -188,7 +228,10 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Video')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=video]"
         },
         {
           "waitMs": 400

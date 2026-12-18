@@ -29,6 +29,14 @@
       "screenshot": "desktop-playlist"
     },
     {
+      "id": "desktop",
+      "icon": "🎛️",
+      "title": "Everything at a glance",
+      "text": "The main screen shows only what matters during the party: the song playing now, the playlist and guest wishes. AI keys, phone remote, lights, video and images wait in one settings menu. The window fits any screen size.",
+      "status": "in-progress",
+      "screenshot": "desktop-playlist"
+    },
+    {
       "id": "remote",
       "icon": "📱",
       "title": "Phone remote",
@@ -59,6 +67,14 @@
       "text": "See each song's light show on a virtual stage, no DMX hardware needed. Approve it, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click.",
       "status": "available",
       "screenshot": "desktop-scene"
+    },
+    {
+      "id": "groups",
+      "icon": "🎚️",
+      "title": "Groups that play together",
+      "text": "Put lamps into groups: each group runs its effects in sync while other groups do something else. Moving heads turn together, mirrored or with the mood of the song, and each group colours the song its own way, cool against warm or in harmony. Link the same lamps left and right of the stage, so they play as one and the heads move symmetrically.",
+      "status": "available",
+      "screenshot": "desktop-groups"
     },
     {
       "id": "requests",
