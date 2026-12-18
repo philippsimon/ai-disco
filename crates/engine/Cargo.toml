@@ -10,3 +10,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+symphonia = { version = "0.6", features = ["mp3", "aac", "isomp4", "flac", "wav", "ogg", "vorbis", "pcm"] }
+cpal = "0.18"
+walkdir = "3"
+lofty = "0.26"
+
+[dev-dependencies]
+tempfile = "3"
