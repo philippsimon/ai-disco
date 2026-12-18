@@ -62,6 +62,9 @@ allows.
   in progress at once.
 - Never rewrite a pushed branch: no force-push, no rebase, no squash. Bring
   `main` into a branch with `git merge` (ADR-0008).
+- Merged branches are deleted right after the merge
+  (`delete-merged-branches.yml`; release branches are removed by
+  `release.yml` after the release).
 - PR titles and commits use Conventional Commits (`feat:`, `fix:`, ...);
   versions and the changelog are derived from them (ADR-0003).
 - Need a decision that changes the product or stack? Write a `Proposed` ADR
