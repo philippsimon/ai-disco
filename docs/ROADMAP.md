@@ -17,14 +17,14 @@ Everything for a first party: music library and two-deck player, phone remote, a
 
 Describe your DMX fixtures, channels and lasers, preview the show without hardware, approve light scenes and change them by telling the AI, and let the AI adapt them to a new rig; song data lives in a readable local YAML library. Plus karaoke lyrics on the big screen and your event logos and images in the show.
 
-- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#32](https://github.com/philippsimon/ai-disco/issues/32), [#35](https://github.com/philippsimon/ai-disco/issues/35), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#58](https://github.com/philippsimon/ai-disco/issues/58)
+- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#32](https://github.com/philippsimon/ai-disco/issues/32), [#35](https://github.com/philippsimon/ai-disco/issues/35), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#57](https://github.com/philippsimon/ai-disco/issues/57), [#58](https://github.com/philippsimon/ai-disco/issues/58)
 - Milestone: [v0.2.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.2.0)
 
 ## v0.3.0: Light groups and a cleaner desktop
 
 Group your lamps with their own synced effects and colour schemes, move moving heads in parallel or mirrored, see where they point in the preview, and a redesigned desktop that fits the window with one settings menu.
 
-- Issues: [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60), [#62](https://github.com/philippsimon/ai-disco/issues/62)
+- Issues: [#60](https://github.com/philippsimon/ai-disco/issues/60), [#62](https://github.com/philippsimon/ai-disco/issues/62)
 - Milestone: [v0.3.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.3.0)
 
 ## Later

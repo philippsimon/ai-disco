@@ -316,6 +316,7 @@ const ptBR: Messages = {
         noSongs: 'Adicione músicas à biblioteca primeiro.',
         analysing: 'Analisando a música para a prévia…',
         previewLabel: 'Prévia de luz de {song}',
+        direction: '{name}: pan {pan} %, tilt {tilt} %',
         play: 'Reproduzir prévia',
         pause: 'Pausar prévia',
         position: 'Posição na música',
