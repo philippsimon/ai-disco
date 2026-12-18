@@ -22,6 +22,7 @@ case "$cmd" in
     [[ "$issue" =~ ^[0-9]+$ && "$id" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || usage
     branch="$type/$issue-$id"
     mkdir -p "$WT_BASE"
+    git -C "$ROOT" config core.hooksPath scripts/git-hooks   # adds "Refs: #<issue>" to commits
     git -C "$ROOT" worktree add -b "$branch" "$WT_BASE/$id" main
     echo "Worktree ready: $WT_BASE/$id (branch $branch)"
     ;;

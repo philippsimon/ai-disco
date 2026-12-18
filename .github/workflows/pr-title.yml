@@ -1,8 +1,9 @@
 name: PR title
 
 # Squash merges use the PR title as the commit message; release-please derives
-# versions from it (ADR-0003). Enforce Conventional Commits, and branch names
-# <type>/<issue>-<slug> (docs/workflow.md).
+# versions from it (ADR-0003). Enforce Conventional Commits, branch names
+# <type>/<issue>-<slug> and an issue link in the PR description
+# (traceability, docs/workflow.md).
 
 on:
   pull_request:
@@ -31,12 +32,13 @@ jobs:
             chore
             revert
 
-  branch-name:
+  traceability:
     runs-on: ubuntu-latest
     steps:
       - env:
           BRANCH: ${{ github.head_ref }}
           CREATED: ${{ github.event.pull_request.created_at }}
+          BODY: ${{ github.event.pull_request.body }}
         run: |
           case "$BRANCH" in dependabot/* | release-please--*) exit 0 ;; esac
           # PRs opened before the convention keep their branch (renaming closes the PR).
@@ -45,9 +47,14 @@ jobs:
             exit 0
           fi
           pattern='^(feature|fix|docs|ci|build|chore|refactor|test|perf)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$'
-          if [[ "$BRANCH" =~ $pattern ]]; then
-            echo "Branch name OK: $BRANCH"
-          else
+          if [[ ! "$BRANCH" =~ $pattern ]]; then
             echo "::error::Branch '$BRANCH' must be named <type>/<issue>-<slug>, e.g. feature/40-dmx-preview (docs/workflow.md)."
             exit 1
           fi
+          issue=$(sed -E 's#^[a-z]+/([0-9]+)-.*#\1#' <<<"$BRANCH")
+          # GitHub links a PR to an issue only through the PR body.
+          if ! grep -qiE "\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\s+#$issue\b" <<<"$BODY"; then
+            echo "::error::The PR description must contain 'Closes #$issue' (or 'Refs #$issue' for partial work) so GitHub links it to the issue of branch $BRANCH."
+            exit 1
+          fi
+          echo "Branch $BRANCH and PR description reference issue #$issue."

@@ -46,6 +46,10 @@ allows.
   (`scripts/worktree.sh new <issue> <change-id> [type]`). Create the issue
   first; CI fails PRs from branches with other names. Agent sessions that are
   given a fixed branch name rename it before opening the PR.
+- Traceability: every PR description contains `Closes #<issue>` (or
+  `Refs #<issue>` for partial work; CI checks it against the branch), and every
+  commit references the issue (`git config core.hooksPath scripts/git-hooks`
+  adds `Refs: #<issue>` automatically; `worktree.sh new` sets it).
 - Every change has a ticket (GitHub issue) and lands through a PR that
   closes it (`scripts/worktree.sh pr <id>`). Never push to `main`.
 - A PR merges automatically (squash) when CI is green and a reviewer agent
