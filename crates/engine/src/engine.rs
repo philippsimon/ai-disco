@@ -15,6 +15,7 @@ use crate::player::Player;
 use crate::remote::auth::{Sessions, StoredPassword, MIN_PASSWORD_LEN};
 use crate::requests::{self, NewWish, Verdict, Wish, WishError, WishStatus, Wishes};
 use crate::settings::{GuestSettings, Settings};
+use crate::video::{ShowFrame, VideoSettings};
 
 /// Sample rate used when no audio device is available (CI, headless).
 pub const FALLBACK_RATE: u32 = 48_000;
@@ -32,6 +33,10 @@ pub struct Engine {
     plan_cache: Option<PlanCache>,
     /// AI light plans being made: (track id, rig hash).
     planning: Mutex<std::collections::HashSet<(String, u64)>>,
+    /// Music video per track id (looked up once).
+    videos: Mutex<std::collections::HashMap<String, Option<PathBuf>>>,
+    /// Start of the show clock that screens sync to.
+    started: std::time::Instant,
 }
 
 /// A song as guests see it.
@@ -133,6 +138,8 @@ impl Engine {
             wishes: Mutex::new(Wishes::default()),
             plan_cache,
             planning: Mutex::new(Default::default()),
+            videos: Mutex::new(std::collections::HashMap::new()),
+            started: std::time::Instant::now(),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -141,6 +148,9 @@ impl Engine {
                     e.request_light_plan(t, a);
                 }
             }));
+        }
+        if engine.settings().video.key.is_empty() {
+            engine.update_settings(|s| s.video.key = crate::video::new_key());
         }
         spawn_control_loop(Arc::downgrade(&engine));
         engine
@@ -516,6 +526,88 @@ impl Engine {
         let mut w = lock(&self.wishes);
         w.refresh(&state);
         w.for_guest(guest, &state)
+    }
+
+    pub fn video_settings(&self) -> VideoSettings {
+        lock(&self.settings).video.clone()
+    }
+
+    /// Saves screens and the video folder; the screen key stays.
+    pub fn set_video_settings(&self, mut v: VideoSettings) {
+        v.key = self.video_settings().key;
+        for sc in &mut v.screens {
+            sc.crop = sc.crop.clamped();
+        }
+        lock(&self.videos).clear();
+        self.update_settings(|s| s.video = v);
+    }
+
+    /// New screen key: screens with the old URL stop showing.
+    pub fn new_video_key(&self) -> String {
+        let key = crate::video::new_key();
+        self.update_settings(|s| s.video.key = key.clone());
+        key
+    }
+
+    pub fn video_key_valid(&self, key: &str) -> bool {
+        let real = self.video_settings().key;
+        !real.is_empty() && crate::remote::auth::constant_time_eq(real.as_bytes(), key.as_bytes())
+    }
+
+    /// Music video file of a library track, if there is one.
+    pub fn video_path(&self, track_id: &str) -> Option<PathBuf> {
+        if let Some(p) = lock(&self.videos).get(track_id) {
+            return p.clone();
+        }
+        let track = self.tracks_by_id(&[track_id.to_string()]).pop()?;
+        let dir = self.video_settings().video_dir;
+        let p = crate::video::find_video(&track, dir.as_deref());
+        lock(&self.videos).insert(track_id.to_string(), p.clone());
+        p
+    }
+
+    /// Milliseconds on the show clock.
+    pub fn clock_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// What screens show now.
+    pub fn show_frame(&self) -> ShowFrame {
+        let (audible, paused) = {
+            let m = self
+                .player
+                .mixer()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            (m.audible(), m.paused)
+        };
+        let at_ms = self.clock_ms();
+        let ids: Vec<String> = audible.iter().map(|(id, _, _)| id.clone()).collect();
+        let tracks = self.tracks_by_id(&ids);
+        let lights = self.lights.status();
+        let cfg = self.lights.config();
+        let decks = audible
+            .iter()
+            .map(|(id, pos, gain)| {
+                let analysis = self.lights.analysis(id);
+                crate::video::show_deck(
+                    tracks.iter().find(|t| &t.id == id),
+                    id,
+                    *pos,
+                    *gain,
+                    analysis.as_deref(),
+                    self.video_path(id).is_some(),
+                )
+            })
+            .collect();
+        ShowFrame {
+            at_ms,
+            playing: !paused,
+            decks,
+            color: lights.color,
+            effects: self.video_settings().effects,
+            strobe_allowed: cfg.show.strobe_allowed,
+        }
     }
 
     /// Stops audio output.

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Adds "Refs #<issue>" to every commit on a <type>/<issue>-<slug> branch that
+# does not mention the issue yet, so each commit links to its ticket.
+# Enabled by: git config core.hooksPath scripts/git-hooks
+# (scripts/worktree.sh new does this).
+set -euo pipefail
+msg_file="$1"
+branch="$(git branch --show-current 2>/dev/null || true)"
+[[ "$branch" =~ ^[a-z]+/([0-9]+)-[a-z0-9-]+$ ]] || exit 0
+issue="${BASH_REMATCH[1]}"
+# Merge commits and fixups stay as they are.
+first_line="$(head -n1 "$msg_file")"
+case "$first_line" in Merge* | fixup!* | squash!*) exit 0 ;; esac
+grep -qE "#$issue\b" "$msg_file" && exit 0
+# Put the reference before Git trailers (Co-Authored-By etc.) if there are any.
+git interpret-trailers --in-place --trailer "Refs: #$issue" "$msg_file"

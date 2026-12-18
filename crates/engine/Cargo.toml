@@ -26,6 +26,8 @@ anthropic = { version = "0.3", features = ["schemars"] }
 schemars = "1"
 keyring = "4"
 serialport = { version = "4", default-features = false }
+tower-http = { version = "0.7", features = ["fs"] }
+tower = { version = "0.5", features = ["util"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "query", "rustls"] }
 
 [dev-dependencies]

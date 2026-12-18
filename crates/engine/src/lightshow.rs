@@ -38,6 +38,8 @@ pub struct LightStatus {
     pub ai_plan: AiPlanState,
     /// Lyric line being sung now (when synced lyrics are known).
     pub lyric: Option<String>,
+    /// Average colour of the show (also without fixtures), for video screens.
+    pub color: [f32; 3],
 }
 
 /// A named range that a fixture shows now.
@@ -292,7 +294,10 @@ impl LightShow {
                 }
             }
         };
-        let looks = show::render(cfg.patch.len(), &decks, flash, &cfg.show);
+        // At least four virtual fixtures so screens get colours without lights.
+        let mut looks = show::render(cfg.patch.len().max(4), &decks, flash, &cfg.show);
+        let color = crate::video::average_color(&looks);
+        looks.truncate(cfg.patch.len());
         // Figures switch hard: the most audible song chooses them.
         let lead = audible
             .iter()
@@ -348,6 +353,7 @@ impl LightShow {
         st.idea = sel.idea.clone();
         st.ai_plan = plan_state;
         st.lyric = lyric;
+        st.color = color;
         drop(st);
         *lock(&self.selection) = sel;
         looks
