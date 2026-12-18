@@ -14,8 +14,9 @@ against a reddish one, without losing the song's colours (issue #60).
 - The show generator gives each group one shared timing: its members chase,
   alternate, sweep and pulse together; groups take turns and alternate
   against each other.
-- Motion `together` or `opposite`: in an opposite group every second moving
-  head mirrors its pan.
+- Motion `auto` (default: by the mood of the song, together in calm parts,
+  mirrored in choruses and energetic verses), `together` or `opposite` (every
+  second moving head mirrors its pan).
 - Colours relative to the song colours: `song`, `neighbour` (close, not the
   same), `contrast` (opposite hue), `warm` (pulled towards red), `cool`
   (pulled towards blue). They follow the song's sections, so colours keep

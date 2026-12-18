@@ -72,9 +72,9 @@ export interface PatchedFixture {
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
-export type GroupMotion = 'together' | 'opposite'
+export type GroupMotion = 'auto' | 'together' | 'opposite'
 export type GroupColours = 'song' | 'neighbour' | 'contrast' | 'warm' | 'cool'
-export const GROUP_MOTIONS: GroupMotion[] = ['together', 'opposite']
+export const GROUP_MOTIONS: GroupMotion[] = ['auto', 'together', 'opposite']
 export const GROUP_COLOURS: GroupColours[] = ['song', 'neighbour', 'contrast', 'warm', 'cool']
 
 export interface FixtureGroup {

@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::PatchedFixture;
+use crate::analysis::SectionKind;
 
 /// A group of fixtures and how it plays (saved in the light settings; the
 /// fixtures name their group in `PatchedFixture::group`).
@@ -20,11 +21,29 @@ pub struct FixtureGroup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GroupMotion {
-    /// All heads turn the same way at the same time.
+    /// Follows the mood of the song: together in calm parts, mirrored in
+    /// choruses and energetic verses.
     #[default]
+    Auto,
+    /// All heads turn the same way at the same time.
     Together,
     /// Every second head turns the opposite way (mirrored).
     Opposite,
+}
+
+impl GroupMotion {
+    /// Whether heads move mirrored now (`section` None = not analysed yet).
+    pub fn opposite_now(self, section: Option<SectionKind>, energy: f32) -> bool {
+        match self {
+            GroupMotion::Together => false,
+            GroupMotion::Opposite => true,
+            GroupMotion::Auto => match section {
+                Some(SectionKind::Chorus) => true,
+                Some(SectionKind::Verse) => energy > 0.6,
+                _ => false,
+            },
+        }
+    }
 }
 
 /// The group's colours relative to the song colours. All of them follow the
@@ -72,8 +91,9 @@ pub struct Slot {
     pub unit: usize,
     /// Number of units in the rig.
     pub units: usize,
-    /// Pan is mirrored (opposite motion, every second member).
-    pub mirror: bool,
+    /// Every second member of a group: mirrored when the group moves opposite.
+    pub odd: bool,
+    pub motion: GroupMotion,
     pub colours: GroupColours,
     /// Index of the group in the settings, if any.
     pub group: Option<usize>,
@@ -106,7 +126,8 @@ pub fn slots(patch: &[PatchedFixture], groups: &[FixtureGroup], n: usize) -> Vec
                 Slot {
                     unit,
                     units: 0,
-                    mirror: groups[g].motion == GroupMotion::Opposite && member % 2 == 1,
+                    odd: member % 2 == 1,
+                    motion: groups[g].motion,
                     colours: groups[g].colours,
                     group: Some(g),
                 }
@@ -177,11 +198,26 @@ mod tests {
         let units: Vec<usize> = s.iter().map(|s| s.unit).collect();
         assert_eq!(units, [0, 1, 0, 1, 2, 3, 4]);
         assert!(s.iter().all(|s| s.units == 5));
-        let mirror: Vec<bool> = s.iter().map(|s| s.mirror).collect();
-        assert_eq!(mirror, [false, false, false, true, false, false, false]);
+        let odd: Vec<bool> = s.iter().map(|s| s.odd).collect();
+        assert_eq!(odd, [false, false, true, true, false, false, false]);
+        assert_eq!(s[3].motion, GroupMotion::Opposite);
         assert_eq!(s[1].colours, GroupColours::Cool);
         assert_eq!(s[0].group, Some(1));
         assert_eq!(s[5].group, None);
+    }
+
+    #[test]
+    fn auto_motion_follows_the_mood() {
+        use SectionKind::*;
+        let auto = GroupMotion::Auto;
+        assert!(!auto.opposite_now(Some(Intro), 1.0));
+        assert!(!auto.opposite_now(Some(Break), 1.0));
+        assert!(!auto.opposite_now(Some(Verse), 0.4));
+        assert!(auto.opposite_now(Some(Verse), 0.8));
+        assert!(auto.opposite_now(Some(Chorus), 0.3));
+        assert!(!auto.opposite_now(None, 1.0));
+        assert!(GroupMotion::Opposite.opposite_now(Some(Intro), 0.0));
+        assert!(!GroupMotion::Together.opposite_now(Some(Chorus), 1.0));
     }
 
     #[test]

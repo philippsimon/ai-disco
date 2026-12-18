@@ -91,7 +91,7 @@ describe('fixture groups', () => {
   it('adds contrasting groups with free names', () => {
     const c = make()
     const name = (n: number) => `Group ${n}`
-    expect(addGroup(c, name)).toEqual({ name: 'Group 1', motion: 'together', colours: 'song' })
+    expect(addGroup(c, name)).toEqual({ name: 'Group 1', motion: 'auto', colours: 'song' })
     expect(addGroup(c, name).colours).toBe('cool')
     c.groups[0]!.name = 'Group 3'
     expect(addGroup(c, name).name).toBe('Group 4')

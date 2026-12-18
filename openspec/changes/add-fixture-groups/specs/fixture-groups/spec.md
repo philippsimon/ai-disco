@@ -8,7 +8,11 @@ The DJ SHALL be able to put fixtures into named groups. All fixtures of a group 
 - **THEN** both pars of a group show the same light, and the groups alternate against each other
 
 ### Requirement: Group motion
-Each group SHALL move its moving heads either together or opposite; in an opposite group every second head mirrors its pan.
+Each group SHALL move its moving heads together, opposite (every second head mirrors its pan) or automatically by the mood of the song: together in intros, outros, breaks and calm verses, opposite in choruses and energetic verses. Automatic is the default.
+
+#### Scenario: Automatic motion
+- **WHEN** a group with automatic motion plays an intro and then a chorus
+- **THEN** its heads move together in the intro and mirrored in the chorus
 
 #### Scenario: Opposite moving heads
 - **WHEN** a group of two moving heads is set to opposite

@@ -163,7 +163,7 @@ fn deck_look(slot: &Slot, d: &DeckInput, strobe_allowed: bool) -> Look {
         l.tilt = 0.5;
         l.speed = 0.3;
         l.zoom = 0.5;
-        if slot.mirror {
+        if slot.odd && slot.motion.opposite_now(None, 0.0) {
             l.pan = 1.0 - l.pan;
         }
         return l;
@@ -245,7 +245,7 @@ fn deck_look(slot: &Slot, d: &DeckInput, strobe_allowed: bool) -> Look {
     l.tilt = 0.45 + 0.1 * pulse;
     l.speed = (a.bpm as f32 / 180.0).clamp(0.1, 1.0);
     l.zoom = 0.4 + 0.6 * energy;
-    if slot.mirror {
+    if slot.odd && slot.motion.opposite_now(Some(kind), energy) {
         l.pan = 1.0 - l.pan;
     }
     l
@@ -436,6 +436,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn auto_motion_mirrors_heads_only_when_the_song_lifts() {
+        use crate::lights::groups::FixtureGroup;
+        let groups = vec![FixtureGroup {
+            name: "Heads".into(),
+            ..Default::default()
+        }];
+        let f = PatchedFixture {
+            group: "Heads".into(),
+            ..Default::default()
+        };
+        let slots = slots(&[f.clone(), f], &groups, 2);
+        let s = ShowSettings::default();
+        let pans = |kind| {
+            let a = analysis(kind);
+            let l = render_slots(&slots, &[deck(&a, 10.3)], None, &s);
+            (l[0].pan, l[1].pan)
+        };
+        let (a, b) = pans(SectionKind::Intro);
+        assert_eq!(a, b);
+        let (a, b) = pans(SectionKind::Chorus);
+        assert!((a + b - 1.0).abs() < 1e-5 && (a - b).abs() > 0.01);
     }
 
     #[test]
