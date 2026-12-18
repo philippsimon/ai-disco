@@ -4,8 +4,11 @@ name: Release
 # Merging it tags vX.Y.Z, publishes a GitHub release (ADR-0003) and attaches
 # installers for Windows, macOS and Linux (ADR-0004) and the tour video
 # (add-project-showcase).
-# With PROJECT_TOKEN the release PR also triggers CI; with the default token
-# it does not (GitHub rule), so add the secret before requiring checks.
+# With PROJECT_TOKEN the release PR also triggers CI. With the default token it
+# does not (GitHub rule), so release-pr-checks starts CI and the PR-title check
+# on the release branch on demand. release-train.yml merges the release PR when
+# its milestone is done; close-milestone then closes the milestone
+# (docs/releasing.md).
 
 on:
   push:
@@ -16,6 +19,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 
 jobs:
   release-please:
@@ -80,3 +84,77 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist-site/video/ai-disco-tour.mp4 --clobber
+
+  # Required checks for the release PR: commits pushed with the default token
+  # start no workflows, but a workflow_dispatch does, and its check runs count
+  # for the branch head. Runs once per head commit.
+  release-pr-checks:
+    needs: release-please
+    if: needs.release-please.outputs.release_created != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+          BRANCH: release-please--branches--main--components--ai-disco
+        run: |
+          if [ "$HAS_PROJECT_TOKEN" = "true" ]; then
+            echo "PROJECT_TOKEN set: the release PR triggers CI by itself."; exit 0
+          fi
+          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" --jq .commit.sha 2>/dev/null); then
+            echo "No release branch: nothing to release yet."; exit 0
+          fi
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=check" --jq .total_count)
+          if [ "$runs" -gt 0 ]; then
+            echo "Checks already ran for $sha."; exit 0
+          fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          echo "::notice::Started CI and the PR-title check for the release PR ($sha)."
+
+  # Closes the milestone of the published version. Issues of later milestones
+  # that were already closed shipped in this release, so they move into it.
+  close-milestone:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const tag = process.env.TAG
+            const ver = (t) => t.replace(/^v/, '').split('.').map(Number)
+            const newer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
+            const open = await github.paginate(github.rest.issues.listMilestones, { owner, repo, state: 'open', per_page: 100 })
+            const done = open.find((m) => m.title === tag)
+            if (!done) { core.notice(`No open milestone ${tag}.`); return }
+            for (const m of open.filter((m) => /^v\d+\.\d+\.\d+$/.test(m.title) && newer(m.title, tag))) {
+              const shipped = await github.paginate(github.rest.issues.listForRepo, { owner, repo, milestone: String(m.number), state: 'closed', per_page: 100 })
+              for (const i of shipped) {
+                if (i.pull_request ? !i.pull_request.merged_at : i.state_reason !== 'completed') continue
+                await github.rest.issues.update({ owner, repo, issue_number: i.number, milestone: done.number })
+                core.info(`#${i.number} shipped in ${tag} (was ${m.title})`)
+              }
+            }
+            await github.rest.issues.updateMilestone({ owner, repo, milestone_number: done.number, state: 'closed' })
+            core.notice(`Closed milestone ${tag}.`)
+
+  # The website shows the latest release (pages.yml). A release published with
+  # the default token sends no `release` event, so start it here.
+  website:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+        run: |
+          if [ "$HAS_PROJECT_TOKEN" = "true" ]; then
+            echo "PROJECT_TOKEN set: the release event starts the website build."; exit 0
+          fi
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"

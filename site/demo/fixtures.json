@@ -391,7 +391,21 @@
     "remote_set_password": null,
     "ai_key_set": true,
     "ai_set_key": null,
+    "ai_status": {
+      "settings": {
+        "provider": "claude",
+        "geminiModel": "gemini-3.8-flash",
+        "ollamaUrl": "http://localhost:11434",
+        "ollamaModel": "qwen3.5:9b",
+        "localMaxSongs": 300
+      },
+      "keys": ["claude"],
+      "ready": true
+    },
+    "ai_set_settings": null,
+    "ai_ollama_models": ["gemma4:e4b", "qwen3.5:9b"],
     "ai_plan_playlist": {
+      "plannedBy": "Claude · claude-opus-5-5",
       "title": "Synth & Disco Birthday",
       "summary": "Warm up with mid-tempo grooves, peak with disco classics, land softly after midnight.",
       "tracks": [

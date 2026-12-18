@@ -21,7 +21,7 @@ UI changes, so they must be generated from the app itself.
   through the tour scenes, and renders `ai-disco-tour.mp4` with calm
   easy-listening music synthesized by `scripts/site/music.mjs` (no
   third-party media).
-- `.github/workflows/pages.yml`: on every push to `main` (and on demand)
+- `.github/workflows/pages.yml`: for every release (and on demand)
   builds the app UI, captures screenshots, renders the video, builds the
   site and deploys it to GitHub Pages.
 - `release.yml`: every release gets the tour video as a release asset.

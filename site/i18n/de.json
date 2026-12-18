@@ -7,6 +7,8 @@
     "navFeatures": "Funktionen",
     "navUseCases": "Anlässe",
     "navHowTo": "Anleitung",
+    "navRelease": "Neu",
+    "navRoadmap": "Roadmap",
     "download": "Download für Windows, macOS, Linux",
     "howItWorks": "So funktioniert’s",
     "earlyPreview": "Frühe Vorschau",
@@ -17,19 +19,29 @@
     "featuresTitle": "Alles, was eine Party braucht",
     "useCasesTitle": "Gemacht für deinen Anlass",
     "howToTitle": "So benutzt du AI Disco",
+    "roadmapTitle": "Was als Nächstes kommt",
+    "roadmapIntro": "Kleine Releases mit je ein oder zwei Funktionen. Ein Release erscheint, sobald alle seine Funktionen fertig und getestet sind.",
+    "roadmapLink": "Den Fortschritt auf GitHub verfolgen",
+    "releaseTitle": "Neu in Version {version}",
+    "releasedOn": "Veröffentlicht am {date}",
+    "releaseNotesLink": "Alle Änderungen und Downloads",
+    "changesInEnglish": "Die Änderungsliste ist auf Englisch.",
     "screenshotAlt": "Screenshot: {title}",
     "finalTitle": "Bereit für die Party?",
     "getIt": "AI Disco holen",
     "footerLicense": "MIT-Lizenz",
     "footerSource": "Quellcode auf GitHub",
     "footerNote": "Screenshots und Video werden automatisch aus der aktuellen App mit Demodaten erzeugt (auf Englisch).",
-    "status": { "available": "Verfügbar", "in-progress": "In Entwicklung", "planned": "Demnächst" }
+    "status": { "available": "Verfügbar", "in-progress": "In Entwicklung", "planned": "Demnächst" },
+    "releaseState": { "released": "Veröffentlicht", "next": "Als Nächstes", "planned": "Geplant" },
+    "changeType": { "features": "Neu", "fixes": "Behoben", "performance": "Schneller" }
   },
   "content": {
     "tagline": "Dein KI-DJ. Playlist, Mix und Lichtshow für jede Party.",
     "pitch": "Sag AI Disco, was du feierst. Es stellt die Playlist zusammen, mixt die Songs wie ein DJ und macht aus deinen Lampen eine Show, die dem Beat, dem Refrain und dem Songtext folgt. Gäste schicken Wünsche vom Handy, du behältst die Kontrolle mit deinem.",
     "features": {
       "playlist": { "title": "Eine Playlist für den Anlass", "text": "Beschreibe die Feier in deinen eigenen Worten, etwa „40. Geburtstag, 80er und 90er, ruhige Songs zum Schluss“, und die KI wählt und sortiert die Songs aus deiner Bibliothek." },
+      "providers": { "title": "Deine Wahl der KI", "text": "Plane mit Claude, mit einem kostenlosen Gemini-Schlüssel oder mit einem lokalen Modell über Ollama, das offline auf deinem Computer läuft. Gästewünsche nutzen dieselbe KI." },
       "mixing": { "title": "Mixt wie ein DJ", "text": "Zwei Decks mit weichen Überblendungen. Blende in jeden Song über oder schneide sofort um, und sieh, wann jeder kommende Song startet." },
       "remote": { "title": "Handy-Fernbedienung", "text": "Öffne die Fernbedienung über WLAN auf deinem Handy. Sieh, was läuft und was als Nächstes kommt, und blende oder wechsle Songs direkt von der Tanzfläche. Mit Passwort geschützt." },
       "lights": { "title": "Lichtshow, die zuhört", "text": "Eine DMX-Lichtshow, die aus jedem Song erzeugt wird: Beats steuern die Blitze, der Refrain bekommt die großen Momente. Wörter im synchronisierten Songtext lösen Farbeffekte aus. Art-Net, sACN und USB-DMX-Interfaces." },
@@ -52,6 +64,13 @@
       { "title": "Handy verbinden", "text": "Lege ein Passwort fest, scanne den QR-Code mit dem Handy und melde dich an. Die Fernbedienung läuft in jedem Handy-Browser." },
       { "title": "Am Handy anmelden", "text": "Gib das DJ-Passwort einmal ein. Die Fernbedienung merkt sich dich und verbindet sich von selbst neu, wenn das WLAN kurz weg ist." },
       { "title": "Feiern", "text": "Blende oder wechsle Songs vom Handy aus, während AI Disco mixt und das Licht steuert." }
-    ]
+    ],
+    "releases": {
+      "0.1.0": { "title": "Die erste Party", "summary": "Alles für die erste Party: Musikbibliothek und Player mit zwei Decks, Handy-Fernbedienung, eine KI-Playlist von Claude, Gemini oder einem lokalen Ollama-Modell, Gästewünsche, eine DMX-Lichtshow mit Effekten zum Songtext, Videos auf jedem Bildschirm, Stimmung per Webcam und sieben Sprachen." },
+      "0.2.0": { "title": "Deine Lichtanlage", "summary": "Beschreibe deine DMX-Geräte, Kanäle und Laser. Sieh dir die Show ohne DMX-Hardware als Vorschau am Bildschirm an, gib die Lichtszenen eines Songs frei, ändere sie, indem du der KI sagst, was du willst, und lass die KI sie an eine neue Anlage anpassen. Songdaten und Lichtszenen liegen in einer gut lesbaren lokalen YAML-Bibliothek." },
+      "0.3.0": { "title": "Mitsingen", "summary": "Karaoke-Modus: synchronisierte Songtexte auf der großen Leinwand, damit alle mitsingen können." },
+      "0.4.0": { "title": "Dein Event, deine Marke", "summary": "Zeige Event-Logos und Bilder zwischen und während der Songs, mit Tags und Priorität passend zum Moment." }
+    },
+    "later": { "title": "Später", "summary": "Amazon Music, sobald dessen API das Mixen erlaubt. Ideen und Wünsche sind als GitHub-Issues willkommen." }
   }
 }
