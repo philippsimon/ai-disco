@@ -86,6 +86,7 @@ export interface LightStatus {
   section: SectionKind | null
   analyzing: string[]
   outputError: string | null
+  image: ImageCue | null
 }
 
 export interface PlaylistRequest {
@@ -148,3 +149,35 @@ export interface GuestSettings {
   autoAccept: boolean
   occasion: string
 }
+
+/** An event logo or photo (crates/engine/src/images.rs). */
+export interface EventImage {
+  id: string
+  name: string
+  mime: string
+  width: number
+  height: number
+  tags: string[]
+  /** 0 (off) .. 5. */
+  priority: number
+  colors: [number, number, number][]
+}
+
+export interface ImageUpdate {
+  tags: string[]
+  priority: number
+}
+
+export interface ImageSettings {
+  lightColors: boolean
+}
+
+/** Image the show uses now; scale >= 0.6 means big in the centre. */
+export interface ImageCue {
+  id: string
+  scale: number
+}
+
+/** Tags that limit an image to matching moments. */
+export const MOMENT_TAGS = ['intro', 'verse', 'chorus', 'break', 'outro', 'calm', 'party'] as const
+export const WATERMARK_TAG = 'watermark'
