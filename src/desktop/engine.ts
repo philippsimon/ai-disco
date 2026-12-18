@@ -2,7 +2,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
-import type { LightConfig, LightStatus, PlayerState, Profile, Track, Transition } from '../shared/types'
+import type { GeneratedPlaylist, LightConfig, LightStatus, PlayerState, PlaylistRequest, Profile, Track, Transition } from '../shared/types'
 
 export interface EngineInfo {
   name: string
@@ -54,3 +54,7 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+
+export const aiKeySet = () => invoke<boolean>('ai_key_set')
+export const aiSetKey = (key: string) => invoke<void>('ai_set_key', { key })
+export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })

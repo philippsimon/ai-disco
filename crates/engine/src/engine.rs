@@ -129,6 +129,17 @@ impl Engine {
         }
     }
 
+    /// Plans a playlist for an occasion with Claude.
+    pub async fn plan_playlist(
+        &self,
+        req: &crate::ai::PlaylistRequest,
+    ) -> Result<crate::ai::GeneratedPlaylist, crate::ai::AiError> {
+        let key = crate::secrets::anthropic_api_key().ok_or(crate::ai::AiError::NoKey)?;
+        let library = self.library();
+        let analyses = self.lights.analyses();
+        crate::ai::plan_playlist(&key, &library, &analyses, req).await
+    }
+
     /// Changes the light configuration and saves it.
     pub fn set_light_config(&self, c: LightConfig) {
         self.lights.set_config(c.clone());
