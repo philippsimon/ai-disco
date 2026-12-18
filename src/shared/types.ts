@@ -95,6 +95,12 @@ export interface LyricsSettings {
   cues: LyricCue[]
 }
 
+/** Where song colour palettes come from (crates/engine/src/palette.rs). */
+export interface PaletteSettings {
+  fromVideo: boolean
+  fromLyrics: boolean
+}
+
 export interface LightConfig {
   output: OutputConfig
   patch: PatchedFixture[]
@@ -102,6 +108,30 @@ export interface LightConfig {
   /** The DJ's own fixture types. */
   profiles: Profile[]
   lyrics: LyricsSettings
+  palette: PaletteSettings
+}
+
+/** RGB, each 0..1. */
+export type Rgb = [number, number, number]
+export type PaletteSource = 'lights' | 'lyrics' | 'video'
+
+// Synced lyrics (crates/engine/src/lyrics.rs)
+export interface LyricWord {
+  /** Start in seconds. */
+  time: number
+  /** As written, with a trailing space when one follows. */
+  text: string
+}
+
+export interface LyricLine {
+  time: number
+  text: string
+  words?: LyricWord[]
+  end?: number
+}
+
+export interface Lyrics {
+  lines: LyricLine[]
 }
 
 export interface Look {
@@ -238,13 +268,24 @@ export interface Crop {
   h: number
 }
 
-export type ScreenContent = 'videoOrVisuals' | 'visuals'
+export type ScreenContent = 'videoOrVisuals' | 'visuals' | 'lyrics'
+
+export type LyricsStyle = 'classic' | 'neon' | 'kinetic' | 'flow' | 'poster'
+export type WordHighlight = 'none' | 'glow' | 'underline' | 'ball'
+
+export interface LyricsDisplay {
+  style: LyricsStyle
+  highlight: WordHighlight
+  /** Lyrics also over videos and visuals. */
+  overlay: boolean
+}
 
 export interface Screen {
   id: string
   name: string
   crop: Crop
   content: ScreenContent
+  lyrics: LyricsDisplay
 }
 
 export interface VideoSettings {
@@ -260,10 +301,14 @@ export interface ShowDeck {
   position: number
   gain: number
   hasVideo: boolean
+  hasLyrics: boolean
   bpm: number | null
   lastBeat: number | null
   section: SectionKind | null
   energy: number
+  /** The song's colours, shared with the light show. */
+  palette: Rgb[]
+  paletteSource: PaletteSource
 }
 
 export interface ShowFrame {

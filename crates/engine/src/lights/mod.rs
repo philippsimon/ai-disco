@@ -23,6 +23,27 @@ pub struct LightConfig {
     /// The DJ's own fixture types (edited or imported).
     pub profiles: Vec<Profile>,
     pub lyrics: LyricsSettings,
+    pub palette: PaletteSettings,
+}
+
+/// Where song colour palettes come from (see `crate::palette`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PaletteSettings {
+    /// Screens that play a music video sample its colours.
+    pub from_video: bool,
+    /// Ask the AI provider for colours that fit the lyrics (sends title, artist and
+    /// lyrics text; needs an API key).
+    pub from_lyrics: bool,
+}
+
+impl Default for PaletteSettings {
+    fn default() -> Self {
+        Self {
+            from_video: true,
+            from_lyrics: false,
+        }
+    }
 }
 
 /// Lyric keyword cues.

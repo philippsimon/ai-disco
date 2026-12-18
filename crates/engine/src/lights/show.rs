@@ -95,6 +95,8 @@ pub struct DeckInput<'a> {
     pub gain: f32,
     /// Varies colours per song (e.g. a hash of the track id).
     pub seed: u64,
+    /// The song's colours (video, lyrics); `None` = colours from `seed`.
+    pub palette: Option<&'a crate::palette::Palette>,
 }
 
 /// A short colour flash triggered by a cue (e.g. a lyric keyword).
@@ -135,11 +137,19 @@ fn colour(hue: f32, sat: f32, v: f32) -> Look {
 fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
     let base_hue = (d.seed % 360) as f32 / 360.0;
     let spread = i as f32 / n.max(1) as f32;
+    // With a palette, colours stay close to it (smaller hue drift).
+    let drift = if d.palette.is_some() { 0.3 } else { 1.0 };
     let Some(a) = d.analysis else {
         // Not analysed yet: slow ambient wash.
         let t = d.time as f32;
-        let hue = base_hue + t / 60.0 + spread * 0.2;
-        let mut l = colour(hue, 0.9, 1.0);
+        let (hue, sat) = match d.palette {
+            Some(p) => {
+                let (h, s) = crate::palette::section_colour(p, (t / 8.0) as usize % 4);
+                (h + spread * 0.05, s.min(0.9))
+            }
+            None => (base_hue + t / 60.0 + spread * 0.2, 0.9),
+        };
+        let mut l = colour(hue, sat, 1.0);
         l.dimmer = 0.35 + 0.1 * (t * 0.5 + spread * 6.0).sin();
         l.pan = 0.5 + 0.3 * (t * 0.1 + spread).sin();
         l.tilt = 0.5;
@@ -157,22 +167,38 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
     let phase = phase as f32;
     let bar = beat / 4;
     let pulse = (-phase * 5.0).exp(); // sharp attack, quick decay
-    let section_shift = match kind {
-        SectionKind::Intro | SectionKind::Outro => 0.0,
-        SectionKind::Verse => 0.15,
-        SectionKind::Chorus => 0.5,
-        SectionKind::Break => 0.7,
+    let section = match kind {
+        SectionKind::Intro | SectionKind::Outro => 0,
+        SectionKind::Verse => 1,
+        SectionKind::Chorus => 2,
+        SectionKind::Break => 3,
     };
-    let hue = base_hue + section_shift;
+    let (hue, sat, alt_hue) = match d.palette {
+        Some(p) => {
+            let (h, s) = crate::palette::section_colour(p, section);
+            // Chorus alternates with the palette's main colour.
+            let (alt, _) = crate::palette::section_colour(p, 0);
+            let alt = if (alt - h).abs() < 0.02 {
+                crate::palette::section_colour(p, 1).0
+            } else {
+                alt
+            };
+            (h, s, alt)
+        }
+        None => {
+            let h = base_hue + crate::palette::SECTION_SHIFTS[section];
+            (h, 1.0, h + 0.5)
+        }
+    };
     let mut l = match kind {
         SectionKind::Intro | SectionKind::Outro => {
             let breathe = 0.5 + 0.5 * ((t / (240.0 / a.bpm)) as f32 * std::f32::consts::TAU).sin();
-            let mut l = colour(hue + spread * 0.1, 0.8, 1.0);
+            let mut l = colour(hue + spread * 0.1 * drift, 0.8_f32.min(sat), 1.0);
             l.dimmer = 0.25 + 0.25 * breathe;
             l
         }
         SectionKind::Break => {
-            let mut l = colour(hue + t as f32 / 30.0 + spread * 0.3, 1.0, 1.0);
+            let mut l = colour(hue + (t as f32 / 30.0 + spread * 0.3) * drift, sat, 1.0);
             l.dimmer = 0.15 + 0.15 * energy;
             l.uv = 0.6;
             l
@@ -180,14 +206,18 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         SectionKind::Verse => {
             // Chase: one fixture per beat is accented.
             let lead = beat % n.max(1) == i;
-            let mut l = colour(hue + (bar % 2) as f32 * 0.08 + spread * 0.15, 1.0, 1.0);
+            let mut l = colour(
+                hue + ((bar % 2) as f32 * 0.08 + spread * 0.15) * drift,
+                sat,
+                1.0,
+            );
             l.dimmer = 0.3 + if lead { 0.7 * pulse } else { 0.25 * pulse };
             l
         }
         SectionKind::Chorus => {
             // Alternate two colours per bar, everything pulses on the beat.
             let alt = (bar + i).is_multiple_of(2);
-            let mut l = colour(hue + if alt { 0.0 } else { 0.5 }, 0.95, 1.0);
+            let mut l = colour(if alt { hue } else { alt_hue }, 0.95_f32.min(sat), 1.0);
             l.dimmer = 0.55 + 0.45 * pulse;
             // Strobe burst on the last two beats of each 8-bar phrase.
             if strobe_allowed && bar % 8 == 7 && beat % 4 >= 2 {
@@ -337,7 +367,22 @@ mod tests {
             time,
             gain: 1.0,
             seed: 42,
+            palette: None,
         }
+    }
+
+    #[test]
+    fn palette_sets_the_section_colours() {
+        let red_blue = crate::palette::Palette {
+            colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            source: crate::palette::PaletteSource::Lyrics,
+        };
+        let a = analysis(SectionKind::Verse);
+        let mut d = deck(&a, 1.0);
+        d.palette = Some(&red_blue);
+        let l = deck_look(0, 1, &d, false);
+        // Verse uses the palette's second colour (blue), drift stays small.
+        assert!(l.b > 0.9 && l.r < 0.5, "{l:?}");
     }
 
     #[test]

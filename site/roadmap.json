@@ -13,7 +13,7 @@
       "title": "Your light rig",
       "summary": "Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.",
       "features": ["rig", "preview"],
-      "issues": [31, 40, 41, 42, 45, 52]
+      "issues": [31, 40, 41, 42, 45, 46, 52]
     },
     {
       "version": "0.3.0",
