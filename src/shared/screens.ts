@@ -1,5 +1,8 @@
-import type { Crop, Screen } from './types'
+import type { Crop, LyricsDisplay, Screen } from './types'
 import { t } from './i18n'
+
+/** Lyrics settings of a new screen. */
+export const defaultLyrics = (): LyricsDisplay => ({ style: 'classic', highlight: 'glow', overlay: false })
 
 /** URL of a screen page served by the engine at `base` (ends with /). */
 export function screenUrl(base: string, screen: Screen, key: string): string {
@@ -26,6 +29,7 @@ export function videoWall(n: number): Screen[] {
     name: t('desktop.video.wallName', { k: i + 1, n }),
     crop: column(i, n),
     content: 'videoOrVisuals' as const,
+    lyrics: defaultLyrics(),
   }))
 }
 

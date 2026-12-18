@@ -861,6 +861,10 @@
           }
         ]
       },
+      "palette": {
+        "fromVideo": true,
+        "fromLyrics": false
+      },
       "profiles": [
         {
           "name": "Twin RGB laser (8 ch)",
@@ -1148,7 +1152,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s2",
@@ -1159,7 +1168,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s3",
@@ -1170,7 +1184,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s4",
@@ -1181,7 +1200,28 @@
             "w": 1,
             "h": 1
           },
-          "content": "visuals"
+          "content": "visuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
+        },
+        {
+          "id": "s4",
+          "name": "Lyrics",
+          "crop": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          },
+          "content": "lyrics",
+          "lyrics": {
+            "style": "poster",
+            "highlight": "ball",
+            "overlay": false
+          }
         }
       ]
     },

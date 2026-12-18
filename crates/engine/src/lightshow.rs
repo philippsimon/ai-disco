@@ -1,7 +1,7 @@
 //! Runs the light show: analyses songs as they are decoded and sends DMX
 //! frames at 40 Hz on its own thread (AGENTS.md: never on the UI thread).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -19,6 +19,11 @@ use crate::lights::show::{self, DeckInput, Flash};
 use crate::lights::{LightConfig, Look};
 use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
+use crate::palette::{self, Palette, PaletteCache, PaletteSource};
+
+/// Asks an AI for a palette that fits a song's lyrics (set by the engine,
+/// which knows the API key). Runs on a background thread.
+pub type PaletteAi = Arc<dyn Fn(&Track, &Lyrics) -> Option<Palette> + Send + Sync>;
 
 pub const FPS: u64 = 40;
 
@@ -90,6 +95,12 @@ pub struct LightShow {
     last_lead: Mutex<Option<(String, f64)>>,
     /// Crowd energy from the webcam and when it was measured.
     crowd: Mutex<Option<(f32, Instant)>>,
+    /// Palettes from videos or lyrics (songs without one use their seed).
+    palettes: Mutex<HashMap<String, Arc<Palette>>>,
+    palette_cache: Option<PaletteCache>,
+    palette_ai: Mutex<Option<PaletteAi>>,
+    /// Songs the AI was asked about in this session (asked once).
+    palette_asked: Mutex<HashSet<String>>,
 }
 
 /// How long a lyric keyword flash lasts.
@@ -98,11 +109,14 @@ const LYRIC_FLASH_SECS: f64 = 1.5;
 impl LightShow {
     /// `cache_dir` holds analyses; lyrics go into its sibling `lyrics`.
     pub fn new(config: LightConfig, cache_dir: Option<PathBuf>) -> Arc<Self> {
-        let lyrics_cache = cache_dir
-            .as_deref()
-            .and_then(|d| d.parent())
-            .map(|d| LyricsCache::new(d.join("lyrics")));
+        let config_dir = cache_dir.as_deref().and_then(|d| d.parent());
+        let lyrics_cache = config_dir.map(|d| LyricsCache::new(d.join("lyrics")));
+        let palette_cache = config_dir.map(|d| PaletteCache::new(d.join("palettes")));
         Arc::new(Self {
+            palettes: Mutex::new(HashMap::new()),
+            palette_cache,
+            palette_ai: Mutex::new(None),
+            palette_asked: Mutex::new(HashSet::new()),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -200,12 +214,90 @@ impl LightShow {
         lock(&self.lyrics).insert(track_id.to_string(), Arc::new(l));
     }
 
-    /// Loads synced lyrics from the cache or LRCLIB in the background.
+    pub fn set_palette_ai(&self, ai: PaletteAi) {
+        *lock(&self.palette_ai) = Some(ai);
+    }
+
+    /// Whether the settings allow palettes from this source.
+    fn palette_allowed(&self, source: PaletteSource) -> bool {
+        let cfg = lock(&self.config);
+        match source {
+            PaletteSource::Lights => true,
+            PaletteSource::Lyrics => cfg.palette.from_lyrics,
+            PaletteSource::Video => cfg.palette.from_video,
+        }
+    }
+
+    /// The song's colours: from its video or lyrics when known and allowed,
+    /// otherwise the light show's own colours for it.
+    pub fn palette(&self, track_id: &str) -> Arc<Palette> {
+        lock(&self.palettes)
+            .get(track_id)
+            .filter(|p| self.palette_allowed(p.source))
+            .cloned()
+            .unwrap_or_else(|| Arc::new(palette::from_seed(seed(track_id))))
+    }
+
+    /// Takes a palette from a screen (video) or the AI (lyrics) when the
+    /// settings allow it and the song has none from a better source yet.
+    /// Returns whether it was taken.
+    pub fn offer_palette(&self, track_id: &str, p: Palette) -> bool {
+        if !self.palette_allowed(p.source) {
+            return false;
+        }
+        let mut all = lock(&self.palettes);
+        if all.get(track_id).is_some_and(|old| old.source >= p.source) {
+            return false;
+        }
+        if let Some(c) = &self.palette_cache {
+            c.put(track_id, &p);
+        }
+        all.insert(track_id.to_string(), Arc::new(p));
+        true
+    }
+
+    /// Asks the AI for colours from the lyrics in the background, once.
+    fn ask_palette_ai(self: &Arc<Self>, track: &Track, l: &Lyrics) {
+        if l.lines.is_empty()
+            || !self.palette_allowed(PaletteSource::Lyrics)
+            || lock(&self.palettes)
+                .get(&track.id)
+                .is_some_and(|p| p.source >= PaletteSource::Lyrics)
+            || !lock(&self.palette_asked).insert(track.id.clone())
+        {
+            return;
+        }
+        let Some(ai) = lock(&self.palette_ai).clone() else {
+            return;
+        };
+        let me = self.clone();
+        let track = track.clone();
+        let l = l.clone();
+        let _ = std::thread::Builder::new()
+            .name("palette".into())
+            .spawn(move || {
+                if let Some(p) = ai(&track, &l) {
+                    me.offer_palette(&track.id, p);
+                }
+            });
+    }
+
+    /// Loads synced lyrics: the song's own `.lrc` file first (also with
+    /// online lookups off), else the cache or LRCLIB in the background.
     fn load_lyrics(self: &Arc<Self>, track: &Track) {
-        if !lock(&self.config).lyrics.enabled || lock(&self.lyrics).contains_key(&track.id) {
+        if lock(&self.lyrics).contains_key(&track.id) {
+            return;
+        }
+        if let Some(l) = lyrics::read_lrc(track) {
+            self.ask_palette_ai(track, &l);
+            self.set_lyrics(&track.id, l);
+            return;
+        }
+        if !lock(&self.config).lyrics.enabled {
             return;
         }
         if let Some(l) = self.lyrics_cache.as_ref().and_then(|c| c.get(&track.id)) {
+            self.ask_palette_ai(track, &l);
             self.set_lyrics(&track.id, l);
             return;
         }
@@ -221,6 +313,7 @@ impl LightShow {
                         if let Some(c) = &me.lyrics_cache {
                             c.put(&track.id, &l);
                         }
+                        me.ask_palette_ai(&track, &l);
                         me.set_lyrics(&track.id, l);
                     }
                     Err(e) => {
@@ -234,6 +327,11 @@ impl LightShow {
     /// Analyses a decoded track in the background (or loads it from cache)
     /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
+        if let Some(p) = self.palette_cache.as_ref().and_then(|c| c.get(&track.id)) {
+            lock(&self.palettes)
+                .entry(track.id.clone())
+                .or_insert(Arc::new(p));
+        }
         self.load_lyrics(track);
         if let Some(a) = self.analysis(&track.id) {
             self.request_plan(track, a);
@@ -276,13 +374,17 @@ impl LightShow {
         let audible = mixer.audible();
         let analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
+        let palettes: Vec<Arc<Palette>> =
+            audible.iter().map(|(id, _, _)| self.palette(id)).collect();
         let decks: Vec<DeckInput> = audible
             .iter()
-            .map(|(id, time, gain)| DeckInput {
+            .zip(&palettes)
+            .map(|((id, time, gain), p)| DeckInput {
                 analysis: analyses.get(id).map(|a| a.as_ref()),
                 time: *time,
                 gain: if paused { 0.0 } else { *gain },
                 seed: seed(id),
+                palette: (p.source != PaletteSource::Lights).then_some(p.as_ref()),
             })
             .collect();
         let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
@@ -598,5 +700,51 @@ mod tests {
         let calm = show.frame(&mixer)[0].dimmer;
         assert!(full > 0.5);
         assert!((calm - full * 0.7).abs() < 0.05, "{calm} vs {full}");
+    }
+
+    #[test]
+    fn lyrics_file_next_to_the_song_wins_also_offline() {
+        let dir = tempfile::tempdir().unwrap();
+        let song = dir.path().join("Song.wav");
+        std::fs::write(&song, b"").unwrap();
+        std::fs::write(dir.path().join("Song.lrc"), "[00:01.00]Own words\n").unwrap();
+        let mut cfg = LightConfig::default();
+        cfg.lyrics.enabled = false;
+        let show = LightShow::new(cfg, None);
+        let track = Track {
+            id: "s".into(),
+            path: song,
+            title: "Song".into(),
+            artist: Some("Band".into()),
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: 10.0,
+        };
+        show.load_lyrics(&track);
+        let l = show.lyrics("s").expect("lyrics from the file");
+        assert_eq!(l.lines[0].text, "Own words");
+    }
+
+    #[test]
+    fn better_palette_sources_win_and_settings_apply() {
+        use crate::palette::{Palette, PaletteSource};
+        let pal = |source| Palette {
+            colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            source,
+        };
+        let mut cfg = LightConfig::default();
+        cfg.palette.from_lyrics = true;
+        let show = LightShow::new(cfg.clone(), None);
+        assert_eq!(show.palette("t").source, PaletteSource::Lights);
+        assert!(show.offer_palette("t", pal(PaletteSource::Video)));
+        // Lyrics do not replace a video palette.
+        assert!(!show.offer_palette("t", pal(PaletteSource::Lyrics)));
+        assert_eq!(show.palette("t").source, PaletteSource::Video);
+        // Switched off: back to the light show's own colours.
+        cfg.palette.from_video = false;
+        show.set_config(cfg);
+        assert_eq!(show.palette("t").source, PaletteSource::Lights);
+        assert!(!show.offer_palette("u", pal(PaletteSource::Video)));
     }
 }

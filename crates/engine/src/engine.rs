@@ -164,6 +164,12 @@ impl Engine {
         if engine.settings().video.key.is_empty() {
             engine.update_settings(|s| s.video.key = crate::video::new_key());
         }
+        {
+            let weak = Arc::downgrade(&engine);
+            engine.lights.set_palette_ai(Arc::new(move |t, l| {
+                weak.upgrade()?.palette_from_lyrics(t, l)
+            }));
+        }
         spawn_control_loop(Arc::downgrade(&engine));
         engine
     }
@@ -222,6 +228,36 @@ impl Engine {
     fn shortlist_size(&self, llm: &crate::llm::Llm) -> Option<usize> {
         matches!(llm, crate::llm::Llm::Ollama { .. })
             .then(|| self.settings().ai.local_max_songs.max(50))
+    }
+
+    /// Asks the selected AI for a song's colours from its lyrics (blocking;
+    /// runs on the light show's palette thread). `None` without a provider
+    /// or on errors.
+    pub fn palette_from_lyrics(
+        &self,
+        track: &crate::library::Track,
+        lyrics: &crate::lyrics::Lyrics,
+    ) -> Option<crate::palette::Palette> {
+        let llm = self.llm().ok()?;
+        let text = lyrics
+            .lines
+            .iter()
+            .map(|l| l.text.as_str())
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
+        rt.block_on(crate::ai::palette_from_lyrics(
+            &llm,
+            &track.title,
+            track.artist.as_deref(),
+            &text,
+        ))
+        .map_err(|e| tracing::info!("no palette from lyrics for {}: {e}", track.title))
+        .ok()
     }
 
     /// Plans a playlist for an occasion with the selected AI provider.
@@ -603,14 +639,19 @@ impl Engine {
             .iter()
             .map(|(id, pos, gain)| {
                 let analysis = self.lights.analysis(id);
-                crate::video::show_deck(
+                let mut d = crate::video::show_deck(
                     tracks.iter().find(|t| &t.id == id),
                     id,
                     *pos,
                     *gain,
                     analysis.as_deref(),
                     self.video_path(id).is_some(),
-                )
+                );
+                d.has_lyrics = self.lights.lyrics(id).is_some_and(|l| !l.lines.is_empty());
+                let p = self.lights.palette(id);
+                d.palette = p.colors.clone();
+                d.palette_source = p.source;
+                d
             })
             .collect();
         ShowFrame {
