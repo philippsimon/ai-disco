@@ -12,6 +12,7 @@ pub mod engine;
 pub mod error;
 pub mod images;
 pub mod library;
+pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
 pub mod llm;

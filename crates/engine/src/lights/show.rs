@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::figures::Selection;
 use super::fixture::{Channel, PatchedFixture};
 use crate::analysis::{Analysis, SectionKind};
 
@@ -21,6 +22,10 @@ pub struct Look {
     pub strobe: f32,
     pub pan: f32,
     pub tilt: f32,
+    /// Effect speed (follows the tempo).
+    pub speed: f32,
+    /// Effect size (follows the energy).
+    pub zoom: f32,
 }
 
 impl Look {
@@ -35,6 +40,8 @@ impl Look {
             strobe: self.strobe * k,
             pan: self.pan * k,
             tilt: self.tilt * k,
+            speed: self.speed * k,
+            zoom: self.zoom * k,
         }
     }
 
@@ -49,6 +56,8 @@ impl Look {
             strobe: self.strobe + o.strobe,
             pan: self.pan + o.pan,
             tilt: self.tilt + o.tilt,
+            speed: self.speed + o.speed,
+            zoom: self.zoom + o.zoom,
         }
     }
 }
@@ -62,6 +71,8 @@ pub struct ShowSettings {
     /// Strobe effects are off unless the DJ allows them (photosensitivity).
     pub strobe_allowed: bool,
     pub blackout: bool,
+    /// Let the AI plan figures per song (needs a Claude key).
+    pub ai_plans: bool,
 }
 
 impl Default for ShowSettings {
@@ -70,6 +81,7 @@ impl Default for ShowSettings {
             master: 1.0,
             strobe_allowed: false,
             blackout: false,
+            ai_plans: true,
         }
     }
 }
@@ -134,6 +146,8 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         l.dimmer = 0.35 + 0.1 * (t * 0.5 + spread * 6.0).sin();
         l.pan = 0.5 + 0.3 * (t * 0.1 + spread).sin();
         l.tilt = 0.5;
+        l.speed = 0.3;
+        l.zoom = 0.5;
         return l;
     };
     let t = d.time;
@@ -213,6 +227,8 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
     let sweep = ((beat as f32 + phase) / 8.0 + spread) * std::f32::consts::TAU;
     l.pan = 0.5 + 0.35 * sweep.sin();
     l.tilt = 0.45 + 0.1 * pulse;
+    l.speed = (a.bpm as f32 / 180.0).clamp(0.1, 1.0);
+    l.zoom = 0.4 + 0.6 * energy;
     l
 }
 
@@ -253,27 +269,62 @@ fn byte(v: f32) -> u8 {
 /// Writes looks into DMX universes (512 channels each, index 0 = address 1).
 /// Fixtures without a dimmer channel get the dimmer baked into the colours.
 pub fn to_dmx(patch: &[PatchedFixture], looks: &[Look]) -> BTreeMap<u16, [u8; 512]> {
+    to_dmx_with(patch, looks, &Selection::default())
+}
+
+/// Like [`to_dmx`], with chosen value ranges (figures) and dark fixtures.
+pub fn to_dmx_with(
+    patch: &[PatchedFixture],
+    looks: &[Look],
+    sel: &Selection,
+) -> BTreeMap<u16, [u8; 512]> {
     let mut out: BTreeMap<u16, [u8; 512]> = BTreeMap::new();
-    for (f, l) in patch.iter().zip(looks) {
+    for (fi, (f, l)) in patch.iter().zip(looks).enumerate() {
         if !f.fits() {
             continue;
         }
-        let has_dimmer = f.profile.channels.contains(&Channel::Dimmer);
+        let mut l = *l;
+        if sel.dark.contains(&fi) {
+            l.dimmer = 0.0;
+            l.strobe = 0.0;
+        }
+        let has_dimmer = f.profile.has(Channel::Dimmer);
         let k = if has_dimmer { 1.0 } else { l.dimmer };
         let uni = out.entry(f.universe).or_insert([0u8; 512]);
-        for (c, ch) in f.profile.channels.iter().enumerate() {
-            let v = match ch {
-                Channel::Dimmer => byte(l.dimmer),
-                Channel::Red => byte(l.r * k),
-                Channel::Green => byte(l.g * k),
-                Channel::Blue => byte(l.b * k),
-                Channel::White => byte(l.w * k),
-                Channel::Amber => byte(((l.r + l.g) * 0.5 - l.b).max(0.0) * k),
-                Channel::Uv => byte(l.uv * k),
-                Channel::Strobe => byte(l.strobe),
-                Channel::Pan => byte(l.pan),
-                Channel::Tilt => byte(l.tilt),
-                Channel::Fixed(v) => *v,
+        for (c, spec) in f.profile.channels.iter().enumerate() {
+            let driver = match spec.function {
+                Channel::Speed | Channel::Rotation => l.speed,
+                Channel::Zoom => l.zoom,
+                _ => 0.5,
+            };
+            let chosen = sel
+                .ranges
+                .get(&(fi, c))
+                .and_then(|r| spec.ranges.get(*r))
+                .map(|r| r.at(driver));
+            let v = match (spec.function, chosen) {
+                (f, Some(v)) if f.is_effect() => v,
+                (Channel::Dimmer, _) => byte(l.dimmer),
+                (Channel::Red, _) => byte(l.r * k),
+                (Channel::Green, _) => byte(l.g * k),
+                (Channel::Blue, _) => byte(l.b * k),
+                (Channel::White, _) => byte(l.w * k),
+                (Channel::Amber, _) => byte(((l.r + l.g) * 0.5 - l.b).max(0.0) * k),
+                (Channel::Uv, _) => byte(l.uv * k),
+                (Channel::Strobe, _) => byte(l.strobe),
+                (Channel::Pan, _) => byte(l.pan),
+                (Channel::Tilt, _) => byte(l.tilt),
+                (Channel::Fixed(v), _) => v,
+                (Channel::Speed, _) if spec.ranges.is_empty() => byte(l.speed),
+                (Channel::Zoom, _) if spec.ranges.is_empty() => byte(l.zoom),
+                (
+                    Channel::Pattern
+                    | Channel::Speed
+                    | Channel::Zoom
+                    | Channel::Rotation
+                    | Channel::Other,
+                    _,
+                ) => spec.default,
             };
             uni[f.address as usize - 1 + c] = v;
         }
@@ -375,12 +426,14 @@ mod tests {
                 profile: profiles[1].clone(),
                 universe: 0,
                 address: 1,
+                ..Default::default()
             },
             PatchedFixture {
                 name: "dim+rgb".into(),
                 profile: profiles[2].clone(),
                 universe: 1,
                 address: 10,
+                ..Default::default()
             },
         ];
         let l = Look {
@@ -414,6 +467,52 @@ mod tests {
             (red(&looks[0]) && blue(&looks[1])) || (blue(&looks[0]) && red(&looks[1])),
             "{looks:?}"
         );
+    }
+
+    #[test]
+    fn figures_defaults_and_dark_fixtures() {
+        let laser = builtin_profiles().pop().unwrap();
+        let patch = vec![PatchedFixture {
+            name: "laser".into(),
+            profile: laser,
+            universe: 0,
+            address: 1,
+            ..Default::default()
+        }];
+        let l = Look {
+            speed: 1.0,
+            zoom: 0.5,
+            ..Default::default()
+        };
+        let mut sel = Selection::default();
+        sel.ranges.insert((0, 1), 1); // Tunnel 16-31
+        let dmx = to_dmx_with(&patch, &[l], &sel);
+        // Mode default (DMX), figure in range, zoom follows energy,
+        // rotation default, pan/tilt from the look, colour default, speed.
+        assert_eq!(dmx[&0][0], 255);
+        assert!((16..=31).contains(&dmx[&0][1]));
+        assert_eq!(dmx[&0][2], 128);
+        assert_eq!(dmx[&0][3], 0);
+        assert_eq!(dmx[&0][7], 255);
+        // Mode range chosen by a plan: "Off".
+        sel.ranges.insert((0, 0), 0);
+        assert!(to_dmx_with(&patch, &[l], &sel)[&0][0] <= 63);
+        // Dark fixture: dimmer and colours off.
+        let rgb = vec![PatchedFixture {
+            profile: builtin_profiles()[2].clone(),
+            address: 1,
+            ..Default::default()
+        }];
+        let lit = Look {
+            dimmer: 1.0,
+            r: 1.0,
+            ..Default::default()
+        };
+        let dark = Selection {
+            dark: [0].into(),
+            ..Default::default()
+        };
+        assert_eq!(&to_dmx_with(&rgb, &[lit], &dark)[&0][0..2], &[0, 255]);
     }
 
     #[test]

@@ -74,6 +74,25 @@
       ]
     },
     {
+      "id": "desktop-rig",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Lights')"
+        },
+        {
+          "waitMs": 300
+        },
+        {
+          "click": "button[aria-label='Edit the type of Laser left']"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
       "id": "desktop-ai-plan",
       "page": "index.html",
       "viewport": "desktop",

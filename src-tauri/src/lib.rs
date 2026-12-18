@@ -82,12 +82,19 @@ fn lights_config(engine: Eng) -> LightConfig {
 
 #[tauri::command]
 fn lights_set_config(engine: Eng, config: LightConfig) {
-    engine.set_light_config(config);
+    engine.inner().set_light_config(config);
 }
 
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
+}
+
+/// Reads an Open Fixture Library JSON file: one fixture type per mode.
+#[tauri::command]
+fn lights_import_ofl(path: PathBuf) -> Result<Vec<Profile>, String> {
+    let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    ai_disco_engine::lights::ofl::parse(&json)
 }
 
 #[tauri::command]
@@ -493,6 +500,7 @@ pub fn run() {
             lights_set_config,
             lights_profiles,
             lights_serial_ports,
+            lights_import_ofl,
             lights_status,
             ai_key_set,
             ai_set_key,
