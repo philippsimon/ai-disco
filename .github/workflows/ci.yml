@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # paths-filter lists the PR's files
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,18 +23,101 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
-  # Required check: web checks + Rust fmt/clippy/tests on Linux.
+  # Which parts a change touches. Each part's checks run only when its files
+  # or shared files change; on main and manual runs everything runs.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      areas: ${{ steps.areas.outputs.areas }}
+      app: ${{ steps.areas.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            all:
+              - package.json
+              - package-lock.json
+              - vite.config.ts
+              - tsconfig.json
+              - tsconfig.node.json
+              - scripts/check.sh
+              - .github/workflows/ci.yml
+              - .github/actions/**
+            site:
+              - site/**
+              - scripts/site/**
+              - tsconfig.site.json
+              - src/shared/**
+              - README.md
+              - CHANGELOG.md
+              - docs/ROADMAP.md
+            pwa:
+              - src/remote/**
+              - src/guest/**
+              - src/video/**
+              - src/shared/**
+              - remote.html
+              - guest.html
+              - video.html
+              - public/**
+              - tsconfig.app.json
+            app:
+              - crates/**
+              - src-tauri/**
+              - Cargo.toml
+              - Cargo.lock
+              - src/desktop/**
+              - src/shared/**
+              - index.html
+              - public/**
+              - tsconfig.app.json
+            specs:
+              - openspec/**
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          ALL: ${{ steps.filter.outputs.all }}
+          SITE: ${{ steps.filter.outputs.site }}
+          PWA: ${{ steps.filter.outputs.pwa }}
+          APP: ${{ steps.filter.outputs.app }}
+          SPECS: ${{ steps.filter.outputs.specs }}
+        run: |
+          if [ "$EVENT" != pull_request ] || [ "$ALL" = true ]; then
+            SITE=true PWA=true APP=true SPECS=true
+          fi
+          areas=""
+          [ "$SITE" = true ] && areas+=" site"
+          [ "$PWA" = true ] && areas+=" pwa"
+          [ "$APP" = true ] && areas+=" app"
+          [ "$SPECS" = true ] && areas+=" specs"
+          echo "Areas to check:${areas:- none}"
+          echo "::notice::Checks for:${areas:- nothing (no app, PWA or website files changed)}"
+          echo "areas=${areas# }" >> "$GITHUB_OUTPUT"
+          echo "app=${APP:-false}" >> "$GITHUB_OUTPUT"
+
+  # Required check: the checks of every touched part (scripts/check.sh).
+  # A job skipped by `if` reports success, so required checks never block;
+  # a workflow-level `paths:` filter would leave them pending instead.
   check:
+    needs: changes
+    if: needs.changes.outputs.areas != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: scripts/check.sh
+        with:
+          rust: ${{ needs.changes.outputs.app }}
+      - run: scripts/check.sh ${{ needs.changes.outputs.areas }}
 
   # Picks where the macOS build runs: the owner's self-hosted Mac when it is
   # online and idle, otherwise GitHub's macos-latest. Fork PRs always use
   # GitHub's runners. See docs/self-hosted-runner.md.
   runner:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     outputs:
       macos: ${{ steps.pick.outputs.macos }}
@@ -66,14 +150,25 @@ jobs:
           fi
           echo "macos=$target" >> "$GITHUB_OUTPUT"
 
-  # The engine and the Tauri shell must build and pass tests on every desktop OS.
-  build:
-    needs: runner
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON(needs.runner.outputs.macos) || matrix.os }}
+  # The engine and the Tauri shell must build and pass tests on every desktop
+  # OS, only when the app changed. Two plain jobs instead of a matrix: a
+  # skipped matrix job would not report the required names "build (...)".
+  build-windows:
+    name: build (windows-latest)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - run: cargo test --workspace
+
+  build-macos:
+    name: build (macos-latest)
+    needs: [changes, runner]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ${{ fromJSON(needs.runner.outputs.macos) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
