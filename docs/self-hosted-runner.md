@@ -96,6 +96,10 @@ cd ~/actions-runner
 
 ## Notes
 
+- The `runner` job logs every registered runner with status and labels. If
+  the Mac is online but not used, check that it has the label `ai-disco-mac`
+  (*Settings → Actions → Runners → the runner → Labels*).
+
 - The runner uses your macOS account. For extra isolation, create a separate
   standard macOS user and install the runner there.
 - When the Mac goes offline after the `runner` job picked it, the macOS build
