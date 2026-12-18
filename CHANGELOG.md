@@ -11,6 +11,7 @@
 
 ### Bug fixes
 
+* show where moving heads point in the light preview; pars no longer sway ([#59](https://github.com/philippsimon/ai-disco/pull/59))
 * show music video files in the library ([#61](https://github.com/philippsimon/ai-disco/pull/61))
 * keep the title field in the schema sent to Gemini ([#56](https://github.com/philippsimon/ai-disco/pull/56))
 * give the release train the permissions of its called workflows ([#55](https://github.com/philippsimon/ai-disco/pull/55))
