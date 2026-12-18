@@ -1,10 +1,12 @@
 // Website translations: interface texts from ../i18n/<locale>.json, page
-// texts (features, use cases, steps) from content.json with the translated
-// fields of ../i18n/<locale>.json laid over it. scripts/site/i18n.mjs checks
+// texts (features, use cases, steps) from content.json and the release plan
+// from roadmap.json, with the translated fields of ../i18n/<locale>.json laid
+// over them. scripts/site/i18n.mjs checks
 // that every language translates everything.
 import { computed } from 'vue'
 import { createI18n, initialLocale, isLocale, type Locale, type MessageShape } from '../../src/shared/i18n/core'
 import { content, type Content } from './content'
+import { roadmap, type Roadmap } from './roadmap'
 import en from '../i18n/en.json'
 import de from '../i18n/de.json'
 import fr from '../i18n/fr.json'
@@ -24,6 +26,9 @@ interface ContentTranslation {
   features: Record<string, Text>
   useCases: Text[]
   steps: Text[]
+  /** Release plan, by version; `later` is the section after the releases. */
+  releases: Record<string, { title: string; summary: string }>
+  later: { title: string; summary: string }
 }
 interface SiteLocale {
   ui: MessageShape<Ui>
@@ -70,5 +75,16 @@ export const localContent = computed<Content>(() => {
     features: content.features.map((f) => ({ ...f, ...tr.features[f.id] })),
     useCases: content.useCases.map((u, i) => ({ ...u, ...tr.useCases[i] })),
     steps: content.steps.map((s, i) => ({ ...s, ...tr.steps[i] })),
+  }
+})
+
+/** roadmap.json in the current language; untranslated fields stay English. */
+export const localRoadmap = computed<Roadmap>(() => {
+  const tr = locale.value === 'en' ? undefined : translations[locale.value].content
+  if (!tr) return roadmap
+  return {
+    ...roadmap,
+    releases: roadmap.releases.map((r) => ({ ...r, ...tr.releases[r.version] })),
+    later: { ...roadmap.later, ...tr.later },
   }
 })

@@ -178,17 +178,50 @@ impl Engine {
         }
     }
 
-    /// Plans a playlist for an occasion with Claude.
+    /// The model the DJ picked in the AI panel, ready to use.
+    pub fn llm(&self) -> Result<crate::llm::Llm, crate::ai::AiError> {
+        use crate::llm::{Llm, Provider};
+        let ai = self.settings().ai;
+        let key = |p| crate::secrets::api_key(p).ok_or(crate::ai::AiError::NoKey);
+        Ok(match ai.provider {
+            Provider::Claude => Llm::Claude {
+                key: key(Provider::Claude)?,
+            },
+            Provider::Gemini => Llm::Gemini {
+                key: key(Provider::Gemini)?,
+                model: ai.gemini_model,
+            },
+            Provider::Ollama => Llm::Ollama {
+                url: ai.ollama_url,
+                model: ai.ollama_model,
+            },
+        })
+    }
+
+    /// How many songs the model may see: cloud models read the whole
+    /// library, local ones get a shortlist (ADR-0005).
+    fn shortlist_size(&self, llm: &crate::llm::Llm) -> Option<usize> {
+        matches!(llm, crate::llm::Llm::Ollama { .. })
+            .then(|| self.settings().ai.local_max_songs.max(50))
+    }
+
+    /// Plans a playlist for an occasion with the selected AI provider.
     pub async fn plan_playlist(
         &self,
         req: &crate::ai::PlaylistRequest,
     ) -> Result<crate::ai::GeneratedPlaylist, crate::ai::AiError> {
-        let key = crate::secrets::anthropic_api_key().ok_or(crate::ai::AiError::NoKey)?;
+        let llm = self.llm()?;
         // Remember the occasion: guest wishes are judged against it.
         self.update_settings(|s| s.guests.occasion = req.occasion.trim().to_string());
         let library = self.library();
         let analyses = self.lights.analyses();
-        crate::ai::plan_playlist(&key, &library, &analyses, req).await
+        let shortlist = self.shortlist_size(&llm);
+        crate::ai::plan_playlist(&llm, &library, &analyses, req, shortlist).await
+    }
+
+    /// Changes the AI settings and saves them.
+    pub fn set_ai_settings(&self, ai: crate::settings::AiSettings) {
+        self.update_settings(|s| s.ai = ai);
     }
 
     /// Changes the light configuration and saves it.
@@ -306,8 +339,8 @@ impl Engine {
         lock(&self.wishes).add(w, std::time::Instant::now())
     }
 
-    /// Finds and judges a wish (Claude if a key is set, otherwise a local
-    /// text match) and schedules it or leaves it to the DJ.
+    /// Finds and judges a wish (the selected AI provider if it is set up,
+    /// otherwise a local text match) and schedules it or leaves it to the DJ.
     pub async fn judge_wish(&self, id: u64) {
         let Some(wish) = lock(&self.wishes).get_mut(id).map(|w| w.clone()) else {
             return;
@@ -315,7 +348,7 @@ impl Engine {
         let library = self.library();
         let state = self.player.state();
         let mut verdict = None;
-        if let Some(key) = crate::secrets::anthropic_api_key() {
+        if let Ok(llm) = self.llm() {
             let cur = state.current.unwrap_or(0);
             let recent: Vec<_> = state
                 .current
@@ -337,8 +370,11 @@ impl Engine {
                 mood: self.mood().map(|m| m.level),
             };
             let analyses = self.lights.analyses();
-            match crate::ai::judge_wish(&key, &library, &analyses, &ctx, wish.kind, &wish.text)
-                .await
+            let shortlist = self.shortlist_size(&llm);
+            match crate::ai::judge_wish(
+                &llm, &library, &analyses, &ctx, wish.kind, &wish.text, shortlist,
+            )
+            .await
             {
                 Ok(v) => verdict = Some(v),
                 Err(e) => tracing::warn!("wish judge failed, using local match: {e}"),
@@ -534,10 +570,10 @@ impl Engine {
         lock(&self.mood).mood(std::time::Instant::now())
     }
 
-    /// Lets Claude pick the next songs for the crowd's mood and puts them
+    /// Lets the chosen AI pick the next songs for the crowd's mood and puts them
     /// after the next song (and after scheduled guest wishes).
     pub async fn steer_to_mood(&self) -> Result<String, crate::ai::AiError> {
-        let key = crate::secrets::anthropic_api_key().ok_or(crate::ai::AiError::NoKey)?;
+        let llm = self.llm()?;
         let mood = self.mood();
         let state = self.player.state();
         let library = self.library();
@@ -561,7 +597,9 @@ impl Engine {
             mood: mood.map(|m| m.level),
         };
         let analyses = self.lights.analyses();
-        let (tracks, reason) = crate::ai::steer_playlist(&key, &library, &analyses, &ctx).await?;
+        let shortlist = self.shortlist_size(&llm);
+        let (tracks, reason) =
+            crate::ai::steer_playlist(&llm, &library, &analyses, &ctx, shortlist).await?;
         let pos = lock(&self.wishes).insert_position(&self.player.state());
         self.player.insert(pos, tracks);
         if let Some(m) = mood {
@@ -574,7 +612,7 @@ impl Engine {
     /// and the mood has changed and held for a while.
     pub async fn auto_steer_tick(&self) -> Option<String> {
         let cfg = self.mood_settings();
-        if !(cfg.enabled && cfg.steer) || crate::secrets::anthropic_api_key().is_none() {
+        if !(cfg.enabled && cfg.steer) || self.llm().is_err() {
             return None;
         }
         let mood = self.mood()?;

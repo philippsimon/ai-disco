@@ -1,20 +1,16 @@
-//! Claude-powered playlist planning. The library is sent as a compact
-//! numbered catalogue; Claude answers with structured JSON that refers to
-//! catalogue numbers, which we validate before using.
+//! AI playlist planning and guest wishes. The library is sent as a compact
+//! numbered catalogue; the model (Claude, Gemini or a local Ollama model, see
+//! [`crate::llm`]) answers with structured JSON that refers to catalogue
+//! numbers, which we validate before using.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
-use anthropic::types::beta::messages::BetaEffortLevel as EffortLevel;
-use anthropic::types::beta::messages::{
-    BetaCacheControlEphemeral, BetaFallbacksParam, BetaMessageParam, BetaTextBlockParam,
-    MessageCreateParams,
-};
-use anthropic::types::messages::Model;
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::Analysis;
 use crate::library::Track;
+use crate::llm::{Effort, Llm, Prompt};
 
 /// What the DJ asks for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -30,7 +26,7 @@ pub struct PlaylistRequest {
     pub language: Option<String>,
 }
 
-/// Claude's answer (structured output schema).
+/// The model's answer (structured output schema).
 #[derive(Debug, Clone, PartialEq, Deserialize, schemars::JsonSchema)]
 pub struct PlannedPlaylist {
     /// Short playlist title.
@@ -58,6 +54,8 @@ pub struct GeneratedPlaylist {
     pub tracks: Vec<Track>,
     pub reasons: Vec<String>,
     pub minutes: f64,
+    /// Which provider and model planned it, e.g. "Ollama · qwen3.5:9b".
+    pub planned_by: String,
 }
 
 /// One catalogue line per song: `number|artist|title|genre|year|m:ss|bpm`.
@@ -113,6 +111,7 @@ pub fn resolve(plan: PlannedPlaylist, library: &[Track]) -> GeneratedPlaylist {
         tracks,
         reasons,
         minutes,
+        planned_by: String::new(),
     }
 }
 
@@ -126,37 +125,32 @@ mood unless a deliberate change helps the night. Never invent songs.";
 /// Errors from the AI features, shown to the DJ.
 #[derive(Debug, thiserror::Error)]
 pub enum AiError {
-    #[error("No Claude API key. Add one in Settings or set ANTHROPIC_API_KEY.")]
+    #[error("No API key for the selected AI provider. Add one in the AI panel or set ANTHROPIC_API_KEY / GEMINI_API_KEY.")]
     NoKey,
     #[error("The music library is empty.")]
     EmptyLibrary,
-    #[error("Claude API: {0}")]
+    #[error("AI provider: {0}")]
     Api(String),
-    #[error("Claude gave no usable playlist: {0}")]
+    #[error("The AI gave no usable answer: {0}")]
     Output(String),
 }
 
-/// Plans a playlist with Claude.
+/// Plans a playlist with the given model. `shortlist` limits how many songs
+/// the model sees (small local models); `None` sends the whole library.
 pub async fn plan_playlist(
-    api_key: &str,
+    llm: &Llm,
     library: &[Track],
     analyses: &HashMap<String, std::sync::Arc<Analysis>>,
     req: &PlaylistRequest,
+    shortlist: Option<usize>,
 ) -> Result<GeneratedPlaylist, AiError> {
     if library.is_empty() {
         return Err(AiError::EmptyLibrary);
     }
-    let client = anthropic::Client::new(api_key).map_err(|e| AiError::Api(e.to_string()))?;
-    // The catalogue is the large, stable part: cache it for follow-up requests.
-    let system = [
-        BetaTextBlockParam::new(SYSTEM),
-        BetaTextBlockParam::new(format!(
-            "Music catalogue:\n{}",
-            catalogue(library, analyses)
-        ))
-        .cache_control(BetaCacheControlEphemeral::new()),
-    ];
-    let prompt = format!(
+    let candidates = candidates(library, &req.occasion, shortlist);
+    let library = candidates.as_deref().unwrap_or(library);
+    let catalogue = format!("Music catalogue:\n{}", catalogue(library, analyses));
+    let user = format!(
         "Occasion: {}\nWanted length: about {} minutes.\n\
          Plan the playlist in play order. Use each song at most once.\n\
          Write the title, summary and reasons in the language with the tag \"{}\".",
@@ -164,32 +158,30 @@ pub async fn plan_playlist(
         req.minutes,
         req.language.as_deref().unwrap_or("en")
     );
-    let params = MessageCreateParams::new(
-        Model::ClaudeOpus5_5,
-        [BetaMessageParam::user(prompt)],
-        16000,
-    )
-    .system(system)
-    .add_beta("server-side-fallback-2026-07-01")
-    .fallbacks(BetaFallbacksParam::Default);
-    let params = with_effort(params, EffortLevel::Medium);
-    let reply = client
-        .beta()
-        .messages()
-        .parse::<PlannedPlaylist>(params)
-        .await
-        .map_err(|e| AiError::Api(e.to_string()))?;
-    let plan = reply
-        .parsed_output
-        .map_err(|e| AiError::Output(e.to_string()))?;
-    let playlist = resolve(plan, library);
+    let plan: PlannedPlaylist = llm
+        .parse(&Prompt {
+            system: SYSTEM,
+            catalogue: &catalogue,
+            user: &user,
+            effort: Effort::Medium,
+            max_tokens: 16000,
+        })
+        .await?;
+    let mut playlist = resolve(plan, library);
     if playlist.tracks.is_empty() {
         return Err(AiError::Output("no known songs".into()));
     }
+    playlist.planned_by = llm.describe();
     Ok(playlist)
 }
 
-/// Claude's judgement of a guest wish (structured output schema).
+/// The shortlisted songs when the library is larger than `max`.
+fn candidates(library: &[Track], text: &str, max: Option<usize>) -> Option<Vec<Track>> {
+    max.filter(|m| library.len() > *m)
+        .map(|m| crate::shortlist::shortlist(library, text, m))
+}
+
+/// The model's judgement of a guest wish (structured output schema).
 #[derive(Debug, Clone, PartialEq, Deserialize, schemars::JsonSchema)]
 pub struct WishJudgement {
     /// Catalogue numbers of the songs to play for the wish: the one song the
@@ -201,7 +193,7 @@ pub struct WishJudgement {
     pub reason: String,
 }
 
-/// What Claude needs to know about the party when judging a wish.
+/// What the model needs to know about the party when judging a wish.
 pub struct WishContext<'a> {
     pub occasion: &'a str,
     /// Recently played and playing songs, oldest first.
@@ -226,29 +218,24 @@ fn numbered(tracks: &[Track], library: &[Track]) -> String {
         .join(", ")
 }
 
-/// Asks Claude to find and judge a guest wish. Uses the same cached system
-/// prompt as playlist planning.
+/// Asks the model to find and judge a guest wish. Uses the same system
+/// prompt and catalogue as playlist planning (cached by Claude).
 pub async fn judge_wish(
-    api_key: &str,
+    llm: &Llm,
     library: &[Track],
     analyses: &HashMap<String, std::sync::Arc<Analysis>>,
     ctx: &WishContext<'_>,
     kind: crate::requests::WishKind,
     text: &str,
+    shortlist: Option<usize>,
 ) -> Result<crate::requests::Verdict, AiError> {
     use crate::requests::WishKind;
     if library.is_empty() {
         return Err(AiError::EmptyLibrary);
     }
-    let client = anthropic::Client::new(api_key).map_err(|e| AiError::Api(e.to_string()))?;
-    let system = [
-        BetaTextBlockParam::new(SYSTEM),
-        BetaTextBlockParam::new(format!(
-            "Music catalogue:\n{}",
-            catalogue(library, analyses)
-        ))
-        .cache_control(BetaCacheControlEphemeral::new()),
-    ];
+    let candidates = candidates(library, &format!("{text} {}", ctx.occasion), shortlist);
+    let library = candidates.as_deref().unwrap_or(library);
+    let catalogue = format!("Music catalogue:\n{}", catalogue(library, analyses));
     let what = match kind {
         WishKind::Song => {
             "a song. Find the one catalogue song the guest means (allow typos and \
@@ -281,25 +268,19 @@ pub async fn judge_wish(
         numbered(ctx.recent, library),
         numbered(ctx.upcoming, library),
     );
-    let params =
-        MessageCreateParams::new(Model::ClaudeOpus5_5, [BetaMessageParam::user(prompt)], 4000)
-            .system(system)
-            .add_beta("server-side-fallback-2026-07-01")
-            .fallbacks(BetaFallbacksParam::Default);
-    let params = with_effort(params, EffortLevel::Low);
-    let reply = client
-        .beta()
-        .messages()
-        .parse::<WishJudgement>(params)
-        .await
-        .map_err(|e| AiError::Api(e.to_string()))?;
-    let j = reply
-        .parsed_output
-        .map_err(|e| AiError::Output(e.to_string()))?;
+    let j: WishJudgement = llm
+        .parse(&Prompt {
+            system: SYSTEM,
+            catalogue: &catalogue,
+            user: &prompt,
+            effort: Effort::Low,
+            max_tokens: 4000,
+        })
+        .await?;
     Ok(verdict_from(j, kind, library))
 }
 
-/// Claude's answer when adapting the playlist to the crowd.
+/// The model's answer when adapting the playlist to the crowd.
 #[derive(Debug, Clone, PartialEq, Deserialize, schemars::JsonSchema)]
 pub struct MoodPlan {
     /// Catalogue numbers of 3 to 5 songs to play next, in order.
@@ -308,26 +289,21 @@ pub struct MoodPlan {
     pub reason: String,
 }
 
-/// Asks Claude which songs to play next for the crowd's mood. Returns the
-/// songs (known, not just played, at most 5) and the reason.
+/// Asks the model which songs to play next for the crowd's mood. Returns
+/// the songs (known, not just played, at most 5) and the reason.
 pub async fn steer_playlist(
-    api_key: &str,
+    llm: &Llm,
     library: &[Track],
     analyses: &HashMap<String, std::sync::Arc<Analysis>>,
     ctx: &WishContext<'_>,
+    shortlist: Option<usize>,
 ) -> Result<(Vec<Track>, String), AiError> {
     if library.is_empty() {
         return Err(AiError::EmptyLibrary);
     }
-    let client = anthropic::Client::new(api_key).map_err(|e| AiError::Api(e.to_string()))?;
-    let system = [
-        BetaTextBlockParam::new(SYSTEM),
-        BetaTextBlockParam::new(format!(
-            "Music catalogue:\n{}",
-            catalogue(library, analyses)
-        ))
-        .cache_control(BetaCacheControlEphemeral::new()),
-    ];
+    let candidates = candidates(library, ctx.occasion, shortlist);
+    let library = candidates.as_deref().unwrap_or(library);
+    let catalogue = format!("Music catalogue:\n{}", catalogue(library, analyses));
     let occasion = if ctx.occasion.trim().is_empty() {
         "a party (no details given)"
     } else {
@@ -346,21 +322,15 @@ pub async fn steer_playlist(
         numbered(ctx.recent, library),
         numbered(ctx.upcoming, library),
     );
-    let params =
-        MessageCreateParams::new(Model::ClaudeOpus5_5, [BetaMessageParam::user(prompt)], 4000)
-            .system(system)
-            .add_beta("server-side-fallback-2026-07-01")
-            .fallbacks(BetaFallbacksParam::Default);
-    let params = with_effort(params, EffortLevel::Low);
-    let reply = client
-        .beta()
-        .messages()
-        .parse::<MoodPlan>(params)
-        .await
-        .map_err(|e| AiError::Api(e.to_string()))?;
-    let plan = reply
-        .parsed_output
-        .map_err(|e| AiError::Output(e.to_string()))?;
+    let plan: MoodPlan = llm
+        .parse(&Prompt {
+            system: SYSTEM,
+            catalogue: &catalogue,
+            user: &prompt,
+            effort: Effort::Low,
+            max_tokens: 4000,
+        })
+        .await?;
     let tracks = plan_tracks(&plan, library, ctx.recent);
     if tracks.is_empty() {
         return Err(AiError::Output("no known songs".into()));
@@ -380,7 +350,7 @@ pub fn plan_tracks(plan: &MoodPlan, library: &[Track], recent: &[Track]) -> Vec<
         .collect()
 }
 
-/// Turns Claude's judgement into library songs (unknown numbers dropped).
+/// Turns the model's judgement into library songs (unknown numbers dropped).
 pub fn verdict_from(
     j: WishJudgement,
     kind: crate::requests::WishKind,
@@ -404,11 +374,6 @@ pub fn verdict_from(
         reason: j.reason,
         tracks,
     }
-}
-
-fn with_effort(params: MessageCreateParams, effort: EffortLevel) -> MessageCreateParams {
-    use anthropic::types::beta::messages::BetaOutputConfig;
-    params.output_config(BetaOutputConfig::new().effort(effort))
 }
 
 #[cfg(test)]
@@ -525,5 +490,58 @@ mod tests {
             t.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(),
             ["Three", "Two"]
         );
+    }
+
+    /// Full planning run against a fake Ollama: the model only sees the
+    /// shortlist, and its numbers map back to the right library songs.
+    #[tokio::test]
+    async fn plans_with_ollama_from_a_shortlist() {
+        use axum::{routing::post, Json};
+        use serde_json::{json, Value};
+        let app = axum::Router::new().route(
+            "/api/chat",
+            post(|Json(body): Json<Value>| async move {
+                let system = body["messages"][0]["content"].as_str().unwrap().to_string();
+                // 2 matching disco songs + spread; header + 10 lines.
+                assert_eq!(system.lines().filter(|l| l.contains('|')).count(), 11);
+                let disco = system
+                    .lines()
+                    .find(|l| l.contains("|Disco|"))
+                    .and_then(|l| l.split('|').next())
+                    .unwrap()
+                    .to_string();
+                let answer = json!({
+                    "title": "Disco", "summary": "s",
+                    "tracks": [{"number": disco.parse::<u32>().unwrap(), "reason": "fits"}],
+                });
+                Json(json!({"message": {"content": answer.to_string()}}))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let lib: Vec<Track> = (0..100)
+            .map(|i| {
+                let mut t = track(i, &format!("Song {i}"));
+                t.genre = Some(if i == 40 || i == 70 { "Disco" } else { "Rock" }.into());
+                t
+            })
+            .collect();
+        let llm = Llm::Ollama {
+            url,
+            model: "m".into(),
+        };
+        let req = PlaylistRequest {
+            occasion: "disco".into(),
+            minutes: 10,
+            language: None,
+        };
+        let p = plan_playlist(&llm, &lib, &HashMap::new(), &req, Some(10))
+            .await
+            .unwrap();
+        assert_eq!(p.tracks.len(), 1);
+        assert_eq!(p.tracks[0].title, "Song 40");
+        assert_eq!(p.planned_by, "Ollama · m");
     }
 }
