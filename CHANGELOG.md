@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.0](https://github.com/philippsimon/ai-disco/compare/v0.1.0...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* add event logos and images with tags and priority to the show ([#50](https://github.com/philippsimon/ai-disco/issues/50)) ([c06157d](https://github.com/philippsimon/ai-disco/commit/c06157d24853944b0658e7554e3e3e6a92e76616))
+* describe the DMX rig, channels and laser figures for the AI light show ([#39](https://github.com/philippsimon/ai-disco/issues/39)) ([117114f](https://github.com/philippsimon/ai-disco/commit/117114f7dfcf55727671b0f4e124356a2afe5db6)), refs [#31](https://github.com/philippsimon/ai-disco/issues/31)
+* preview, approve and refine light scenes per song in a YAML song database ([#48](https://github.com/philippsimon/ai-disco/issues/48)) ([96b5138](https://github.com/philippsimon/ai-disco/commit/96b5138367c8f8edd2a62212759bea0a67e3aecc))
+* show karaoke lyrics on screens with song colour palettes ([#49](https://github.com/philippsimon/ai-disco/issues/49)) ([9ef62e9](https://github.com/philippsimon/ai-disco/commit/9ef62e9326743f38e9e9ccc5eebe1ac624f9dda4))
+
+
+### Bug fixes
+
+* give the release train the permissions of its called workflows ([#55](https://github.com/philippsimon/ai-disco/issues/55)) ([af19309](https://github.com/philippsimon/ai-disco/commit/af1930985a48875742e2796fd62f3a4f5360201b)), refs [#52](https://github.com/philippsimon/ai-disco/issues/52)
+* keep the title field in the schema sent to Gemini ([#56](https://github.com/philippsimon/ai-disco/issues/56)) ([4682ac2](https://github.com/philippsimon/ai-disco/commit/4682ac2ae4268d9312ccb6f14c56d2a238a5fa43))
+* show music video files in the library ([#61](https://github.com/philippsimon/ai-disco/issues/61)) ([a08b890](https://github.com/philippsimon/ai-disco/commit/a08b890388b0c011180d19eca35c652d5c39b188)), refs [#58](https://github.com/philippsimon/ai-disco/issues/58)
+
+
+### Documentation
+
+* update the roadmap for v0.2.0 and v0.3.0 ([#63](https://github.com/philippsimon/ai-disco/issues/63)) ([ccc66e3](https://github.com/philippsimon/ai-disco/commit/ccc66e3133bf079a7dcceb33250d69d9a49e5d84)), refs [#37](https://github.com/philippsimon/ai-disco/issues/37)
+
 ## 0.1.0 (2026-12-18)
 
 
