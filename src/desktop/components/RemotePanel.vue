@@ -49,7 +49,7 @@ async function save() {
 </template>
 
 <style scoped>
-.remote { position: relative; margin-inline-start: auto; }
+.remote { position: relative; }
 .pop { position: absolute; inset-inline-end: 0; top: 2.6rem; z-index: 10; width: 280px; background: var(--surface); border: 1px solid #3a3352; border-radius: 12px; padding: 1rem; }
 .qr :deep(svg) { width: 100%; height: auto; border-radius: 8px; }
 .url { font-family: ui-monospace, monospace; word-break: break-all; }
