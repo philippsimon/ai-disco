@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Records site/video.html (built into dist-site/) and renders
-// dist-site/video/ai-disco-tour.mp4 with a calm generated pad. Needs ffmpeg.
+// dist-site/video/ai-disco-tour.mp4 with generated easy-listening music. Needs ffmpeg.
 // Usage: node scripts/site/video.mjs
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,26 +30,17 @@ await context.close()
 await browser.close()
 site.close()
 
-// Calm background pad: four soft chords (Cmaj7, Am7, Fmaj7, G6), four seconds
-// each, with a slow swell. Synthesized by ffmpeg, so no licence issues.
-const chords = [
-  [130.81, 164.81, 196.0, 246.94],
-  [110.0, 130.81, 164.81, 196.0],
-  [87.31, 130.81, 164.81, 220.0],
-  [98.0, 146.83, 196.0, 246.94],
-]
-const voices = chords
-  .map((fs, k) => `eq(floor(mod(t,16)/4),${k})*(${fs.map((f) => `sin(2*PI*${f}*t)`).join('+')})`)
-  .join('+')
-const swell = 'sqrt(abs(sin(PI*mod(t,4)/4)))' // fades to zero at each chord change, no clicks
-const pad = `aevalsrc='0.06*${swell}*(${voices})':s=44100`
+// Calm easy-listening background music, synthesized by music.mjs (seeded,
+// no third-party audio, so no licence issues).
+const music = join(rawDir, 'music.wav')
+await run('node', ['scripts/site/music.mjs', String(secs), music])
 const fadeOut = Math.max(0, secs - 2)
 await run('ffmpeg', [
   '-y', '-loglevel', 'error',
   '-ss', offset.toFixed(2), '-i', raw,
-  '-f', 'lavfi', '-i', pad,
+  '-i', music,
   '-t', String(secs),
-  '-filter_complex', `[1:a]lowpass=f=1200,aecho=0.8:0.7:120:0.35,afade=t=in:d=2,afade=t=out:st=${fadeOut}:d=2[a]`,
+  '-filter_complex', `[1:a]volume=0.8,afade=t=in:d=1.5,afade=t=out:st=${fadeOut}:d=2[a]`,
   '-map', '0:v', '-map', '[a]',
   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'medium', '-r', '30',
   '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart',

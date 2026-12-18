@@ -12,7 +12,7 @@
 
 ## 3. Video
 - [x] 3.1 Video player page with fixed timeline
-- [x] 3.2 Recording and MP4 render with calm generated pad
+- [x] 3.2 Recording and MP4 render with generated easy-listening music (`scripts/site/music.mjs`)
 
 ## 4. Automation
 - [x] 4.1 `pages.yml` deploys on every push to `main`

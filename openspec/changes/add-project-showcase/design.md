@@ -31,8 +31,10 @@ The app is served from its production build (`vite preview` of `dist/`).
 `content.json` (intro, one card per feature and use case with its
 screenshot, outro) on a fixed timeline and sets `window.__tourDone`.
 Playwright records the page (`recordVideo`, 1280x720); ffmpeg trims the
-blank start, mixes in a quiet generated chord pad (aevalsrc, so no music
-licence issue) and encodes H.264/AAC MP4.
+blank start, mixes in background music and encodes H.264/AAC MP4. The music
+is an easy-listening piece synthesized by `scripts/site/music.mjs` (FM
+electric piano, bass, brushes, melody, reverb; seeded, so every run gives the
+same audio and no music licence is involved).
 
 ## Deployment
 
