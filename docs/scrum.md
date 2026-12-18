@@ -72,10 +72,10 @@ Other labels:
 
 1. **Orchestrator** picks the top of `scripts/ticket.sh next`, sets
    `status:in-progress`, starts a developer agent with the ticket number.
-2. **Developer**: `scripts/worktree.sh new <change-id>`, writes the OpenSpec
+2. **Developer**: `scripts/worktree.sh new <issue> <change-id>`, writes the OpenSpec
    change (`openspec new change <change-id>`), implements, tests with a
    commits small Conventional Commits.
-3. **Developer**: `scripts/worktree.sh pr <change-id> <issue>`: pushes, opens
+3. **Developer**: `scripts/worktree.sh pr <change-id>`: pushes, opens
    the PR with `Closes #<issue>`, sets `status:in-review`.
 4. **CI** runs `check` and the PR-title lint.
 5. **Reviewer** agent reviews (checklist below). Changes requested → the

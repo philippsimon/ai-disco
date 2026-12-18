@@ -31,17 +31,39 @@ export interface PlayerState {
   error: string | null
 }
 
-export type Channel =
-  | { type: 'dimmer' | 'red' | 'green' | 'blue' | 'white' | 'amber' | 'uv' | 'strobe' | 'pan' | 'tilt' }
-  | { type: 'fixed'; value: number }
+// Lights (crates/engine/src/lights/fixture.rs)
+export const CHANNEL_FUNCTIONS = [
+  'dimmer', 'red', 'green', 'blue', 'white', 'amber', 'uv', 'strobe', 'pan', 'tilt',
+  'pattern', 'speed', 'zoom', 'rotation', 'other', 'fixed',
+] as const
+export type ChannelFunction = (typeof CHANNEL_FUNCTIONS)[number]
+
+export type Channel = { type: Exclude<ChannelFunction, 'fixed'> } | { type: 'fixed'; value: number }
+
+/** A named part of a channel's DMX values, e.g. a laser figure. */
+export interface ValueRange {
+  from: number
+  to: number
+  name: string
+  description: string
+}
+
+/** One channel of a fixture type: its function plus description, default and ranges. */
+export type ChannelSpec = Channel & {
+  description?: string
+  default?: number
+  ranges?: ValueRange[]
+}
 
 export interface Profile {
   name: string
-  channels: Channel[]
+  description?: string
+  channels: ChannelSpec[]
 }
 
 export interface PatchedFixture {
   name: string
+  description?: string
   profile: Profile
   universe: number
   address: number
@@ -58,12 +80,28 @@ export interface ShowSettings {
   master: number
   strobeAllowed: boolean
   blackout: boolean
+  /** Let the AI plan figures per song (needs a Claude key). */
+  aiPlans: boolean
+}
+
+export interface LyricCue {
+  word: string
+  /** Colour hue 0..1. */
+  hue: number
+}
+
+export interface LyricsSettings {
+  enabled: boolean
+  cues: LyricCue[]
 }
 
 export interface LightConfig {
   output: OutputConfig
   patch: PatchedFixture[]
   show: ShowSettings
+  /** The DJ's own fixture types. */
+  profiles: Profile[]
+  lyrics: LyricsSettings
 }
 
 export interface Look {
@@ -76,6 +114,8 @@ export interface Look {
   strobe: number
   pan: number
   tilt: number
+  speed?: number
+  zoom?: number
 }
 
 export type SectionKind = 'intro' | 'verse' | 'chorus' | 'break' | 'outro'
@@ -86,7 +126,25 @@ export interface LightStatus {
   section: SectionKind | null
   analyzing: string[]
   outputError: string | null
+  /** Figures shown now. */
+  figures?: ActiveFigure[]
+  /** The AI idea for the current section. */
+  idea?: string | null
+  aiPlan?: AiPlanState
+  lyric: string | null
 }
+
+export interface ActiveFigure {
+  fixture: string
+  channel: string
+  figure: string
+}
+
+export type AiPlanState =
+  | { state: 'auto' }
+  | { state: 'planning' }
+  | { state: 'planned' }
+  | { state: 'failed'; error: string }
 
 export interface PlaylistRequest {
   occasion: string
@@ -170,4 +228,68 @@ export interface GuestSettings {
   enabled: boolean
   autoAccept: boolean
   occasion: string
+}
+
+// Video screens (crates/engine/src/video.rs)
+export interface Crop {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type ScreenContent = 'videoOrVisuals' | 'visuals'
+
+export interface Screen {
+  id: string
+  name: string
+  crop: Crop
+  content: ScreenContent
+}
+
+export interface VideoSettings {
+  videoDir: string | null
+  screens: Screen[]
+  key: string
+  effects: boolean
+}
+
+export interface ShowDeck {
+  trackId: string
+  title: string
+  position: number
+  gain: number
+  hasVideo: boolean
+  bpm: number | null
+  lastBeat: number | null
+  section: SectionKind | null
+  energy: number
+}
+
+export interface ShowFrame {
+  atMs: number
+  playing: boolean
+  decks: ShowDeck[]
+  color: [number, number, number]
+  effects: boolean
+  strobeAllowed: boolean
+}
+
+export type ScreenMessage =
+  | { type: 'frame'; frame: ShowFrame; screen: Screen | null }
+  | { type: 'pong'; clientMs: number; serverMs: number }
+
+// Crowd mood (crates/engine/src/mood.rs)
+export type MoodLevel = 'calm' | 'warmingUp' | 'dancing' | 'wild'
+
+export interface Mood {
+  energy: number
+  level: MoodLevel
+  steadySecs: number
+}
+
+export interface MoodSettings {
+  enabled: boolean
+  lights: boolean
+  steer: boolean
 }

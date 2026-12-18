@@ -11,10 +11,13 @@ pub mod decode;
 pub mod engine;
 pub mod error;
 pub mod library;
+pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
 pub mod llm;
+pub mod lyrics;
 pub mod mixer;
+pub mod mood;
 pub mod output;
 pub mod player;
 pub mod remote;
@@ -24,6 +27,7 @@ pub mod settings;
 pub mod shortlist;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod video;
 
 use serde::Serialize;
 

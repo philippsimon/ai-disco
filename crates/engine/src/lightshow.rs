@@ -12,9 +12,12 @@ use serde::Serialize;
 use crate::analysis::{analyze, Analysis, AnalysisCache, SectionKind};
 use crate::decode::Pcm;
 use crate::library::Track;
+use crate::lightplan;
 use crate::lights::dmx::{self, DmxSink};
+use crate::lights::figures::{self, LightPlan, Selection};
 use crate::lights::show::{self, DeckInput, Flash};
 use crate::lights::{LightConfig, Look};
+use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
 
 pub const FPS: u64 = 40;
@@ -28,7 +31,40 @@ pub struct LightStatus {
     pub section: Option<SectionKind>,
     pub analyzing: Vec<String>,
     pub output_error: Option<String>,
+    /// Figures shown now (fixture, channel, range names).
+    pub figures: Vec<ActiveFigure>,
+    /// The AI idea for the current section, if the song has a plan.
+    pub idea: Option<String>,
+    pub ai_plan: AiPlanState,
+    /// Lyric line being sung now (when synced lyrics are known).
+    pub lyric: Option<String>,
+    /// Average colour of the show (also without fixtures), for video screens.
+    pub color: [f32; 3],
 }
+
+/// A named range that a fixture shows now.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveFigure {
+    pub fixture: String,
+    pub channel: String,
+    pub figure: String,
+}
+
+/// Whether the playing song has an AI light plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[serde(rename_all = "camelCase", tag = "state", content = "error")]
+pub enum AiPlanState {
+    /// Automatic figures (AI plans off, no key or nothing to choose).
+    #[default]
+    Auto,
+    Planning,
+    Planned,
+    Failed(String),
+}
+
+/// Called when a song's analysis is ready, to request an AI light plan.
+pub type Planner = Arc<dyn Fn(&Track, Arc<Analysis>) + Send + Sync>;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -43,11 +79,34 @@ pub struct LightShow {
     config_gen: Mutex<u64>,
     status: Mutex<LightStatus>,
     flash: Mutex<Option<(Flash, Instant)>>,
+    /// AI light plans by track id, with the rig hash they were made for.
+    plans: Mutex<HashMap<String, (u64, Arc<LightPlan>)>>,
+    plan_state: Mutex<HashMap<String, AiPlanState>>,
+    planner: Mutex<Option<Planner>>,
+    selection: Mutex<Selection>,
+    lyrics: Mutex<HashMap<String, Arc<Lyrics>>>,
+    lyrics_cache: Option<LyricsCache>,
+    /// Lead track and position of the last frame, to find new lyric lines.
+    last_lead: Mutex<Option<(String, f64)>>,
+    /// Crowd energy from the webcam and when it was measured.
+    crowd: Mutex<Option<(f32, Instant)>>,
 }
 
+/// How long a lyric keyword flash lasts.
+const LYRIC_FLASH_SECS: f64 = 1.5;
+
 impl LightShow {
+    /// `cache_dir` holds analyses; lyrics go into its sibling `lyrics`.
     pub fn new(config: LightConfig, cache_dir: Option<PathBuf>) -> Arc<Self> {
+        let lyrics_cache = cache_dir
+            .as_deref()
+            .and_then(|d| d.parent())
+            .map(|d| LyricsCache::new(d.join("lyrics")));
         Arc::new(Self {
+            lyrics: Mutex::new(HashMap::new()),
+            lyrics_cache,
+            last_lead: Mutex::new(None),
+            crowd: Mutex::new(None),
             analyses: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
@@ -55,7 +114,40 @@ impl LightShow {
             config_gen: Mutex::new(0),
             status: Mutex::new(LightStatus::default()),
             flash: Mutex::new(None),
+            plans: Mutex::new(HashMap::new()),
+            plan_state: Mutex::new(HashMap::new()),
+            planner: Mutex::new(None),
+            selection: Mutex::new(Selection::default()),
         })
+    }
+
+    /// Sets the hook that requests AI light plans.
+    pub fn set_planner(&self, p: Planner) {
+        *lock(&self.planner) = Some(p);
+    }
+
+    fn request_plan(&self, track: &Track, a: Arc<Analysis>) {
+        let p = lock(&self.planner).clone();
+        if let Some(p) = p {
+            p(track, a);
+        }
+    }
+
+    /// The plan for a track if it was made for the given rig.
+    pub fn plan(&self, track_id: &str, rig: u64) -> Option<Arc<LightPlan>> {
+        lock(&self.plans)
+            .get(track_id)
+            .filter(|(h, _)| *h == rig)
+            .map(|(_, p)| p.clone())
+    }
+
+    pub fn set_plan(&self, track_id: &str, rig: u64, plan: LightPlan) {
+        lock(&self.plans).insert(track_id.to_string(), (rig, Arc::new(plan)));
+        self.set_plan_state(track_id, AiPlanState::Planned);
+    }
+
+    pub fn set_plan_state(&self, track_id: &str, s: AiPlanState) {
+        lock(&self.plan_state).insert(track_id.to_string(), s);
     }
 
     pub fn config(&self) -> LightConfig {
@@ -93,10 +185,61 @@ impl LightShow {
         ));
     }
 
-    /// Analyses a decoded track in the background (or loads it from cache).
+    /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
+    pub fn set_crowd(&self, energy: Option<f32>) {
+        *lock(&self.crowd) = energy.map(|e| (e, Instant::now()));
+    }
+
+    /// Synced lyrics of a track, if already known.
+    pub fn lyrics(&self, track_id: &str) -> Option<Arc<Lyrics>> {
+        lock(&self.lyrics).get(track_id).cloned()
+    }
+
+    /// Sets a track's lyrics (e.g. tests or a manual import).
+    pub fn set_lyrics(&self, track_id: &str, l: Lyrics) {
+        lock(&self.lyrics).insert(track_id.to_string(), Arc::new(l));
+    }
+
+    /// Loads synced lyrics from the cache or LRCLIB in the background.
+    fn load_lyrics(self: &Arc<Self>, track: &Track) {
+        if !lock(&self.config).lyrics.enabled || lock(&self.lyrics).contains_key(&track.id) {
+            return;
+        }
+        if let Some(l) = self.lyrics_cache.as_ref().and_then(|c| c.get(&track.id)) {
+            self.set_lyrics(&track.id, l);
+            return;
+        }
+        // Mark as known (empty) while fetching so it is fetched only once.
+        self.set_lyrics(&track.id, Lyrics::default());
+        let me = self.clone();
+        let track = track.clone();
+        let _ =
+            std::thread::Builder::new()
+                .name("lyrics".into())
+                .spawn(move || match lyrics::fetch(&track) {
+                    Ok(l) => {
+                        if let Some(c) = &me.lyrics_cache {
+                            c.put(&track.id, &l);
+                        }
+                        me.set_lyrics(&track.id, l);
+                    }
+                    Err(e) => {
+                        tracing::info!("no lyrics for {}: {e}", track.title);
+                        // Try again next time the song is loaded.
+                        lock(&me.lyrics).remove(&track.id);
+                    }
+                });
+    }
+
+    /// Analyses a decoded track in the background (or loads it from cache)
+    /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
-        if lock(&self.analyses).contains_key(&track.id) || lock(&self.analyzing).contains(&track.id)
-        {
+        self.load_lyrics(track);
+        if let Some(a) = self.analysis(&track.id) {
+            self.request_plan(track, a);
+            return;
+        }
+        if lock(&self.analyzing).contains(&track.id) {
             return;
         }
         if let Some(a) = self
@@ -104,7 +247,9 @@ impl LightShow {
             .as_ref()
             .and_then(|c| c.get(&track.id, &track.path))
         {
-            lock(&self.analyses).insert(track.id.clone(), Arc::new(a));
+            let a = Arc::new(a);
+            lock(&self.analyses).insert(track.id.clone(), a.clone());
+            self.request_plan(track, a);
             return;
         }
         lock(&self.analyzing).push(track.id.clone());
@@ -117,8 +262,10 @@ impl LightShow {
                 if let Some(c) = &me.cache {
                     c.put(&track.id, &track.path, &a);
                 }
-                lock(&me.analyses).insert(track.id.clone(), Arc::new(a));
+                let a = Arc::new(a);
+                lock(&me.analyses).insert(track.id.clone(), a.clone());
                 lock(&me.analyzing).retain(|id| id != &track.id);
+                me.request_plan(&track, a);
             })
             .expect("spawn analysis");
     }
@@ -138,6 +285,7 @@ impl LightShow {
                 seed: seed(id),
             })
             .collect();
+        let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
         let flash = {
             let mut f = lock(&self.flash);
             match *f {
@@ -154,15 +302,108 @@ impl LightShow {
                 }
             }
         };
-        let looks = show::render(cfg.patch.len(), &decks, flash, &cfg.show);
-        let lead = audible.first();
+        // At least four virtual fixtures so screens get colours without lights.
+        let mut looks = show::render(cfg.patch.len().max(4), &decks, flash, &cfg.show);
+        let color = crate::video::average_color(&looks);
+        looks.truncate(cfg.patch.len());
+        let crowd = match *lock(&self.crowd) {
+            Some((e, at)) if at.elapsed() < crate::mood::STALE => Some(e),
+            _ => None,
+        };
+        if let Some(e) = crowd {
+            let k = crate::mood::light_scale(e);
+            for l in &mut looks {
+                l.dimmer *= k;
+            }
+        }
+        // Figures switch hard: the most audible song chooses them.
+        let lead = audible
+            .iter()
+            .filter(|(_, _, g)| *g > 0.0)
+            .max_by(|a, b| a.2.total_cmp(&b.2))
+            .or(audible.first());
+        let rig = lightplan::rig_hash(&cfg.patch);
+        let sel = match lead {
+            Some((id, t, _)) => {
+                let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
+                figures::select(
+                    &cfg.patch,
+                    plan.as_deref(),
+                    analyses.get(id).map(|a| a.as_ref()),
+                    *t,
+                    seed(id),
+                )
+            }
+            None => Selection::default(),
+        };
+        let active: Vec<ActiveFigure> = sel
+            .ranges
+            .iter()
+            .filter_map(|((fi, ci), ri)| {
+                let f = cfg.patch.get(*fi)?;
+                let c = f.profile.channels.get(*ci)?;
+                Some(ActiveFigure {
+                    fixture: f.name.clone(),
+                    channel: if c.description.is_empty() {
+                        format!("{} {}", ci + 1, lightplan_function(c.function))
+                    } else {
+                        c.description.clone()
+                    },
+                    figure: c.ranges.get(*ri)?.name.clone(),
+                })
+            })
+            .collect();
+        let plan_state = match lead {
+            Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
+                .get(id)
+                .cloned()
+                .filter(|s| *s != AiPlanState::Planned || self.plan(id, rig).is_some())
+                .unwrap_or_default(),
+            _ => AiPlanState::Auto,
+        };
         let mut st = lock(&self.status);
         st.looks = looks.clone();
         st.bpm = lead.and_then(|(id, _, _)| analyses.get(id)).map(|a| a.bpm);
         st.section = lead
             .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))
             .map(|s| s.kind);
+        st.figures = active;
+        st.idea = sel.idea.clone();
+        st.ai_plan = plan_state;
+        st.lyric = lyric;
+        st.color = color;
+        drop(st);
+        *lock(&self.selection) = sel;
         looks
+    }
+
+    /// Flashes when a newly started lyric line of the lead song contains a
+    /// keyword. Returns the line being sung.
+    fn lyric_cue(&self, cfg: &LightConfig, lead: Option<(&str, f64)>) -> Option<String> {
+        let mut last = lock(&self.last_lead);
+        let Some((id, time)) = lead else {
+            *last = None;
+            return None;
+        };
+        let prev = last.replace((id.to_string(), time));
+        if !cfg.lyrics.enabled {
+            return None;
+        }
+        let l = self.lyrics(id)?;
+        if let Some((prev_id, prev_time)) = prev {
+            // Only normal playback, not jumps or a new song.
+            if prev_id == id && time > prev_time && time - prev_time < 1.0 {
+                let hue = l
+                    .started_between(prev_time, time)
+                    .find_map(|line| lyrics::cue_for(&line.text, &cfg.lyrics.cues));
+                if let Some(hue) = hue {
+                    self.flash(hue, LYRIC_FLASH_SECS);
+                }
+            }
+        }
+        l.line_at(time)
+            .map(|line| line.text.clone())
+            .filter(|t| !t.is_empty())
     }
 
     /// Starts the 40 Hz output loop; stops when the show is dropped.
@@ -197,7 +438,8 @@ impl LightShow {
                     };
                     if let Some(s) = sink.as_mut() {
                         let patch = me.config().patch;
-                        if let Err(e) = s.send(&show::to_dmx(&patch, &looks)) {
+                        let sel = lock(&me.selection).clone();
+                        if let Err(e) = s.send(&show::to_dmx_with(&patch, &looks, &sel)) {
                             lock(&me.status).output_error = Some(e.to_string());
                         }
                     }
@@ -213,6 +455,10 @@ impl LightShow {
             })
             .expect("spawn dmx loop");
     }
+}
+
+fn lightplan_function(c: crate::lights::Channel) -> String {
+    format!("{c:?}").to_lowercase()
 }
 
 fn seed(id: &str) -> u64 {
@@ -235,6 +481,7 @@ mod tests {
                     profile: builtin_profiles()[1].clone(),
                     universe: 0,
                     address: 1,
+                    ..Default::default()
                 }],
                 ..Default::default()
             },
@@ -260,5 +507,96 @@ mod tests {
         assert!(looks[0].dimmer > 0.0);
         let st = show.status();
         assert!((st.bpm.unwrap() - 120.0).abs() < 2.0, "{:?}", st.bpm);
+        assert_eq!(st.ai_plan, AiPlanState::Auto);
+
+        // Add a laser and an AI plan that shows the tunnel in every section.
+        let mut cfg = show.config();
+        cfg.patch.push(PatchedFixture {
+            name: "Laser".into(),
+            profile: builtin_profiles().pop().unwrap(),
+            address: 10,
+            ..Default::default()
+        });
+        show.set_config(cfg.clone());
+        use crate::analysis::SectionKind::*;
+        use crate::lights::figures::{Cue, SectionPlan};
+        let plan = LightPlan {
+            sections: [Intro, Verse, Chorus, Break, Outro]
+                .into_iter()
+                .map(|kind| SectionPlan {
+                    kind,
+                    cues: vec![Cue {
+                        fixture: 1,
+                        channel: 1,
+                        ranges: vec![1],
+                    }],
+                    change_every_bars: 4,
+                    dark: vec![],
+                    idea: "Tunnel all night".into(),
+                })
+                .collect(),
+        };
+        show.set_plan(&track.id, lightplan::rig_hash(&cfg.patch), plan);
+        show.frame(&mixer);
+        let st = show.status();
+        assert_eq!(st.ai_plan, AiPlanState::Planned);
+        assert_eq!(st.idea.as_deref(), Some("Tunnel all night"));
+        assert_eq!(st.figures.len(), 1);
+        assert_eq!(st.figures[0].figure, "Tunnel");
+        assert_eq!(st.figures[0].channel, "Figure");
+        assert!((16..=31)
+            .contains(&show::to_dmx_with(&cfg.patch, &st.looks, &lock(&show.selection))[&0][10]));
+    }
+
+    #[test]
+    fn lyric_keyword_flashes_once_when_the_line_starts() {
+        let show = LightShow::new(LightConfig::default(), None);
+        show.set_lyrics(
+            "t",
+            crate::lyrics::parse_lrc("[00:01.00]Calm words\n[00:02.00]Set the night on fire\n"),
+        );
+        let cfg = show.config();
+        let flashed = || lock(&show.flash).map(|(f, _)| f.hue);
+        assert_eq!(show.lyric_cue(&cfg, Some(("t", 0.5))), None);
+        assert_eq!(
+            show.lyric_cue(&cfg, Some(("t", 1.2))).as_deref(),
+            Some("Calm words")
+        );
+        assert_eq!(flashed(), None);
+        let line = show.lyric_cue(&cfg, Some(("t", 2.05)));
+        assert_eq!(line.as_deref(), Some("Set the night on fire"));
+        // "night" comes before "fire" in the line.
+        assert_eq!(flashed(), Some(0.72));
+        // A jump (seek) does not trigger old lines.
+        *lock(&show.flash) = None;
+        show.lyric_cue(&cfg, Some(("t", 0.1)));
+        show.lyric_cue(&cfg, Some(("t", 5.0)));
+        assert_eq!(flashed(), None);
+        // Switched off: no lines, no flashes.
+        let mut off = cfg.clone();
+        off.lyrics.enabled = false;
+        assert_eq!(show.lyric_cue(&off, Some(("t", 5.1))), None);
+    }
+
+    #[test]
+    fn calm_crowd_dims_the_lights() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        show.flash(0.0, 5.0);
+        let mixer = Mixer::new(44_100);
+        let full = show.frame(&mixer)[0].dimmer;
+        show.set_crowd(Some(0.0));
+        let calm = show.frame(&mixer)[0].dimmer;
+        assert!(full > 0.5);
+        assert!((calm - full * 0.7).abs() < 0.05, "{calm} vs {full}");
     }
 }

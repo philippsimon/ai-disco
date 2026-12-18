@@ -8,9 +8,11 @@ use std::time::Duration;
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::llm::Provider;
+use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::{AiSettings, GuestSettings};
+use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -79,12 +81,19 @@ fn lights_config(engine: Eng) -> LightConfig {
 
 #[tauri::command]
 fn lights_set_config(engine: Eng, config: LightConfig) {
-    engine.set_light_config(config);
+    engine.inner().set_light_config(config);
 }
 
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
+}
+
+/// Reads an Open Fixture Library JSON file: one fixture type per mode.
+#[tauri::command]
+fn lights_import_ofl(path: PathBuf) -> Result<Vec<Profile>, String> {
+    let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    ai_disco_engine::lights::ofl::parse(&json)
 }
 
 #[tauri::command]
@@ -223,6 +232,132 @@ fn guests_set_settings(engine: Eng, settings: GuestSettings) {
 }
 
 #[tauri::command]
+fn video_settings(engine: Eng) -> VideoSettings {
+    engine.video_settings()
+}
+
+#[tauri::command]
+fn video_set_settings(engine: Eng, settings: VideoSettings) {
+    engine.set_video_settings(settings)
+}
+
+#[tauri::command]
+fn video_new_key(engine: Eng) -> String {
+    engine.new_video_key()
+}
+
+/// Port of the local screen server (for windows on this computer).
+#[tauri::command]
+fn video_local_port(remote: State<Remote>) -> Option<u16> {
+    let r = remote.0.lock().unwrap_or_else(|e| e.into_inner());
+    r.as_ref().ok().map(|h| h.addr.port())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MonitorInfo {
+    index: usize,
+    name: String,
+    width: u32,
+    height: u32,
+    primary: bool,
+}
+
+#[tauri::command]
+fn video_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
+    let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    Ok(monitors
+        .iter()
+        .enumerate()
+        .map(|(index, m)| MonitorInfo {
+            index,
+            name: m
+                .name()
+                .cloned()
+                .unwrap_or_else(|| format!("Monitor {}", index + 1)),
+            width: m.size().width,
+            height: m.size().height,
+            primary: Some(*m.position()) == primary,
+        })
+        .collect())
+}
+
+/// Opens a screen URL fullscreen on a monitor (replacing what was there).
+/// Works for this computer's screens and for screens of another AI Disco.
+#[tauri::command]
+fn video_open(app: AppHandle, url: String, monitor: usize) -> Result<(), String> {
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("Bad screen URL: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Screen URLs start with http://".into());
+    }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let m = monitors.get(monitor).ok_or("Unknown monitor.")?;
+    let label = format!("screen-{monitor}");
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.destroy();
+    }
+    let scale = m.scale_factor();
+    let pos = m.position().to_logical::<f64>(scale);
+    let size = m.size().to_logical::<f64>(scale);
+    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
+        .title("AI Disco screen")
+        .position(pos.x, pos.y)
+        .inner_size(size.width, size.height)
+        .decorations(false)
+        .fullscreen(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn mood_settings(engine: Eng) -> MoodSettings {
+    engine.mood_settings()
+}
+
+#[tauri::command]
+fn mood_set_settings(engine: Eng, settings: MoodSettings) {
+    engine.set_mood_settings(settings)
+}
+
+/// Movement numbers measured from the webcam in the UI (no images).
+#[tauri::command]
+fn mood_report(engine: Eng, sample: MoodSample) -> Option<Mood> {
+    engine.report_mood(sample)
+}
+
+#[tauri::command]
+async fn mood_steer(engine: Eng<'_>) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    engine.steer_to_mood().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn qr_svg(text: String) -> String {
+    remote::qr_svg(&text)
+}
+
+/// Closes all screen windows on this computer.
+#[tauri::command]
+fn video_close_all(app: AppHandle) {
+    for (label, w) in app.webview_windows() {
+        if label.starts_with("screen-") {
+            let _ = w.destroy();
+        }
+    }
+}
+
+/// Monitors that show a screen window now.
+#[tauri::command]
+fn video_open_monitors(app: AppHandle) -> Vec<usize> {
+    app.webview_windows()
+        .keys()
+        .filter_map(|l| l.strip_prefix("screen-")?.parse().ok())
+        .collect()
+}
+
+#[tauri::command]
 fn remote_set_password(engine: Eng, password: String) -> Result<(), String> {
     engine.set_remote_password(&password)
 }
@@ -268,6 +403,19 @@ pub fn run() {
                 .map_err(|e| format!("Phone remote could not start on port {port}: {e}"));
             app.manage(Remote(Mutex::new(server)));
             app.manage(engine.clone());
+            {
+                // Adapts the playlist to the crowd when the DJ allows it.
+                let engine = engine.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(15)).await;
+                        if let Some(reason) = engine.auto_steer_tick().await {
+                            let _ = handle.emit("mood-steered", reason);
+                        }
+                    }
+                });
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 let _ = handle.emit("player-state", engine.player.state());
@@ -292,6 +440,7 @@ pub fn run() {
             lights_set_config,
             lights_profiles,
             lights_serial_ports,
+            lights_import_ofl,
             lights_status,
             ai_key_set,
             ai_set_key,
@@ -304,6 +453,19 @@ pub fn run() {
             wishes_reject,
             guests_settings,
             guests_set_settings,
+            video_settings,
+            video_set_settings,
+            video_new_key,
+            video_local_port,
+            video_monitors,
+            video_open,
+            video_close_all,
+            video_open_monitors,
+            qr_svg,
+            mood_settings,
+            mood_set_settings,
+            mood_report,
+            mood_steer,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");

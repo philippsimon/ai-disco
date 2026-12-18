@@ -97,6 +97,11 @@ fn router(state: AppState) -> Router {
         .route("/api/wishes/{id}/approve", post(approve_wish))
         .route("/api/wishes/{id}/reject", post(reject_wish))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
+    let screens = Router::new()
+        .route("/api/show/ws", get(show_ws))
+        .route("/api/show/screens", get(show_screens))
+        .route("/media/video/{id}", get(video_file))
+        .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
     Router::new()
         .route("/", get(|| async { Redirect::temporary("/remote.html") }))
         .route("/api/info", get(info))
@@ -108,6 +113,7 @@ fn router(state: AppState) -> Router {
         .route("/api/guest/queue", get(guest_queue))
         .route("/api/guest/wishes", get(guest_wishes).post(add_wish))
         .merge(protected)
+        .merge(screens)
         .fallback(static_asset)
         .with_state(state)
 }
@@ -288,6 +294,104 @@ async fn approve_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Respons
 
 async fn reject_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
     text_result(s.engine.reject_wish(id))
+}
+
+#[derive(Deserialize)]
+struct KeyQuery {
+    key: Option<String>,
+}
+
+/// Screens (video outputs) authenticate with the key in their URL.
+async fn require_key(
+    State(s): State<AppState>,
+    Query(q): Query<KeyQuery>,
+    req: Request,
+    next: middleware::Next,
+) -> Response {
+    match q.key {
+        Some(k) if s.engine.video_key_valid(&k) => next.run(req).await,
+        _ => (StatusCode::UNAUTHORIZED, "screen key required").into_response(),
+    }
+}
+
+async fn show_screens(State(s): State<AppState>) -> Response {
+    Json(s.engine.video_settings().screens).into_response()
+}
+
+async fn video_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
+    use tower::ServiceExt;
+    let Some(path) = s.engine.video_path(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    // ServeFile answers range requests, which browsers need to seek videos.
+    // ServeFile cannot fail (its error type is `Infallible`).
+    let Ok(r) = tower_http::services::ServeFile::new(path)
+        .oneshot(req)
+        .await;
+    r.into_response()
+}
+
+#[derive(Deserialize)]
+struct ScreenQuery {
+    screen: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum ScreenMessage {
+    Frame {
+        frame: crate::video::ShowFrame,
+        screen: Option<crate::video::Screen>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Pong { client_ms: f64, server_ms: f64 },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ping {
+    ping: f64,
+}
+
+async fn show_ws(
+    State(s): State<AppState>,
+    Query(q): Query<ScreenQuery>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    upgrade.on_upgrade(move |socket| push_show(socket, s.engine, q.screen))
+}
+
+/// Sends show frames ten times a second and answers clock pings, so
+/// screens (also on other computers) can follow the music.
+async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<String>) {
+    let mut tick = tokio::time::interval(Duration::from_millis(100));
+    loop {
+        tokio::select! {
+            _ = tick.tick() => {
+                let sc = screen.as_ref().and_then(|id| {
+                    engine.video_settings().screens.into_iter().find(|s| &s.id == id)
+                });
+                let msg = ScreenMessage::Frame { frame: engine.show_frame(), screen: sc };
+                let json = serde_json::to_string(&msg).unwrap_or_default();
+                if socket.send(Message::Text(json.into())).await.is_err() {
+                    break;
+                }
+            }
+            msg = socket.recv() => match msg {
+                Some(Ok(Message::Text(t))) => {
+                    if let Ok(p) = serde_json::from_str::<Ping>(&t) {
+                        let pong = ScreenMessage::Pong { client_ms: p.ping, server_ms: engine.clock_ms() };
+                        let json = serde_json::to_string(&pong).unwrap_or_default();
+                        if socket.send(Message::Text(json.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                _ => {}
+            }
+        }
+    }
 }
 
 async fn ws(State(s): State<AppState>, upgrade: WebSocketUpgrade) -> Response {
@@ -594,5 +698,94 @@ mod tests {
         engine.set_guest_settings(g);
         let r = wish("rainy", "song", "g3").await.unwrap();
         assert_eq!(r.status(), S::FORBIDDEN);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn screens_need_the_key_and_get_videos_with_ranges() {
+        let dir = tempfile::tempdir().unwrap();
+        let song = dir.path().join("Song.wav");
+        std::fs::write(&song, b"").unwrap();
+        std::fs::write(dir.path().join("Song.mp4"), b"0123456789").unwrap();
+        let engine = Engine::headless(Some(dir.path().join("settings.json")));
+        let mut t = song_track("s");
+        t.path = song.clone();
+        engine.set_library_for_tests(vec![t]);
+        let key = engine.video_settings().key;
+        assert_eq!(key.len(), 24, "a key is created on first start");
+        let h = start(engine.clone(), 0, assets()).unwrap();
+        let base = format!("http://127.0.0.1:{}", h.addr.port());
+        let c = reqwest::Client::new();
+
+        let r = c.get(format!("{base}/media/video/s")).send().await.unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/media/video/s?key=wrong"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/media/video/s?key={key}"))
+            .header("Range", "bytes=2-4")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::PARTIAL_CONTENT);
+        assert_eq!(r.text().await.unwrap(), "234");
+        let r = c
+            .get(format!("{base}/media/video/none?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NOT_FOUND);
+
+        let screens: serde_json::Value = c
+            .get(format!("{base}/api/show/screens?key={key}"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(screens[0]["id"], "1");
+
+        // A new key locks out the old one.
+        engine.new_video_key();
+        let r = c
+            .get(format!("{base}/api/show/screens?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+    }
+
+    fn song_track(id: &str) -> Track {
+        Track {
+            id: id.into(),
+            path: format!("{id}.wav").into(),
+            title: id.into(),
+            artist: None,
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: 10.0,
+        }
+    }
+
+    #[test]
+    fn show_frame_follows_the_mixer() {
+        let e = Engine::headless(None);
+        let f = e.show_frame();
+        assert!(f.decks.is_empty());
+        let pcm = std::sync::Arc::new(crate::decode::Pcm {
+            rate: 48_000,
+            samples: vec![0.0; 48_000 * 2],
+        });
+        e.player.mixer().lock().unwrap().play_now("x".into(), pcm);
+        let f = e.show_frame();
+        assert_eq!(f.decks.len(), 1);
+        assert_eq!(f.decks[0].track_id, "x");
+        assert!(!f.decks[0].has_video);
+        assert!(f.at_ms >= 0.0);
     }
 }

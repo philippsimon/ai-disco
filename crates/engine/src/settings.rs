@@ -20,6 +20,8 @@ pub struct Settings {
     pub remote_password: Option<StoredPassword>,
     pub lights: LightConfig,
     pub guests: GuestSettings,
+    pub video: crate::video::VideoSettings,
+    pub mood: MoodSettings,
     pub ai: AiSettings,
 }
 
@@ -44,6 +46,27 @@ impl Default for AiSettings {
             ollama_url: DEFAULT_OLLAMA_URL.into(),
             ollama_model: DEFAULT_OLLAMA_MODEL.into(),
             local_max_songs: 300,
+        }
+    }
+}
+
+/// Webcam crowd mood. Off unless the DJ switches it on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MoodSettings {
+    pub enabled: bool,
+    /// Softer lights for a calm room, full lights when people dance.
+    pub lights: bool,
+    /// Let the AI adapt the next songs when the mood changes.
+    pub steer: bool,
+}
+
+impl Default for MoodSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            lights: true,
+            steer: false,
         }
     }
 }
@@ -79,6 +102,8 @@ impl Default for Settings {
             remote_password: None,
             lights: LightConfig::default(),
             guests: GuestSettings::default(),
+            video: crate::video::VideoSettings::default(),
+            mood: MoodSettings::default(),
             ai: AiSettings::default(),
         }
     }

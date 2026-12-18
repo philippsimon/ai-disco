@@ -16,10 +16,10 @@ Each change gets its own branch and worktree so several agents can work at
 the same time without stepping on each other.
 
 ```
-scripts/worktree.sh new add-foo     # branch feature/add-foo in ../ai-disco-worktrees/add-foo
-cd ../ai-disco-worktrees/add-foo 
+scripts/worktree.sh new 12 add-foo  # branch feature/12-add-foo in ../ai-disco-worktrees/add-foo
+cd ../ai-disco-worktrees/add-foo
 # ... work, commit ...
-scripts/worktree.sh pr add-foo 12   # push, open PR "Closes #12", move ticket to In review
+scripts/worktree.sh pr add-foo      # push, open PR "Closes #12", move ticket to In review
 scripts/worktree.sh list
 ```
 
@@ -30,7 +30,35 @@ fallback and only works while `main` is unprotected.
 ## Branches
 
 - `main` – integration; releases are tagged from it.
-- `feature/<change-id>` – one per OpenSpec change and ticket, deleted after merge.
+- `<type>/<issue>-<change-id>` – one per ticket, deleted after merge, e.g.
+  `feature/40-dmx-preview` or `fix/51-crossfade-click`. Type is a Conventional
+  Commit type (feature, fix, docs, ci, build, chore, refactor, test, perf); the
+  slug is lowercase words joined by `-`. The issue number comes first so the
+  ticket is visible in the branch name and URL. The `traceability` check in
+  `pr-title.yml` enforces this; only Dependabot and release-please branches and
+  PRs opened before the convention are exempt.
+
+## Traceability
+
+Issue → branch → commits → PR → squash commit on `main` are linked:
+
+- **Branch**: `<type>/<issue>-<slug>` names the issue, and `worktree.sh new`
+  creates it with `gh issue develop`, which links it to the issue
+  (*Development* section on the issue).
+- **Commits**: the `commit-msg` hook in `scripts/git-hooks/` adds a
+  `Refs: #<issue>` trailer when a message does not mention the issue
+  (`git config core.hooksPath scripts/git-hooks`, done by `worktree.sh new`).
+- **PR**: the description contains `Closes #<issue>` (or `Refs #<issue>`), which
+  is what makes GitHub link the PR to the issue and close it on merge. CI checks
+  that the number matches the branch.
+- **`main`**: the squash commit carries the PR number (`... (#44)`), and with the
+  repository setting *Pull Requests → Default commit message → Pull request
+  title and description* also the `Closes #<issue>` line.
+
+GitHub does not link a branch to an issue by its name alone: only branches
+created through the issue (`gh issue develop` or the issue's *Create a branch*
+button) are listed there. Otherwise the link shows up once the PR (or a commit
+with `#<issue>`) is pushed.
 
 ## Versions
 

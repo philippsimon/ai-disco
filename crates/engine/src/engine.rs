@@ -4,15 +4,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
+use crate::analysis::Analysis;
 use crate::library::{self, Track};
+use crate::lightplan::{self, PlanCache};
 use crate::lights::LightConfig;
-use crate::lightshow::LightShow;
+use crate::lightshow::{AiPlanState, LightShow};
 use crate::mixer::Mixer;
+use crate::mood::{Mood, MoodLevel, MoodSample, MoodTracker};
 use crate::output::{self, AudioOutput};
 use crate::player::Player;
 use crate::remote::auth::{Sessions, StoredPassword, MIN_PASSWORD_LEN};
 use crate::requests::{self, NewWish, Verdict, Wish, WishError, WishStatus, Wishes};
+use crate::settings::MoodSettings;
 use crate::settings::{GuestSettings, Settings};
+use crate::video::{ShowFrame, VideoSettings};
 
 /// Sample rate used when no audio device is available (CI, headless).
 pub const FALLBACK_RATE: u32 = 48_000;
@@ -27,7 +32,22 @@ pub struct Engine {
     settings_path: Option<PathBuf>,
     sessions: Mutex<Sessions>,
     wishes: Mutex<Wishes>,
+    plan_cache: Option<PlanCache>,
+    /// AI light plans being made: (track id, rig hash).
+    planning: Mutex<std::collections::HashSet<(String, u64)>>,
+    /// Music video per track id (looked up once).
+    videos: Mutex<std::collections::HashMap<String, Option<PathBuf>>>,
+    /// Start of the show clock that screens sync to.
+    started: std::time::Instant,
+    mood: Mutex<MoodTracker>,
+    /// When and for which mood the playlist was last adapted.
+    last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
 }
+
+/// Mood must hold this long before the playlist adapts by itself.
+const STEER_STEADY_SECS: f64 = 90.0;
+/// Minimum time between two automatic adaptations.
+const STEER_GAP: Duration = Duration::from_secs(300);
 
 /// A song as guests see it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -100,6 +120,10 @@ impl Engine {
             .as_deref()
             .and_then(|p| p.parent())
             .map(|d| d.join("analysis"));
+        let plan_cache = settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| PlanCache::new(d.join("lightplans")));
         let lights = LightShow::new(settings.lights.clone(), cache_dir);
         {
             let l = lights.clone();
@@ -122,7 +146,24 @@ impl Engine {
             settings_path,
             sessions: Mutex::new(Sessions::default()),
             wishes: Mutex::new(Wishes::default()),
+            plan_cache,
+            planning: Mutex::new(Default::default()),
+            videos: Mutex::new(std::collections::HashMap::new()),
+            started: std::time::Instant::now(),
+            mood: Mutex::new(MoodTracker::default()),
+            last_steer: Mutex::new(None),
         });
+        {
+            let weak = Arc::downgrade(&engine);
+            engine.lights.set_planner(Arc::new(move |t, a| {
+                if let Some(e) = weak.upgrade() {
+                    e.request_light_plan(t, a);
+                }
+            }));
+        }
+        if engine.settings().video.key.is_empty() {
+            engine.update_settings(|s| s.video.key = crate::video::new_key());
+        }
         spawn_control_loop(Arc::downgrade(&engine));
         engine
     }
@@ -202,10 +243,84 @@ impl Engine {
         self.update_settings(|s| s.ai = ai);
     }
 
-    /// Changes the light configuration and saves it.
-    pub fn set_light_config(&self, c: LightConfig) {
+    /// Changes the light configuration and saves it. The playing and the
+    /// next song get new AI light plans if the rig changed.
+    pub fn set_light_config(self: &Arc<Self>, c: LightConfig) {
         self.lights.set_config(c.clone());
         self.update_settings(|s| s.lights = c);
+        let state = self.player.state();
+        let ids: Vec<String> = state
+            .current
+            .into_iter()
+            .chain(state.upcoming.first().map(|u| u.index))
+            .filter_map(|i| state.playlist.get(i).map(|t| t.id.clone()))
+            .collect();
+        for t in self.tracks_by_id(&ids) {
+            if let Some(a) = self.lights.analysis(&t.id) {
+                self.request_light_plan(&t, a);
+            }
+        }
+    }
+
+    /// Asks the AI for a light plan for a song, unless AI plans are off,
+    /// no key is set, the rig has nothing to choose or a plan exists.
+    pub fn request_light_plan(self: &Arc<Self>, track: &Track, analysis: Arc<Analysis>) {
+        let cfg = self.lights.config();
+        if !cfg.show.ai_plans || !lightplan::has_choices(&cfg.patch) {
+            return;
+        }
+        let rig = lightplan::rig_hash(&cfg.patch);
+        if self.lights.plan(&track.id, rig).is_some() {
+            return;
+        }
+        if let Some(p) = self.plan_cache.as_ref().and_then(|c| c.get(&track.id, rig)) {
+            self.lights.set_plan(&track.id, rig, p);
+            return;
+        }
+        let Ok(llm) = self.llm() else {
+            return;
+        };
+        if !lock(&self.planning).insert((track.id.clone(), rig)) {
+            return;
+        }
+        self.lights.set_plan_state(&track.id, AiPlanState::Planning);
+        let weak = Arc::downgrade(self);
+        let track = track.clone();
+        std::thread::Builder::new()
+            .name("light-plan".into())
+            .spawn(move || {
+                // The DJ may still be editing the rig: plan only the latest one.
+                std::thread::sleep(Duration::from_secs(3));
+                let Some(e) = weak.upgrade() else { return };
+                let cfg = e.lights.config();
+                if lightplan::rig_hash(&cfg.patch) == rig {
+                    let occasion = e.guest_settings().occasion;
+                    let result = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|err| err.to_string())
+                        .and_then(|rt| {
+                            rt.block_on(lightplan::plan_song(
+                                &llm, &cfg.patch, &track, &analysis, &occasion,
+                            ))
+                            .map_err(|err| err.to_string())
+                        });
+                    match result {
+                        Ok(plan) => {
+                            if let Some(c) = &e.plan_cache {
+                                c.put(&track.id, rig, &plan);
+                            }
+                            e.lights.set_plan(&track.id, rig, plan);
+                        }
+                        Err(err) => {
+                            tracing::warn!("light plan failed: {err}");
+                            e.lights.set_plan_state(&track.id, AiPlanState::Failed(err));
+                        }
+                    }
+                }
+                lock(&e.planning).remove(&(track.id.clone(), rig));
+            })
+            .expect("spawn light plan");
     }
 
     pub fn set_crossfade(&self, secs: f64) {
@@ -345,6 +460,7 @@ impl Engine {
                 occasion: &occasion,
                 recent: &recent,
                 upcoming: &upcoming,
+                mood: self.mood().map(|m| m.level),
             };
             let analyses = self.lights.analyses();
             let shortlist = self.shortlist_size(&llm);
@@ -425,6 +541,195 @@ impl Engine {
         w.for_guest(guest, &state)
     }
 
+    pub fn video_settings(&self) -> VideoSettings {
+        lock(&self.settings).video.clone()
+    }
+
+    /// Saves screens and the video folder; the screen key stays.
+    pub fn set_video_settings(&self, mut v: VideoSettings) {
+        v.key = self.video_settings().key;
+        for sc in &mut v.screens {
+            sc.crop = sc.crop.clamped();
+        }
+        lock(&self.videos).clear();
+        self.update_settings(|s| s.video = v);
+    }
+
+    /// New screen key: screens with the old URL stop showing.
+    pub fn new_video_key(&self) -> String {
+        let key = crate::video::new_key();
+        self.update_settings(|s| s.video.key = key.clone());
+        key
+    }
+
+    pub fn video_key_valid(&self, key: &str) -> bool {
+        let real = self.video_settings().key;
+        !real.is_empty() && crate::remote::auth::constant_time_eq(real.as_bytes(), key.as_bytes())
+    }
+
+    /// Music video file of a library track, if there is one.
+    pub fn video_path(&self, track_id: &str) -> Option<PathBuf> {
+        if let Some(p) = lock(&self.videos).get(track_id) {
+            return p.clone();
+        }
+        let track = self.tracks_by_id(&[track_id.to_string()]).pop()?;
+        let dir = self.video_settings().video_dir;
+        let p = crate::video::find_video(&track, dir.as_deref());
+        lock(&self.videos).insert(track_id.to_string(), p.clone());
+        p
+    }
+
+    /// Milliseconds on the show clock.
+    pub fn clock_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// What screens show now.
+    pub fn show_frame(&self) -> ShowFrame {
+        let (audible, paused) = {
+            let m = self
+                .player
+                .mixer()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            (m.audible(), m.paused)
+        };
+        let at_ms = self.clock_ms();
+        let ids: Vec<String> = audible.iter().map(|(id, _, _)| id.clone()).collect();
+        let tracks = self.tracks_by_id(&ids);
+        let lights = self.lights.status();
+        let cfg = self.lights.config();
+        let decks = audible
+            .iter()
+            .map(|(id, pos, gain)| {
+                let analysis = self.lights.analysis(id);
+                crate::video::show_deck(
+                    tracks.iter().find(|t| &t.id == id),
+                    id,
+                    *pos,
+                    *gain,
+                    analysis.as_deref(),
+                    self.video_path(id).is_some(),
+                )
+            })
+            .collect();
+        ShowFrame {
+            at_ms,
+            playing: !paused,
+            decks,
+            color: lights.color,
+            effects: self.video_settings().effects,
+            strobe_allowed: cfg.show.strobe_allowed,
+        }
+    }
+
+    pub fn mood_settings(&self) -> MoodSettings {
+        lock(&self.settings).mood.clone()
+    }
+
+    pub fn set_mood_settings(&self, m: MoodSettings) {
+        if !m.enabled || !m.lights {
+            self.lights.set_crowd(None);
+        }
+        if !m.enabled {
+            *lock(&self.mood) = MoodTracker::default();
+        }
+        self.update_settings(|s| s.mood = m);
+    }
+
+    /// A camera measurement from the desktop UI (numbers only, no images).
+    pub fn report_mood(&self, sample: MoodSample) -> Option<Mood> {
+        let cfg = self.mood_settings();
+        if !cfg.enabled {
+            return None;
+        }
+        let now = std::time::Instant::now();
+        let mood = {
+            let mut t = lock(&self.mood);
+            t.add(sample, now);
+            t.mood(now)
+        };
+        if cfg.lights {
+            self.lights.set_crowd(mood.map(|m| m.energy));
+        }
+        mood
+    }
+
+    /// Current crowd mood; `None` when the camera is off.
+    pub fn mood(&self) -> Option<Mood> {
+        if !self.mood_settings().enabled {
+            return None;
+        }
+        lock(&self.mood).mood(std::time::Instant::now())
+    }
+
+    /// Lets the chosen AI pick the next songs for the crowd's mood and puts them
+    /// after the next song (and after scheduled guest wishes).
+    pub async fn steer_to_mood(&self) -> Result<String, crate::ai::AiError> {
+        let llm = self.llm()?;
+        let mood = self.mood();
+        let state = self.player.state();
+        let library = self.library();
+        let recent: Vec<_> = state
+            .current
+            .and_then(|c| state.playlist.get(c.saturating_sub(8)..=c))
+            .map(<[_]>::to_vec)
+            .unwrap_or_default();
+        let upcoming: Vec<_> = state
+            .playlist
+            .iter()
+            .skip(state.current.map(|c| c + 1).unwrap_or(0))
+            .take(6)
+            .cloned()
+            .collect();
+        let occasion = self.guest_settings().occasion;
+        let ctx = crate::ai::WishContext {
+            occasion: &occasion,
+            recent: &recent,
+            upcoming: &upcoming,
+            mood: mood.map(|m| m.level),
+        };
+        let analyses = self.lights.analyses();
+        let shortlist = self.shortlist_size(&llm);
+        let (tracks, reason) =
+            crate::ai::steer_playlist(&llm, &library, &analyses, &ctx, shortlist).await?;
+        let pos = lock(&self.wishes).insert_position(&self.player.state());
+        self.player.insert(pos, tracks);
+        if let Some(m) = mood {
+            *lock(&self.last_steer) = Some((std::time::Instant::now(), m.level));
+        }
+        Ok(reason)
+    }
+
+    /// Called every few seconds: adapts the playlist when the DJ allows it
+    /// and the mood has changed and held for a while.
+    pub async fn auto_steer_tick(&self) -> Option<String> {
+        let cfg = self.mood_settings();
+        if !(cfg.enabled && cfg.steer) || self.llm().is_err() {
+            return None;
+        }
+        let mood = self.mood()?;
+        if mood.steady_secs < STEER_STEADY_SECS {
+            return None;
+        }
+        let due = match *lock(&self.last_steer) {
+            None => true,
+            Some((at, level)) => level != mood.level && at.elapsed() >= STEER_GAP,
+        };
+        if !due || self.player.state().current.is_none() {
+            return None;
+        }
+        match self.steer_to_mood().await {
+            Ok(reason) => Some(reason),
+            Err(e) => {
+                tracing::warn!("mood steering failed: {e}");
+                // Do not retry at once.
+                *lock(&self.last_steer) = Some((std::time::Instant::now(), mood.level));
+                None
+            }
+        }
+    }
+
     /// Stops audio output.
     pub fn shutdown(&self) {
         lock(&self.output).take();
@@ -441,4 +746,29 @@ fn spawn_control_loop(engine: Weak<Engine>) {
             std::thread::sleep(Duration::from_millis(100));
         })
         .expect("spawn control loop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mood_is_off_by_default_and_needs_no_images() {
+        let e = Engine::headless(None);
+        let s = MoodSample {
+            movement: 0.2,
+            spread: 0.9,
+        };
+        assert!(e.report_mood(s).is_none(), "camera mood is opt-in");
+        assert!(e.mood().is_none());
+        e.set_mood_settings(MoodSettings {
+            enabled: true,
+            ..Default::default()
+        });
+        let m = e.report_mood(s).unwrap();
+        assert_eq!(m.level, MoodLevel::Wild);
+        assert_eq!(e.mood().unwrap().level, MoodLevel::Wild);
+        e.set_mood_settings(MoodSettings::default());
+        assert!(e.mood().is_none());
+    }
 }
