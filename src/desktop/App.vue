@@ -11,6 +11,8 @@ import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import ImagesPanel from './components/ImagesPanel.vue'
+import VideoPanel from './components/VideoPanel.vue'
+import CrowdPanel from './components/CrowdPanel.vue'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
@@ -30,7 +32,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const tab = ref<'music' | 'lights' | 'images' | 'wishes'>('music')
+const tab = ref<'music' | 'lights' | 'images' | 'video' | 'wishes'>('music')
 const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
@@ -94,10 +96,12 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">{{ t('desktop.musicView') }}</button>
         <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">{{ t('desktop.lightsView') }}</button>
         <button type="button" :aria-pressed="tab === 'images'" @click="tab = 'images'">{{ t('desktop.imagesView') }}</button>
+        <button type="button" :aria-pressed="tab === 'video'" @click="tab = 'video'">{{ t('desktop.videoView') }}</button>
         <button type="button" :aria-pressed="tab === 'wishes'" @click="tab = 'wishes'">
           {{ t('desktop.wishesView') }}<span v-if="waitingWishes" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
         </button>
       </nav>
+      <CrowdPanel v-if="info" class="push" />
       <RemotePanel v-if="info" />
       <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
     </header>
@@ -108,6 +112,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     </main>
     <main v-else-if="tab === 'images' && info" class="single">
       <ImagesPanel />
+    </main>
+    <main v-else-if="tab === 'video' && info" class="single">
+      <VideoPanel />
     </main>
     <main v-else-if="tab === 'wishes' && info" class="single">
       <WishesPanel @waiting="(n) => (waitingWishes = n)" />
@@ -144,6 +151,7 @@ main.single { grid-template-columns: 1fr; }
 .col { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .col > :last-child { flex: 1; }
 nav { display: flex; gap: 0.25rem; }
+.push { margin-inline-start: auto; }
 .badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
 nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }

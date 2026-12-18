@@ -11,7 +11,7 @@ role at a time.
 | Role | Who | Responsibilities |
 | --- | --- | --- |
 | **Product owner** | Philipp | Sets goals and priorities, accepts `Proposed` ADRs, accepts the sprint result. |
-| **Scrum master / orchestrator** | Coordinator agent | Grooms the backlog, checks Definition of Ready, moves tickets to Ready, starts up to 4 developer agents, keeps the WIP limit, unblocks, runs the sprint review and merges the release PR. |
+| **Scrum master / orchestrator** | Coordinator agent | Grooms the backlog, checks Definition of Ready, moves tickets to Ready, starts up to 4 developer agents, keeps the WIP limit, unblocks, runs the sprint review and keeps the release plan (`docs/releasing.md`); releases ship automatically (ADR-0006). |
 | **Developer** (max. 4 in parallel) | Agent per ticket | Writes the OpenSpec change, implements it in its own worktree, writes unit + e2e tests, opens the PR. Never reviews or merges its own PR. |
 | **Reviewer** | Separate agent (or the Claude review workflow) | Reviews every PR against the checklist below; approves or requests changes; enables auto-merge on approval. Never the PR's author. |
 | **QA / test engineer** | Reviewer agent, same pass | Runs `scripts/check.sh`, checks test coverage of every spec scenario, checks the CI matrix for all three OSes. |
@@ -72,10 +72,10 @@ Other labels:
 
 1. **Orchestrator** picks the top of `scripts/ticket.sh next`, sets
    `status:in-progress`, starts a developer agent with the ticket number.
-2. **Developer**: `scripts/worktree.sh new <change-id>`, writes the OpenSpec
+2. **Developer**: `scripts/worktree.sh new <issue> <change-id>`, writes the OpenSpec
    change (`openspec new change <change-id>`), implements, tests with a
    commits small Conventional Commits.
-3. **Developer**: `scripts/worktree.sh pr <change-id> <issue>`: pushes, opens
+3. **Developer**: `scripts/worktree.sh pr <change-id>`: pushes, opens
    the PR with `Closes #<issue>`, sets `status:in-review`.
 4. **CI** runs `check` and the PR-title lint.
 5. **Reviewer** agent reviews (checklist below). Changes requested → the

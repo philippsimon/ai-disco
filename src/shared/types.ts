@@ -60,10 +60,22 @@ export interface ShowSettings {
   blackout: boolean
 }
 
+export interface LyricCue {
+  word: string
+  /** Colour hue 0..1. */
+  hue: number
+}
+
+export interface LyricsSettings {
+  enabled: boolean
+  cues: LyricCue[]
+}
+
 export interface LightConfig {
   output: OutputConfig
   patch: PatchedFixture[]
   show: ShowSettings
+  lyrics: LyricsSettings
 }
 
 export interface Look {
@@ -87,6 +99,7 @@ export interface LightStatus {
   analyzing: string[]
   outputError: string | null
   image: ImageCue | null
+  lyric: string | null
 }
 
 export interface PlaylistRequest {
@@ -102,6 +115,27 @@ export interface GeneratedPlaylist {
   tracks: Track[]
   reasons: string[]
   minutes: number
+  /** Provider and model, e.g. "Ollama · qwen3.5:9b". */
+  plannedBy: string
+}
+
+// AI providers (crates/engine/src/llm.rs, ADR-0005)
+export type AiProvider = 'claude' | 'gemini' | 'ollama'
+
+export interface AiSettings {
+  provider: AiProvider
+  geminiModel: string
+  ollamaUrl: string
+  ollamaModel: string
+  localMaxSongs: number
+}
+
+export interface AiStatus {
+  settings: AiSettings
+  /** Providers with a stored API key. */
+  keys: AiProvider[]
+  /** The selected provider can be used. */
+  ready: boolean
 }
 
 // Guest wishes (crates/engine/src/requests.rs)
@@ -183,3 +217,66 @@ export interface ImageCue {
 /** Tags that limit an image to matching moments. */
 export const MOMENT_TAGS = ['intro', 'verse', 'chorus', 'break', 'outro', 'calm', 'party'] as const
 export const WATERMARK_TAG = 'watermark'
+// Video screens (crates/engine/src/video.rs)
+export interface Crop {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type ScreenContent = 'videoOrVisuals' | 'visuals'
+
+export interface Screen {
+  id: string
+  name: string
+  crop: Crop
+  content: ScreenContent
+}
+
+export interface VideoSettings {
+  videoDir: string | null
+  screens: Screen[]
+  key: string
+  effects: boolean
+}
+
+export interface ShowDeck {
+  trackId: string
+  title: string
+  position: number
+  gain: number
+  hasVideo: boolean
+  bpm: number | null
+  lastBeat: number | null
+  section: SectionKind | null
+  energy: number
+}
+
+export interface ShowFrame {
+  atMs: number
+  playing: boolean
+  decks: ShowDeck[]
+  color: [number, number, number]
+  effects: boolean
+  strobeAllowed: boolean
+}
+
+export type ScreenMessage =
+  | { type: 'frame'; frame: ShowFrame; screen: Screen | null }
+  | { type: 'pong'; clientMs: number; serverMs: number }
+
+// Crowd mood (crates/engine/src/mood.rs)
+export type MoodLevel = 'calm' | 'warmingUp' | 'dancing' | 'wild'
+
+export interface Mood {
+  energy: number
+  level: MoodLevel
+  steadySecs: number
+}
+
+export interface MoodSettings {
+  enabled: boolean
+  lights: boolean
+  steer: boolean
+}

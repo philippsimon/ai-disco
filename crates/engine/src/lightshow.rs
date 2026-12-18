@@ -16,6 +16,7 @@ use crate::library::Track;
 use crate::lights::dmx::{self, DmxSink};
 use crate::lights::show::{self, DeckInput, Flash};
 use crate::lights::{LightConfig, Look};
+use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
 
 pub const FPS: u64 = 40;
@@ -31,6 +32,10 @@ pub struct LightStatus {
     pub output_error: Option<String>,
     /// Event image the show uses now (screens show it, lights take its colours).
     pub image: Option<ImageCue>,
+    /// Lyric line being sung now (when synced lyrics are known).
+    pub lyric: Option<String>,
+    /// Average colour of the show (also without fixtures), for video screens.
+    pub color: [f32; 3],
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -49,11 +54,29 @@ pub struct LightShow {
     images: Mutex<(Vec<EventImage>, ImageSettings)>,
     /// Genre per loaded track id (image tags can match it).
     genres: Mutex<HashMap<String, String>>,
+    lyrics: Mutex<HashMap<String, Arc<Lyrics>>>,
+    lyrics_cache: Option<LyricsCache>,
+    /// Lead track and position of the last frame, to find new lyric lines.
+    last_lead: Mutex<Option<(String, f64)>>,
+    /// Crowd energy from the webcam and when it was measured.
+    crowd: Mutex<Option<(f32, Instant)>>,
 }
 
+/// How long a lyric keyword flash lasts.
+const LYRIC_FLASH_SECS: f64 = 1.5;
+
 impl LightShow {
+    /// `cache_dir` holds analyses; lyrics go into its sibling `lyrics`.
     pub fn new(config: LightConfig, cache_dir: Option<PathBuf>) -> Arc<Self> {
+        let lyrics_cache = cache_dir
+            .as_deref()
+            .and_then(|d| d.parent())
+            .map(|d| LyricsCache::new(d.join("lyrics")));
         Arc::new(Self {
+            lyrics: Mutex::new(HashMap::new()),
+            lyrics_cache,
+            last_lead: Mutex::new(None),
+            crowd: Mutex::new(None),
             analyses: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
@@ -106,11 +129,59 @@ impl LightShow {
         ));
     }
 
-    /// Analyses a decoded track in the background (or loads it from cache).
+    /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
+    pub fn set_crowd(&self, energy: Option<f32>) {
+        *lock(&self.crowd) = energy.map(|e| (e, Instant::now()));
+    }
+
+    /// Synced lyrics of a track, if already known.
+    pub fn lyrics(&self, track_id: &str) -> Option<Arc<Lyrics>> {
+        lock(&self.lyrics).get(track_id).cloned()
+    }
+
+    /// Sets a track's lyrics (e.g. tests or a manual import).
+    pub fn set_lyrics(&self, track_id: &str, l: Lyrics) {
+        lock(&self.lyrics).insert(track_id.to_string(), Arc::new(l));
+    }
+
+    /// Loads synced lyrics from the cache or LRCLIB in the background.
+    fn load_lyrics(self: &Arc<Self>, track: &Track) {
+        if !lock(&self.config).lyrics.enabled || lock(&self.lyrics).contains_key(&track.id) {
+            return;
+        }
+        if let Some(l) = self.lyrics_cache.as_ref().and_then(|c| c.get(&track.id)) {
+            self.set_lyrics(&track.id, l);
+            return;
+        }
+        // Mark as known (empty) while fetching so it is fetched only once.
+        self.set_lyrics(&track.id, Lyrics::default());
+        let me = self.clone();
+        let track = track.clone();
+        let _ =
+            std::thread::Builder::new()
+                .name("lyrics".into())
+                .spawn(move || match lyrics::fetch(&track) {
+                    Ok(l) => {
+                        if let Some(c) = &me.lyrics_cache {
+                            c.put(&track.id, &l);
+                        }
+                        me.set_lyrics(&track.id, l);
+                    }
+                    Err(e) => {
+                        tracing::info!("no lyrics for {}: {e}", track.title);
+                        // Try again next time the song is loaded.
+                        lock(&me.lyrics).remove(&track.id);
+                    }
+                });
+    }
+
+    /// Analyses a decoded track in the background (or loads it from cache)
+    /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
         if let Some(g) = &track.genre {
             lock(&self.genres).insert(track.id.clone(), g.clone());
         }
+        self.load_lyrics(track);
         if lock(&self.analyses).contains_key(&track.id) || lock(&self.analyzing).contains(&track.id)
         {
             return;
@@ -190,6 +261,7 @@ impl LightShow {
                 palette,
             })
             .collect();
+        let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
         let flash = {
             let mut f = lock(&self.flash);
             match *f {
@@ -206,7 +278,20 @@ impl LightShow {
                 }
             }
         };
-        let looks = show::render(cfg.patch.len(), &decks, flash, &cfg.show);
+        // At least four virtual fixtures so screens get colours without lights.
+        let mut looks = show::render(cfg.patch.len().max(4), &decks, flash, &cfg.show);
+        let color = crate::video::average_color(&looks);
+        looks.truncate(cfg.patch.len());
+        let crowd = match *lock(&self.crowd) {
+            Some((e, at)) if at.elapsed() < crate::mood::STALE => Some(e),
+            _ => None,
+        };
+        if let Some(e) = crowd {
+            let k = crate::mood::light_scale(e);
+            for l in &mut looks {
+                l.dimmer *= k;
+            }
+        }
         let lead = audible.first();
         let mut st = lock(&self.status);
         st.looks = looks.clone();
@@ -219,7 +304,38 @@ impl LightShow {
         st.section = lead
             .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))
             .map(|s| s.kind);
+        st.lyric = lyric;
+        st.color = color;
         looks
+    }
+
+    /// Flashes when a newly started lyric line of the lead song contains a
+    /// keyword. Returns the line being sung.
+    fn lyric_cue(&self, cfg: &LightConfig, lead: Option<(&str, f64)>) -> Option<String> {
+        let mut last = lock(&self.last_lead);
+        let Some((id, time)) = lead else {
+            *last = None;
+            return None;
+        };
+        let prev = last.replace((id.to_string(), time));
+        if !cfg.lyrics.enabled {
+            return None;
+        }
+        let l = self.lyrics(id)?;
+        if let Some((prev_id, prev_time)) = prev {
+            // Only normal playback, not jumps or a new song.
+            if prev_id == id && time > prev_time && time - prev_time < 1.0 {
+                let hue = l
+                    .started_between(prev_time, time)
+                    .find_map(|line| lyrics::cue_for(&line.text, &cfg.lyrics.cues));
+                if let Some(hue) = hue {
+                    self.flash(hue, LYRIC_FLASH_SECS);
+                }
+            }
+        }
+        l.line_at(time)
+            .map(|line| line.text.clone())
+            .filter(|t| !t.is_empty())
     }
 
     /// Starts the 40 Hz output loop; stops when the show is dropped.
@@ -317,5 +433,56 @@ mod tests {
         assert!(looks[0].dimmer > 0.0);
         let st = show.status();
         assert!((st.bpm.unwrap() - 120.0).abs() < 2.0, "{:?}", st.bpm);
+    }
+
+    #[test]
+    fn lyric_keyword_flashes_once_when_the_line_starts() {
+        let show = LightShow::new(LightConfig::default(), None);
+        show.set_lyrics(
+            "t",
+            crate::lyrics::parse_lrc("[00:01.00]Calm words\n[00:02.00]Set the night on fire\n"),
+        );
+        let cfg = show.config();
+        let flashed = || lock(&show.flash).map(|(f, _)| f.hue);
+        assert_eq!(show.lyric_cue(&cfg, Some(("t", 0.5))), None);
+        assert_eq!(
+            show.lyric_cue(&cfg, Some(("t", 1.2))).as_deref(),
+            Some("Calm words")
+        );
+        assert_eq!(flashed(), None);
+        let line = show.lyric_cue(&cfg, Some(("t", 2.05)));
+        assert_eq!(line.as_deref(), Some("Set the night on fire"));
+        // "night" comes before "fire" in the line.
+        assert_eq!(flashed(), Some(0.72));
+        // A jump (seek) does not trigger old lines.
+        *lock(&show.flash) = None;
+        show.lyric_cue(&cfg, Some(("t", 0.1)));
+        show.lyric_cue(&cfg, Some(("t", 5.0)));
+        assert_eq!(flashed(), None);
+        // Switched off: no lines, no flashes.
+        let mut off = cfg.clone();
+        off.lyrics.enabled = false;
+        assert_eq!(show.lyric_cue(&off, Some(("t", 5.1))), None);
+    }
+
+    #[test]
+    fn calm_crowd_dims_the_lights() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        show.flash(0.0, 5.0);
+        let mixer = Mixer::new(44_100);
+        let full = show.frame(&mixer)[0].dimmer;
+        show.set_crowd(Some(0.0));
+        let calm = show.frame(&mixer)[0].dimmer;
+        assert!(full > 0.5);
+        assert!((calm - full * 0.7).abs() < 0.05, "{calm} vs {full}");
     }
 }

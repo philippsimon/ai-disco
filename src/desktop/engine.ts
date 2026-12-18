@@ -5,17 +5,23 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  AiProvider,
+  AiSettings,
+  AiStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
   LightConfig,
   LightStatus,
+  Mood,
+  MoodSettings,
   PlayerState,
   PlaylistRequest,
   Profile,
   Track,
   Transition,
+  VideoSettings,
   Wish,
 } from '../shared/types'
 
@@ -73,7 +79,10 @@ export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 
 export const aiKeySet = () => invoke<boolean>('ai_key_set')
-export const aiSetKey = (key: string) => invoke<void>('ai_set_key', { key })
+export const aiSetKey = (key: string, provider?: AiProvider) => invoke<void>('ai_set_key', { key, provider })
+export const aiStatus = () => invoke<AiStatus>('ai_status')
+export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
+export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
@@ -104,3 +113,32 @@ export async function imageUrl(img: EventImage): Promise<string> {
 }
 export const imageSettings = () => invoke<ImageSettings>('images_settings')
 export const setImageSettings = (settings: ImageSettings) => invoke<void>('images_set_settings', { settings })
+export interface MonitorInfo {
+  index: number
+  name: string
+  width: number
+  height: number
+  primary: boolean
+}
+
+export const videoSettings = () => invoke<VideoSettings>('video_settings')
+export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
+export const videoNewKey = () => invoke<string>('video_new_key')
+export const videoLocalPort = () => invoke<number | null>('video_local_port')
+export const videoMonitors = () => invoke<MonitorInfo[]>('video_monitors')
+export const videoOpen = (url: string, monitor: number) => invoke<void>('video_open', { url, monitor })
+export const videoCloseAll = () => invoke<void>('video_close_all')
+export const videoOpenMonitors = () => invoke<number[]>('video_open_monitors')
+export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
+
+/** Lets the user pick the music video folder; null if cancelled. */
+export async function pickVideoFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
+  return typeof dir === 'string' ? dir : null
+}
+
+export const moodSettings = () => invoke<MoodSettings>('mood_settings')
+export const setMoodSettings = (settings: MoodSettings) => invoke<void>('mood_set_settings', { settings })
+export const moodReport = (sample: { movement: number; spread: number }) => invoke<Mood | null>('mood_report', { sample })
+export const moodSteer = () => invoke<string>('mood_steer')
+export const onMoodSteered = (cb: (reason: string) => void) => listen<string>('mood-steered', (e) => cb(e.payload))

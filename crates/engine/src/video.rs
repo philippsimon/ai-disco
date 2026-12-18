@@ -1,0 +1,312 @@
+//! Music videos and beat-synced visuals on 1..n screens, also on other
+//! computers. Screens are web pages (`video.html`) that the engine serves on
+//! the local network; they follow the engine's show clock, so screens on
+//! several computers stay in sync. A screen shows its crop of one large
+//! virtual canvas, which makes video walls across several monitors.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::analysis::{Analysis, SectionKind};
+use crate::library::Track;
+use crate::lights::Look;
+
+/// File types browsers can play.
+pub const VIDEO_EXTENSIONS: [&str; 3] = ["mp4", "webm", "m4v"];
+
+/// Part of the virtual canvas, all values 0..1.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Crop {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Default for Crop {
+    fn default() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+        }
+    }
+}
+
+impl Crop {
+    /// Column `i` of `n` equal columns (horizontal video wall).
+    pub fn column(i: usize, n: usize) -> Self {
+        let n = n.max(1) as f64;
+        Self {
+            x: i as f64 / n,
+            y: 0.0,
+            w: 1.0 / n,
+            h: 1.0,
+        }
+    }
+
+    /// Clamped to the canvas, at least 1% wide and high.
+    pub fn clamped(self) -> Self {
+        let w = self.w.clamp(0.01, 1.0);
+        let h = self.h.clamp(0.01, 1.0);
+        Self {
+            x: self.x.clamp(0.0, 1.0 - w),
+            y: self.y.clamp(0.0, 1.0 - h),
+            w,
+            h,
+        }
+    }
+}
+
+/// What a screen shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ScreenContent {
+    /// Music video when there is one, visuals otherwise.
+    #[default]
+    VideoOrVisuals,
+    /// Only generated visuals.
+    Visuals,
+}
+
+/// One output screen (a monitor here or on another computer).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Screen {
+    /// Short id used in the screen URL.
+    pub id: String,
+    pub name: String,
+    pub crop: Crop,
+    pub content: ScreenContent,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct VideoSettings {
+    /// Extra folder with music videos named like the songs.
+    pub video_dir: Option<PathBuf>,
+    pub screens: Vec<Screen>,
+    /// Secret in screen URLs; screens without it see nothing.
+    pub key: String,
+    /// Beat flashes over videos and visuals.
+    pub effects: bool,
+}
+
+impl Default for VideoSettings {
+    fn default() -> Self {
+        Self {
+            video_dir: None,
+            screens: vec![Screen {
+                id: "1".into(),
+                name: "Screen 1".into(),
+                crop: Crop::default(),
+                content: ScreenContent::VideoOrVisuals,
+            }],
+            key: String::new(),
+            effects: true,
+        }
+    }
+}
+
+/// Random key for screen URLs.
+pub fn new_key() -> String {
+    let mut b = [0u8; 12];
+    getrandom::fill(&mut b).expect("system random");
+    hex::encode(b)
+}
+
+/// The music video of a song: a file with the same name and a video
+/// extension next to the song or in the video folder.
+pub fn find_video(track: &Track, video_dir: Option<&Path>) -> Option<PathBuf> {
+    let stem = track.path.file_stem()?;
+    let dirs = [track.path.parent(), video_dir];
+    dirs.into_iter().flatten().find_map(|dir| {
+        VIDEO_EXTENSIONS.iter().find_map(|ext| {
+            let mut name = stem.to_os_string();
+            name.push(".");
+            name.push(ext);
+            let p = dir.join(name);
+            p.is_file().then_some(p)
+        })
+    })
+}
+
+/// A playing deck as screens see it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowDeck {
+    pub track_id: String,
+    pub title: String,
+    /// Song position in seconds at `ShowFrame::at_ms`.
+    pub position: f64,
+    /// Mix gain 0..1; screens blend videos with it.
+    pub gain: f32,
+    pub has_video: bool,
+    pub bpm: Option<f64>,
+    /// Time of the beat before `position` (for beat-synced visuals).
+    pub last_beat: Option<f64>,
+    pub section: Option<SectionKind>,
+    /// Loudness 0..1 at `position`.
+    pub energy: f32,
+}
+
+/// Show clock and state, pushed to screens about ten times a second.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowFrame {
+    /// Server clock (ms) when this frame was taken.
+    pub at_ms: f64,
+    pub playing: bool,
+    pub decks: Vec<ShowDeck>,
+    /// Average colour of the light show, 0..1 RGB.
+    pub color: [f32; 3],
+    pub effects: bool,
+    pub strobe_allowed: bool,
+}
+
+/// Builds a deck entry from the mixer's view and the song's analysis.
+pub fn show_deck(
+    track: Option<&Track>,
+    id: &str,
+    position: f64,
+    gain: f32,
+    analysis: Option<&Analysis>,
+    has_video: bool,
+) -> ShowDeck {
+    let last_beat = analysis.and_then(|a| {
+        let i = a.beats.partition_point(|b| *b <= position);
+        i.checked_sub(1).map(|i| a.beats[i])
+    });
+    ShowDeck {
+        track_id: id.to_string(),
+        title: track.map(|t| t.title.clone()).unwrap_or_default(),
+        position,
+        gain,
+        has_video,
+        bpm: analysis.map(|a| a.bpm),
+        last_beat,
+        section: analysis
+            .and_then(|a| a.section_at(position))
+            .map(|s| s.kind),
+        energy: analysis.map(|a| a.energy_at(position)).unwrap_or(0.5),
+    }
+}
+
+/// Average colour of fixture looks (black when there are none).
+pub fn average_color(looks: &[Look]) -> [f32; 3] {
+    if looks.is_empty() {
+        return [0.0; 3];
+    }
+    let n = looks.len() as f32;
+    let mut c = [0.0f32; 3];
+    for l in looks {
+        let w = l.w * 0.8;
+        c[0] += ((l.r + w) * l.dimmer).min(1.0);
+        c[1] += ((l.g + w) * l.dimmer).min(1.0);
+        c[2] += ((l.b + w) * l.dimmer).min(1.0);
+    }
+    c.map(|v| v / n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(path: &Path) -> Track {
+        Track {
+            id: "t".into(),
+            path: path.to_path_buf(),
+            title: "T".into(),
+            artist: None,
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: 10.0,
+        }
+    }
+
+    #[test]
+    fn finds_video_next_to_song_or_in_video_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let song = dir.path().join("Song One.mp3");
+        std::fs::write(&song, b"").unwrap();
+        assert_eq!(find_video(&track(&song), None), None);
+
+        let vids = dir.path().join("videos");
+        std::fs::create_dir(&vids).unwrap();
+        std::fs::write(vids.join("Song One.webm"), b"").unwrap();
+        assert_eq!(
+            find_video(&track(&song), Some(&vids)),
+            Some(vids.join("Song One.webm"))
+        );
+        // Next to the song wins.
+        std::fs::write(dir.path().join("Song One.mp4"), b"").unwrap();
+        assert_eq!(
+            find_video(&track(&song), Some(&vids)),
+            Some(dir.path().join("Song One.mp4"))
+        );
+    }
+
+    #[test]
+    fn crops() {
+        assert_eq!(
+            Crop::column(2, 3),
+            Crop {
+                x: 2.0 / 3.0,
+                y: 0.0,
+                w: 1.0 / 3.0,
+                h: 1.0
+            }
+        );
+        let c = Crop {
+            x: 0.9,
+            y: -1.0,
+            w: 0.5,
+            h: 2.0,
+        }
+        .clamped();
+        assert_eq!(
+            c,
+            Crop {
+                x: 0.5,
+                y: 0.0,
+                w: 0.5,
+                h: 1.0
+            }
+        );
+    }
+
+    #[test]
+    fn deck_has_beat_and_section() {
+        let a = Analysis {
+            version: 1,
+            bpm: 120.0,
+            beats: vec![0.5, 1.0, 1.5],
+            downbeats: vec![0.5],
+            energy: vec![0.2; 20],
+            sections: vec![],
+            duration: 2.0,
+        };
+        let d = show_deck(None, "x", 1.2, 1.0, Some(&a), false);
+        assert_eq!(d.last_beat, Some(1.0));
+        assert_eq!(d.bpm, Some(120.0));
+        let d = show_deck(None, "x", 0.1, 1.0, Some(&a), false);
+        assert_eq!(d.last_beat, None);
+    }
+
+    #[test]
+    fn average_of_looks() {
+        let l = Look {
+            dimmer: 1.0,
+            r: 1.0,
+            g: 0.0,
+            b: 0.5,
+            w: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(average_color(&[l]), [1.0, 0.0, 0.5]);
+        assert_eq!(average_color(&[]), [0.0; 3]);
+    }
+}

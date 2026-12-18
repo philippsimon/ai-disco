@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 const entry = (file: string) => fileURLToPath(new URL(file, import.meta.url))
 
 // Entry points: the desktop window (index.html), the DJ phone remote
-// (remote.html) and the guest wishes page (guest.html); the engine serves the
-// last two on the local network (ADR-0004).
+// (remote.html), the guest wishes page (guest.html) and video screens
+// (video.html); the engine serves the last three on the local network (ADR-0004).
 export default defineConfig({
   plugins: [vue()],
   clearScreen: false,
@@ -18,12 +18,13 @@ export default defineConfig({
         main: entry('index.html'),
         remote: entry('remote.html'),
         guest: entry('guest.html'),
+        video: entry('video.html'),
       },
     },
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'site/src/**/*.test.ts'],
     globals: true,
   },
 })
