@@ -17,6 +17,7 @@ pub mod mixer;
 pub mod output;
 pub mod player;
 pub mod remote;
+pub mod requests;
 pub mod secrets;
 pub mod settings;
 #[cfg(test)]

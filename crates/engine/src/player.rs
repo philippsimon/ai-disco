@@ -134,6 +134,47 @@ impl Player {
         inner.generation += 1;
     }
 
+    /// Inserts `tracks` at playlist index `at` (clamped to the end) without
+    /// interrupting playback or a running switch. Songs that are already
+    /// later in the playlist are moved instead of duplicated; the playing
+    /// song is never moved. Returns the index of the first inserted song.
+    pub fn insert(&self, at: usize, tracks: Vec<Track>) -> usize {
+        let mut inner = self.inner();
+        let cur = inner.current;
+        let loading_id = inner
+            .loading
+            .and_then(|i| inner.playlist.get(i))
+            .map(|t| t.id.clone());
+        let playing_id = cur
+            .and_then(|c| inner.playlist.get(c))
+            .map(|t| t.id.clone());
+        let tracks: Vec<Track> = tracks
+            .into_iter()
+            .filter(|t| Some(&t.id) != playing_id.as_ref())
+            .collect();
+        let first_movable = cur.map(|c| c + 1).unwrap_or(0);
+        let mut at = at.min(inner.playlist.len());
+        let mut i = first_movable;
+        while i < inner.playlist.len() {
+            if tracks.iter().any(|t| t.id == inner.playlist[i].id) {
+                inner.playlist.remove(i);
+                if i < at {
+                    at -= 1;
+                }
+            } else {
+                i += 1;
+            }
+        }
+        let at = at.max(first_movable.min(inner.playlist.len()));
+        for (k, t) in tracks.into_iter().enumerate() {
+            inner.playlist.insert(at + k, t);
+        }
+        if let Some(id) = loading_id {
+            inner.loading = inner.playlist.iter().position(|t| t.id == id);
+        }
+        at
+    }
+
     pub fn set_crossfade(&self, secs: f64) {
         self.inner().crossfade_secs = secs.clamp(0.0, 30.0);
     }
@@ -406,5 +447,36 @@ mod tests {
         wait_until(&p, |s| s.current == Some(1));
         p.set_playlist(vec![track("c", 30.0), track("b", 30.0), track("a", 30.0)]);
         assert_eq!(p.state().current, Some(1));
+    }
+
+    #[test]
+    fn insert_moves_upcoming_and_keeps_playing_song() {
+        let p = player();
+        p.set_playlist(
+            ["a", "b", "c", "d"]
+                .iter()
+                .map(|i| track(i, 10.0))
+                .collect(),
+        );
+        p.switch_to(1, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(1));
+        let ids = |p: &Player| {
+            p.state()
+                .playlist
+                .iter()
+                .map(|t| t.id.clone())
+                .collect::<Vec<_>>()
+        };
+        // "d" is upcoming: moved, not duplicated; "b" plays: not inserted.
+        let at = p.insert(3, vec![track("x", 5.0), track("d", 10.0), track("b", 10.0)]);
+        assert_eq!(at, 3);
+        assert_eq!(ids(&p), ["a", "b", "c", "x", "d"]);
+        assert_eq!(p.state().current, Some(1));
+        // Positions before the next song are pushed behind the playing one.
+        let at = p.insert(0, vec![track("y", 5.0)]);
+        assert_eq!(at, 2);
+        assert_eq!(ids(&p), ["a", "b", "y", "c", "x", "d"]);
+        // Past the end appends.
+        assert_eq!(p.insert(99, vec![track("z", 5.0)]), 6);
     }
 }

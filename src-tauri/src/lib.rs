@@ -8,6 +8,8 @@ use std::time::Duration;
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
+use ai_disco_engine::requests::Wish;
+use ai_disco_engine::settings::GuestSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -123,6 +125,9 @@ struct RemoteInfo {
     qr_svg: Option<String>,
     password_set: bool,
     error: Option<String>,
+    /// Guest wishes page.
+    guest_url: Option<String>,
+    guest_qr_svg: Option<String>,
 }
 
 #[tauri::command]
@@ -131,11 +136,14 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
     match &*r {
         Ok(h) => {
             let url = remote::lan_url(h.addr.port());
+            let guest_url = format!("{url}guest");
             RemoteInfo {
                 qr_svg: Some(remote::qr_svg(&url)),
                 url: Some(url),
                 password_set: engine.remote_password_set(),
                 error: None,
+                guest_qr_svg: Some(remote::qr_svg(&guest_url)),
+                guest_url: Some(guest_url),
             }
         }
         Err(e) => RemoteInfo {
@@ -143,8 +151,35 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
             qr_svg: None,
             password_set: engine.remote_password_set(),
             error: Some(e.clone()),
+            guest_url: None,
+            guest_qr_svg: None,
         },
     }
+}
+
+#[tauri::command]
+fn wishes_list(engine: Eng) -> Vec<Wish> {
+    engine.wishes()
+}
+
+#[tauri::command]
+fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
+    engine.approve_wish(id)
+}
+
+#[tauri::command]
+fn wishes_reject(engine: Eng, id: u64) -> Result<(), String> {
+    engine.reject_wish(id)
+}
+
+#[tauri::command]
+fn guests_settings(engine: Eng) -> GuestSettings {
+    engine.guest_settings()
+}
+
+#[tauri::command]
+fn guests_set_settings(engine: Eng, settings: GuestSettings) {
+    engine.set_guest_settings(settings)
 }
 
 #[tauri::command]
@@ -221,6 +256,11 @@ pub fn run() {
             ai_key_set,
             ai_set_key,
             ai_plan_playlist,
+            wishes_list,
+            wishes_approve,
+            wishes_reject,
+            guests_settings,
+            guests_set_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");
