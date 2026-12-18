@@ -1,0 +1,51 @@
+{
+  "$comment": "Screenshot scenes. Each scene opens a page of the app build with mocked engine data (demo/fixtures.json) and saves screenshots/<id>.png. Steps are optional: {\"click\": selector}, {\"fill\": [selector, text]}, {\"wait\": selector}, {\"waitMs\": n}. A failing step only logs a warning.",
+  "scenes": [
+    {
+      "id": "desktop-start",
+      "page": "index.html",
+      "viewport": "desktop",
+      "ipc": {
+        "library_get": [],
+        "player_state": "@emptyPlayerState"
+      }
+    },
+    {
+      "id": "desktop-playlist",
+      "page": "index.html",
+      "viewport": "desktop"
+    },
+    {
+      "id": "desktop-remote",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Phone remote')"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "remote-login",
+      "page": "remote.html",
+      "viewport": "phone",
+      "loggedIn": false,
+      "steps": [
+        {
+          "fill": [
+            "input[type=password]",
+            "partytime"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "remote-now-playing",
+      "page": "remote.html",
+      "viewport": "phone"
+    }
+  ]
+}

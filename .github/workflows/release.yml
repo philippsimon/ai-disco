@@ -2,7 +2,8 @@ name: Release
 
 # release-please keeps a release PR up to date (version bump + CHANGELOG.md).
 # Merging it tags vX.Y.Z, publishes a GitHub release (ADR-0003) and attaches
-# installers for Windows, macOS and Linux (ADR-0004).
+# installers for Windows, macOS and Linux (ADR-0004) and the tour video
+# (add-project-showcase).
 # With PROJECT_TOKEN the release PR also triggers CI; with the default token
 # it does not (GitHub rule), so add the secret before requiring checks.
 
@@ -58,3 +59,24 @@ jobs:
         with:
           tagName: ${{ needs.release-please.outputs.tag_name }}
           args: ${{ matrix.args }}
+
+  tour-video:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm run site:build
+      - name: Attach the video to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist-site/video/ai-disco-tour.mp4 --clobber
