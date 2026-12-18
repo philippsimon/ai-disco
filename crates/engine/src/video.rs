@@ -12,8 +12,9 @@ use crate::analysis::{Analysis, SectionKind};
 use crate::library::Track;
 use crate::lights::Look;
 
-/// File types browsers can play.
-pub const VIDEO_EXTENSIONS: [&str; 3] = ["mp4", "webm", "m4v"];
+/// Music video file types. Screens play them in the WebView: mp4, m4v and
+/// webm everywhere, mov and mkv depending on the platform's codecs.
+pub use crate::library::VIDEO_EXTENSIONS;
 
 /// Part of the virtual canvas, all values 0..1.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

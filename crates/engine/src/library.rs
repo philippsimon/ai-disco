@@ -7,8 +7,13 @@ use std::path::{Path, PathBuf};
 use lofty::prelude::*;
 use serde::Serialize;
 
-/// File extensions the decoder can play.
-pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "flac", "wav", "ogg", "m4a", "aac", "mp4"];
+/// Audio file extensions the decoder can play.
+pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "flac", "wav", "ogg", "m4a", "aac"];
+
+/// Music video extensions. A video with an audio track is a song of its own,
+/// unless an audio file with the same name sits next to it: then it is that
+/// song's video (see `video::find_video`).
+pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "mkv", "webm"];
 
 /// One playable song.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -25,12 +30,36 @@ pub struct Track {
     pub duration_secs: f64,
 }
 
-/// Returns true when the file extension is a supported audio format.
-pub fn is_audio_file(path: &Path) -> bool {
+fn has_extension(path: &Path, list: &[&str]) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .map(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .map(|e| list.contains(&e.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+/// Returns true when the file extension is a supported audio format.
+pub fn is_audio_file(path: &Path) -> bool {
+    has_extension(path, AUDIO_EXTENSIONS)
+}
+
+/// Returns true when the file extension is a music video format.
+pub fn is_video_file(path: &Path) -> bool {
+    has_extension(path, VIDEO_EXTENSIONS)
+}
+
+/// True for a video that belongs to an audio file of the same name in the
+/// same folder (`Song.mp3` + `Song.mp4`): it is not a song of its own.
+fn is_companion_video(path: &Path) -> bool {
+    let (Some(dir), Some(stem)) = (path.parent(), path.file_stem()) else {
+        return false;
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.filter_map(|e| e.ok()).any(|e| {
+        let p = e.path();
+        p.file_stem() == Some(stem) && is_audio_file(&p) && p.is_file()
+    })
 }
 
 /// Stable track id for a path.
@@ -70,15 +99,23 @@ pub fn read_track(path: &Path) -> Track {
             track.year = tag.date().map(|d| u32::from(d.year));
         }
     }
+    // Tag readers can fail on video containers (mkv, webm); ask the decoder.
+    if track.duration_secs <= 0.0 {
+        track.duration_secs = crate::decode::probe_duration(path).unwrap_or(0.0);
+    }
     track
 }
 
-/// Recursively finds all audio files under `dir`, sorted by artist and title.
+/// Recursively finds all audio files and music videos under `dir`, sorted by artist and title.
 pub fn scan(dir: &Path) -> Vec<Track> {
     let mut tracks: Vec<Track> = walkdir::WalkDir::new(dir)
         .into_iter()
         .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().is_file() && is_audio_file(e.path()))
+        .filter(|e| e.file_type().is_file())
+        .filter(|e| {
+            let p = e.path();
+            is_audio_file(p) || (is_video_file(p) && !is_companion_video(p))
+        })
         .map(|e| read_track(e.path()))
         .collect();
     tracks.sort_by(|a, b| {
@@ -91,6 +128,30 @@ pub fn scan(dir: &Path) -> Vec<Track> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_videos_are_songs_unless_they_belong_to_an_audio_file() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "Song.mp3",
+            "Song.mp4",
+            "Clip.MP4",
+            "Live.mkv",
+            "Other.mov",
+            "cover.jpg",
+        ] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let mut names: Vec<_> = scan(dir.path())
+            .iter()
+            .map(|t| t.path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        // Song.mp4 is the video of Song.mp3, not a second song.
+        assert_eq!(names, ["Clip.MP4", "Live.mkv", "Other.mov", "Song.mp3"]);
+        assert!(is_video_file(Path::new("a/Clip.M4V")));
+        assert!(!is_audio_file(Path::new("a/Clip.mp4")));
+    }
 
     #[test]
     fn recognises_audio_extensions() {

@@ -19,11 +19,14 @@ on:
   # Also started by ci.yml when CI on the release branch finishes.
   workflow_dispatch:
 
+# actions: write for the called recheck-freeze.yml (a called workflow cannot
+# get more permissions than its caller; missing ones fail at startup).
 permissions:
   contents: write
   pull-requests: read
   issues: read
   checks: read
+  actions: write
 
 concurrency:
   group: release-train

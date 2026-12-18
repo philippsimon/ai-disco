@@ -161,28 +161,97 @@ where
 /// JSON schema of `T`, reduced to what every provider accepts.
 pub fn schema_for<T: JsonSchema>() -> Value {
     let mut v = serde_json::to_value(schemars::schema_for!(T)).unwrap_or(Value::Null);
-    clean_schema(&mut v);
+    let defs = match &mut v {
+        Value::Object(map) => map
+            .remove("$defs")
+            .or_else(|| map.remove("definitions"))
+            .unwrap_or(Value::Null),
+        _ => Value::Null,
+    };
+    clean_schema(&mut v, &defs, 0);
     v
 }
 
-/// Removes keywords that Gemini's and Ollama's schema subsets reject or
-/// ignore (`$schema`, `title`, integer `format`s like `uint32`).
-fn clean_schema(v: &mut Value) {
-    match v {
-        Value::Object(map) => {
-            map.remove("$schema");
-            map.remove("title");
-            if map
-                .get("format")
-                .and_then(Value::as_str)
-                .is_some_and(|f| f.starts_with("int") || f.starts_with("uint"))
-            {
-                map.remove("format");
-            }
-            map.values_mut().for_each(clean_schema);
+/// Cleans one schema node for Gemini's and Ollama's schema subsets:
+/// drops `$schema`, schema `title`s and integer `format`s like `uint32`, and
+/// inlines `$ref`s to `$defs` (our answer types are not recursive).
+/// Keys of `properties` are field names, never keywords: a field called
+/// `title` stays.
+fn clean_schema(v: &mut Value, defs: &Value, depth: usize) {
+    let Value::Object(map) = v else {
+        return;
+    };
+    if let Some(name) = map
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|r| r.rsplit('/').next())
+    {
+        if let (Some(def), true) = (defs.get(name), depth < 16) {
+            let mut def = def.clone();
+            clean_schema(&mut def, defs, depth + 1);
+            *v = def;
+            return;
         }
-        Value::Array(items) => items.iter_mut().for_each(clean_schema),
-        _ => {}
+    }
+    map.remove("$schema");
+    if map.get("title").is_some_and(Value::is_string) {
+        map.remove("title");
+    }
+    if map
+        .get("format")
+        .and_then(Value::as_str)
+        .is_some_and(|f| f.starts_with("int") || f.starts_with("uint"))
+    {
+        map.remove("format");
+    }
+    for (key, child) in map.iter_mut() {
+        match key.as_str() {
+            "properties" | "patternProperties" => {
+                if let Value::Object(props) = child {
+                    props
+                        .values_mut()
+                        .for_each(|p| clean_schema(p, defs, depth + 1));
+                }
+            }
+            "items" | "additionalProperties" | "not" => clean_schema(child, defs, depth + 1),
+            "anyOf" | "oneOf" | "allOf" | "prefixItems" => {
+                if let Value::Array(list) = child {
+                    list.iter_mut()
+                        .for_each(|p| clean_schema(p, defs, depth + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Checks a schema against the rules Gemini enforces: every `required`
+/// name is a property, and no `$ref`, `$defs` or `$schema` is left.
+#[cfg(test)]
+fn gemini_schema_problems(v: &Value, path: &str, out: &mut Vec<String>) {
+    let Value::Object(map) = v else {
+        return;
+    };
+    for k in ["$ref", "$defs", "definitions", "$schema"] {
+        if map.contains_key(k) {
+            out.push(format!("{path}: {k}"));
+        }
+    }
+    let props = map.get("properties").and_then(Value::as_object);
+    if let Some(req) = map.get("required").and_then(Value::as_array) {
+        for r in req.iter().filter_map(Value::as_str) {
+            if !props.is_some_and(|p| p.contains_key(r)) {
+                out.push(format!("{path}: requires unspecified property '{r}'"));
+            }
+        }
+    }
+    if let Some(p) = props {
+        for (k, child) in p {
+            gemini_schema_problems(child, &format!("{path}.{k}"), out);
+        }
+    }
+    if let Some(items) = map.get("items") {
+        gemini_schema_problems(items, &format!("{path}[]"), out);
     }
 }
 
@@ -385,6 +454,31 @@ mod tests {
         assert!(!text.contains("\"title\""), "{text}");
         assert_eq!(s["properties"]["number"]["type"], "integer");
         assert_eq!(s["properties"]["number"]["description"], "A number.");
+    }
+
+    /// Regression: the playlist has a field called `title`, which the
+    /// cleaner removed while `required` still listed it (Gemini 400).
+    #[test]
+    fn answer_schemas_follow_gemini_rules() {
+        for (name, schema) in [
+            (
+                "PlannedPlaylist",
+                schema_for::<crate::ai::PlannedPlaylist>(),
+            ),
+            ("WishJudgement", schema_for::<crate::ai::WishJudgement>()),
+            ("Answer", schema_for::<Answer>()),
+        ] {
+            let mut problems = Vec::new();
+            gemini_schema_problems(&schema, name, &mut problems);
+            assert!(problems.is_empty(), "{problems:?}\n{schema:#}");
+        }
+        let s = schema_for::<crate::ai::PlannedPlaylist>();
+        assert_eq!(s["properties"]["title"]["type"], "string");
+        assert_eq!(s["properties"]["tracks"]["items"]["type"], "object");
+        assert_eq!(
+            s["properties"]["tracks"]["items"]["properties"]["number"]["type"],
+            "integer"
+        );
     }
 
     #[test]
