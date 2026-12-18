@@ -7,6 +7,8 @@
     "navFeatures": "Recursos",
     "navUseCases": "Ocasiões",
     "navHowTo": "Como usar",
+    "navRelease": "Novidades",
+    "navRoadmap": "Roteiro",
     "download": "Baixar para Windows, macOS, Linux",
     "howItWorks": "Como funciona",
     "earlyPreview": "Prévia inicial",
@@ -17,19 +19,29 @@
     "featuresTitle": "Tudo o que uma festa precisa",
     "useCasesTitle": "Feito para a sua ocasião",
     "howToTitle": "Como usar o AI Disco",
+    "roadmapTitle": "O que vem por aí",
+    "roadmapIntro": "Versões pequenas, com uma ou duas funções cada. Uma versão sai assim que todas as suas funções estão prontas e testadas.",
+    "roadmapLink": "Acompanhe o progresso no GitHub",
+    "releaseTitle": "Novidades da versão {version}",
+    "releasedOn": "Lançada em {date}",
+    "releaseNotesLink": "Todas as mudanças e downloads",
+    "changesInEnglish": "A lista de mudanças está em inglês.",
     "screenshotAlt": "Captura de tela: {title}",
     "finalTitle": "Pronto para a festa?",
     "getIt": "Baixe o AI Disco",
     "footerLicense": "Licença MIT",
     "footerSource": "Código-fonte no GitHub",
     "footerNote": "As capturas de tela e o vídeo são gerados automaticamente a partir do app atual com dados de demonstração (em inglês).",
-    "status": { "available": "Disponível", "in-progress": "Em desenvolvimento", "planned": "Em breve" }
+    "status": { "available": "Disponível", "in-progress": "Em desenvolvimento", "planned": "Em breve" },
+    "releaseState": { "released": "Lançada", "next": "Próxima", "planned": "Planejada" },
+    "changeType": { "features": "Novo", "fixes": "Corrigido", "performance": "Mais rápido" }
   },
   "content": {
     "tagline": "Seu DJ com IA. Playlist, mixagem e show de luzes para qualquer festa.",
     "pitch": "Conte ao AI Disco o que você está comemorando. Ele monta a playlist, mixa as músicas como um DJ e transforma suas luzes em um show que acompanha a batida, o refrão e a letra. Os convidados mandam pedidos pelo celular e você mantém o controle pelo seu.",
     "features": {
       "playlist": { "title": "Uma playlist para a ocasião", "text": "Descreva o evento com suas palavras, como “aniversário de 40 anos, anos 80 e 90, músicas lentas no final”, e a IA escolhe e ordena as músicas da sua biblioteca." },
+      "providers": { "title": "Você escolhe a IA", "text": "Planeje com o Claude, com uma chave gratuita do Gemini ou com um modelo local pelo Ollama que roda offline no seu computador. Os pedidos dos convidados usam a mesma IA." },
       "mixing": { "title": "Mixa como um DJ", "text": "Dois decks com transições suaves. Faça a transição para qualquer música ou corte na hora, e veja quando cada próxima música começa." },
       "remote": { "title": "Controle pelo celular", "text": "Abra o controle remoto no celular pelo Wi-Fi. Veja o que está tocando e o que vem a seguir, e faça transições ou troque de música direto da pista. Protegido por senha." },
       "lights": { "title": "Show de luzes que escuta", "text": "Um show de luzes DMX gerado a partir de cada música: as batidas comandam os flashes e o refrão ganha os grandes momentos. Palavras da letra sincronizada disparam efeitos de cor. Interfaces Art-Net, sACN e DMX USB." },
@@ -52,6 +64,13 @@
       { "title": "Conecte seu celular", "text": "Defina uma senha, escaneie o QR code com o celular e entre. O controle remoto funciona em qualquer navegador de celular." },
       { "title": "Entre pelo celular", "text": "Digite a senha de DJ uma vez. O controle remoto lembra de você e reconecta sozinho se o Wi-Fi cair." },
       { "title": "Festa!", "text": "Faça transições ou troque de música pelo celular enquanto o AI Disco mixa e comanda as luzes." }
-    ]
+    ],
+    "releases": {
+      "0.1.0": { "title": "Primeira festa", "summary": "Tudo para uma primeira festa: biblioteca de músicas e player com dois decks, controle pelo celular, uma playlist com IA do Claude, Gemini ou de um modelo Ollama local, pedidos dos convidados, um show de luzes DMX com efeitos na letra, vídeos em todas as telas, o clima pela webcam e sete idiomas." },
+      "0.2.0": { "title": "Seu equipamento de luz", "summary": "Descreva seus aparelhos DMX, canais e lasers. Veja uma prévia do show na tela sem hardware DMX, aprove as cenas de luz de uma música, altere-as dizendo à IA o que você quer e deixe a IA adaptá-las a um novo equipamento. Dados das músicas e cenas de luz ficam numa biblioteca YAML local e legível." },
+      "0.3.0": { "title": "Cante junto", "summary": "Modo karaokê: letras sincronizadas no telão para todo mundo cantar junto." },
+      "0.4.0": { "title": "Seu evento, sua marca", "summary": "Mostre logos e imagens do evento entre e durante as músicas, com tags e prioridades para cada momento." }
+    },
+    "later": { "title": "Depois", "summary": "Amazon Music, assim que a API permitir mixar. Ideias e pedidos são bem-vindos como issues no GitHub." }
   }
 }

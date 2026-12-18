@@ -15,5 +15,5 @@
 - [x] 3.2 Recording and MP4 render with generated easy-listening music (`scripts/site/music.mjs`)
 
 ## 4. Automation
-- [x] 4.1 `pages.yml` deploys on every push to `main`
+- [x] 4.1 `pages.yml` deploys for every release (add-release-plan)
 - [x] 4.2 Release job attaches the video to every release

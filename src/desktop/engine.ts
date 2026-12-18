@@ -4,6 +4,9 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  AiProvider,
+  AiSettings,
+  AiStatus,
   GeneratedPlaylist,
   GuestSettings,
   LightConfig,
@@ -71,7 +74,10 @@ export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 
 export const aiKeySet = () => invoke<boolean>('ai_key_set')
-export const aiSetKey = (key: string) => invoke<void>('ai_set_key', { key })
+export const aiSetKey = (key: string, provider?: AiProvider) => invoke<void>('ai_set_key', { key, provider })
+export const aiStatus = () => invoke<AiStatus>('ai_status')
+export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
+export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')

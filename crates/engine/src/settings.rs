@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::lights::LightConfig;
+use crate::llm::{Provider, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL};
 use crate::remote::auth::StoredPassword;
 
 pub const DEFAULT_REMOTE_PORT: u16 = 8787;
@@ -20,6 +21,32 @@ pub struct Settings {
     pub lights: LightConfig,
     pub guests: GuestSettings,
     pub video: crate::video::VideoSettings,
+    pub ai: AiSettings,
+}
+
+/// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
+/// are not stored here but in the OS keychain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AiSettings {
+    pub provider: Provider,
+    pub gemini_model: String,
+    pub ollama_url: String,
+    pub ollama_model: String,
+    /// Most songs a local model sees; larger libraries are shortlisted.
+    pub local_max_songs: usize,
+}
+
+impl Default for AiSettings {
+    fn default() -> Self {
+        Self {
+            provider: Provider::Claude,
+            gemini_model: DEFAULT_GEMINI_MODEL.into(),
+            ollama_url: DEFAULT_OLLAMA_URL.into(),
+            ollama_model: DEFAULT_OLLAMA_MODEL.into(),
+            local_max_songs: 300,
+        }
+    }
 }
 
 /// Guest wishes page.
@@ -54,6 +81,7 @@ impl Default for Settings {
             lights: LightConfig::default(),
             guests: GuestSettings::default(),
             video: crate::video::VideoSettings::default(),
+            ai: AiSettings::default(),
         }
     }
 }

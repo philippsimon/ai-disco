@@ -32,4 +32,3 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "blo
 
 [dev-dependencies]
 tempfile = "3"
-reqwest = { version = "0.13", default-features = false, features = ["json"] }
