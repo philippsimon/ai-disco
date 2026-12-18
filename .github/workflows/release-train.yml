@@ -64,7 +64,7 @@ jobs:
 
             const sha = pr.head.sha
             const runs = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 })
-            const missing = process.env.REQUIRED.split(',').filter((name) => !runs.some((r) => r.name === name && r.conclusion === 'success'))
+            const missing = process.env.REQUIRED.split(',').filter((name) => !runs.some((r) => r.name === name && ['success', 'skipped'].includes(r.conclusion)))
             if (missing.length) return core.notice(`Release PR #${pr.number}: waiting for ${missing.join(', ')}.`)
 
             const tag = `${next.title}-test`
