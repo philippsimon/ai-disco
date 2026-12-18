@@ -22,7 +22,7 @@ jobs:
             const { owner, repo } = context.repo
             const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 })
             for (const pr of prs) {
-              if (pr.head.ref.startsWith('release-please--')) continue
+              if (pr.head.ref.startsWith('release/v')) continue
               const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'pr-title.yml', head_sha: pr.head.sha, event: 'pull_request', per_page: 1 })
               const run = data.workflow_runs[0]
               if (!run || run.status !== 'completed') continue

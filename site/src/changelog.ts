@@ -1,5 +1,5 @@
 // The change list of the current release, read from CHANGELOG.md (written by
-// release-please) at build time. The website is only deployed for releases
+// scripts/release/plan.mjs) at build time. The website is only deployed for releases
 // (pages.yml), so the built version is always a released one.
 
 export interface Change {
@@ -10,7 +10,7 @@ export interface Change {
 }
 
 export interface ChangeSection {
-  /** Section heading of release-please: "Features", "Bug fixes", ... */
+  /** Section heading in CHANGELOG.md: "Features", "Bug fixes", ... */
   title: string
   changes: Change[]
 }
@@ -27,7 +27,7 @@ export const userSections = ['Features', 'Bug fixes', 'Performance']
 
 const heading = /^## \[?(\d+\.\d+\.\d+)\]?(?:\([^)]*\))?\s*(?:\((\d{4}-\d{2}-\d{2})\))?/
 
-/** Parses the section of `version` from a release-please CHANGELOG.md. */
+/** Parses the section of `version` from CHANGELOG.md. */
 export function releaseNotes(changelog: string, version: string): ReleaseNotes | undefined {
   const lines = changelog.split(/\r?\n/)
   const start = lines.findIndex((l) => heading.exec(l)?.[1] === version)
