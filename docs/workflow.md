@@ -74,7 +74,7 @@ CI checks only the parts a pull request touches. The `changes` job in
 | Part | Files | Checks |
 | --- | --- | --- |
 | `site` | `site/`, `scripts/site/`, `src/shared/`, README, CHANGELOG, roadmap | site typecheck, tests, build, README/i18n/roadmap checks |
-| `pwa` | `src/remote/`, `src/guest/`, `src/shared/`, `remote.html`, `guest.html` | app typecheck, PWA tests, `vite build` |
+| `pwa` | `src/remote/`, `src/guest/`, `src/video/`, `src/shared/`, `remote.html`, `guest.html`, `video.html` | app typecheck, PWA tests, `vite build` |
 | `app` | `crates/`, `src-tauri/`, `Cargo.*`, `src/desktop/`, `src/shared/`, `index.html` | desktop UI tests, `vite build`, Rust fmt/clippy/tests, Windows + macOS builds |
 | `specs` | `openspec/` | `openspec validate` |
 

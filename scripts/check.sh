@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything that gates a merge. CI runs this script; run it before a PR.
 # Usage: scripts/check.sh [area ...]
-#   areas: site (website), pwa (phone remote + guest page), app (desktop UI,
+#   areas: site (website), pwa (LAN pages: remote, guest, video screens), app (desktop UI,
 #   Tauri shell, Rust engine). No area = all. CI passes only the areas a change
 #   touches (.github/workflows/ci.yml); specs = OpenSpec only (validated with
 #   every web area too). --web-only = site pwa + desktop UI, --rust-only = Rust.
@@ -23,7 +23,7 @@ fi
 
 if has pwa || has ui; then
   dirs=(src/shared)
-  has pwa && dirs+=(src/remote src/guest)
+  has pwa && dirs+=(src/remote src/guest src/video)
   has ui && dirs+=(src/desktop)
   run npx vue-tsc --noEmit -p tsconfig.app.json
   run npx tsc --noEmit -p tsconfig.node.json

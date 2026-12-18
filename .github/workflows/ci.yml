@@ -57,9 +57,11 @@ jobs:
             pwa:
               - src/remote/**
               - src/guest/**
+              - src/video/**
               - src/shared/**
               - remote.html
               - guest.html
+              - video.html
               - public/**
               - tsconfig.app.json
             app:
