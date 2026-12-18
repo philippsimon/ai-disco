@@ -23,6 +23,7 @@ pub mod secrets;
 pub mod settings;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod video;
 
 use serde::Serialize;
 

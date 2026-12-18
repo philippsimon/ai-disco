@@ -10,6 +10,7 @@ import RemotePanel from './components/RemotePanel.vue'
 import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import VideoPanel from './components/VideoPanel.vue'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -27,7 +28,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const tab = ref<'music' | 'lights' | 'wishes'>('music')
+const tab = ref<'music' | 'lights' | 'video' | 'wishes'>('music')
 const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
@@ -90,6 +91,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <nav aria-label="Views">
         <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">Music</button>
         <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">Lights</button>
+        <button type="button" :aria-pressed="tab === 'video'" @click="tab = 'video'">Video</button>
         <button type="button" :aria-pressed="tab === 'wishes'" @click="tab = 'wishes'">
           Wishes<span v-if="waitingWishes" class="badge" :aria-label="`${waitingWishes} waiting`">{{ waitingWishes }}</span>
         </button>
@@ -100,6 +102,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <main v-if="tab === 'lights' && info" class="single">
       <LightsPanel />
+    </main>
+    <main v-else-if="tab === 'video' && info" class="single">
+      <VideoPanel />
     </main>
     <main v-else-if="tab === 'wishes' && info" class="single">
       <WishesPanel @waiting="(n) => (waitingWishes = n)" />

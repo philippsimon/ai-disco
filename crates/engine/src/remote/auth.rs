@@ -41,14 +41,13 @@ impl StoredPassword {
 
     pub fn verify(&self, password: &str) -> bool {
         let candidate = derive(&self.salt, password);
-        // Constant-time comparison.
-        candidate.len() == self.hash.len()
-            && candidate
-                .bytes()
-                .zip(self.hash.bytes())
-                .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-                == 0
+        constant_time_eq(candidate.as_bytes(), self.hash.as_bytes())
     }
+}
+
+/// Compares secrets without leaking where they differ.
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 /// Logged-in remote sessions.

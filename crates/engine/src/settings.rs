@@ -19,6 +19,7 @@ pub struct Settings {
     pub remote_password: Option<StoredPassword>,
     pub lights: LightConfig,
     pub guests: GuestSettings,
+    pub video: crate::video::VideoSettings,
 }
 
 /// Guest wishes page.
@@ -52,6 +53,7 @@ impl Default for Settings {
             remote_password: None,
             lights: LightConfig::default(),
             guests: GuestSettings::default(),
+            video: crate::video::VideoSettings::default(),
         }
     }
 }
