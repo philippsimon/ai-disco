@@ -15,6 +15,7 @@ use crate::lights::figures::{self, LightPlan};
 use crate::lights::show::{self, DeckInput};
 use crate::lights::{Look, ShowSettings};
 use crate::lightshow::{active_figures, seed, ActiveFigure, AiPlanState};
+use crate::palette::PaletteSource;
 use crate::songdb::{self, LightScene, SceneOrigin, SceneStatus, SectionSummary};
 
 /// What the scene editor shows for a song.
@@ -314,11 +315,14 @@ impl Engine {
         let cfg = self.lights.config();
         let rig = lightplan::rig_hash(&cfg.patch);
         let plan = self.lights.plan(track_id, rig);
+        // Same colours as the live show: the song's palette unless it is the default one.
+        let palette = self.lights.palette(track_id);
         let deck = DeckInput {
             analysis: Some(&a),
             time,
             gain: 1.0,
             seed: seed(track_id),
+            palette: (palette.source != PaletteSource::Lights).then_some(palette.as_ref()),
         };
         let settings = ShowSettings {
             blackout: false,
