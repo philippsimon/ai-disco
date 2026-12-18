@@ -317,6 +317,7 @@ const es: Messages = {
         noSongs: 'Primero añade canciones a la biblioteca.',
         analysing: 'Analizando la canción para la vista previa…',
         previewLabel: 'Vista previa de luces de {song}',
+        direction: '{name}: pan {pan} %, tilt {tilt} %',
         play: 'Reproducir vista previa',
         pause: 'Pausar vista previa',
         position: 'Posición en la canción',

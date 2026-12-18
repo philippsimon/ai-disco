@@ -80,7 +80,7 @@ Other labels:
 4. **CI** runs `check` and the PR-title lint.
 5. **Reviewer** agent reviews (checklist below). Changes requested → the
    developer fixes on the same branch. Approved → reviewer enables
-   auto-merge (squash).
+   auto-merge (merge commit, never squash).
 6. **GitHub** merges when required checks are green; the issue closes; the
    orchestrator archives the OpenSpec change (`openspec archive <id> -y`, as
    a `chore:` PR batched per sprint) and starts the next ticket.
@@ -139,8 +139,8 @@ cannot use. Once:
    `conventional-commit`, and **Do not allow bypassing the above settings**
    (otherwise admin pushes skip the gate).
 8. Settings → Actions → General → Workflow permissions: tick **Allow GitHub
-   Actions to create and approve pull requests** (needed by release-please
-   if `PROJECT_TOKEN` is not set).
+   Actions to create and approve pull requests** (needed by `release.yml`
+   to open the release PR if `PROJECT_TOKEN` is not set).
 
 Agent sessions cannot change repository settings, so steps 6–8 are yours too.
 

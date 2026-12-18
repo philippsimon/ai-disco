@@ -331,6 +331,7 @@ const ar: Messages = {
         noSongs: 'أضف أغاني إلى المكتبة أولًا.',
         analysing: 'جارٍ تحليل الأغنية للمعاينة…',
         previewLabel: 'معاينة إضاءة {song}',
+        direction: '{name}: الدوران الأفقي {pan} %، الميل {tilt} %',
         play: 'تشغيل المعاينة',
         pause: 'إيقاف المعاينة مؤقتًا',
         position: 'الموضع في الأغنية',

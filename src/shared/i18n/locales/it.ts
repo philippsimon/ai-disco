@@ -317,6 +317,7 @@ const it: Messages = {
         noSongs: 'Aggiungi prima dei brani alla libreria.',
         analysing: 'Analisi del brano per l\'anteprima…',
         previewLabel: 'Anteprima luci di {song}',
+        direction: '{name}: pan {pan} %, tilt {tilt} %',
         play: 'Riproduci anteprima',
         pause: 'Metti in pausa anteprima',
         position: 'Posizione nel brano',

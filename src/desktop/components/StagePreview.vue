@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// A stage drawn from the looks: lamps with beams on a truss, and lasers that
-// project their current figure on the back wall. Works without DMX hardware.
+// A stage drawn from the looks: lamps with beams on a truss, moving heads
+// that point where their pan and tilt send them, and lasers that project their
+// current figure on the back wall. Works without DMX hardware.
 import { computed } from 'vue'
 import type { ActiveFigure, Look, PatchedFixture } from '../../shared/types'
-import { drawsFigures, figureShape, lookColor, type FigureShape } from '../../shared/lights'
+import { aim, drawsFigures, figureShape, lookColor, movesHead, type FigureShape } from '../../shared/lights'
+import { t } from '../../shared/i18n'
 
 const props = defineProps<{
   patch: PatchedFixture[]
@@ -24,7 +26,8 @@ interface Lamp {
   color: string
   on: number
   name: string
-  pan: number
+  /** Moving head: where the beam hits, and the pointer on the head. */
+  head: { hx: number; hy: number; px: number; py: number } | null
 }
 interface Laser {
   x: number
@@ -67,7 +70,24 @@ const parts = computed(() => {
         on: !dark && !!fig,
       })
     } else {
-      lamps.push({ x, color: l ? lookColor({ ...l, dimmer: 1 }) : '#000', on: dark || !l ? 0 : l.dimmer, name: f.name, pan: l?.pan ?? 0.5 })
+      const lamp = { x, color: l ? lookColor({ ...l, dimmer: 1 }) : '#000', on: dark || !l ? 0 : l.dimmer, name: f.name }
+      if (!movesHead(f)) {
+        lamps.push({ ...lamp, head: null })
+        return
+      }
+      const a = aim(l)
+      const hx = x + a.x * W * 0.35
+      const hy = TRUSS - 30 - a.y * (TRUSS - 60)
+      const len = Math.hypot(hx - x, hy - (TRUSS + 14)) || 1
+      lamps.push({
+        ...lamp,
+        name: t('desktop.lights.scenes.direction', {
+          name: f.name,
+          pan: Math.round((l?.pan ?? 0.5) * 100),
+          tilt: Math.round((l?.tilt ?? 0.5) * 100),
+        }),
+        head: { hx, hy, px: x + ((hx - x) / len) * 20, py: TRUSS + 14 + ((hy - TRUSS - 14) / len) * 20 },
+      })
     }
   })
   return { lamps, lasers }
@@ -115,14 +135,24 @@ function shapePath(s: FigureShape, r: number): string {
     </defs>
     <rect class="wall" x="0" y="0" :width="W" :height="TRUSS - 20" />
     <rect class="floor" x="0" :y="TRUSS - 20" :width="W" :height="H - TRUSS + 20" />
-    <!-- Beams of lamps -->
-    <polygon
-      v-for="(l, i) in parts.lamps"
-      :key="`b${i}`"
-      :points="`${l.x - 6},${TRUSS} ${l.x + 6},${TRUSS} ${l.x + (l.pan - 0.5) * 300 + 70},40 ${l.x + (l.pan - 0.5) * 300 - 70},40`"
-      :fill="l.color"
-      :opacity="l.on * 0.28"
-    />
+    <!-- Beams of lamps: straight up, moving heads towards where they point -->
+    <g v-for="(l, i) in parts.lamps" :key="`b${i}`">
+      <template v-if="l.head">
+        <line class="aim" :x1="l.x" :y1="TRUSS" :x2="l.head.hx" :y2="l.head.hy" />
+        <polygon
+          :points="`${l.x - 4},${TRUSS} ${l.x + 4},${TRUSS} ${l.head.hx + 24},${l.head.hy} ${l.head.hx - 24},${l.head.hy}`"
+          :fill="l.color"
+          :opacity="l.on * 0.32"
+        />
+        <ellipse :cx="l.head.hx" :cy="l.head.hy" rx="26" ry="9" :fill="l.color" :opacity="l.on * 0.6" filter="url(#glow)" />
+      </template>
+      <polygon
+        v-else
+        :points="`${l.x - 6},${TRUSS} ${l.x + 6},${TRUSS} ${l.x + 50},40 ${l.x - 50},40`"
+        :fill="l.color"
+        :opacity="l.on * 0.28"
+      />
+    </g>
     <!-- Laser beams and figures -->
     <g v-for="(z, i) in parts.lasers" :key="`z${i}`">
       <template v-if="z.on">
@@ -136,6 +166,7 @@ function shapePath(s: FigureShape, r: number): string {
     <rect class="truss" x="10" :y="TRUSS - 4" :width="W - 20" height="8" rx="3" />
     <g v-for="(l, i) in parts.lamps" :key="`l${i}`">
       <circle :cx="l.x" :cy="TRUSS + 14" r="11" :fill="l.color" :opacity="0.25 + 0.75 * l.on" stroke="#3a3352" stroke-width="2" />
+      <line v-if="l.head" class="pointer" :x1="l.x" :y1="TRUSS + 14" :x2="l.head.px" :y2="l.head.py" />
       <title>{{ l.name }}</title>
     </g>
     <g v-for="(z, i) in parts.lasers" :key="`zb${i}`">
@@ -151,4 +182,7 @@ function shapePath(s: FigureShape, r: number): string {
 .floor { fill: #110f1c; }
 .truss { fill: #2b2640; }
 .figure-name { fill: #cfc8e8; font-size: 13px; }
+/* Direction of a moving head, visible even while it is dark. */
+.aim { stroke: #cfc8e8; stroke-width: 1; stroke-dasharray: 3 5; opacity: 0.3; }
+.pointer { stroke: #f4f0ff; stroke-width: 3; stroke-linecap: round; }
 </style>

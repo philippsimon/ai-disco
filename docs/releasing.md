@@ -59,10 +59,13 @@ and the roadmap. Rebuild by hand: *Actions → Website → Run workflow*
 
 ## How a release ships
 
-1. Every merge to `main` updates the release PR of release-please (version
-   bump from the Conventional Commits, `CHANGELOG.md`). `release.yml` starts
-   CI and the PR-title check on the release branch (commits pushed with the
-   default token start no workflows by themselves).
+1. Every merge to `main` updates the release branch `release/vX.Y.Z` and its
+   PR (`release.yml`): it merges `main` into the branch and adds one commit
+   `chore(release): vX.Y.Z` with the version bump and `CHANGELOG.md`
+   (`scripts/release/plan.mjs`). The branch is never force-pushed or rebased,
+   so every tested commit stays on it (ADR-0008). `release.yml` starts CI and
+   the PR-title check on the release branch (commits pushed with the default
+   token start no workflows by themselves).
 2. `release-train.yml` runs when an issue or PR closes, when that CI
    finishes, every three hours and by hand. When **every issue and PR in the
    oldest open milestone is closed**, the release PR proposes exactly that
@@ -85,12 +88,13 @@ and the roadmap. Rebuild by hand: *Actions → Website → Run workflow*
 
 ## When the version does not match
 
-release-please bumps the minor version for `feat:` commits and the patch
-version for `fix:` commits (`bump-minor-pre-major`). If the release PR
-proposes another version than the milestone (only fixes since the last
-release, or a milestone was skipped), the train does not merge and logs a
-warning. Then either merge the release PR by hand for a patch release, or
-add a `Release-As: x.y.z` footer to a commit, or fix the milestone.
+`scripts/release/plan.mjs` bumps the minor version for `feat:` PRs and
+breaking changes (before 1.0) and the patch version for `fix:`/`perf:` PRs.
+If the release branch proposes another version than the milestone (only fixes
+since the last release, or a milestone was skipped), the train cuts no test
+release and logs a warning. Then fix the milestone (rename it to the proposed
+version, or move the items). Never bump `package.json` on `main` by hand: a
+version without a tag counts as released when it lands on `main`.
 
 ## By hand
 

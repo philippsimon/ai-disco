@@ -317,6 +317,7 @@ const fr: Messages = {
         noSongs: 'Ajoutez d\'abord des morceaux à la bibliothèque.',
         analysing: 'Analyse du morceau pour l\'aperçu…',
         previewLabel: 'Aperçu lumière de {song}',
+        direction: '{name} : pan {pan} %, tilt {tilt} %',
         play: 'Lire l\'aperçu',
         pause: 'Mettre l\'aperçu en pause',
         position: 'Position dans le morceau',
