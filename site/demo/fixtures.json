@@ -591,6 +591,31 @@
         "master": 0.9,
         "strobeAllowed": false,
         "blackout": false
+      },
+      "lyrics": {
+        "enabled": true,
+        "cues": [
+          {
+            "word": "love",
+            "hue": 0.95
+          },
+          {
+            "word": "fire",
+            "hue": 0.05
+          },
+          {
+            "word": "night",
+            "hue": 0.66
+          },
+          {
+            "word": "gold",
+            "hue": 0.13
+          },
+          {
+            "word": "dance",
+            "hue": 0.8
+          }
+        ]
       }
     },
     "lights_set_config": null,
@@ -703,7 +728,8 @@
       "bpm": 122.0,
       "section": "chorus",
       "analyzing": [],
-      "outputError": null
+      "outputError": null,
+      "lyric": "night"
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,

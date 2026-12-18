@@ -32,7 +32,7 @@
       "id": "lights",
       "icon": "💡",
       "title": "Light show that listens",
-      "text": "A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments. Art-Net, sACN and USB DMX interfaces.",
+      "text": "A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces.",
       "status": "available",
       "screenshot": "desktop-lights"
     },
