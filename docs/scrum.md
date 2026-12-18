@@ -64,7 +64,8 @@ Other labels:
 - OpenSpec change complete and validated; archived after merge.
 - `scripts/check.sh` green locally and in CI.
 - Reviewer approved (checklist below); review comments resolved.
-- Screenshots updated if the UI changed.
+- Website sources updated if a feature or the UI changed (`site/content.json`,
+  `site/tour.json`, `site/demo/fixtures.json`; see AGENTS.md).
 - PR title is a Conventional Commit; PR merged; issue closed.
 
 ## Flow for one ticket
