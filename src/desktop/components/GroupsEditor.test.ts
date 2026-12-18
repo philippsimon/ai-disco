@@ -6,7 +6,7 @@ import type { LightConfig } from '../../shared/types'
 const config = (): LightConfig =>
   reactive({
     output: { kind: 'off' },
-    show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+    show: { master: 1, strobeAllowed: false, presets: [], activePreset: null, aiPlans: true },
     profiles: [],
     groups: [],
     lyrics: { enabled: false, cues: [] },

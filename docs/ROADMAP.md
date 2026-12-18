@@ -24,7 +24,7 @@ Describe your DMX fixtures, channels and lasers. Preview the show on screen with
 
 Karaoke mode: synced lyrics on the big screen so everybody can sing along.
 
-- Issues: [#35](https://github.com/philippsimon/ai-disco/issues/35), [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60)
+- Issues: [#35](https://github.com/philippsimon/ai-disco/issues/35), [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60), [#65](https://github.com/philippsimon/ai-disco/issues/65)
 - Milestone: [v0.3.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.3.0)
 
 ## v0.4.0: Your event, your brand

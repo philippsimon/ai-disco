@@ -17,7 +17,7 @@ use crate::lightplan;
 use crate::lights::dmx::{self, DmxSink};
 use crate::lights::figures::{self, LightPlan, Selection};
 use crate::lights::show::{self, DeckInput, Flash};
-use crate::lights::{LightConfig, Look};
+use crate::lights::{presets, LightConfig, Look};
 use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
 use crate::palette::{self, Palette, PaletteCache, PaletteSource};
@@ -50,6 +50,10 @@ pub struct LightStatus {
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
     pub color: [f32; 3],
+    /// Name of the preset the lights show now (picked, or the pause preset).
+    pub preset: Option<String>,
+    /// The music pauses and the lights hold their last look.
+    pub held: bool,
 }
 
 /// A named range that a fixture shows now.
@@ -99,6 +103,8 @@ pub struct LightShow {
     plan_state: Mutex<HashMap<String, AiPlanState>>,
     planner: Mutex<Option<Planner>>,
     selection: Mutex<Selection>,
+    /// Last automatic looks and figures, held while the music pauses.
+    held: Mutex<Option<(Vec<Look>, Selection)>>,
     lyrics: Mutex<HashMap<String, Arc<Lyrics>>>,
     lyrics_cache: Option<LyricsCache>,
     /// Lead track and position of the last frame, to find new lyric lines.
@@ -144,6 +150,7 @@ impl LightShow {
             plan_state: Mutex::new(HashMap::new()),
             planner: Mutex::new(None),
             selection: Mutex::new(Selection::default()),
+            held: Mutex::new(None),
         })
     }
 
@@ -503,6 +510,36 @@ impl LightShow {
             }
             None => Selection::default(),
         };
+        // A picked preset, or the pause preset, replaces the show. Without a
+        // pause preset the lights hold their last look while the music pauses.
+        let music_paused = paused || !audible.iter().any(|(_, _, g)| *g > 0.0);
+        let preset = presets::current(&cfg.show.presets, cfg.show.active_preset, music_paused);
+        let mut held = false;
+        let (looks, sel, color) = {
+            let mut last = lock(&self.held);
+            match (preset, last.as_ref()) {
+                (Some(p), _) => {
+                    let (mut l, s) = p.apply(&cfg.patch, cfg.patch.len());
+                    for x in &mut l {
+                        x.dimmer = (x.dimmer * cfg.show.master).clamp(0.0, 1.0);
+                    }
+                    let c = crate::video::average_color(&[p.look()]);
+                    (l, s, c)
+                }
+                (None, Some((l, s))) if music_paused && l.len() == cfg.patch.len() => {
+                    held = true;
+                    (l.clone(), s.clone(), lock(&self.status).color)
+                }
+                _ => {
+                    // Only music sets the look to hold (before the first song
+                    // the show stays live, e.g. for flashes).
+                    if !music_paused {
+                        *last = Some((looks.clone(), sel.clone()));
+                    }
+                    (looks, sel, color)
+                }
+            }
+        };
         let active = active_figures(&cfg.patch, &sel);
         let plan_state = match lead {
             Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
@@ -529,6 +566,8 @@ impl LightShow {
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
+        st.preset = preset.map(|p| p.name.clone());
+        st.held = held;
         drop(st);
         *lock(&self.selection) = sel;
         looks
@@ -696,6 +735,51 @@ mod tests {
         let l = show.frame(&mixer)[0];
         assert!(show.status().image.is_some());
         assert!(l.r > 0.9 && l.g < 0.4 && l.b < 0.4, "{l:?}");
+    }
+
+    #[test]
+    fn music_pause_holds_the_look_or_uses_the_pause_preset() {
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![PatchedFixture {
+                    name: "par".into(),
+                    profile: builtin_profiles()[1].clone(),
+                    universe: 0,
+                    address: 1,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            None,
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 8.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("t".into(), pcm);
+        let mut buf = vec![0.0; 2 * 44_100];
+        mixer.render(&mut buf);
+        let playing = show.frame(&mixer);
+        assert!(playing[0].dimmer > 0.0);
+        mixer.paused = true;
+        mixer.render(&mut buf);
+        assert_eq!(show.frame(&mixer), playing);
+        assert!(show.status().held);
+
+        let mut cfg = show.config();
+        cfg.show.presets[1].pause = true;
+        show.set_config(cfg.clone());
+        let white = show.frame(&mixer);
+        assert_eq!((white[0].r, white[0].w, white[0].dimmer), (1.0, 1.0, 1.0));
+        assert_eq!(show.status().preset.as_deref(), Some("White"));
+
+        // A picked preset wins also while the music plays.
+        cfg.show.active_preset = Some(0);
+        show.set_config(cfg);
+        mixer.paused = false;
+        assert_eq!(show.frame(&mixer)[0].dimmer, 0.0);
+        assert_eq!(show.status().preset.as_deref(), Some("Blackout"));
     }
 
     #[test]

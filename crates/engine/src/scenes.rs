@@ -325,7 +325,7 @@ impl Engine {
             palette: (palette.source != PaletteSource::Lights).then_some(palette.as_ref()),
         };
         let settings = ShowSettings {
-            blackout: false,
+            active_preset: None,
             master: 1.0,
             ..cfg.show.clone()
         };

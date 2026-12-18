@@ -1,4 +1,4 @@
-import { addFixtures, addGroup, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
+import { addFixtures, addGroup, addPreset, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -20,7 +20,7 @@ describe('lights helpers', () => {
   it('saves a fixture type and updates every fixture of that type', () => {
     const config: LightConfig = {
       output: { kind: 'off' },
-      show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+      show: { master: 1, strobeAllowed: false, presets: [], activePreset: null, aiPlans: true },
       profiles: [],
       groups: [],
       lyrics: { enabled: false, cues: [] },
@@ -80,7 +80,7 @@ describe('moving heads', () => {
 describe('fixture groups', () => {
   const make = (): LightConfig => ({
     output: { kind: 'off' },
-    show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+    show: { master: 1, strobeAllowed: false, presets: [], activePreset: null, aiPlans: true },
     profiles: [],
     groups: [],
     lyrics: { enabled: false, cues: [] },
@@ -108,6 +108,61 @@ describe('fixture groups', () => {
     removeGroup(c, 'Front')
     expect(c.groups).toEqual([])
     expect(c.patch.map((f) => f.group ?? '')).toEqual(['', '', ''])
+  })
+})
+
+describe('light presets', () => {
+  const make = (): LightConfig => ({
+    output: { kind: 'off' },
+    show: {
+      master: 1,
+      strobeAllowed: false,
+      presets: [
+        { name: 'Blackout', r: 0, g: 0, b: 0, w: 0, dimmer: 0, pan: 0.5, tilt: 0.5, pause: false },
+        { name: 'White', r: 1, g: 1, b: 1, w: 1, dimmer: 1, pan: 0.5, tilt: 0.5, pause: false },
+      ],
+      activePreset: 1,
+      aiPlans: true,
+    },
+    profiles: [],
+    groups: [],
+    lyrics: { enabled: false, cues: [] },
+    palette: { fromVideo: true, fromLyrics: false },
+    patch: [],
+  })
+
+  it('keeps at most four presets', () => {
+    const c = make()
+    expect(addPreset(c, 'Speech')?.name).toBe('Speech')
+    expect(addPreset(c, 'Bar')).not.toBeNull()
+    expect(addPreset(c, 'Too many')).toBeNull()
+    expect(c.show.presets).toHaveLength(MAX_PRESETS)
+  })
+
+  it('keeps the picked preset when another one is removed', () => {
+    const c = make()
+    removePreset(c, 0)
+    expect(c.show.activePreset).toBe(0)
+    expect(c.show.presets[0]!.name).toBe('White')
+    removePreset(c, 0)
+    expect(c.show.activePreset).toBeNull()
+  })
+
+  it('marks only one preset for music pauses', () => {
+    const c = make()
+    setPausePreset(c, 0, true)
+    setPausePreset(c, 1, true)
+    expect(c.show.presets.map((p) => p.pause)).toEqual([false, true])
+    setPausePreset(c, 1, false)
+    expect(c.show.presets.some((p) => p.pause)).toBe(false)
+  })
+
+  it('converts colours', () => {
+    const p = make().show.presets[0]!
+    setPresetHex(p, '#ff8000')
+    expect(presetHex(p)).toBe('#ff8000')
+    setPresetHex(p, 'nonsense')
+    expect(presetHex(p)).toBe('#ff8000')
   })
 })
 

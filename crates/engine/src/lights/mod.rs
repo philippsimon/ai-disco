@@ -5,12 +5,14 @@ pub mod figures;
 pub mod fixture;
 pub mod groups;
 pub mod ofl;
+pub mod presets;
 pub mod show;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
 pub use fixture::{builtin_profiles, Channel, ChannelSpec, PatchedFixture, Profile, ValueRange};
 pub use groups::{FixtureGroup, GroupColours, GroupMotion};
+pub use presets::LightPreset;
 pub use show::{Look, ShowSettings};
 
 use serde::{Deserialize, Serialize};

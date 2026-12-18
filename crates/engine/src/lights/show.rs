@@ -71,7 +71,10 @@ pub struct ShowSettings {
     pub master: f32,
     /// Strobe effects are off unless the DJ allows them (photosensitivity).
     pub strobe_allowed: bool,
-    pub blackout: bool,
+    /// Up to four named fixed looks (blackout and white by default).
+    pub presets: Vec<super::presets::LightPreset>,
+    /// The preset the DJ switched to; `None` = the automatic show.
+    pub active_preset: Option<usize>,
     /// Let the AI plan figures per song (needs a Claude key).
     pub ai_plans: bool,
 }
@@ -81,7 +84,8 @@ impl Default for ShowSettings {
         Self {
             master: 1.0,
             strobe_allowed: false,
-            blackout: false,
+            presets: super::presets::default_presets(),
+            active_preset: None,
             ai_plans: true,
         }
     }
@@ -260,9 +264,6 @@ pub fn render_slots(
     flash: Option<Flash>,
     s: &ShowSettings,
 ) -> Vec<Look> {
-    if s.blackout {
-        return vec![Look::default(); slots.len()];
-    }
     let total: f32 = decks.iter().map(|d| d.gain).sum::<f32>().max(1e-6);
     slots
         .iter()
@@ -479,17 +480,12 @@ mod tests {
     }
 
     #[test]
-    fn blackout_and_master() {
+    fn master_dims_everything() {
         let a = analysis(SectionKind::Verse);
-        let mut s = ShowSettings {
-            blackout: true,
+        let s = ShowSettings {
+            master: 0.0,
             ..Default::default()
         };
-        assert!(render(3, &[deck(&a, 1.0)], None, &s)
-            .iter()
-            .all(|l| l.dimmer == 0.0));
-        s.blackout = false;
-        s.master = 0.0;
         assert!(render(3, &[deck(&a, 1.0)], None, &s)
             .iter()
             .all(|l| l.dimmer == 0.0));

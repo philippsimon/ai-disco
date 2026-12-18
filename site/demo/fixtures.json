@@ -971,8 +971,43 @@
       "show": {
         "master": 0.9,
         "strobeAllowed": false,
-        "blackout": false,
-        "aiPlans": true
+        "aiPlans": true,
+        "presets": [
+          {
+            "name": "Blackout",
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "w": 0,
+            "dimmer": 0,
+            "pan": 0.5,
+            "tilt": 0.5,
+            "pause": false
+          },
+          {
+            "name": "White",
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "w": 1,
+            "dimmer": 1,
+            "pan": 0.5,
+            "tilt": 0.5,
+            "pause": false
+          },
+          {
+            "name": "Speech",
+            "r": 1,
+            "g": 0.62,
+            "b": 0.3,
+            "w": 0.4,
+            "dimmer": 0.7,
+            "pan": 0.5,
+            "tilt": 0.35,
+            "pause": true
+          }
+        ],
+        "activePreset": null
       },
       "lyrics": {
         "enabled": true,
@@ -1311,7 +1346,9 @@
       "aiPlan": {
         "state": "planned"
       },
-      "dark": []
+      "dark": [],
+      "preset": null,
+      "held": false
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,

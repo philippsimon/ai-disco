@@ -1,4 +1,4 @@
-import type { FixtureGroup, GroupColours, LightConfig, Look, PatchedFixture, Profile, ValueRange } from './types'
+import type { FixtureGroup, GroupColours, LightConfig, LightPreset, Look, PatchedFixture, Profile, ValueRange } from './types'
 
 /** CSS colour of a fixture look for the preview. */
 export function lookColor(l: Look): string {
@@ -162,3 +162,44 @@ export function removeGroup(config: LightConfig, name: string) {
 }
 
 export const groupMembers = (config: LightConfig, name: string) => config.patch.filter((f) => f.group === name)
+
+/** Most presets the DJ can keep (as in the engine). */
+export const MAX_PRESETS = 4
+
+/** #rrggbb of a preset's colour. */
+export function presetHex(p: Pick<LightPreset, 'r' | 'g' | 'b'>): string {
+  const hex = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')
+  return `#${hex(p.r)}${hex(p.g)}${hex(p.b)}`
+}
+
+/** Sets a preset's colour from #rrggbb. */
+export function setPresetHex(p: LightPreset, hex: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  if (!m) return
+  ;[p.r, p.g, p.b] = [m[1]!, m[2]!, m[3]!].map((x) => parseInt(x, 16) / 255) as [number, number, number]
+}
+
+/** Adds a preset (unless there are four already) and returns it. */
+export function addPreset(config: LightConfig, name: string): LightPreset | null {
+  const list = config.show.presets
+  if (list.length >= MAX_PRESETS) return null
+  const p: LightPreset = { name, r: 1, g: 0.6, b: 0.2, w: 0, dimmer: 0.6, pan: 0.5, tilt: 0.5, pause: false }
+  list.push(p)
+  return p
+}
+
+/** Removes a preset and keeps the picked one pointing at the same preset. */
+export function removePreset(config: LightConfig, index: number) {
+  const s = config.show
+  s.presets.splice(index, 1)
+  if (s.activePreset === index) s.activePreset = null
+  else if (s.activePreset !== null && s.activePreset > index) s.activePreset--
+}
+
+/** Marks one preset for music pauses (or none when `on` is false). */
+export function setPausePreset(config: LightConfig, index: number, on: boolean) {
+  config.show.presets.forEach((p, i) => (p.pause = on && i === index))
+}
+
+/** Look of a preset for previews. */
+export const presetLook = (p: LightPreset): Look => ({ dimmer: p.dimmer, r: p.r, g: p.g, b: p.b, w: p.w, uv: 0, strobe: 0, pan: p.pan, tilt: p.tilt })

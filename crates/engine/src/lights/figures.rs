@@ -88,6 +88,14 @@ fn auto_every(kind: SectionKind) -> Option<usize> {
     }
 }
 
+/// Whether a fixture shows figures (a laser with a pattern channel).
+pub fn has_figures(f: &PatchedFixture) -> bool {
+    f.profile
+        .channels
+        .iter()
+        .any(|c| c.function == Channel::Pattern)
+}
+
 /// Selects ranges for the lead song at `time`.
 pub fn select(
     patch: &[PatchedFixture],

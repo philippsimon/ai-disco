@@ -93,9 +93,26 @@ export type OutputConfig =
 export interface ShowSettings {
   master: number
   strobeAllowed: boolean
-  blackout: boolean
+  /** Up to four named fixed looks (crates/engine/src/lights/presets.rs). */
+  presets: LightPreset[]
+  /** The preset the DJ switched to; null = the automatic show. */
+  activePreset: number | null
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+}
+
+/** A named fixed look for all lamps; values 0..1. */
+export interface LightPreset {
+  name: string
+  r: number
+  g: number
+  b: number
+  w: number
+  dimmer: number
+  pan: number
+  tilt: number
+  /** Used while the music pauses. */
+  pause: boolean
 }
 
 export interface LyricCue {
@@ -181,6 +198,10 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Name of the preset the lights show now (picked or for the pause). */
+  preset?: string | null
+  /** The music pauses and the lights hold their last look. */
+  held?: boolean
 }
 
 export interface ActiveFigure {
