@@ -42,7 +42,9 @@ fallback and only works while `main` is unprotected.
 
 Issue → branch → commits → PR → squash commit on `main` are linked:
 
-- **Branch**: `<type>/<issue>-<slug>` names the issue.
+- **Branch**: `<type>/<issue>-<slug>` names the issue, and `worktree.sh new`
+  creates it with `gh issue develop`, which links it to the issue
+  (*Development* section on the issue).
 - **Commits**: the `commit-msg` hook in `scripts/git-hooks/` adds a
   `Refs: #<issue>` trailer when a message does not mention the issue
   (`git config core.hooksPath scripts/git-hooks`, done by `worktree.sh new`).
@@ -53,8 +55,10 @@ Issue → branch → commits → PR → squash commit on `main` are linked:
   repository setting *Pull Requests → Default commit message → Pull request
   title and description* also the `Closes #<issue>` line.
 
-GitHub does not link a branch to an issue by its name alone; the link shows up
-on the issue once the PR (or a commit with `#<issue>`) is pushed.
+GitHub does not link a branch to an issue by its name alone: only branches
+created through the issue (`gh issue develop` or the issue's *Create a branch*
+button) are listed there. Otherwise the link shows up once the PR (or a commit
+with `#<issue>`) is pushed.
 
 ## Versions
 

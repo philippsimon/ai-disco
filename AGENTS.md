@@ -21,6 +21,8 @@ allows.
 4. `docs/scrum.md` – roles, board, priorities, dependencies, Definition of
    Done (ADR-0002). Pick work with `scripts/ticket.sh next`.
 5. `docs/workflow.md` – branch + worktree workflow.
+6. `docs/releasing.md` – release plan (`site/roadmap.json`, milestones) and
+   how releases ship by themselves.
 
 ## Commands
 
@@ -49,7 +51,10 @@ allows.
 - Traceability: every PR description contains `Closes #<issue>` (or
   `Refs #<issue>` for partial work; CI checks it against the branch), and every
   commit references the issue (`git config core.hooksPath scripts/git-hooks`
-  adds `Refs: #<issue>` automatically; `worktree.sh new` sets it).
+  adds `Refs: #<issue>` automatically; `worktree.sh new` sets it). Create
+  branches as linked branches of their issue (`gh issue develop <issue>
+  --name <branch> --base main`, done by `worktree.sh new`) so the issue lists
+  them under *Development*.
 - Every change has a ticket (GitHub issue) and lands through a PR that
   closes it (`scripts/worktree.sh pr <id>`). Never push to `main`.
 - A PR merges automatically (squash) when CI is green and a reviewer agent
@@ -67,6 +72,8 @@ allows.
   and translate them in every other locale there (de, fr, es, pt-BR, it, ar);
   website texts go into `site/i18n/*.json`. Use logical CSS properties
   (`margin-inline-start`, not `margin-left`) so Arabic (RTL) works.
+- Every ticket belongs to a release: put it into `site/roadmap.json` and give
+  the issue and its PR that milestone (`docs/releasing.md`).
 - Small commits, imperative messages, no unrelated reformatting.
 
 ## Layout

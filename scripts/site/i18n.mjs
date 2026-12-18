@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Checks the website translations in site/i18n/: every language has every
 // interface text of en.json with the same {placeholders}, and translates every
-// feature, use case and step of site/content.json. Exits 1 on a gap.
+// feature, use case and step of site/content.json and every release of
+// site/roadmap.json. Exits 1 on a gap.
 // Usage: node scripts/site/i18n.mjs
 import { readdirSync } from 'node:fs'
 import { readJson, root } from './lib.mjs'
 
 const content = readJson('site/content.json')
+const roadmap = readJson('site/roadmap.json')
 const en = readJson('site/i18n/en.json').ui
 const files = readdirSync(`${root}site/i18n`).filter((f) => f.endsWith('.json') && f !== 'en.json')
 const problems = []
@@ -39,6 +41,13 @@ for (const file of files) {
     if ((tr[list]?.length ?? 0) !== want) problems.push(`${lang}: content.${list} needs ${want} entries, in the order of content.json`)
     tr[list]?.forEach((c, i) => card(`${lang}: content.${list}[${i}]`, c))
   }
+  const versions = roadmap.releases.map((r) => r.version)
+  for (const v of versions) {
+    const r = tr.releases?.[v]
+    if (!filled(r?.title) || !filled(r?.summary)) problems.push(`${lang}: content.releases["${v}"] needs title and summary`)
+  }
+  for (const v of Object.keys(tr.releases ?? {})) if (!versions.includes(v)) problems.push(`${lang}: content.releases["${v}"] is not in roadmap.json`)
+  if (!filled(tr.later?.title) || !filled(tr.later?.summary)) problems.push(`${lang}: content.later needs title and summary`)
 }
 
 if (problems.length) {

@@ -23,7 +23,16 @@ case "$cmd" in
     branch="$type/$issue-$id"
     mkdir -p "$WT_BASE"
     git -C "$ROOT" config core.hooksPath scripts/git-hooks   # adds "Refs: #<issue>" to commits
-    git -C "$ROOT" worktree add -b "$branch" "$WT_BASE/$id" main
+    # Create the branch on GitHub as a linked branch of the issue, so it shows
+    # under "Development" on the issue. Falls back to a plain local branch.
+    if gh issue develop "$issue" --name "$branch" --base main >/dev/null 2>&1 &&
+       git -C "$ROOT" fetch -q origin "$branch"; then
+      git -C "$ROOT" worktree add -b "$branch" "$WT_BASE/$id" "origin/$branch"
+      git -C "$WT_BASE/$id" branch -q --set-upstream-to "origin/$branch"
+    else
+      echo "Could not link the branch to issue #$issue on GitHub (gh issue develop); creating it locally."
+      git -C "$ROOT" worktree add -b "$branch" "$WT_BASE/$id" main
+    fi
     echo "Worktree ready: $WT_BASE/$id (branch $branch)"
     ;;
   pr)

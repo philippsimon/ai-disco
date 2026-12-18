@@ -4,10 +4,14 @@ name: PR title
 # versions from it (ADR-0003). Enforce Conventional Commits, branch names
 # <type>/<issue>-<slug> and an issue link in the PR description
 # (traceability, docs/workflow.md).
+# workflow_dispatch: release.yml starts this for the release-please branch,
+# whose commits (pushed with the default token) trigger no pull_request event
+# (docs/releasing.md). It then checks the title of that branch's release PR.
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
 
 permissions:
   pull-requests: read
@@ -16,7 +20,8 @@ jobs:
   conventional-commit:
     runs-on: ubuntu-latest
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - if: github.event_name == 'pull_request'
+        uses: amannn/action-semantic-pull-request@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -31,8 +36,21 @@ jobs:
             ci
             chore
             revert
+      - if: github.event_name == 'workflow_dispatch'
+        name: Check the release PR title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          title=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq '.[0].title // ""')
+          echo "PR title: $title"
+          if [[ ! "$title" =~ ^chore(\([a-z0-9-]+\))?:\ release\  ]]; then
+            echo "::error::Run on demand only for the release-please branch with an open release PR."
+            exit 1
+          fi
 
   traceability:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - env:

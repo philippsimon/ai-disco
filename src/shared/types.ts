@@ -101,6 +101,27 @@ export interface GeneratedPlaylist {
   tracks: Track[]
   reasons: string[]
   minutes: number
+  /** Provider and model, e.g. "Ollama · qwen3.5:9b". */
+  plannedBy: string
+}
+
+// AI providers (crates/engine/src/llm.rs, ADR-0005)
+export type AiProvider = 'claude' | 'gemini' | 'ollama'
+
+export interface AiSettings {
+  provider: AiProvider
+  geminiModel: string
+  ollamaUrl: string
+  ollamaModel: string
+  localMaxSongs: number
+}
+
+export interface AiStatus {
+  settings: AiSettings
+  /** Providers with a stored API key. */
+  keys: AiProvider[]
+  /** The selected provider can be used. */
+  ready: boolean
 }
 
 // Guest wishes (crates/engine/src/requests.rs)
