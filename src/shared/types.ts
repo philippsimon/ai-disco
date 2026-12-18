@@ -284,3 +284,52 @@ export interface PreviewFrame {
   section: SectionKind | null
   idea: string | null
 }
+
+// Video screens (crates/engine/src/video.rs)
+export interface Crop {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type ScreenContent = 'videoOrVisuals' | 'visuals'
+
+export interface Screen {
+  id: string
+  name: string
+  crop: Crop
+  content: ScreenContent
+}
+
+export interface VideoSettings {
+  videoDir: string | null
+  screens: Screen[]
+  key: string
+  effects: boolean
+}
+
+export interface ShowDeck {
+  trackId: string
+  title: string
+  position: number
+  gain: number
+  hasVideo: boolean
+  bpm: number | null
+  lastBeat: number | null
+  section: SectionKind | null
+  energy: number
+}
+
+export interface ShowFrame {
+  atMs: number
+  playing: boolean
+  decks: ShowDeck[]
+  color: [number, number, number]
+  effects: boolean
+  strobeAllowed: boolean
+}
+
+export type ScreenMessage =
+  | { type: 'frame'; frame: ShowFrame; screen: Screen | null }
+  | { type: 'pong'; clientMs: number; serverMs: number }

@@ -80,7 +80,8 @@
       "icon": "🖥️",
       "title": "Videos on every screen",
       "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors.",
-      "status": "planned"
+      "status": "available",
+      "screenshot": "desktop-video"
     },
     {
       "id": "platforms",
