@@ -326,6 +326,7 @@ const en = {
         noSongs: 'Add songs to the library first.',
         analysing: 'Analysing the song for the preview…',
         previewLabel: 'Light preview of {song}',
+        direction: '{name}: pan {pan} %, tilt {tilt} %',
         play: 'Play preview',
         pause: 'Pause preview',
         position: 'Position in the song',

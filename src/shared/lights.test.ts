@@ -1,4 +1,4 @@
-import { addFixtures, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
+import { addFixtures, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -58,6 +58,21 @@ describe('lights helpers', () => {
     const unknown = figureShape('Figure 17')
     expect(FIGURE_SHAPES).toContain(unknown)
     expect(figureShape('Figure 17')).toBe(unknown)
+  })
+})
+
+describe('moving heads', () => {
+  it('knows which fixtures can point', () => {
+    const head: Profile = { name: 'Head', channels: [{ type: 'pan' }, { type: 'tilt' }, { type: 'dimmer' }] }
+    expect(movesHead(addFixtures([], head, 1)[0]!)).toBe(true)
+    expect(movesHead(addFixtures([], rgb, 1)[0]!)).toBe(false)
+  })
+
+  it('turns pan and tilt into a direction', () => {
+    expect(aim({ pan: 0.5, tilt: 0.5 })).toEqual({ x: 0, y: 0.5 })
+    expect(aim({ pan: 0, tilt: 1 })).toEqual({ x: -1, y: 1 })
+    expect(aim({ pan: 1.4, tilt: -2 })).toEqual({ x: 1, y: 0 })
+    expect(aim(undefined)).toEqual({ x: 0, y: 0.5 })
   })
 })
 

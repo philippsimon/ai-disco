@@ -314,6 +314,7 @@ const de: Messages = {
         noSongs: 'Füge zuerst Lieder zur Bibliothek hinzu.',
         analysing: 'Lied wird für die Vorschau analysiert…',
         previewLabel: 'Lichtvorschau von {song}',
+        direction: '{name}: Pan {pan} %, Tilt {tilt} %',
         play: 'Vorschau abspielen',
         pause: 'Vorschau anhalten',
         position: 'Position im Lied',
