@@ -17,7 +17,7 @@ Everything for a first party: music library and two-deck player, phone remote, a
 
 Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.
 
-- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42)
+- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#46](https://github.com/philippsimon/ai-disco/issues/46)
 - Milestone: [v0.2.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.2.0)
 
 ## v0.3.0: Sing along
