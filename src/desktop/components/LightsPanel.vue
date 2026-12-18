@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { LightConfig, LightStatus, OutputConfig, Profile } from '../../shared/types'
-import { addFixtures, lookColor } from '../../shared/lights'
+import { addFixtures, hexToHue, hueToHex, lookColor } from '../../shared/lights'
 import * as engine from '../engine'
 
 const config = ref<LightConfig | null>(null)
@@ -64,6 +64,7 @@ function remove(i: number) {
       <span>Section: <strong>{{ status?.section ?? '–' }}</strong></span>
       <span v-if="status?.analyzing.length">Analysing {{ status.analyzing.length }} song(s)…</span>
       <span v-if="status?.outputError" role="alert" class="warn">DMX: {{ status.outputError }}</span>
+      <span v-if="status?.lyric" class="lyric" data-testid="lyric">♪ {{ status.lyric }}</span>
     </div>
 
     <div class="preview" aria-label="Light preview">
@@ -90,6 +91,27 @@ function remove(i: number) {
       <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
         {{ config.show.blackout ? 'End blackout' : 'Blackout' }}
       </button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Lyric cues</legend>
+      <label class="check">
+        <input v-model="config.lyrics.enabled" type="checkbox" @change="save" />
+        Flash on words in the lyrics (looks up synced lyrics on lrclib.net: sends artist, title and length)
+      </label>
+      <div v-if="config.lyrics.enabled" class="cues">
+        <span v-for="(c, i) in config.lyrics.cues" :key="i" class="cue">
+          <input
+            type="color"
+            :value="hueToHex(c.hue)"
+            :aria-label="`Colour for ${c.word}`"
+            @change="c.hue = hexToHue(($event.target as HTMLInputElement).value); save()"
+          />
+          <input v-model="c.word" class="word" :aria-label="`Keyword ${i + 1}`" @change="save" />
+          <button type="button" :aria-label="`Remove ${c.word}`" @click="config.lyrics.cues.splice(i, 1); save()">×</button>
+        </span>
+        <button type="button" @click="config.lyrics.cues.push({ word: '', hue: 0.8 })">Add word</button>
+      </div>
     </fieldset>
 
     <fieldset>
@@ -160,4 +182,9 @@ input[type='number'] { width: 5rem; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; color: var(--muted); font-weight: normal; }
 td { padding: 0.15rem 0.3rem; }
+.lyric { color: var(--accent-2); font-style: italic; }
+.cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cue { display: inline-flex; gap: 0.2rem; align-items: center; }
+.cue .word { width: 6rem; }
+.cue input[type='color'] { width: 2rem; height: 1.9rem; padding: 0.1rem; }
 </style>
