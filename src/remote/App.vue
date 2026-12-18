@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState, Wish } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
+import LanguageSelect from '../shared/LanguageSelect.vue'
+import { locale, setLocale, t } from '../shared/i18n'
 
 const loggedIn = ref(!!api.getToken())
 const passwordSet = ref(true)
@@ -76,85 +78,89 @@ async function act(fn: () => Promise<unknown>) {
 
 <template>
   <main>
-    <h1>AI Disco · DJ</h1>
+    <header>
+      <h1>{{ t('remote.title') }}</h1>
+      <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
+    </header>
 
     <form v-if="!loggedIn" class="login" @submit.prevent="submit">
-      <p v-if="!passwordSet">Set a DJ password in the desktop app first.</p>
+      <p v-if="!passwordSet">{{ t('remote.setPasswordFirst') }}</p>
       <label>
-        DJ password
+        {{ t('remote.password') }}
         <input v-model="password" type="password" autocomplete="current-password" required />
       </label>
-      <button type="submit">Log in</button>
+      <button type="submit">{{ t('remote.login') }}</button>
       <p v-if="loginError" role="alert">{{ loginError }}</p>
     </form>
 
     <template v-else-if="state">
-      <section class="now" aria-label="Now playing">
-        <strong data-testid="now-playing">{{ current ? trackLabel(current) : 'Nothing playing' }}</strong>
+      <section class="now" :aria-label="t('remote.nowPlaying')">
+        <strong data-testid="now-playing">{{ current ? trackLabel(current) : t('common.nothingPlaying') }}</strong>
         <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
           <div :style="{ width: `${progress}%` }" />
         </div>
         <span class="time">{{ formatTime(state.positionSecs) }} / {{ formatTime(state.durationSecs) }}</span>
         <div class="controls">
           <button type="button" :disabled="!current" @click="act(() => api.setPaused(!state!.paused))">
-            {{ state.paused ? 'Resume' : 'Pause' }}
+            {{ state.paused ? t('common.resume') : t('common.pause') }}
           </button>
-          <button type="button" @click="act(() => api.next('fade'))">Fade to next</button>
+          <button type="button" @click="act(() => api.next('fade'))">{{ t('common.fadeToNext') }}</button>
         </div>
       </section>
       <p v-if="actionError || state.error" role="alert">{{ actionError || state.error }}</p>
-      <section v-if="waiting.length" class="wishes" aria-label="Guest wishes waiting">
-        <h2>Guest wishes waiting</h2>
+      <section v-if="waiting.length" class="wishes" :aria-label="t('remote.wishesWaiting')">
+        <h2>{{ t('remote.wishesWaiting') }}</h2>
         <div v-for="w in waiting" :key="w.id" class="wish">
           <div class="title">
-            {{ w.text }}<small v-if="w.name"> from {{ w.name }}</small>
+            {{ w.text }}<small v-if="w.name"> {{ t('common.from', { name: w.name }) }}</small>
             <small>{{ w.tracks.map(trackLabel).join(' · ') }}</small>
             <small>{{ w.reason }}</small>
           </div>
-          <button type="button" @click="act(() => api.approveWish(w.id))">Play</button>
-          <button type="button" @click="act(() => api.rejectWish(w.id))">No</button>
+          <button type="button" @click="act(() => api.approveWish(w.id))">{{ t('remote.play') }}</button>
+          <button type="button" @click="act(() => api.rejectWish(w.id))">{{ t('remote.no') }}</button>
         </div>
       </section>
       <ol class="list">
         <li
-          v-for="(t, i) in state.playlist"
-          :key="t.id"
+          v-for="(track, i) in state.playlist"
+          :key="track.id"
           :class="{ current: state.current === i, past: state.current !== null && i < state.current }"
         >
           <div class="title">
-            {{ trackLabel(t) }}
+            {{ trackLabel(track) }}
             <small>
-              <template v-if="state.current === i">now playing</template>
-              <template v-else-if="state.loading === i">loading…</template>
-              <template v-else-if="startsIn.has(i)">in {{ formatTime(startsIn.get(i)!) }}</template>
+              <template v-if="state.current === i">{{ t('remote.nowPlayingShort') }}</template>
+              <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
+              <template v-else-if="startsIn.has(i)">{{ t('common.startsIn', { time: formatTime(startsIn.get(i)!) }) }}</template>
             </small>
           </div>
           <button
             v-if="state.current !== i"
             type="button"
-            :aria-label="`Fade to ${trackLabel(t)}`"
+            :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })"
             @click="act(() => api.switchTo(i, 'fade'))"
           >
-            Fade
+            {{ t('common.fade') }}
           </button>
           <button
             v-if="state.current !== i"
             type="button"
-            :aria-label="`Switch to ${trackLabel(t)} now`"
+            :aria-label="t('remote.switchNow', { track: trackLabel(track) })"
             @click="act(() => api.switchTo(i, 'cut'))"
           >
-            Cut
+            {{ t('common.cut') }}
           </button>
         </li>
       </ol>
     </template>
-    <p v-else>Connecting…</p>
+    <p v-else>{{ t('remote.connecting') }}</p>
   </main>
 </template>
 
 <style scoped>
 main { padding: 1rem; max-width: 640px; margin: 0 auto; }
-h1 { color: var(--accent); font-size: 1.3rem; margin: 0 0 1rem; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; }
+h1 { color: var(--accent); font-size: 1.3rem; margin: 0; }
 .login { display: flex; flex-direction: column; gap: 0.75rem; }
 label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); }
 input { font: inherit; font-size: 1.1rem; padding: 0.6rem; border-radius: 8px; border: 1px solid #3a3352; background: var(--surface); color: var(--text); }
