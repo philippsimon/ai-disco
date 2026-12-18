@@ -52,9 +52,10 @@ CI checks only the parts a pull request touches. The `changes` job in
 
 Shared build files (`package*.json`, `vite.config.ts`, `tsconfig*.json`,
 `scripts/check.sh`, the CI workflow and setup action) select every part, and
-so do pushes to `main` and manual runs. Unaffected steps are skipped, so the
-required checks still pass; the `build` jobs then finish on Linux in seconds
-instead of waiting for Windows or the Mac.
+so do pushes to `main` and manual runs. Jobs of untouched parts are skipped
+with `if:`; GitHub reports a skipped job as successful, so the required checks
+still pass. (A workflow-level `paths:` filter would leave them pending and
+block the merge.)
 
 `.github/workflows/ci.yml` runs `scripts/check.sh` on every push and pull
 request with the Windows and macOS builds.

@@ -25,7 +25,6 @@ env:
 jobs:
   # Which parts a change touches. Each part's checks run only when its files
   # or shared files change; on main and manual runs everything runs.
-  # Skipped steps keep the required checks (check, build (...)) green.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -98,23 +97,25 @@ jobs:
           echo "app=${APP:-false}" >> "$GITHUB_OUTPUT"
 
   # Required check: the checks of every touched part (scripts/check.sh).
+  # A job skipped by `if` reports success, so required checks never block;
+  # a workflow-level `paths:` filter would leave them pending instead.
   check:
     needs: changes
+    if: needs.changes.outputs.areas != ''
     runs-on: ubuntu-latest
     steps:
-      - if: needs.changes.outputs.areas != ''
-        uses: actions/checkout@v7
-      - if: needs.changes.outputs.areas != ''
-        uses: ./.github/actions/setup
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
         with:
           rust: ${{ needs.changes.outputs.app }}
-      - if: needs.changes.outputs.areas != ''
-        run: scripts/check.sh ${{ needs.changes.outputs.areas }}
+      - run: scripts/check.sh ${{ needs.changes.outputs.areas }}
 
   # Picks where the macOS build runs: the owner's self-hosted Mac when it is
   # online and idle, otherwise GitHub's macos-latest. Fork PRs always use
   # GitHub's runners. See docs/self-hosted-runner.md.
   runner:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     outputs:
       macos: ${{ steps.pick.outputs.macos }}
@@ -148,20 +149,26 @@ jobs:
           echo "macos=$target" >> "$GITHUB_OUTPUT"
 
   # The engine and the Tauri shell must build and pass tests on every desktop
-  # OS. Runs only when the app changed; otherwise the job passes without steps.
-  build:
-    needs: [changes, runner]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ needs.changes.outputs.app != 'true' && 'ubuntu-latest' || matrix.os == 'macos-latest' && fromJSON(needs.runner.outputs.macos) || matrix.os }}
+  # OS, only when the app changed. Two plain jobs instead of a matrix: a
+  # skipped matrix job would not report the required names "build (...)".
+  build-windows:
+    name: build (windows-latest)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: windows-latest
     steps:
-      - if: needs.changes.outputs.app == 'true'
-        uses: actions/checkout@v7
-      - if: needs.changes.outputs.app == 'true'
-        uses: ./.github/actions/setup
-      - if: needs.changes.outputs.app == 'true'
-        run: npm run build
-      - if: needs.changes.outputs.app == 'true'
-        run: cargo test --workspace
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - run: cargo test --workspace
+
+  build-macos:
+    name: build (macos-latest)
+    needs: [changes, runner]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ${{ fromJSON(needs.runner.outputs.macos) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - run: cargo test --workspace
