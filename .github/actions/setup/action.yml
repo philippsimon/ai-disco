@@ -8,15 +8,18 @@ runs:
       run: |
         sudo apt-get update
         sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libasound2-dev libudev-dev
-    - uses: actions/setup-node@v4
+    # GitHub's cache only on hosted runners: a self-hosted runner keeps its
+    # own npm and Cargo caches, and uploading them is slow and pointless.
+    - uses: actions/setup-node@v7
       with:
         node-version: 22
-        cache: npm
+        cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+        package-manager-cache: ${{ runner.environment == 'github-hosted' }}
     - uses: dtolnay/rust-toolchain@stable
       with:
         components: rustfmt, clippy
     # A self-hosted runner keeps its own target dir (CARGO_TARGET_DIR).
-    - if: runner.environment != 'self-hosted'
+    - if: runner.environment == 'github-hosted'
       uses: Swatinem/rust-cache@v2
     - shell: bash
       run: npm ci
