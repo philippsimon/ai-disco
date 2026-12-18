@@ -11,6 +11,7 @@ const ar: Messages = {
     cut: 'فوري',
     loading: 'جارٍ التحميل…',
     startsIn: 'بعد {time}',
+    bpm: '{bpm} BPM',
     from: 'من {name}',
     fadeToTrack: 'انتقال تدريجي إلى {track}',
     sections: { intro: 'مقدمة', verse: 'مقطع', chorus: 'لازمة', break: 'فاصل', outro: 'خاتمة' },
