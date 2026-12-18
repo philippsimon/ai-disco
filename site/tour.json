@@ -46,6 +46,38 @@
       "id": "remote-now-playing",
       "page": "remote.html",
       "viewport": "phone"
+    },
+    {
+      "id": "desktop-lights",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Lights')"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-ai-plan",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "fill": [
+            "textarea",
+            "40th birthday, 80s disco and synthwave, slow songs after midnight"
+          ]
+        },
+        {
+          "click": "button:has-text('Plan playlist')"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
     }
   ]
 }

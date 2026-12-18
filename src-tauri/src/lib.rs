@@ -94,6 +94,28 @@ fn lights_status(engine: Eng) -> LightStatus {
     engine.lights.status()
 }
 
+#[tauri::command]
+fn ai_key_set() -> bool {
+    ai_disco_engine::secrets::anthropic_api_key().is_some()
+}
+
+#[tauri::command]
+fn ai_set_key(key: String) -> Result<(), String> {
+    ai_disco_engine::secrets::set_anthropic_api_key(&key)
+}
+
+#[tauri::command]
+async fn ai_plan_playlist(
+    engine: Eng<'_>,
+    request: ai_disco_engine::ai::PlaylistRequest,
+) -> Result<ai_disco_engine::ai::GeneratedPlaylist, String> {
+    let engine = engine.inner().clone();
+    engine
+        .plan_playlist(&request)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteInfo {
@@ -196,6 +218,9 @@ pub fn run() {
             lights_profiles,
             lights_serial_ports,
             lights_status,
+            ai_key_set,
+            ai_set_key,
+            ai_plan_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");
