@@ -1,4 +1,4 @@
-//! AI light plans: Claude reads the DJ's rig description (fixtures, channels,
+//! AI light plans: the DJ's AI model (ADR-0005) reads the DJ's rig description (fixtures, channels,
 //! named value ranges such as laser figures) and the song structure, and
 //! picks figures per section. Answers are validated and cached per song and
 //! rig, so each song is planned once.
@@ -6,11 +6,6 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use anthropic::types::beta::messages::BetaEffortLevel as EffortLevel;
-use anthropic::types::beta::messages::{
-    BetaFallbacksParam, BetaMessageParam, BetaTextBlockParam, MessageCreateParams,
-};
-use anthropic::types::messages::Model;
 use serde::Deserialize;
 
 use crate::ai::AiError;
@@ -18,6 +13,7 @@ use crate::analysis::{Analysis, SectionKind};
 use crate::library::Track;
 use crate::lights::figures::{Cue, LightPlan, SectionPlan};
 use crate::lights::{Channel, PatchedFixture};
+use crate::llm::{Effort, Llm, Prompt};
 
 fn function_name(c: Channel) -> String {
     match c {
@@ -84,7 +80,7 @@ pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
     })
 }
 
-/// Claude's answer (structured output schema). Numbers as in the rig description.
+/// The model's answer (structured output schema). Numbers as in the rig description.
 #[derive(Debug, Clone, PartialEq, Deserialize, schemars::JsonSchema)]
 pub struct PlannedLights {
     /// One entry per section kind that occurs in the song.
@@ -127,7 +123,7 @@ fn index(n: u32) -> Option<usize> {
     (n as usize).checked_sub(1)
 }
 
-/// Turns Claude's 1-based answer into a validated plan.
+/// Turns the model's 1-based answer into a validated plan.
 pub fn to_plan(p: PlannedLights, patch: &[PatchedFixture]) -> LightPlan {
     LightPlan {
         sections: p
@@ -189,44 +185,34 @@ choruses, keep intros and outros calm, and avoid showing everything all the time
 use fixture, channel and range numbers from the rig description. To switch off a fixture \
 without a dimmer, pick its off range if it has one.";
 
-/// Asks Claude for a light plan for one song.
+/// Asks the DJ's AI model for a light plan for one song. The rig is the
+/// stable part of the prompt (cached where the provider can).
 pub async fn plan_song(
-    api_key: &str,
+    llm: &Llm,
     patch: &[PatchedFixture],
     track: &Track,
     analysis: &Analysis,
     occasion: &str,
 ) -> Result<LightPlan, AiError> {
-    let client = anthropic::Client::new(api_key).map_err(|e| AiError::Api(e.to_string()))?;
-    let system = [BetaTextBlockParam::new(SYSTEM)];
     let occasion = if occasion.trim().is_empty() {
         "a party"
     } else {
         occasion.trim()
     };
-    let prompt = format!(
-        "Rig:\n{}\nOccasion: {occasion}\n{}\nPlan the lights for this song.",
-        rig_description(patch),
+    let rig = format!("Rig:\n{}", rig_description(patch));
+    let user = format!(
+        "Occasion: {occasion}\n{}\nPlan the lights for this song.",
         song_description(track, analysis),
     );
-    let params = MessageCreateParams::new(
-        Model::ClaudeSonnet5_5,
-        [BetaMessageParam::user(prompt)],
-        4000,
-    )
-    .system(system)
-    .add_beta("server-side-fallback-2026-07-01")
-    .fallbacks(BetaFallbacksParam::Default);
-    let params = crate::ai::with_effort(params, EffortLevel::Low);
-    let reply = client
-        .beta()
-        .messages()
-        .parse::<PlannedLights>(params)
-        .await
-        .map_err(|e| AiError::Api(e.to_string()))?;
-    let planned = reply
-        .parsed_output
-        .map_err(|e| AiError::Output(e.to_string()))?;
+    let planned: PlannedLights = llm
+        .parse(&Prompt {
+            system: SYSTEM,
+            catalogue: &rig,
+            user: &user,
+            effort: Effort::Low,
+            max_tokens: 4000,
+        })
+        .await?;
     Ok(to_plan(planned, patch))
 }
 

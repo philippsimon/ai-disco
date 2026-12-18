@@ -14,6 +14,7 @@ pub mod library;
 pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
+pub mod llm;
 pub mod mixer;
 pub mod output;
 pub mod player;
@@ -21,6 +22,7 @@ pub mod remote;
 pub mod requests;
 pub mod secrets;
 pub mod settings;
+pub mod shortlist;
 #[cfg(test)]
 pub(crate) mod testutil;
 

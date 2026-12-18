@@ -21,7 +21,7 @@ once, and both the automatic show and the AI must use those descriptions
   use it.
 - Import fixture types from Open Fixture Library JSON files (MIT data).
 - The show drives pattern channels: without an AI plan it changes figures
-  with the song structure; with a Claude key the AI plans per song and
+  with the song structure; with an AI provider set up the AI plans per song and
   section which figures to show and which fixtures stay dark, using all
   descriptions. Plans are cached per song and rig.
 - The Lights view shows the active figures and the AI idea for the section.
@@ -35,4 +35,4 @@ once, and both the automatic show and the AI must use those descriptions
 ## Impact
 
 No new dependencies. Saved light settings stay compatible (new fields have
-defaults). One Claude request per song when AI light plans are on.
+defaults). One AI request per song when AI light plans are on.

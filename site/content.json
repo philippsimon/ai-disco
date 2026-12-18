@@ -13,6 +13,14 @@
       "screenshot": "desktop-ai-plan"
     },
     {
+      "id": "providers",
+      "icon": "🧠",
+      "title": "Your choice of AI",
+      "text": "Plan with Claude, with a free Gemini key, or with a local model through Ollama that runs offline on your computer. Guest wishes use the same AI.",
+      "status": "available",
+      "screenshot": "desktop-ai-providers"
+    },
+    {
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",

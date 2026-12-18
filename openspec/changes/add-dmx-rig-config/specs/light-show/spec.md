@@ -26,7 +26,7 @@ The show SHALL set channels with value ranges: without an AI plan pattern channe
 - **THEN** the pattern channel shows at least two different figures, each inside a range
 
 ### Requirement: AI light plan
-With AI light plans enabled and a Claude key set, the app SHALL ask the AI once per song and rig which figures to show in each section and which fixtures stay dark, giving it all fixture, channel and range descriptions. Invalid references in the answer SHALL be ignored. The plan SHALL be cached, and the Lights view SHALL show the active figures and the idea for the section.
+With AI light plans enabled and an AI provider set up, the app SHALL ask the AI once per song and rig which figures to show in each section and which fixtures stay dark, giving it all fixture, channel and range descriptions. Invalid references in the answer SHALL be ignored. The plan SHALL be cached, and the Lights view SHALL show the active figures and the idea for the section.
 
 #### Scenario: Plan uses descriptions
 - **WHEN** a song is planned
