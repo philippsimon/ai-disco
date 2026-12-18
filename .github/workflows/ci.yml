@@ -49,6 +49,7 @@ jobs:
             site:
               - site/**
               - scripts/site/**
+              - scripts/release/**
               - tsconfig.site.json
               - src/shared/**
               - README.md
@@ -180,7 +181,7 @@ jobs:
   # token sends no workflow_run event). docs/releasing.md.
   release-train:
     needs: [check, build-windows, build-macos]
-    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release-please--')
+    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release/v')
     runs-on: ubuntu-latest
     permissions:
       actions: write

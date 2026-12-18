@@ -33,7 +33,7 @@ fi
 
 if has site; then
   run npx vue-tsc --noEmit -p tsconfig.site.json
-  run npx vitest run site/src
+  run npx vitest run site/src scripts/release
   run npm run site:build:web
   run node scripts/site/readme.mjs --check
   run node scripts/site/i18n.mjs

@@ -35,12 +35,12 @@ fallback and only works while `main` is unprotected.
   Commit type (feature, fix, docs, ci, build, chore, refactor, test, perf); the
   slug is lowercase words joined by `-`. The issue number comes first so the
   ticket is visible in the branch name and URL. The `traceability` check in
-  `pr-title.yml` enforces this; only Dependabot and release-please branches and
+  `pr-title.yml` enforces this; only Dependabot and release branches (`release/vX.Y.Z`) and
   PRs opened before the convention are exempt.
 
 ## Traceability
 
-Issue → branch → commits → PR → squash commit on `main` are linked:
+Issue → branch → commits → PR → merge commit on `main` are linked:
 
 - **Branch**: `<type>/<issue>-<slug>` names the issue, and `worktree.sh new`
   creates it with `gh issue develop`, which links it to the issue
@@ -51,9 +51,10 @@ Issue → branch → commits → PR → squash commit on `main` are linked:
 - **PR**: the description contains `Closes #<issue>` (or `Refs #<issue>`), which
   is what makes GitHub link the PR to the issue and close it on merge. CI checks
   that the number matches the branch.
-- **`main`**: the squash commit carries the PR number (`... (#44)`), and with the
-  repository setting *Pull Requests → Default commit message → Pull request
-  title and description* also the `Closes #<issue>` line.
+- **`main`**: PRs merge with a merge commit (`Merge pull request #44 from
+  ...`, body = PR title), so every branch commit stays on `main` unchanged.
+  Branches are never rewritten: no force-push, no rebase, no squash; update a
+  branch with `git merge origin/main` (ADR-0008).
 
 GitHub does not link a branch to an issue by its name alone: only branches
 created through the issue (`gh issue develop` or the issue's *Create a branch*
@@ -63,7 +64,9 @@ with `#<issue>`) is pushed.
 ## Versions
 
 SemVer tags `vX.Y.Z`, `CHANGELOG.md` and GitHub releases come from
-release-please (ADR-0003). Use Conventional Commit PR titles.
+`scripts/release/plan.mjs`, which reads the PR titles of the merge commits on
+`main` since the last release (ADR-0003, ADR-0008). Use Conventional Commit PR
+titles.
 
 ## CI/CD
 
