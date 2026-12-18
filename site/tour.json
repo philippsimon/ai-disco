@@ -78,6 +78,30 @@
           "waitMs": 500
         }
       ]
+    },
+    {
+      "id": "desktop-wishes",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Wishes')"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "guest-wishes",
+      "page": "guest.html",
+      "viewport": "phone",
+      "loggedIn": false,
+      "steps": [
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }

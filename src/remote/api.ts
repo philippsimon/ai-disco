@@ -1,5 +1,5 @@
 // Client for the engine's remote API (crates/engine/src/remote/server.rs).
-import type { PlayerState, Transition } from '../shared/types'
+import type { PlayerState, Transition, Wish } from '../shared/types'
 
 const TOKEN_KEY = 'ai-disco-dj-token'
 
@@ -47,6 +47,9 @@ export const state = async () => (await call('/api/state')).json() as Promise<Pl
 export const switchTo = (index: number, transition: Transition) => call('/api/switch', { index, transition })
 export const next = (transition: Transition) => call('/api/next', { transition })
 export const setPaused = (paused: boolean) => call('/api/pause', { paused })
+export const wishes = async () => (await call('/api/wishes')).json() as Promise<Wish[]>
+export const approveWish = (id: number) => call(`/api/wishes/${id}/approve`, {})
+export const rejectWish = (id: number) => call(`/api/wishes/${id}/reject`, {})
 
 /** Live player state; reconnects after network drops. Returns a stop function. */
 export function subscribe(onState: (s: PlayerState) => void, onUnauthorized: () => void): () => void {
