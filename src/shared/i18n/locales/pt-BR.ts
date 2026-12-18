@@ -185,6 +185,12 @@ const ptBR: Messages = {
         usedBy: { one: 'Usado por {count} aparelho', other: 'Usado por {count} aparelhos' },
       },
       functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
+      lyricCues: 'Efeitos com a letra',
+      lyricsEnabled: 'Piscar em palavras da letra (busca letras sincronizadas no lrclib.net: envia artista, título e duração)',
+      cueColour: 'Cor para {word}',
+      cueKeyword: 'Palavra-chave {n}',
+      removeCue: 'Remover {word}',
+      addWord: 'Adicionar palavra',
     },
   },
   remote: {

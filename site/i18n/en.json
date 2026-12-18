@@ -8,6 +8,8 @@
     "navFeatures": "Features",
     "navUseCases": "Use cases",
     "navHowTo": "How to use",
+    "navRelease": "What's new",
+    "navRoadmap": "Roadmap",
     "download": "Download for Windows, macOS, Linux",
     "howItWorks": "How it works",
     "earlyPreview": "Early preview",
@@ -18,6 +20,13 @@
     "featuresTitle": "Everything a party needs",
     "useCasesTitle": "Made for your occasion",
     "howToTitle": "How to use AI Disco",
+    "roadmapTitle": "What's coming",
+    "roadmapIntro": "Small releases, one or two features each. A release ships as soon as all its features are done and tested.",
+    "roadmapLink": "Follow the progress on GitHub",
+    "releaseTitle": "What's new in version {version}",
+    "releasedOn": "Released on {date}",
+    "releaseNotesLink": "All changes and downloads",
+    "changesInEnglish": "The change list is in English.",
     "screenshotAlt": "Screenshot: {title}",
     "finalTitle": "Ready to party?",
     "getIt": "Get AI Disco",
@@ -28,6 +37,16 @@
       "available": "Available",
       "in-progress": "In development",
       "planned": "Coming soon"
+    },
+    "releaseState": {
+      "released": "Released",
+      "next": "Next",
+      "planned": "Planned"
+    },
+    "changeType": {
+      "features": "New",
+      "fixes": "Fixed",
+      "performance": "Faster"
     }
   }
 }

@@ -67,3 +67,24 @@ export function nextRange(ranges: ValueRange[]): ValueRange {
   const from = Math.min(255, ranges.reduce((m, r) => Math.max(m, r.to + 1), 0))
   return { from, to: Math.min(255, from + 15), name: '', description: '' }
 }
+
+/** Fully saturated colour of a hue 0..1 as #rrggbb. */
+export function hueToHex(hue: number): string {
+  const h = (((hue % 1) + 1) % 1) * 6
+  const x = 1 - Math.abs((h % 2) - 1)
+  const [r, g, b] =
+    h < 1 ? [1, x, 0] : h < 2 ? [x, 1, 0] : h < 3 ? [0, 1, x] : h < 4 ? [0, x, 1] : h < 5 ? [x, 0, 1] : [1, 0, x]
+  const hex = (v: number) => Math.round(v * 255).toString(16).padStart(2, '0')
+  return `#${hex(r)}${hex(g)}${hex(b)}`
+}
+
+/** Hue 0..1 of a #rrggbb colour (grey gives 0). */
+export function hexToHue(hex: string): number {
+  const n = parseInt(hex.slice(1), 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255) as [number, number, number]
+  const max = Math.max(r, g, b)
+  const d = max - Math.min(r, g, b)
+  if (d === 0) return 0
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return h / 6
+}

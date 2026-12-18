@@ -199,6 +199,12 @@ const ar: Messages = {
         usedBy: { zero: 'لا يستخدمه أي جهاز', one: 'يستخدمه جهاز واحد', two: 'يستخدمه جهازان', few: 'يستخدمه {count} أجهزة', many: 'يستخدمه {count} جهازًا', other: 'يستخدمه {count} جهاز' },
       },
       functions: { dimmer: 'التعتيم', red: 'أحمر', green: 'أخضر', blue: 'أزرق', white: 'أبيض', amber: 'كهرماني', uv: 'فوق بنفسجي', strobe: 'ستروب', pan: 'دوران أفقي', tilt: 'ميل', pattern: 'شكل / نمط', speed: 'السرعة', zoom: 'الحجم / التكبير', rotation: 'الدوران', unassigned: 'أخرى (القيمة الافتراضية)', fixed: 'قيمة ثابتة' },
+      lyricCues: 'مؤثرات كلمات الأغنية',
+      lyricsEnabled: 'وميض عند كلمات معينة في الأغنية (يبحث عن كلمات متزامنة في lrclib.net: يرسل الفنان والعنوان والمدة)',
+      cueColour: 'لون {word}',
+      cueKeyword: 'كلمة مفتاحية {n}',
+      removeCue: 'إزالة {word}',
+      addWord: 'إضافة كلمة',
     },
   },
   remote: {

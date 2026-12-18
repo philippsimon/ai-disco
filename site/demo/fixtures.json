@@ -399,11 +399,16 @@
         "ollamaModel": "qwen3.5:9b",
         "localMaxSongs": 300
       },
-      "keys": ["claude"],
+      "keys": [
+        "claude"
+      ],
       "ready": true
     },
     "ai_set_settings": null,
-    "ai_ollama_models": ["gemma4:e4b", "qwen3.5:9b"],
+    "ai_ollama_models": [
+      "gemma4:e4b",
+      "qwen3.5:9b"
+    ],
     "ai_plan_playlist": {
       "plannedBy": "Claude · claude-opus-5-5",
       "title": "Synth & Disco Birthday",
@@ -831,6 +836,31 @@
         "blackout": false,
         "aiPlans": true
       },
+      "lyrics": {
+        "enabled": true,
+        "cues": [
+          {
+            "word": "love",
+            "hue": 0.95
+          },
+          {
+            "word": "fire",
+            "hue": 0.05
+          },
+          {
+            "word": "night",
+            "hue": 0.66
+          },
+          {
+            "word": "gold",
+            "hue": 0.13
+          },
+          {
+            "word": "dance",
+            "hue": 0.8
+          }
+        ]
+      },
       "profiles": [
         {
           "name": "Twin RGB laser (8 ch)",
@@ -1077,6 +1107,7 @@
       "section": "chorus",
       "analyzing": [],
       "outputError": null,
+      "lyric": "night",
       "figures": [
         {
           "fixture": "Laser left",

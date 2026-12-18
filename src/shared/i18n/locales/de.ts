@@ -185,6 +185,12 @@ const de: Messages = {
         usedBy: { one: 'Von {count} Gerät genutzt', other: 'Von {count} Geräten genutzt' },
       },
       functions: { dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', strobe: 'Stroboskop', pan: 'Pan', tilt: 'Tilt', pattern: 'Figur / Muster', speed: 'Geschwindigkeit', zoom: 'Größe / Zoom', rotation: 'Rotation', unassigned: 'Sonstiges (Standardwert)', fixed: 'Fester Wert' },
+      lyricCues: 'Lyrics-Effekte',
+      lyricsEnabled: 'Bei Wörtern im Liedtext aufblitzen (sucht synchronisierte Lyrics auf lrclib.net: sendet Interpret, Titel und Länge)',
+      cueColour: 'Farbe für {word}',
+      cueKeyword: 'Stichwort {n}',
+      removeCue: '{word} entfernen',
+      addWord: 'Wort hinzufügen',
     },
   },
   remote: {

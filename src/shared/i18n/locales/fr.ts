@@ -185,6 +185,12 @@ const fr: Messages = {
         usedBy: { one: 'Utilisé par {count} appareil', other: 'Utilisé par {count} appareils' },
       },
       functions: { dimmer: 'Gradateur', red: 'Rouge', green: 'Vert', blue: 'Bleu', white: 'Blanc', amber: 'Ambre', uv: 'UV', strobe: 'Stroboscope', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / motif', speed: 'Vitesse', zoom: 'Taille / zoom', rotation: 'Rotation', unassigned: 'Autre (valeur par défaut)', fixed: 'Valeur fixe' },
+      lyricCues: 'Effets sur les paroles',
+      lyricsEnabled: 'Flash sur des mots des paroles (cherche les paroles synchronisées sur lrclib.net : envoie artiste, titre et durée)',
+      cueColour: 'Couleur pour {word}',
+      cueKeyword: 'Mot-clé {n}',
+      removeCue: 'Supprimer {word}',
+      addWord: 'Ajouter un mot',
     },
   },
   remote: {

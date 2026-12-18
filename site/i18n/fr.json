@@ -7,6 +7,8 @@
     "navFeatures": "Fonctions",
     "navUseCases": "Occasions",
     "navHowTo": "Mode d’emploi",
+    "navRelease": "Nouveautés",
+    "navRoadmap": "Feuille de route",
     "download": "Télécharger pour Windows, macOS, Linux",
     "howItWorks": "Comment ça marche",
     "earlyPreview": "Version préliminaire",
@@ -17,13 +19,22 @@
     "featuresTitle": "Tout ce qu’il faut pour faire la fête",
     "useCasesTitle": "Pensé pour votre occasion",
     "howToTitle": "Comment utiliser AI Disco",
+    "roadmapTitle": "Ce qui arrive",
+    "roadmapIntro": "De petites versions, avec une ou deux fonctions chacune. Une version sort dès que toutes ses fonctions sont prêtes et testées.",
+    "roadmapLink": "Suivre l’avancement sur GitHub",
+    "releaseTitle": "Nouveautés de la version {version}",
+    "releasedOn": "Publiée le {date}",
+    "releaseNotesLink": "Tous les changements et téléchargements",
+    "changesInEnglish": "La liste des changements est en anglais.",
     "screenshotAlt": "Capture d’écran : {title}",
     "finalTitle": "Prêt à faire la fête ?",
     "getIt": "Obtenir AI Disco",
     "footerLicense": "Licence MIT",
     "footerSource": "Code source sur GitHub",
     "footerNote": "Les captures d’écran et la vidéo sont générées automatiquement à partir de l’application actuelle avec des données de démonstration (en anglais).",
-    "status": { "available": "Disponible", "in-progress": "En développement", "planned": "Bientôt" }
+    "status": { "available": "Disponible", "in-progress": "En développement", "planned": "Bientôt" },
+    "releaseState": { "released": "Disponible", "next": "Prochaine", "planned": "Prévue" },
+    "changeType": { "features": "Nouveau", "fixes": "Corrigé", "performance": "Plus rapide" }
   },
   "content": {
     "tagline": "Votre DJ IA. Playlist, mix et show lumière pour toutes les fêtes.",
@@ -33,7 +44,7 @@
       "providers": { "title": "L'IA de votre choix", "text": "Planifiez avec Claude, avec une clé Gemini gratuite ou avec un modèle local via Ollama qui fonctionne hors ligne sur votre ordinateur. Les demandes des invités utilisent la même IA." },
       "mixing": { "title": "Mixe comme un DJ", "text": "Deux platines avec des fondus enchaînés en douceur. Enchaînez sur n’importe quel morceau ou coupez net, et voyez quand chaque morceau à venir commence." },
       "remote": { "title": "Télécommande mobile", "text": "Ouvrez la télécommande sur votre téléphone via le Wi-Fi. Voyez ce qui passe et ce qui suit, et enchaînez ou changez de morceau depuis la piste de danse. Protégée par un mot de passe." },
-      "lights": { "title": "Un show lumière qui écoute", "text": "Un show lumière DMX généré à partir de chaque morceau : les beats déclenchent les flashs, le refrain a droit aux grands moments. Interfaces Art-Net, sACN et DMX USB." },
+      "lights": { "title": "Un show lumière qui écoute", "text": "Un show lumière DMX généré à partir de chaque morceau : les beats déclenchent les flashs, le refrain a droit aux grands moments. Des mots des paroles synchronisées déclenchent des effets de couleur. Interfaces Art-Net, sACN et DMX USB." },
       "rig": { "title": "Votre installation, décrite une fois", "text": "Décrivez chaque appareil et chaque canal, nommez les figures de vos lasers et importez des appareils depuis l'Open Fixture Library. L'IA lit les descriptions et planifie les figures de chaque morceau." },
       "requests": { "title": "Envies des invités", "text": "Les invités demandent des morceaux, des genres ou simplement une ambiance depuis leur téléphone et voient quand leur morceau passera. Vous validez ce qui ne colle pas, et la playlist s’adapte." },
       "mood": { "title": "Sent l’ambiance", "text": "Détection d’ambiance facultative par webcam, traitée uniquement sur votre ordinateur, qui relance la playlist quand la piste a besoin d’énergie." },
@@ -54,6 +65,13 @@
       { "title": "Connecter votre téléphone", "text": "Définissez un mot de passe, scannez le QR code avec votre téléphone et connectez-vous. La télécommande fonctionne dans n’importe quel navigateur mobile." },
       { "title": "Se connecter sur le téléphone", "text": "Saisissez le mot de passe DJ une seule fois. La télécommande se souvient de vous et se reconnecte toute seule si le Wi-Fi coupe." },
       { "title": "Faire la fête", "text": "Enchaînez ou changez de morceau depuis votre téléphone pendant qu’AI Disco mixe et pilote les lumières." }
-    ]
+    ],
+    "releases": {
+      "0.1.0": { "title": "Première fête", "summary": "Tout pour une première fête : bibliothèque musicale et lecteur à deux platines, télécommande sur téléphone, une playlist IA par Claude, Gemini ou un modèle Ollama local, vœux des invités, un show lumière DMX avec effets sur les paroles, des vidéos sur chaque écran, l’ambiance via webcam et sept langues." },
+      "0.2.0": { "title": "Ton installation lumière", "summary": "Décris tes appareils DMX, canaux et lasers. Prévisualise le show à l’écran sans matériel DMX, valide les scènes lumière d’une chanson, modifie-les en disant à l’IA ce que tu veux, et laisse l’IA les adapter à une nouvelle installation. Les données des chansons et les scènes lumière sont dans une bibliothèque YAML locale et lisible." },
+      "0.3.0": { "title": "Chanter ensemble", "summary": "Mode karaoké : paroles synchronisées sur grand écran pour que tout le monde chante." },
+      "0.4.0": { "title": "Ton événement, ta marque", "summary": "Affiche les logos et images de l’événement entre et pendant les chansons, avec tags et priorités selon le moment." }
+    },
+    "later": { "title": "Plus tard", "summary": "Amazon Music, dès que son API permet le mixage. Idées et souhaits bienvenus sous forme d’issues GitHub." }
   }
 }

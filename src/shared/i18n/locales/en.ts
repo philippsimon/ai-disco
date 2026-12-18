@@ -197,6 +197,12 @@ const en = {
         usedBy: { one: 'Used by {count} fixture', other: 'Used by {count} fixtures' },
       },
       functions: { dimmer: 'Dimmer', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', amber: 'Amber', uv: 'UV', strobe: 'Strobe', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / pattern', speed: 'Speed', zoom: 'Size / zoom', rotation: 'Rotation', unassigned: 'Other (default value)', fixed: 'Fixed value' },
+      lyricCues: 'Lyric cues',
+      lyricsEnabled: 'Flash on words in the lyrics (looks up synced lyrics on lrclib.net: sends artist, title and length)',
+      cueColour: 'Colour for {word}',
+      cueKeyword: 'Keyword {n}',
+      removeCue: 'Remove {word}',
+      addWord: 'Add word',
     },
   },
   remote: {
