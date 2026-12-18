@@ -480,7 +480,8 @@ impl LightShow {
             }
         };
         // At least four virtual fixtures so screens get colours without lights.
-        let mut looks = show::render(cfg.patch.len().max(4), &decks, flash, &cfg.show);
+        let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len().max(4));
+        let mut looks = show::render_slots(&slots, &decks, flash, &cfg.show);
         let color = crate::video::average_color(&looks);
         looks.truncate(cfg.patch.len());
         let crowd = match *lock(&self.crowd) {
@@ -505,6 +506,7 @@ impl LightShow {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
                 figures::select(
                     &cfg.patch,
+                    &cfg.groups,
                     plan.as_deref(),
                     analyses.get(id).map(|a| a.as_ref()),
                     *t,

@@ -47,6 +47,9 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
         if !f.description.is_empty() {
             let _ = write!(out, ". Placement/purpose: {}", f.description);
         }
+        if !f.group.is_empty() {
+            let _ = write!(out, ". Group: {} (plays in sync with its group)", f.group);
+        }
         out.push('\n');
         for (ci, c) in f.profile.channels.iter().enumerate() {
             let _ = write!(out, "  Channel {}: {}", ci + 1, function_name(c.function));
@@ -73,7 +76,16 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
 
 /// Stable hash of the rig (FNV-1a over its JSON), part of the cache key.
 pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
-    let json = serde_json::to_string(patch).unwrap_or_default();
+    // Groups change how the show plays, not which channels a scene uses:
+    // approved scenes stay valid when the DJ regroups.
+    let ungrouped: Vec<PatchedFixture> = patch
+        .iter()
+        .map(|f| PatchedFixture {
+            group: String::new(),
+            ..f.clone()
+        })
+        .collect();
+    let json = serde_json::to_string(&ungrouped).unwrap_or_default();
     json.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3)
     })
@@ -328,6 +340,17 @@ mod tests {
                 ..Default::default()
             },
         ]
+    }
+
+    #[test]
+    fn groups_are_described_but_keep_the_rig_key() {
+        let mut patch = rig();
+        let before = rig_hash(&patch);
+        patch[1].group = "Lasers".into();
+        assert_eq!(rig_hash(&patch), before);
+        assert!(rig_description(&patch).contains("Group: Lasers"));
+        patch[1].address = 11;
+        assert_ne!(rig_hash(&patch), before);
     }
 
     #[test]

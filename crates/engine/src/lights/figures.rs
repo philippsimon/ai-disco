@@ -91,6 +91,7 @@ fn auto_every(kind: SectionKind) -> Option<usize> {
 /// Selects ranges for the lead song at `time`.
 pub fn select(
     patch: &[PatchedFixture],
+    groups: &[super::FixtureGroup],
     plan: Option<&LightPlan>,
     analysis: Option<&Analysis>,
     time: f64,
@@ -144,7 +145,8 @@ pub fn select(
             if c.function != Channel::Pattern || n == 0 || sel.ranges.contains_key(&(fi, ci)) {
                 continue;
             }
-            let base = seed as usize % n + fi;
+            // Lasers of a group show the same figure.
+            let base = seed as usize % n + super::groups::figure_leader(patch, groups, fi);
             let idx = match pos {
                 Some((kind, si, bar)) => match auto_every(kind) {
                     Some(every) => base + si * 3 + bar / every,
@@ -204,7 +206,7 @@ mod tests {
     fn auto_figures_follow_the_structure() {
         let patch = vec![laser()];
         let a = analysis();
-        let pick = |t| select(&patch, None, Some(&a), t, 7).ranges[&(0, 1)];
+        let pick = |t| select(&patch, &[], None, Some(&a), t, 7).ranges[&(0, 1)];
         // Intro holds one figure.
         assert_eq!(pick(1.0), pick(15.0));
         // Chorus changes every 4 bars (8 s at 120 bpm).
@@ -212,7 +214,7 @@ mod tests {
         assert!(figures.len() >= 2, "{figures:?}");
         assert_eq!(pick(16.5), pick(23.5));
         // Only the pattern channel is chosen automatically.
-        assert_eq!(select(&patch, None, Some(&a), 20.0, 7).ranges.len(), 1);
+        assert_eq!(select(&patch, &[], None, Some(&a), 20.0, 7).ranges.len(), 1);
     }
 
     #[test]
@@ -242,16 +244,18 @@ mod tests {
         .validated(&patch);
         assert_eq!(plan.sections[0].cues.len(), 1);
         assert_eq!(plan.sections[0].cues[0].ranges, vec![1, 3]);
-        let s = select(&patch, Some(&plan), Some(&a), 16.5, 7);
+        let s = select(&patch, &[], Some(&plan), Some(&a), 16.5, 7);
         assert_eq!(s.ranges[&(0, 1)], 1);
         assert_eq!(s.dark, BTreeSet::from([0]));
         assert_eq!(s.idea.as_deref(), Some("Tunnel and stars"));
         // Two bars later the next figure.
         assert_eq!(
-            select(&patch, Some(&plan), Some(&a), 20.5, 7).ranges[&(0, 1)],
+            select(&patch, &[], Some(&plan), Some(&a), 20.5, 7).ranges[&(0, 1)],
             3
         );
         // Intro is not planned: automatic figure, no idea.
-        assert!(select(&patch, Some(&plan), Some(&a), 1.0, 7).idea.is_none());
+        assert!(select(&patch, &[], Some(&plan), Some(&a), 1.0, 7)
+            .idea
+            .is_none());
     }
 }
