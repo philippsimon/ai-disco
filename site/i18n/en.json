@@ -1,0 +1,33 @@
+{
+  "$comment": "English website texts. Page texts (features, use cases, steps) are in ../content.json; every other language file translates both. Check with node scripts/site/i18n.mjs.",
+  "ui": {
+    "pageTitle": "AI Disco – your AI DJ",
+    "pageDescription": "AI Disco: your AI DJ. Playlist, mixing and a DMX light show for any party. Windows, macOS and Linux.",
+    "language": "Language",
+    "sections": "Sections",
+    "navFeatures": "Features",
+    "navUseCases": "Use cases",
+    "navHowTo": "How to use",
+    "download": "Download for Windows, macOS, Linux",
+    "howItWorks": "How it works",
+    "earlyPreview": "Early preview",
+    "version": "Version {version}",
+    "license": "Free and open source (MIT)",
+    "heroAlt": "AI Disco desktop app with library and playlist",
+    "videoTitle": "See it in action",
+    "featuresTitle": "Everything a party needs",
+    "useCasesTitle": "Made for your occasion",
+    "howToTitle": "How to use AI Disco",
+    "screenshotAlt": "Screenshot: {title}",
+    "finalTitle": "Ready to party?",
+    "getIt": "Get AI Disco",
+    "footerLicense": "MIT licensed",
+    "footerSource": "Source on GitHub",
+    "footerNote": "Screenshots and video are generated automatically from the current app with demo data.",
+    "status": {
+      "available": "Available",
+      "in-progress": "In development",
+      "planned": "Coming soon"
+    }
+  }
+}

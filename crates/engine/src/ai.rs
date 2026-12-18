@@ -20,6 +20,10 @@ pub struct PlaylistRequest {
     pub occasion: String,
     /// Wanted length in minutes.
     pub minutes: u32,
+    /// UI language (BCP 47, e.g. "de"); title, summary and reasons are
+    /// written in it. Missing means English.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// The model's answer (structured output schema).
@@ -148,9 +152,11 @@ pub async fn plan_playlist(
     let catalogue = format!("Music catalogue:\n{}", catalogue(library, analyses));
     let user = format!(
         "Occasion: {}\nWanted length: about {} minutes.\n\
-         Plan the playlist in play order. Use each song at most once.",
+         Plan the playlist in play order. Use each song at most once.\n\
+         Write the title, summary and reasons in the language with the tag \"{}\".",
         req.occasion.trim(),
-        req.minutes
+        req.minutes,
+        req.language.as_deref().unwrap_or("en")
     );
     let plan: PlannedPlaylist = llm
         .parse(&Prompt {
@@ -436,6 +442,7 @@ mod tests {
         let req = PlaylistRequest {
             occasion: "disco".into(),
             minutes: 10,
+            language: None,
         };
         let p = plan_playlist(&llm, &lib, &HashMap::new(), &req, Some(10))
             .await

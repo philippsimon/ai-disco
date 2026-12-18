@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Track } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
+import { t } from '../../shared/i18n'
 
 const props = defineProps<{ tracks: Track[]; scanning: boolean; inPlaylist: Set<string> }>()
 const emit = defineEmits<{ chooseFolder: []; add: [ids: string[]] }>()
@@ -10,8 +11,8 @@ const query = ref('')
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return props.tracks
-  return props.tracks.filter((t) =>
-    [t.title, t.artist, t.album, t.genre].some((v) => v?.toLowerCase().includes(q)),
+  return props.tracks.filter((x) =>
+    [x.title, x.artist, x.album, x.genre].some((v) => v?.toLowerCase().includes(q)),
   )
 })
 </script>
@@ -19,31 +20,31 @@ const filtered = computed(() => {
 <template>
   <section class="panel" aria-labelledby="library-heading">
     <header>
-      <h2 id="library-heading">Library <small>({{ tracks.length }})</small></h2>
+      <h2 id="library-heading">{{ t('desktop.library.title') }} <small>({{ tracks.length }})</small></h2>
       <button type="button" :disabled="scanning" @click="emit('chooseFolder')">
-        {{ scanning ? 'Scanning…' : 'Choose music folder' }}
+        {{ scanning ? t('desktop.library.scanning') : t('desktop.library.chooseFolder') }}
       </button>
     </header>
     <div class="tools">
-      <input v-model="query" type="search" placeholder="Search title, artist, genre" aria-label="Search library" />
+      <input v-model="query" type="search" :placeholder="t('desktop.library.searchPlaceholder')" :aria-label="t('desktop.library.searchLabel')" />
       <button
         type="button"
         :disabled="filtered.length === 0"
-        @click="emit('add', filtered.filter((t) => !inPlaylist.has(t.id)).map((t) => t.id))"
+        @click="emit('add', filtered.filter((x) => !inPlaylist.has(x.id)).map((x) => x.id))"
       >
-        Add all
+        {{ t('desktop.library.addAll') }}
       </button>
     </div>
-    <p v-if="tracks.length === 0" class="empty">Choose a folder with MP3, FLAC, WAV, OGG or M4A files.</p>
+    <p v-if="tracks.length === 0" class="empty">{{ t('desktop.library.empty') }}</p>
     <ul>
-      <li v-for="t in filtered" :key="t.id">
-        <span class="label">{{ trackLabel(t) }}</span>
-        <span class="meta">{{ t.genre ?? '' }} {{ formatTime(t.durationSecs) }}</span>
+      <li v-for="track in filtered" :key="track.id">
+        <span class="label">{{ trackLabel(track) }}</span>
+        <span class="meta">{{ track.genre ?? '' }} {{ formatTime(track.durationSecs) }}</span>
         <button
           type="button"
-          :disabled="inPlaylist.has(t.id)"
-          :aria-label="`Add ${trackLabel(t)} to playlist`"
-          @click="emit('add', [t.id])"
+          :disabled="inPlaylist.has(track.id)"
+          :aria-label="t('desktop.library.addTrack', { track: trackLabel(track) })"
+          @click="emit('add', [track.id])"
         >
           +
         </button>

@@ -45,4 +45,6 @@ request (a Windows/macOS/Linux build matrix is added with the stack).
 the release PR, `project-sync.yml` mirrors labels to the project board and
 `claude-review.yml` runs an optional automatic review. The macOS build can
 run on the owner's Mac when it is online: see
-[self-hosted-runner.md](self-hosted-runner.md).
+[self-hosted-runner.md](self-hosted-runner.md). Dependabot
+(`.github/dependabot.yml`) opens weekly PRs for actions, npm and Cargo
+updates; check CI logs for new warnings when they land.
