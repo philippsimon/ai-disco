@@ -32,7 +32,7 @@ allows.
 | `npm run tauri dev` | Run the desktop app with hot reload |
 | `npm run dev` | UI only in a browser (engine not connected) |
 | `npm run tauri build` | Build the installer for the current OS |
-| `scripts/check.sh` | Everything that gates a merge (`--web-only` / `--rust-only`) |
+| `scripts/check.sh [site\|pwa\|app\|specs]` | Everything that gates a merge, or only the given parts (CI picks them from the changed files) |
 | `openspec list` / `openspec validate --all` | Inspect / validate specs |
 | `scripts/ticket.sh next\|board\|move\|block` | Backlog and board status (labels) |
 | `scripts/worktree.sh new\|pr <id> [issue]` | Worktree per ticket, open its PR |
