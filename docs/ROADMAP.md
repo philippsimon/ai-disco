@@ -17,14 +17,14 @@ Everything for a first party: music library and two-deck player, phone remote, a
 
 Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.
 
-- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#45](https://github.com/philippsimon/ai-disco/issues/45), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60)
+- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#45](https://github.com/philippsimon/ai-disco/issues/45), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#58](https://github.com/philippsimon/ai-disco/issues/58)
 - Milestone: [v0.2.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.2.0)
 
 ## v0.3.0: Sing along
 
 Karaoke mode: synced lyrics on the big screen so everybody can sing along.
 
-- Issues: [#35](https://github.com/philippsimon/ai-disco/issues/35)
+- Issues: [#35](https://github.com/philippsimon/ai-disco/issues/35), [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60)
 - Milestone: [v0.3.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.3.0)
 
 ## v0.4.0: Your event, your brand
