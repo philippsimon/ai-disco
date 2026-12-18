@@ -174,3 +174,17 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run build
       - run: cargo test --workspace
+
+  # CI on the release branch is started on demand by release.yml; when it
+  # finishes, let the release train look at it (a run started with the default
+  # token sends no workflow_run event). docs/releasing.md.
+  release-train:
+    needs: [check, build-windows, build-macos]
+    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release-please--')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-train.yml --repo "$GITHUB_REPOSITORY" --ref main

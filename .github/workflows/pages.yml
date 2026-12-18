@@ -3,20 +3,23 @@ name: Website
 # Rebuilds the project website for each release, from the release tag: app
 # build, fresh screenshots of the real UI with demo data, tour video, site
 # build (with the release's change list and the roadmap), then deploys to
-# GitHub Pages (Settings > Pages > Source: GitHub Actions). release.yml starts
-# it when it publishes a release (a release made with the default token
-# triggers no `release` event). On demand it rebuilds the latest release, or
-# the tag given. See openspec/changes/add-project-showcase/design.md and
+# GitHub Pages (Settings > Pages > Source: GitHub Actions). release.yml calls
+# it when it publishes a release, before the release freeze ends. On demand it
+# rebuilds the latest release, or the tag given. See openspec/changes/add-project-showcase/design.md and
 # docs/releasing.md.
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
         description: Release tag to build (default the latest release)
         required: false
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build
+        required: true
+        type: string
 
 permissions:
   contents: read

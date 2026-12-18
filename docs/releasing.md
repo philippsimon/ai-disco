@@ -1,14 +1,16 @@
 # Releasing
 
-Decision: [ADR-0006](adr/0006-release-train.md) (builds on
+Decisions: [ADR-0006](adr/0006-release-train.md),
+[ADR-0007](adr/0007-test-releases-and-freeze.md) (builds on
 [ADR-0003](adr/0003-versioning-and-releases.md)). The plan itself:
 [ROADMAP.md](ROADMAP.md), the website's roadmap section and the GitHub
 [milestones](https://github.com/philippsimon/ai-disco/milestones).
 
 ## The idea
 
-Small releases, one or two features each, shipped as soon as they are done.
-Each release is easy to test because little changed since the last one.
+Small releases, one or two features each. Each release is easy to test
+because little changed since the last one. Every release is first published
+as a test build and released by a person.
 
 ## The plan: `site/roadmap.json`
 
@@ -47,25 +49,39 @@ and the roadmap. Rebuild by hand: *Actions → Website → Run workflow*
 4. A new release goes at the end of `releases`; prefer one or two features
    per release over a big one.
 
-## How a release ships (automatic)
+## Builds to try
+
+- **main-latest**: every push to `main` replaces the pre-release
+  [`main-latest`](https://github.com/philippsimon/ai-disco/releases/tag/main-latest)
+  with installers of that commit (`main-build.yml`). For trying changes;
+  it may contain unfinished work.
+- **vX.Y.Z-test**: the release candidate (below).
+
+## How a release ships
 
 1. Every merge to `main` updates the release PR of release-please (version
-   bump from the Conventional Commits, `CHANGELOG.md`).
-2. `release.yml` starts CI and the PR-title check on the release branch
-   (commits pushed with the default token start no workflows by
-   themselves), so the release PR gets the required checks.
-3. `release-train.yml` runs when an issue or PR closes, when CI on the
-   release branch finishes, and every three hours. When **every issue and PR
-   in the oldest open milestone is closed** and the release PR proposes
-   exactly that version, it squash-merges the release PR. The main ruleset
-   still requires green checks; a pending or red release PR is retried on
-   the next run.
-4. It then starts `release.yml` on `main`: release-please tags `vX.Y.Z` and
-   publishes the GitHub release, installers for Windows, macOS and Linux and
-   the tour video are attached, and `pages.yml` rebuilds the website from the
-   tag.
-5. `close-milestone` closes the milestone. Issues of later milestones that
-   were already done shipped in this release, so they move into it.
+   bump from the Conventional Commits, `CHANGELOG.md`). `release.yml` starts
+   CI and the PR-title check on the release branch (commits pushed with the
+   default token start no workflows by themselves).
+2. `release-train.yml` runs when an issue or PR closes, when that CI
+   finishes, every three hours and by hand. When **every issue and PR in the
+   oldest open milestone is closed**, the release PR proposes exactly that
+   version and its required checks are green, it publishes the pre-release
+   **`vX.Y.Z-test`** at the release PR's head commit, with installers.
+3. **Release freeze**: while a `vX.Y.Z-test` release exists, the PR-title
+   check (required) fails for every other PR, so nothing else lands on
+   `main`. A PR that fixes the test release gets milestone `vX.Y.Z` and may
+   merge; the release PR changes, and the train publishes a new test build
+   from it.
+4. **A person tests and releases**: *Actions → Release (final) → Run
+   workflow* with the version (`release-final.yml`). It merges the release
+   PR only at exactly the tested commit and starts `release.yml`: tag
+   `vX.Y.Z`, GitHub release, installers, tour video and website. Agents never
+   run this workflow.
+5. When all of that is done, `release.yml` deletes `vX.Y.Z-test` and its
+   tag, which ends the freeze (open PRs re-run their check), and closes the
+   milestone. Issues of later milestones that were already done shipped in
+   this release, so they move into it.
 
 ## When the version does not match
 
@@ -78,7 +94,9 @@ add a `Release-As: x.y.z` footer to a commit, or fix the milestone.
 
 ## By hand
 
-- Release now: merge the release PR (the train does the same).
-- Run the train: *Actions → Release train → Run workflow*.
+- Release: *Actions → Release (final) → Run workflow* (after testing).
+- Cut the test build now: *Actions → Release train → Run workflow*.
 - Pause releases: add an open issue to the next milestone, or disable the
   *Release train* workflow.
+- Freeze stuck after a failed release build: re-run the failed jobs of the
+  *Release* run; the freeze ends when it completes.

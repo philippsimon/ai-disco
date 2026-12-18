@@ -3,18 +3,22 @@ name: PR title
 # Squash merges use the PR title as the commit message; release-please derives
 # versions from it (ADR-0003). Enforce Conventional Commits, branch names
 # <type>/<issue>-<slug> and an issue link in the PR description
-# (traceability, docs/workflow.md).
+# (traceability, docs/workflow.md). While a test release vX.Y.Z-test exists,
+# the release freeze fails this check for every PR that is not part of that
+# release (milestone vX.Y.Z), so nothing else lands before the release
+# (docs/releasing.md).
 # workflow_dispatch: release.yml starts this for the release-please branch,
 # whose commits (pushed with the default token) trigger no pull_request event
 # (docs/releasing.md). It then checks the title of that branch's release PR.
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, milestoned, demilestoned]
   workflow_dispatch:
 
 permissions:
   pull-requests: read
+  contents: read
 
 jobs:
   conventional-commit:
@@ -36,6 +40,24 @@ jobs:
             ci
             chore
             revert
+      - if: github.event_name == 'pull_request'
+        name: Release freeze
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          case "$BRANCH" in release-please--*) exit 0 ;; esac
+          frozen=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-test$")) | .tag_name | sub("-test$"; "")] | first // ""')
+          if [ -z "$frozen" ]; then echo "No test release: no freeze."; exit 0; fi
+          milestone=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR" --jq '.milestone.title // ""')
+          if [ "$milestone" = "$frozen" ]; then
+            echo "::notice::$frozen is being tested; this PR belongs to it (fix for the test release)."
+            exit 0
+          fi
+          echo "::error::Release freeze: $frozen is being tested ($frozen-test). Merge this PR after the release, or give it milestone $frozen if it fixes the test release (docs/releasing.md)."
+          exit 1
       - if: github.event_name == 'workflow_dispatch'
         name: Check the release PR title
         env:
