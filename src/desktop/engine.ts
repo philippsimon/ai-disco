@@ -38,3 +38,13 @@ export const playerState = () => invoke<PlayerState>('player_state')
 export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
   return listen<PlayerState>('player-state', (e) => cb(e.payload))
 }
+
+export interface RemoteInfo {
+  url: string | null
+  qrSvg: string | null
+  passwordSet: boolean
+  error: string | null
+}
+
+export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
+export const setRemotePassword = (password: string) => invoke<void>('remote_set_password', { password })

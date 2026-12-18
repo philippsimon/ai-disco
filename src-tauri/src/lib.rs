@@ -2,11 +2,16 @@
 //! to the UI (ADR-0004). No logic lives here.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
-use tauri::{Emitter, Manager, State};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// The running phone-remote server, or why it is not running.
+struct Remote(Mutex<Result<RemoteHandle, String>>);
 
 type Eng<'a> = State<'a, Arc<Engine>>;
 
@@ -59,7 +64,63 @@ fn player_pause(engine: Eng, paused: bool) {
 
 #[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
-    engine.player.set_crossfade(secs);
+    engine.set_crossfade(secs);
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteInfo {
+    url: Option<String>,
+    qr_svg: Option<String>,
+    password_set: bool,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
+    let r = remote.0.lock().unwrap_or_else(|e| e.into_inner());
+    match &*r {
+        Ok(h) => {
+            let url = remote::lan_url(h.addr.port());
+            RemoteInfo {
+                qr_svg: Some(remote::qr_svg(&url)),
+                url: Some(url),
+                password_set: engine.remote_password_set(),
+                error: None,
+            }
+        }
+        Err(e) => RemoteInfo {
+            url: None,
+            qr_svg: None,
+            password_set: engine.remote_password_set(),
+            error: Some(e.clone()),
+        },
+    }
+}
+
+#[tauri::command]
+fn remote_set_password(engine: Eng, password: String) -> Result<(), String> {
+    engine.set_remote_password(&password)
+}
+
+/// Serves the built web UI to phones: from the app bundle in release builds,
+/// from `dist/` on disk in debug builds (run `npm run build` once).
+fn asset_resolver(app: &AppHandle) -> AssetResolver {
+    let app = app.clone();
+    Arc::new(move |path: &str| {
+        if let Some(a) = app.asset_resolver().get(path.to_string()) {
+            return Some((a.bytes, a.mime_type));
+        }
+        if cfg!(debug_assertions) {
+            let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../dist")
+                .join(path);
+            return std::fs::read(file)
+                .ok()
+                .map(|b| (b, mime_for(path).to_string()));
+        }
+        None
+    })
 }
 
 #[tauri::command]
@@ -72,7 +133,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let engine = Engine::start();
+            let settings = app
+                .path()
+                .app_config_dir()
+                .ok()
+                .map(|d| d.join("settings.json"));
+            let engine = Engine::start(settings);
+            let port = engine.settings().remote_port;
+            let server = remote::start(engine.clone(), port, asset_resolver(app.handle()))
+                .map_err(|e| format!("Phone remote could not start on port {port}: {e}"));
+            app.manage(Remote(Mutex::new(server)));
             app.manage(engine.clone());
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
@@ -92,6 +162,8 @@ pub fn run() {
             player_pause,
             player_crossfade,
             player_state,
+            remote_info,
+            remote_set_password,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");

@@ -6,6 +6,7 @@ import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
+import RemotePanel from './components/RemotePanel.vue'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -65,6 +66,7 @@ const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, 
       <p data-testid="engine-info">
         {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
       </p>
+      <RemotePanel v-if="info" />
     </header>
     <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>

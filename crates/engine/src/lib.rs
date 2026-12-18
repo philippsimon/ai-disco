@@ -12,6 +12,8 @@ pub mod library;
 pub mod mixer;
 pub mod output;
 pub mod player;
+pub mod remote;
+pub mod settings;
 #[cfg(test)]
 pub(crate) mod testutil;
 
