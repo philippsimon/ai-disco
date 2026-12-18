@@ -73,9 +73,8 @@
     ],
     "releases": {
       "0.1.0": { "title": "Die erste Party", "summary": "Alles für die erste Party: Musikbibliothek und Player mit zwei Decks, Handy-Fernbedienung, eine KI-Playlist von Claude, Gemini oder einem lokalen Ollama-Modell, Gästewünsche, eine DMX-Lichtshow mit Effekten zum Songtext, Videos auf jedem Bildschirm, Stimmung per Webcam und sieben Sprachen." },
-      "0.2.0": { "title": "Deine Lichtanlage", "summary": "Beschreibe deine DMX-Geräte, Kanäle und Laser. Sieh dir die Show ohne DMX-Hardware als Vorschau am Bildschirm an, gib die Lichtszenen eines Songs frei, ändere sie, indem du der KI sagst, was du willst, und lass die KI sie an eine neue Anlage anpassen. Songdaten und Lichtszenen liegen in einer gut lesbaren lokalen YAML-Bibliothek." },
-      "0.3.0": { "title": "Mitsingen", "summary": "Karaoke-Modus: synchronisierte Songtexte auf der großen Leinwand, damit alle mitsingen können." },
-      "0.4.0": { "title": "Dein Event, deine Marke", "summary": "Zeige Event-Logos und Bilder zwischen und während der Songs, mit Tags und Priorität passend zum Moment." }
+      "0.2.0": { "title": "Lichtanlage, Karaoke und deine Marke", "summary": "Beschreibe deine DMX-Geräte, Kanäle und Laser, sieh dir die Show ohne Hardware als Vorschau an, gib Lichtszenen frei und ändere sie, indem du der KI sagst, was du willst, und lass die KI sie an eine neue Anlage anpassen; Songdaten liegen in einer gut lesbaren lokalen YAML-Bibliothek. Dazu Karaoke-Texte auf der großen Leinwand und deine Event-Logos und Bilder in der Show." },
+      "0.3.0": { "title": "Lichtgruppen und eine aufgeräumte Oberfläche", "summary": "Fasse Lampen zu Gruppen mit eigenen, synchronen Effekten und Farbschemata zusammen, lass Moving Heads gleich- oder gegenläufig fahren, sieh in der Vorschau, wohin sie zeigen, und nutze eine neu gestaltete Desktop-Oberfläche, die ins Fenster passt, mit einem Einstellungsmenü." }
     },
     "later": { "title": "Später", "summary": "Amazon Music, sobald dessen API das Mixen erlaubt. Ideen und Wünsche sind als GitHub-Issues willkommen." }
   }
