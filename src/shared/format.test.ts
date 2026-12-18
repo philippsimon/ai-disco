@@ -1,0 +1,26 @@
+import { formatTime, moveItem, trackLabel } from './format'
+
+describe('formatTime', () => {
+  it('formats minutes and hours', () => {
+    expect(formatTime(0)).toBe('0:00')
+    expect(formatTime(65.9)).toBe('1:05')
+    expect(formatTime(3725)).toBe('1:02:05')
+    expect(formatTime(-3)).toBe('0:00')
+  })
+})
+
+describe('trackLabel', () => {
+  it('joins artist and title', () => {
+    expect(trackLabel({ title: 'Song', artist: 'Band' })).toBe('Band – Song')
+    expect(trackLabel({ title: 'Song', artist: null })).toBe('Song')
+  })
+})
+
+describe('moveItem', () => {
+  it('moves without mutating', () => {
+    const l = ['a', 'b', 'c']
+    expect(moveItem(l, 0, 2)).toEqual(['b', 'c', 'a'])
+    expect(l).toEqual(['a', 'b', 'c'])
+    expect(moveItem(l, 0, 5)).toEqual(l)
+  })
+})
