@@ -71,9 +71,8 @@
     ],
     "releases": {
       "0.1.0": { "title": "Primera fiesta", "summary": "Todo para una primera fiesta: biblioteca de música y reproductor de dos platos, mando en el móvil, una playlist con IA de Claude, Gemini o un modelo Ollama local, peticiones de los invitados, un show de luces DMX con efectos según la letra, vídeos en cada pantalla, el ambiente por webcam y siete idiomas." },
-      "0.2.0": { "title": "Tu equipo de luces", "summary": "Describe tus aparatos DMX, canales y láseres. Previsualiza el show en pantalla sin hardware DMX, aprueba las escenas de luz de una canción, cámbialas diciéndole a la IA lo que quieres y deja que la IA las adapte a un equipo nuevo. Los datos de las canciones y las escenas de luz están en una biblioteca YAML local y legible." },
-      "0.3.0": { "title": "A cantar", "summary": "Modo karaoke: letras sincronizadas en la pantalla grande para que todos canten." },
-      "0.4.0": { "title": "Tu evento, tu marca", "summary": "Muestra logos e imágenes del evento entre y durante las canciones, con etiquetas y prioridades según el momento." }
+      "0.2.0": { "title": "Luces, karaoke y tu marca", "summary": "Describe tus aparatos DMX, canales y láseres, previsualiza el show sin hardware, aprueba las escenas de luz y cámbialas diciéndole a la IA lo que quieres, y deja que la IA las adapte a un equipo nuevo; los datos de las canciones están en una biblioteca YAML local y legible. Además, letras de karaoke en la pantalla grande y los logos e imágenes de tu evento en el show." },
+      "0.3.0": { "title": "Grupos de luces y un escritorio más limpio", "summary": "Agrupa tus focos con efectos sincronizados y esquemas de color propios, mueve las cabezas móviles en paralelo o en espejo, mira hacia dónde apuntan en la vista previa y usa una interfaz rediseñada que cabe en la ventana con un único menú de ajustes." }
     },
     "later": { "title": "Más adelante", "summary": "Amazon Music, en cuanto su API permita mezclar. Ideas y deseos son bienvenidos como issues de GitHub." }
   }

@@ -71,9 +71,8 @@
     ],
     "releases": {
       "0.1.0": { "title": "Primeira festa", "summary": "Tudo para uma primeira festa: biblioteca de músicas e player com dois decks, controle pelo celular, uma playlist com IA do Claude, Gemini ou de um modelo Ollama local, pedidos dos convidados, um show de luzes DMX com efeitos na letra, vídeos em todas as telas, o clima pela webcam e sete idiomas." },
-      "0.2.0": { "title": "Seu equipamento de luz", "summary": "Descreva seus aparelhos DMX, canais e lasers. Veja uma prévia do show na tela sem hardware DMX, aprove as cenas de luz de uma música, altere-as dizendo à IA o que você quer e deixe a IA adaptá-las a um novo equipamento. Dados das músicas e cenas de luz ficam numa biblioteca YAML local e legível." },
-      "0.3.0": { "title": "Cante junto", "summary": "Modo karaokê: letras sincronizadas no telão para todo mundo cantar junto." },
-      "0.4.0": { "title": "Seu evento, sua marca", "summary": "Mostre logos e imagens do evento entre e durante as músicas, com tags e prioridades para cada momento." }
+      "0.2.0": { "title": "Luzes, karaokê e sua marca", "summary": "Descreva seus aparelhos DMX, canais e lasers, veja uma prévia do show sem hardware, aprove as cenas de luz e altere-as dizendo à IA o que você quer, e deixe a IA adaptá-las a um novo equipamento; os dados das músicas ficam numa biblioteca YAML local e legível. Além disso, letras de karaokê no telão e os logos e imagens do seu evento no show." },
+      "0.3.0": { "title": "Grupos de luzes e uma tela mais limpa", "summary": "Agrupe suas luzes com efeitos sincronizados e esquemas de cores próprios, mova os moving heads em paralelo ou espelhados, veja para onde apontam na prévia e use uma interface redesenhada que cabe na janela, com um único menu de configurações." }
     },
     "later": { "title": "Depois", "summary": "Amazon Music, assim que a API permitir mixar. Ideias e pedidos são bem-vindos como issues no GitHub." }
   }
