@@ -61,7 +61,10 @@ installed by the workflow itself.
 
 Open *Settings → Actions → Runners → New self-hosted runner*, choose macOS and
 your architecture, and run the *Download* commands shown there in
-`~/actions-runner`. Then, in the same folder:
+`~/actions-runner`. On Apple Silicon pick **ARM64** even if your terminal runs
+under Rosetta (`sysctl -n hw.optional.arm64` prints `1`): an x64 runner runs
+under Rosetta and every link step fails with
+`xcrun: unable to load libxcrun ... need 'x86_64'`. Then, in the same folder:
 
 ```sh
 cd ~/actions-runner
