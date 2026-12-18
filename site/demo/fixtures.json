@@ -1110,11 +1110,13 @@
       "lyric": "night",
       "figures": [
         {
+          "index": 6,
           "fixture": "Laser left",
           "channel": "Figure",
           "figure": "Tunnel"
         },
         {
+          "index": 7,
           "fixture": "Laser right",
           "channel": "Figure",
           "figure": "Star"
@@ -1123,7 +1125,8 @@
       "idea": "Tunnels build up, stars on the drop",
       "aiPlan": {
         "state": "planned"
-      }
+      },
+      "dark": []
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
