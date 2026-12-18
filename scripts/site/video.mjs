@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Records site/video.html (built into dist-site/) and renders
-// dist-site/video/ai-disco-tour.mp4 with a generated beat. Needs ffmpeg.
+// dist-site/video/ai-disco-tour.mp4 with a calm generated pad. Needs ffmpeg.
 // Usage: node scripts/site/video.mjs
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,19 +30,26 @@ await context.close()
 await browser.close()
 site.close()
 
-// 120 BPM: kick on every beat, hi-hat on the off-beat. Generated, so no licence issues.
-const beat =
-  'aevalsrc=' +
-  "'0.8*sin(2*PI*(45+90*exp(-mod(t,0.5)*25))*mod(t,0.5))*exp(-mod(t,0.5)*7)" +
-  "+0.12*(random(0)*2-1)*exp(-mod(t+0.25,0.5)*45)'" +
-  ':s=44100'
+// Calm background pad: four soft chords (Cmaj7, Am7, Fmaj7, G6), four seconds
+// each, with a slow swell. Synthesized by ffmpeg, so no licence issues.
+const chords = [
+  [130.81, 164.81, 196.0, 246.94],
+  [110.0, 130.81, 164.81, 196.0],
+  [87.31, 130.81, 164.81, 220.0],
+  [98.0, 146.83, 196.0, 246.94],
+]
+const voices = chords
+  .map((fs, k) => `eq(floor(mod(t,16)/4),${k})*(${fs.map((f) => `sin(2*PI*${f}*t)`).join('+')})`)
+  .join('+')
+const swell = 'sqrt(abs(sin(PI*mod(t,4)/4)))' // fades to zero at each chord change, no clicks
+const pad = `aevalsrc='0.06*${swell}*(${voices})':s=44100`
 const fadeOut = Math.max(0, secs - 2)
 await run('ffmpeg', [
   '-y', '-loglevel', 'error',
   '-ss', offset.toFixed(2), '-i', raw,
-  '-f', 'lavfi', '-i', beat,
+  '-f', 'lavfi', '-i', pad,
   '-t', String(secs),
-  '-filter_complex', `[1:a]volume=0.6,afade=t=in:d=1,afade=t=out:st=${fadeOut}:d=2[a]`,
+  '-filter_complex', `[1:a]lowpass=f=1200,aecho=0.8:0.7:120:0.35,afade=t=in:d=2,afade=t=out:st=${fadeOut}:d=2[a]`,
   '-map', '0:v', '-map', '[a]',
   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'medium', '-r', '30',
   '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart',

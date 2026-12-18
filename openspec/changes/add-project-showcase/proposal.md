@@ -18,8 +18,8 @@ UI changes, so they must be generated from the app itself.
   headless Chromium with mocked engine data (`site/demo/`) and saves
   screenshots for every scene in `site/tour.json`.
 - `scripts/site/video.mjs`: records `site/video.html`, an animated walk
-  through the tour scenes, and renders `ai-disco-tour.mp4` with a generated
-  beat (ffmpeg; no third-party media).
+  through the tour scenes, and renders `ai-disco-tour.mp4` with a calm generated
+  pad (ffmpeg; no third-party media).
 - `.github/workflows/pages.yml`: on every push to `main` (and on demand)
   builds the app UI, captures screenshots, renders the video, builds the
   site and deploys it to GitHub Pages.
