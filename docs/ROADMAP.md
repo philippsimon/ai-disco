@@ -13,26 +13,19 @@ Everything for a first party: music library and two-deck player, phone remote, a
 - Issues: [#2](https://github.com/philippsimon/ai-disco/issues/2), [#3](https://github.com/philippsimon/ai-disco/issues/3), [#4](https://github.com/philippsimon/ai-disco/issues/4), [#5](https://github.com/philippsimon/ai-disco/issues/5), [#6](https://github.com/philippsimon/ai-disco/issues/6), [#7](https://github.com/philippsimon/ai-disco/issues/7), [#9](https://github.com/philippsimon/ai-disco/issues/9), [#10](https://github.com/philippsimon/ai-disco/issues/10), [#12](https://github.com/philippsimon/ai-disco/issues/12), [#29](https://github.com/philippsimon/ai-disco/issues/29), [#33](https://github.com/philippsimon/ai-disco/issues/33)
 - Milestone: [v0.1.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.1.0)
 
-## v0.2.0: Your light rig
+## v0.2.0: Light rig, karaoke and your brand
 
-Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.
+Describe your DMX fixtures, channels and lasers, preview the show without hardware, approve light scenes and change them by telling the AI, and let the AI adapt them to a new rig; song data lives in a readable local YAML library. Plus karaoke lyrics on the big screen and your event logos and images in the show.
 
-- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#45](https://github.com/philippsimon/ai-disco/issues/45), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#58](https://github.com/philippsimon/ai-disco/issues/58), [#66](https://github.com/philippsimon/ai-disco/issues/66)
+- Issues: [#31](https://github.com/philippsimon/ai-disco/issues/31), [#32](https://github.com/philippsimon/ai-disco/issues/32), [#35](https://github.com/philippsimon/ai-disco/issues/35), [#40](https://github.com/philippsimon/ai-disco/issues/40), [#41](https://github.com/philippsimon/ai-disco/issues/41), [#42](https://github.com/philippsimon/ai-disco/issues/42), [#46](https://github.com/philippsimon/ai-disco/issues/46), [#52](https://github.com/philippsimon/ai-disco/issues/52), [#58](https://github.com/philippsimon/ai-disco/issues/58)
 - Milestone: [v0.2.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.2.0)
 
-## v0.3.0: Sing along
+## v0.3.0: Light groups and a cleaner desktop
 
-Karaoke mode: synced lyrics on the big screen so everybody can sing along.
+Group your lamps with their own synced effects and colour schemes, move moving heads in parallel or mirrored, see where they point in the preview, and a redesigned desktop that fits the window with one settings menu.
 
-- Issues: [#35](https://github.com/philippsimon/ai-disco/issues/35)
+- Issues: [#57](https://github.com/philippsimon/ai-disco/issues/57), [#60](https://github.com/philippsimon/ai-disco/issues/60), [#62](https://github.com/philippsimon/ai-disco/issues/62), [#66](https://github.com/philippsimon/ai-disco/issues/66)
 - Milestone: [v0.3.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.3.0)
-
-## v0.4.0: Your event, your brand
-
-Show event logos and images between and during songs, tagged and prioritised for the moment.
-
-- Issues: [#32](https://github.com/philippsimon/ai-disco/issues/32)
-- Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later
 
