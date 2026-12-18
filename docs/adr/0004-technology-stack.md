@@ -1,6 +1,6 @@
 # 0004. Technology stack
 
-- Status: Proposed (waiting for owner decision)
+- Status: Accepted (owner decision 2026-12-18)
 - Date: 2026-12-18
 - Deciders: Philipp (owner)
 
@@ -99,9 +99,9 @@ over the local network.
 
 ## Decision
 
-Pending. Recommendation: **Option A** (Tauri 2 + Rust core + Vue 3 / TS),
-with local files as the first music source and Amazon Music as a later,
-access-dependent integration.
+The owner chose **Option A** (Tauri 2 + Rust core + Vue 3 / TypeScript) on
+2026-12-18, with local files as the first music source and Amazon Music as a
+later, access-dependent integration.
 
 ## Consequences
 

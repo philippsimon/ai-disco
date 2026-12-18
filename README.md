@@ -10,8 +10,8 @@ An AI DJ for parties and events:
 - **Runs on Windows, macOS and Linux**, with a **phone remote** (web page on
   the local network) to see the playlist and fade or switch to another song.
 
-Status: project setup. The technology stack is being decided in
-[ADR-0004](docs/adr/README.md).
+Status: project setup. Stack: Tauri 2 (Rust core) + Vue 3 / TypeScript
+([ADR-0004](docs/adr/0004-technology-stack.md)).
 
 ## For contributors and agents
 
