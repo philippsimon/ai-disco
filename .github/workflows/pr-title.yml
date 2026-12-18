@@ -36,8 +36,14 @@ jobs:
     steps:
       - env:
           BRANCH: ${{ github.head_ref }}
+          CREATED: ${{ github.event.pull_request.created_at }}
         run: |
           case "$BRANCH" in dependabot/* | release-please--*) exit 0 ;; esac
+          # PRs opened before the convention keep their branch (renaming closes the PR).
+          if [[ "$CREATED" < "2026-12-18T21:00:00Z" ]]; then
+            echo "::notice::PR opened before the branch convention: not checked."
+            exit 0
+          fi
           pattern='^(feature|fix|docs|ci|build|chore|refactor|test|perf)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$'
           if [[ "$BRANCH" =~ $pattern ]]; then
             echo "Branch name OK: $BRANCH"
