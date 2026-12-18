@@ -1,0 +1,57 @@
+{
+  "ui": {
+    "pageTitle": "AI Disco – votre DJ IA",
+    "pageDescription": "AI Disco : votre DJ IA. Playlist, mix et show lumière DMX pour toutes les fêtes. Windows, macOS et Linux.",
+    "language": "Langue",
+    "sections": "Sections",
+    "navFeatures": "Fonctions",
+    "navUseCases": "Occasions",
+    "navHowTo": "Mode d’emploi",
+    "download": "Télécharger pour Windows, macOS, Linux",
+    "howItWorks": "Comment ça marche",
+    "earlyPreview": "Version préliminaire",
+    "version": "Version {version}",
+    "license": "Gratuit et open source (MIT)",
+    "heroAlt": "Application de bureau AI Disco avec bibliothèque et playlist",
+    "videoTitle": "Voyez-le en action",
+    "featuresTitle": "Tout ce qu’il faut pour faire la fête",
+    "useCasesTitle": "Pensé pour votre occasion",
+    "howToTitle": "Comment utiliser AI Disco",
+    "screenshotAlt": "Capture d’écran : {title}",
+    "finalTitle": "Prêt à faire la fête ?",
+    "getIt": "Obtenir AI Disco",
+    "footerLicense": "Licence MIT",
+    "footerSource": "Code source sur GitHub",
+    "footerNote": "Les captures d’écran et la vidéo sont générées automatiquement à partir de l’application actuelle avec des données de démonstration (en anglais).",
+    "status": { "available": "Disponible", "in-progress": "En développement", "planned": "Bientôt" }
+  },
+  "content": {
+    "tagline": "Votre DJ IA. Playlist, mix et show lumière pour toutes les fêtes.",
+    "pitch": "Dites à AI Disco ce que vous fêtez. Il compose la playlist, mixe les morceaux comme un DJ et transforme vos lumières en un show qui suit le rythme, le refrain et les paroles. Les invités envoient leurs envies depuis leur téléphone, vous gardez le contrôle depuis le vôtre.",
+    "features": {
+      "playlist": { "title": "Une playlist pour l’occasion", "text": "Décrivez l’événement avec vos propres mots, par exemple « 40 ans, années 80 et 90, slows pour finir », et l’IA choisit et ordonne les morceaux de votre bibliothèque." },
+      "mixing": { "title": "Mixe comme un DJ", "text": "Deux platines avec des fondus enchaînés en douceur. Enchaînez sur n’importe quel morceau ou coupez net, et voyez quand chaque morceau à venir commence." },
+      "remote": { "title": "Télécommande mobile", "text": "Ouvrez la télécommande sur votre téléphone via le Wi-Fi. Voyez ce qui passe et ce qui suit, et enchaînez ou changez de morceau depuis la piste de danse. Protégée par un mot de passe." },
+      "lights": { "title": "Un show lumière qui écoute", "text": "Un show lumière DMX généré à partir de chaque morceau : les beats déclenchent les flashs, le refrain a droit aux grands moments. Interfaces Art-Net, sACN et DMX USB." },
+      "requests": { "title": "Envies des invités", "text": "Les invités demandent des morceaux, des genres ou simplement une ambiance depuis leur téléphone et voient quand leur morceau passera. Vous validez ce qui ne colle pas, et la playlist s’adapte." },
+      "mood": { "title": "Sent l’ambiance", "text": "Détection d’ambiance facultative par webcam, traitée uniquement sur votre ordinateur, qui relance la playlist quand la piste a besoin d’énergie." },
+      "videos": { "title": "Des vidéos sur chaque écran", "text": "Clips et effets visuels sur un ou plusieurs écrans, synchronisés entre ordinateurs, même répartis sur plusieurs moniteurs." },
+      "platforms": { "title": "Windows, macOS et Linux", "text": "Une seule application pour tous les ordinateurs. Votre musique reste en local ; rien n’est envoyé en ligne." },
+      "languages": { "title": "Parle votre langue", "text": "Application, télécommande mobile et site web en anglais, allemand, français, espagnol, portugais du Brésil, italien et arabe. Choisit votre langue automatiquement ; modifiable à tout moment." }
+    },
+    "useCases": [
+      { "title": "Anniversaire", "text": "« 40 ans, tubes des années 80 et 90, slows après minuit. » Configuré en une minute, et vous profitez de votre propre fête." },
+      { "title": "Mariage", "text": "Musique pour le dîner, l’ouverture du bal pile au bon moment, puis une piste pleine. Les invités envoient leurs envies, vous les validez depuis votre téléphone." },
+      { "title": "Soirée d’entreprise", "text": "Musique d’ambiance pendant les discours, passage en douceur au mode fête ensuite, et un show lumière qui transforme n’importe quelle salle en club." },
+      { "title": "Disco à la maison", "text": "Quelques lumières DMX, un ordinateur portable et votre musique : le salon devient une piste de danse, avec des clips sur la télé." }
+    ],
+    "steps": [
+      { "title": "Installer", "text": "Téléchargez l’installateur pour Windows, macOS ou Linux depuis la dernière version et lancez AI Disco." },
+      { "title": "Ajouter votre musique", "text": "Choisissez votre dossier de musique. AI Disco lit les titres, les artistes et les durées ; vos fichiers ne quittent jamais votre ordinateur." },
+      { "title": "Créer la playlist", "text": "Ajoutez des morceaux ou décrivez l’occasion et laissez l’IA la créer. Réorganisez par glisser-déposer." },
+      { "title": "Connecter votre téléphone", "text": "Définissez un mot de passe, scannez le QR code avec votre téléphone et connectez-vous. La télécommande fonctionne dans n’importe quel navigateur mobile." },
+      { "title": "Se connecter sur le téléphone", "text": "Saisissez le mot de passe DJ une seule fois. La télécommande se souvient de vous et se reconnecte toute seule si le Wi-Fi coupe." },
+      { "title": "Faire la fête", "text": "Enchaînez ou changez de morceau depuis votre téléphone pendant qu’AI Disco mixe et pilote les lumières." }
+    ]
+  }
+}

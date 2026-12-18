@@ -91,6 +91,8 @@ export interface LightStatus {
 export interface PlaylistRequest {
   occasion: string
   minutes: number
+  /** UI language; Claude writes title, summary and reasons in it. */
+  language?: string
 }
 
 export interface GeneratedPlaylist {

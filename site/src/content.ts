@@ -1,5 +1,6 @@
 // Typed access to site/content.json, shared by the website and the video.
 import raw from '../content.json'
+import en from '../i18n/en.json'
 
 export type Status = 'available' | 'in-progress' | 'planned'
 
@@ -32,10 +33,7 @@ export interface Content {
 
 export const content = raw as Content
 
-export const statusLabel: Record<Status, string> = {
-  available: 'Available',
-  'in-progress': 'In development',
-  planned: 'Coming soon',
-}
+/** English status labels (the tour video is English). */
+export const statusLabel: Record<Status, string> = en.ui.status
 
 export const shot = (id: string) => `screenshots/${id}.png`
