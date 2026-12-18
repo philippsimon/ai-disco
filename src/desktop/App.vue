@@ -7,6 +7,7 @@ import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import RemotePanel from './components/RemotePanel.vue'
+import LightsPanel from './components/LightsPanel.vue'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -24,6 +25,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
+const tab = ref<'music' | 'lights'>('music')
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
 
@@ -66,11 +68,18 @@ const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, 
       <p data-testid="engine-info">
         {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
       </p>
+      <nav aria-label="Views">
+        <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">Music</button>
+        <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">Lights</button>
+      </nav>
       <RemotePanel v-if="info" />
     </header>
     <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
-    <main>
+    <main v-if="tab === 'lights' && info" class="single">
+      <LightsPanel />
+    </main>
+    <main v-else>
       <LibraryPanel :tracks="library" :scanning="scanning" :in-playlist="inPlaylist" @choose-folder="chooseFolder" @add="add" />
       <PlaylistPanel
         :state="state"
@@ -95,5 +104,8 @@ const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, 
 h1 { margin: 0; color: var(--accent); font-size: 1.5rem; }
 .top p { margin: 0; color: var(--muted); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+main.single { grid-template-columns: 1fr; }
+nav { display: flex; gap: 0.25rem; }
+nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }
 </style>

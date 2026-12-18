@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lights::LightConfig;
 use crate::remote::auth::StoredPassword;
 
 pub const DEFAULT_REMOTE_PORT: u16 = 8787;
@@ -16,6 +17,7 @@ pub struct Settings {
     pub remote_port: u16,
     /// Password for the DJ remote. Without one, the remote cannot be used.
     pub remote_password: Option<StoredPassword>,
+    pub lights: LightConfig,
 }
 
 impl Default for Settings {
@@ -25,6 +27,7 @@ impl Default for Settings {
             crossfade_secs: 8.0,
             remote_port: DEFAULT_REMOTE_PORT,
             remote_password: None,
+            lights: LightConfig::default(),
         }
     }
 }

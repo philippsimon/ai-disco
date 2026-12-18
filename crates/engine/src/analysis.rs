@@ -1,0 +1,553 @@
+//! Track analysis: tempo, beat grid, downbeats, energy curve and sections.
+//! Deterministic (same PCM, same result) so results can be cached (AGENTS.md).
+
+use std::path::{Path, PathBuf};
+
+use rustfft::num_complex::Complex;
+use rustfft::FftPlanner;
+use serde::{Deserialize, Serialize};
+
+use crate::decode::Pcm;
+
+/// Bump when the algorithm changes, so cached results are recomputed.
+pub const ANALYSIS_VERSION: u32 = 1;
+
+const FRAME: usize = 1024;
+const HOP: usize = 512;
+/// Energy curve resolution in seconds.
+pub const ENERGY_STEP: f64 = 0.1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SectionKind {
+    Intro,
+    Verse,
+    Chorus,
+    Break,
+    Outro,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Section {
+    pub start: f64,
+    pub end: f64,
+    pub kind: SectionKind,
+    /// Mean energy 0..1 relative to the track.
+    pub energy: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Analysis {
+    pub version: u32,
+    pub bpm: f64,
+    pub beats: Vec<f64>,
+    pub downbeats: Vec<f64>,
+    /// Loudness 0..1 every `ENERGY_STEP` seconds.
+    pub energy: Vec<f32>,
+    pub sections: Vec<Section>,
+    pub duration: f64,
+}
+
+impl Analysis {
+    /// Index of the last beat at or before `t`, and the phase (0..1) to the next one.
+    pub fn beat_at(&self, t: f64) -> Option<(usize, f64)> {
+        let i = self.beats.partition_point(|b| *b <= t);
+        if i == 0 {
+            return None;
+        }
+        let b = self.beats[i - 1];
+        let next = self
+            .beats
+            .get(i)
+            .copied()
+            .unwrap_or(b + 60.0 / self.bpm.max(1.0));
+        Some((i - 1, ((t - b) / (next - b)).clamp(0.0, 1.0)))
+    }
+
+    pub fn energy_at(&self, t: f64) -> f32 {
+        let i = (t / ENERGY_STEP).max(0.0) as usize;
+        self.energy.get(i).copied().unwrap_or(0.0)
+    }
+
+    pub fn section_at(&self, t: f64) -> Option<&Section> {
+        self.sections.iter().find(|s| t >= s.start && t < s.end)
+    }
+
+    /// True when beat `i` is a downbeat (first beat of a bar).
+    pub fn is_downbeat(&self, i: usize) -> bool {
+        self.beats
+            .get(i)
+            .is_some_and(|b| self.downbeats.iter().any(|d| (d - b).abs() < 1e-6))
+    }
+}
+
+/// Analyses decoded audio.
+pub fn analyze(pcm: &Pcm) -> Analysis {
+    let rate = pcm.rate as f64;
+    let mono: Vec<f32> = pcm
+        .samples
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[l, r]| 0.5 * (l + r))
+        .collect();
+    let duration = mono.len() as f64 / rate;
+    let (flux, low) = onset_envelopes(&mono);
+    let hop_secs = HOP as f64 / rate;
+
+    // Flux frame i is centred at i * hop + FRAME / 2.
+    let offset = FRAME as f64 / 2.0 / rate;
+    let rough_bpm = estimate_tempo(&flux, hop_secs);
+    let grid = beat_grid(&flux, hop_secs, rough_bpm, duration - offset);
+    let snapped = snap_beats(&grid, &flux, hop_secs, 60.0 / rough_bpm);
+    let bpm = refine_bpm(&snapped).unwrap_or(rough_bpm);
+    let beats: Vec<f64> = beat_grid_fit(&snapped, bpm, duration - offset)
+        .into_iter()
+        .map(|b| ((b + offset) * 1000.0).round() / 1000.0)
+        .collect();
+    let downbeats = choose_downbeats(&beats, &low, hop_secs, offset);
+    let energy = energy_curve(&mono, rate);
+    let sections = find_sections(&downbeats, &energy, duration);
+    Analysis {
+        version: ANALYSIS_VERSION,
+        bpm,
+        beats,
+        downbeats,
+        energy,
+        sections,
+        duration,
+    }
+}
+
+/// Spectral flux (all bands) and low-band (kick) flux per hop.
+fn onset_envelopes(mono: &[f32]) -> (Vec<f32>, Vec<f32>) {
+    let mut planner = FftPlanner::<f32>::new();
+    let fft = planner.plan_fft_forward(FRAME);
+    let window: Vec<f32> = (0..FRAME)
+        .map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / FRAME as f32).cos())
+        .collect();
+    let bins = FRAME / 2;
+    let low_bins = 8; // ~0-350 Hz at 44.1/48 kHz
+    let mut prev = vec![0f32; bins];
+    let mut flux = Vec::new();
+    let mut low = Vec::new();
+    let mut buf = vec![Complex::new(0f32, 0f32); FRAME];
+    let mut pos = 0;
+    while pos + FRAME <= mono.len() {
+        for i in 0..FRAME {
+            buf[i] = Complex::new(mono[pos + i] * window[i], 0.0);
+        }
+        fft.process(&mut buf);
+        let mut f = 0f32;
+        let mut l = 0f32;
+        for k in 1..bins {
+            let mag = (1.0 + buf[k].norm()).ln();
+            let d = (mag - prev[k]).max(0.0);
+            f += d;
+            if k < low_bins {
+                l += d;
+            }
+            prev[k] = mag;
+        }
+        flux.push(f);
+        low.push(l);
+        pos += HOP;
+    }
+    (normalize(flux), normalize(low))
+}
+
+fn normalize(mut v: Vec<f32>) -> Vec<f32> {
+    let max = v.iter().cloned().fold(0f32, f32::max);
+    if max > 0.0 {
+        for x in &mut v {
+            *x /= max;
+        }
+    }
+    v
+}
+
+/// Tempo from the autocorrelation of the onset envelope, preferring 90-140 BPM.
+fn estimate_tempo(flux: &[f32], hop_secs: f64) -> f64 {
+    let mean = flux.iter().sum::<f32>() / flux.len().max(1) as f32;
+    let x: Vec<f32> = flux.iter().map(|v| v - mean).collect();
+    let min_lag = (60.0 / 190.0 / hop_secs).floor() as usize;
+    let max_lag = (60.0 / 65.0 / hop_secs).ceil() as usize;
+    let mut best = (0usize, f64::MIN);
+    for lag in min_lag.max(1)..=max_lag.min(x.len().saturating_sub(1)) {
+        let mut s = 0f64;
+        for i in lag..x.len() {
+            s += (x[i] * x[i - lag]) as f64;
+        }
+        s /= (x.len() - lag) as f64;
+        let bpm = 60.0 / (lag as f64 * hop_secs);
+        // Log-Gaussian preference around 120 BPM resolves double/half tempo.
+        let w = (-0.5 * ((bpm / 120.0).log2() / 0.6).powi(2)).exp();
+        let score = s * w;
+        if score > best.1 {
+            best = (lag, score);
+        }
+    }
+    if best.0 == 0 {
+        return 120.0;
+    }
+    // Refine with parabolic interpolation on the raw autocorrelation.
+    let ac = |lag: usize| -> f64 {
+        if lag == 0 || lag >= x.len() {
+            return 0.0;
+        }
+        (lag..x.len())
+            .map(|i| (x[i] * x[i - lag]) as f64)
+            .sum::<f64>()
+            / (x.len() - lag) as f64
+    };
+    let (a, b, c) = (ac(best.0 - 1), ac(best.0), ac(best.0 + 1));
+    let denom = a - 2.0 * b + c;
+    let shift = if denom.abs() > 1e-12 {
+        (0.5 * (a - c) / denom).clamp(-0.5, 0.5)
+    } else {
+        0.0
+    };
+    let bpm = 60.0 / ((best.0 as f64 + shift) * hop_secs);
+    (bpm * 10.0).round() / 10.0
+}
+
+/// Evenly spaced beats at `bpm`, with the phase that best matches the onsets.
+fn beat_grid(flux: &[f32], hop_secs: f64, bpm: f64, duration: f64) -> Vec<f64> {
+    let period = 60.0 / bpm;
+    let steps = 64;
+    let mut best = (0.0, f64::MIN);
+    for s in 0..steps {
+        let phase = period * s as f64 / steps as f64;
+        let mut t = phase;
+        let mut sum = 0f64;
+        while t < duration {
+            let i = (t / hop_secs).round() as usize;
+            // Small tolerance window around the expected beat.
+            let v = (i.saturating_sub(1)..=i + 1)
+                .filter_map(|j| flux.get(j))
+                .cloned()
+                .fold(0f32, f32::max);
+            sum += v as f64;
+            t += period;
+        }
+        if sum > best.1 {
+            best = (phase, sum);
+        }
+    }
+    let mut beats = Vec::new();
+    let mut t = best.0;
+    while t < duration {
+        beats.push((t * 1000.0).round() / 1000.0);
+        t += period;
+    }
+    beats
+}
+
+/// Moves each grid beat to the strongest onset within ±15 % of a period.
+fn snap_beats(grid: &[f64], flux: &[f32], hop_secs: f64, period: f64) -> Vec<f64> {
+    let tol = (0.15 * period / hop_secs).round() as isize;
+    grid.iter()
+        .map(|b| {
+            let c = (b / hop_secs).round() as isize;
+            let mut best = (c, f32::MIN);
+            for j in (c - tol)..=(c + tol) {
+                if let Some(v) = usize::try_from(j).ok().and_then(|j| flux.get(j)) {
+                    if *v > best.1 + 1e-6 {
+                        best = (j, *v);
+                    }
+                }
+            }
+            best.0 as f64 * hop_secs
+        })
+        .collect()
+}
+
+/// Tempo from a least-squares line through the snapped beats.
+fn refine_bpm(beats: &[f64]) -> Option<f64> {
+    if beats.len() < 8 {
+        return None;
+    }
+    let n = beats.len() as f64;
+    let mx = (n - 1.0) / 2.0;
+    let my = beats.iter().sum::<f64>() / n;
+    let (mut sxy, mut sxx) = (0.0, 0.0);
+    for (i, y) in beats.iter().enumerate() {
+        let dx = i as f64 - mx;
+        sxy += dx * (y - my);
+        sxx += dx * dx;
+    }
+    let period = sxy / sxx;
+    (period > 0.0).then(|| ((60.0 / period) * 10.0).round() / 10.0)
+}
+
+/// Evenly spaced beats at `bpm` whose phase best fits the snapped beats.
+fn beat_grid_fit(snapped: &[f64], bpm: f64, duration: f64) -> Vec<f64> {
+    let period = 60.0 / bpm;
+    // Circular mean of the beat phases.
+    let (mut sx, mut sy) = (0.0f64, 0.0f64);
+    for b in snapped {
+        let a = 2.0 * std::f64::consts::PI * (b / period).fract();
+        sx += a.cos();
+        sy += a.sin();
+    }
+    let mut phase = sy.atan2(sx) / (2.0 * std::f64::consts::PI) * period;
+    if phase < 0.0 {
+        phase += period;
+    }
+    let mut out = Vec::new();
+    let mut t = phase;
+    while t < duration {
+        out.push(t);
+        t += period;
+    }
+    out
+}
+
+/// Every fourth beat, starting where the kick is strongest.
+fn choose_downbeats(beats: &[f64], low: &[f32], hop_secs: f64, offset: f64) -> Vec<f64> {
+    let mut best = (0usize, f32::MIN);
+    for start in 0..4 {
+        let s: f32 = beats
+            .iter()
+            .skip(start)
+            .step_by(4)
+            .filter_map(|b| {
+                let c = ((b - offset) / hop_secs).round() as isize;
+                (c - 1..=c + 1)
+                    .filter_map(|j| usize::try_from(j).ok().and_then(|j| low.get(j)))
+                    .cloned()
+                    .reduce(f32::max)
+            })
+            .sum();
+        if s > best.1 + 1e-6 {
+            best = (start, s);
+        }
+    }
+    beats.iter().skip(best.0).step_by(4).copied().collect()
+}
+
+fn energy_curve(mono: &[f32], rate: f64) -> Vec<f32> {
+    let step = (ENERGY_STEP * rate) as usize;
+    let rms: Vec<f32> = mono
+        .chunks(step.max(1))
+        .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
+        .collect();
+    // Smooth over ~1 s so single hits do not dominate.
+    let k = 5usize;
+    let smooth: Vec<f32> = (0..rms.len())
+        .map(|i| {
+            let a = i.saturating_sub(k);
+            let b = (i + k + 1).min(rms.len());
+            rms[a..b].iter().sum::<f32>() / (b - a) as f32
+        })
+        .collect();
+    normalize(smooth)
+}
+
+/// Groups bars into sections of similar energy and labels them.
+fn find_sections(downbeats: &[f64], energy: &[f32], duration: f64) -> Vec<Section> {
+    if duration <= 0.0 {
+        return Vec::new();
+    }
+    let mean = |a: f64, b: f64| -> f32 {
+        let i = (a / ENERGY_STEP) as usize;
+        let j = ((b / ENERGY_STEP) as usize).clamp(i + 1, energy.len().max(i + 1));
+        let s = &energy[i.min(energy.len())..j.min(energy.len())];
+        if s.is_empty() {
+            0.0
+        } else {
+            s.iter().sum::<f32>() / s.len() as f32
+        }
+    };
+    // Phrases of 8 bars (or the whole track for very short material).
+    let mut bounds: Vec<f64> = downbeats.iter().step_by(8).copied().collect();
+    if bounds.first().is_none_or(|b| *b > 0.0) {
+        bounds.insert(0, 0.0);
+    }
+    bounds.push(duration);
+    bounds.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    let mut raw: Vec<(f64, f64, f32)> = bounds
+        .windows(2)
+        .map(|w| (w[0], w[1], mean(w[0], w[1])))
+        .collect();
+    // Merge neighbours with similar energy.
+    let mut merged: Vec<(f64, f64, f32)> = Vec::new();
+    for s in raw.drain(..) {
+        match merged.last_mut() {
+            Some(last) if (last.2 - s.2).abs() < 0.12 => {
+                let len_a = last.1 - last.0;
+                let len_b = s.1 - s.0;
+                last.2 = (last.2 * len_a as f32 + s.2 * len_b as f32) / (len_a + len_b) as f32;
+                last.1 = s.1;
+            }
+            _ => merged.push(s),
+        }
+    }
+    let n = merged.len();
+    let emax = merged.iter().map(|s| s.2).fold(0f32, f32::max).max(1e-6);
+    merged
+        .into_iter()
+        .enumerate()
+        .map(|(i, (start, end, e))| {
+            let rel = e / emax;
+            let kind = if i == 0 && n > 2 && rel < 0.7 {
+                SectionKind::Intro
+            } else if i == n - 1 && n > 2 && rel < 0.7 {
+                SectionKind::Outro
+            } else if rel >= 0.85 && n > 1 {
+                SectionKind::Chorus
+            } else if rel < 0.5 {
+                SectionKind::Break
+            } else {
+                SectionKind::Verse
+            };
+            Section {
+                start,
+                end,
+                kind,
+                energy: e,
+            }
+        })
+        .collect()
+}
+
+/// Analysis cache on disk, keyed by track id, file size and modification time.
+pub struct AnalysisCache {
+    dir: PathBuf,
+}
+
+impl AnalysisCache {
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir }
+    }
+
+    fn key(track_id: &str, path: &Path) -> String {
+        let meta = std::fs::metadata(path).ok();
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let mtime = meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        format!("{track_id}-{size}-{mtime}-v{ANALYSIS_VERSION}.json")
+    }
+
+    pub fn get(&self, track_id: &str, path: &Path) -> Option<Analysis> {
+        let s = std::fs::read_to_string(self.dir.join(Self::key(track_id, path))).ok()?;
+        serde_json::from_str(&s).ok()
+    }
+
+    pub fn put(&self, track_id: &str, path: &Path, a: &Analysis) {
+        let _ = std::fs::create_dir_all(&self.dir);
+        if let Ok(json) = serde_json::to_string(a) {
+            let _ = std::fs::write(self.dir.join(Self::key(track_id, path)), json);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn clicks(bpm: f64, secs: f64, accent_every: usize) -> Pcm {
+        let rate = 44_100u32;
+        let frames = (secs * rate as f64) as usize;
+        let period = 60.0 / bpm * rate as f64;
+        let offset = 0.25 * rate as f64;
+        let mut samples = vec![0f32; frames * 2];
+        let mut k = 0usize;
+        loop {
+            let start = (offset + k as f64 * period) as usize;
+            if start >= frames {
+                break;
+            }
+            let accent = k.is_multiple_of(accent_every);
+            let (freq, amp) = if accent { (60.0, 0.9) } else { (1500.0, 0.5) };
+            for i in 0..(rate as usize / 25).min(frames - start) {
+                let env = (-(i as f32) / (rate as f32 / 120.0)).exp();
+                let v =
+                    amp * env * (2.0 * std::f32::consts::PI * freq * i as f32 / rate as f32).sin();
+                samples[(start + i) * 2] = v;
+                samples[(start + i) * 2 + 1] = v;
+            }
+            k += 1;
+        }
+        Pcm { rate, samples }
+    }
+
+    #[test]
+    fn finds_tempo_and_beats() {
+        for bpm in [100.0, 124.0, 128.0] {
+            let a = analyze(&clicks(bpm, 30.0, 4));
+            assert!((a.bpm - bpm).abs() < 1.0, "expected {bpm}, got {}", a.bpm);
+            let period = 60.0 / bpm;
+            // Every detected beat within 25 ms (one light frame) of a click.
+            for beat in a.beats.iter().filter(|b| **b < 25.0) {
+                let k = ((beat - 0.25) / period).round();
+                let err = (beat - (0.25 + k * period)).abs();
+                assert!(err < 0.025, "{bpm} BPM: beat {beat} is {err:.3} s off");
+            }
+        }
+    }
+
+    #[test]
+    fn downbeats_follow_the_accent() {
+        let a = analyze(&clicks(120.0, 30.0, 4));
+        // Accented clicks are at 0.25 + 2 s * n.
+        for d in a.downbeats.iter().take(5) {
+            let x = ((d - 0.25) / 2.0).fract();
+            assert!(!(0.05..=0.95).contains(&x), "downbeat {d} not on accent");
+        }
+    }
+
+    #[test]
+    fn analysis_is_deterministic() {
+        let pcm = clicks(120.0, 10.0, 4);
+        assert_eq!(analyze(&pcm), analyze(&pcm));
+    }
+
+    #[test]
+    fn quiet_then_loud_gives_break_and_chorus() {
+        let mut pcm = clicks(120.0, 64.0, 4);
+        let half = pcm.samples.len() / 2;
+        for s in &mut pcm.samples[..half] {
+            *s *= 0.2;
+        }
+        let a = analyze(&pcm);
+        let first = a.section_at(5.0).unwrap();
+        let last = a.section_at(60.0).unwrap();
+        assert!(first.energy < last.energy);
+        assert_eq!(last.kind, SectionKind::Chorus);
+    }
+
+    #[test]
+    fn beat_phase() {
+        let a = Analysis {
+            version: 1,
+            bpm: 120.0,
+            beats: vec![0.0, 0.5, 1.0],
+            downbeats: vec![0.0],
+            energy: vec![],
+            sections: vec![],
+            duration: 1.5,
+        };
+        assert_eq!(a.beat_at(0.75), Some((1, 0.5)));
+        assert_eq!(a.beat_at(-1.0), None);
+        assert!(a.is_downbeat(0));
+        assert!(!a.is_downbeat(1));
+    }
+
+    #[test]
+    fn cache_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("t.wav");
+        std::fs::write(&file, b"x").unwrap();
+        let cache = AnalysisCache::new(dir.path().join("cache"));
+        let a = analyze(&clicks(120.0, 5.0, 4));
+        assert!(cache.get("id", &file).is_none());
+        cache.put("id", &file, &a);
+        assert_eq!(cache.get("id", &file), Some(a));
+    }
+}

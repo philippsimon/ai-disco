@@ -2,7 +2,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
-import type { PlayerState, Track, Transition } from '../shared/types'
+import type { LightConfig, LightStatus, PlayerState, Profile, Track, Transition } from '../shared/types'
 
 export interface EngineInfo {
   name: string
@@ -48,3 +48,9 @@ export interface RemoteInfo {
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
 export const setRemotePassword = (password: string) => invoke<void>('remote_set_password', { password })
+
+export const lightsConfig = () => invoke<LightConfig>('lights_config')
+export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set_config', { config })
+export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
+export const serialPorts = () => invoke<string[]>('lights_serial_ports')
+export const lightsStatus = () => invoke<LightStatus>('lights_status')
