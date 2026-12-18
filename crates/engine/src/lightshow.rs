@@ -88,6 +88,8 @@ pub struct LightShow {
     lyrics_cache: Option<LyricsCache>,
     /// Lead track and position of the last frame, to find new lyric lines.
     last_lead: Mutex<Option<(String, f64)>>,
+    /// Crowd energy from the webcam and when it was measured.
+    crowd: Mutex<Option<(f32, Instant)>>,
 }
 
 /// How long a lyric keyword flash lasts.
@@ -104,6 +106,7 @@ impl LightShow {
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
+            crowd: Mutex::new(None),
             analyses: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
@@ -180,6 +183,11 @@ impl LightShow {
             Flash { hue, strength: 1.0 },
             Instant::now() + Duration::from_secs_f64(secs),
         ));
+    }
+
+    /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
+    pub fn set_crowd(&self, energy: Option<f32>) {
+        *lock(&self.crowd) = energy.map(|e| (e, Instant::now()));
     }
 
     /// Synced lyrics of a track, if already known.
@@ -298,6 +306,16 @@ impl LightShow {
         let mut looks = show::render(cfg.patch.len().max(4), &decks, flash, &cfg.show);
         let color = crate::video::average_color(&looks);
         looks.truncate(cfg.patch.len());
+        let crowd = match *lock(&self.crowd) {
+            Some((e, at)) if at.elapsed() < crate::mood::STALE => Some(e),
+            _ => None,
+        };
+        if let Some(e) = crowd {
+            let k = crate::mood::light_scale(e);
+            for l in &mut looks {
+                l.dimmer *= k;
+            }
+        }
         // Figures switch hard: the most audible song chooses them.
         let lead = audible
             .iter()
@@ -558,5 +576,27 @@ mod tests {
         let mut off = cfg.clone();
         off.lyrics.enabled = false;
         assert_eq!(show.lyric_cue(&off, Some(("t", 5.1))), None);
+    }
+
+    #[test]
+    fn calm_crowd_dims_the_lights() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        show.flash(0.0, 5.0);
+        let mixer = Mixer::new(44_100);
+        let full = show.frame(&mixer)[0].dimmer;
+        show.set_crowd(Some(0.0));
+        let calm = show.frame(&mixer)[0].dimmer;
+        assert!(full > 0.5);
+        assert!((calm - full * 0.7).abs() < 0.05, "{calm} vs {full}");
     }
 }
