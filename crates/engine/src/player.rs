@@ -50,6 +50,8 @@ const CACHE_SIZE: usize = 4;
 
 /// Turns a track into PCM at the given sample rate.
 type Decoder = dyn Fn(&Track, u32) -> Result<Pcm> + Send + Sync;
+/// Called after a track was decoded (e.g. to analyse it).
+pub type OnLoaded = Arc<dyn Fn(&Track, Arc<Pcm>) + Send + Sync>;
 
 #[derive(Debug)]
 struct Inner {
@@ -71,6 +73,7 @@ pub struct Player {
     mixer: Arc<Mutex<Mixer>>,
     inner: Arc<Mutex<Inner>>,
     decoder: Arc<Decoder>,
+    on_loaded: Arc<Mutex<Option<OnLoaded>>>,
 }
 
 impl Player {
@@ -97,7 +100,13 @@ impl Player {
                 error: None,
             })),
             decoder: Arc::new(decoder),
+            on_loaded: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Sets the hook that runs after every newly decoded track.
+    pub fn set_on_loaded(&self, f: OnLoaded) {
+        *self.on_loaded.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
     }
 
     pub fn mixer(&self) -> &Arc<Mutex<Mixer>> {
@@ -187,6 +196,14 @@ impl Player {
         }
         let rate = self.mix().rate;
         let pcm = Arc::new((self.decoder)(track, rate)?);
+        let hook = self
+            .on_loaded
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(f) = hook {
+            f(track, pcm.clone());
+        }
         let mut inner = self.inner();
         inner.cache.insert(track.id.clone(), pcm.clone());
         inner.cache_order.push(track.id.clone());

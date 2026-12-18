@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use crate::library::{self, Track};
+use crate::lights::LightConfig;
+use crate::lightshow::LightShow;
 use crate::mixer::Mixer;
 use crate::output::{self, AudioOutput};
 use crate::player::Player;
@@ -16,6 +18,7 @@ pub const FALLBACK_RATE: u32 = 48_000;
 
 pub struct Engine {
     pub player: Player,
+    pub lights: Arc<LightShow>,
     library: Mutex<Vec<Track>>,
     output: Mutex<Option<AudioOutput>>,
     output_error: Option<String>,
@@ -65,8 +68,18 @@ impl Engine {
         if let Some(e) = &output_error {
             tracing::warn!("audio output unavailable: {e}");
         }
-        let player = Player::new(mixer);
+        let player = Player::new(mixer.clone());
         player.set_crossfade(settings.crossfade_secs);
+        let cache_dir = settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| d.join("analysis"));
+        let lights = LightShow::new(settings.lights.clone(), cache_dir);
+        {
+            let l = lights.clone();
+            player.set_on_loaded(Arc::new(move |t, pcm| l.track_loaded(t, pcm)));
+        }
+        lights.spawn_loop(mixer);
         let library = settings
             .music_dir
             .as_deref()
@@ -75,6 +88,7 @@ impl Engine {
             .unwrap_or_default();
         let engine = Arc::new(Self {
             player,
+            lights,
             library: Mutex::new(library),
             output: Mutex::new(out),
             output_error,
@@ -113,6 +127,12 @@ impl Engine {
                 tracing::warn!("cannot save settings: {e}");
             }
         }
+    }
+
+    /// Changes the light configuration and saves it.
+    pub fn set_light_config(&self, c: LightConfig) {
+        self.lights.set_config(c.clone());
+        self.update_settings(|s| s.lights = c);
     }
 
     pub fn set_crossfade(&self, secs: f64) {

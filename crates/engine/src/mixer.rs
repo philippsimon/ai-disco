@@ -68,6 +68,26 @@ impl Mixer {
         self.fade.map(|f| f.done as f32 / f.length.max(1) as f32)
     }
 
+    /// Audible decks as (track id, position in seconds, gain), for the light show.
+    pub fn audible(&self) -> Vec<(String, f64, f32)> {
+        let (g_in, g_out) = match self.fade {
+            Some(f) => {
+                let a =
+                    (f.done as f32 / f.length.max(1) as f32).min(1.0) * std::f32::consts::FRAC_PI_2;
+                (a.sin(), a.cos())
+            }
+            None => (1.0, 0.0),
+        };
+        let mut out = Vec::new();
+        for (deck, gain) in [(self.active, g_in), (1 - self.active, g_out)] {
+            let d = &self.decks[deck];
+            if let (Some(id), true) = (&d.track_id, gain > 0.0) {
+                out.push((id.clone(), d.position as f64 / self.rate as f64, gain));
+            }
+        }
+        out
+    }
+
     pub fn position_secs(&self) -> f64 {
         self.active_deck().position as f64 / self.rate as f64
     }
