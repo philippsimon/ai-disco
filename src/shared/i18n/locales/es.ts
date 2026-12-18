@@ -25,6 +25,24 @@ const es: Messages = {
     lightsView: 'Luces',
     videoView: 'Vídeo',
     noSound: 'Sin salida de sonido: {error}',
+    settingsView: "Ajustes",
+    addMusic: "Añadir música",
+    settings: {
+      sections: "Secciones de ajustes",
+      ai: "IA",
+      remote: "Mando en el móvil",
+      guests: "Peticiones de invitados",
+      lights: "Luces y DMX",
+      video: "Vídeo",
+      images: "Imágenes del evento",
+      general: "General",
+      aiReady: "Lista para planificar playlists.",
+      hints: {
+        ai: "Qué IA planifica playlists, valora peticiones y escribe escenas de luz.",
+        remote: "Controla la música desde tu móvil. Escanea el código en el Wi-Fi de la fiesta.",
+        guests: "Los invitados escanean este código para pedir canciones. Las peticiones aparecen junto a tu playlist.",
+      },
+    },
     images: {
       title: "Imágenes del evento",
       add: "Añadir logos o fotos",
@@ -78,6 +96,8 @@ const es: Messages = {
         notFound: 'No encontrada',
         played: 'Sonó',
       },
+      setup: "Ajustes",
+      off: "Las peticiones de invitados están desactivadas.",
     },
     ai: {
       title: 'Playlist con IA',
@@ -108,6 +128,8 @@ const es: Messages = {
       ollamaNoModels: 'Ollama aún no tiene modelos. Descarga uno, p. ej., "ollama pull qwen3.5:9b".',
       localLimit: 'Los modelos locales ven hasta {count} canciones que mejor encajan con la ocasión.',
       plannedBy: 'Planificado por {name}',
+      notReady: "Aún no hay ninguna IA lista.",
+      openSettings: "Configurar IA",
     },
     library: {
       title: 'Biblioteca',
@@ -130,7 +152,7 @@ const es: Messages = {
       moveDown: 'Bajar {track}',
       remove: 'Quitar {track}',
     },
-    transport: { crossfading: 'mezclando', crossfade: 'Crossfade {secs} s' },
+    transport: { crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}" },
     remote: {
       button: 'Control desde el móvil',
       openOnPhone: 'Ábrelo en un móvil conectado a la misma wifi:',
