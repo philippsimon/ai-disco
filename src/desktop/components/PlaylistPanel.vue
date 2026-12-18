@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
+import { t } from '../../shared/i18n'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -16,34 +17,34 @@ const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index
 
 <template>
   <section class="panel" aria-labelledby="playlist-heading">
-    <h2 id="playlist-heading">Playlist <small>({{ state.playlist.length }})</small></h2>
-    <p v-if="state.playlist.length === 0" class="empty">Add songs from the library.</p>
+    <h2 id="playlist-heading">{{ t('desktop.playlist.title') }} <small>({{ state.playlist.length }})</small></h2>
+    <p v-if="state.playlist.length === 0" class="empty">{{ t('desktop.playlist.empty') }}</p>
     <ol>
       <li
-        v-for="(t, i) in state.playlist"
-        :key="t.id"
+        v-for="(track, i) in state.playlist"
+        :key="track.id"
         :class="{ current: state.current === i, past: state.current !== null && i < state.current }"
         :aria-current="state.current === i ? 'true' : undefined"
       >
-        <span class="label">{{ trackLabel(t) }}</span>
+        <span class="label">{{ trackLabel(track) }}</span>
         <span class="meta">
-          <template v-if="state.current === i">now</template>
-          <template v-else-if="state.loading === i">loading…</template>
-          <template v-else-if="startsIn.has(i)">in {{ formatTime(startsIn.get(i)!) }}</template>
-          <template v-else>{{ formatTime(t.durationSecs) }}</template>
+          <template v-if="state.current === i">{{ t('desktop.playlist.now') }}</template>
+          <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
+          <template v-else-if="startsIn.has(i)">{{ t('common.startsIn', { time: formatTime(startsIn.get(i)!) }) }}</template>
+          <template v-else>{{ formatTime(track.durationSecs) }}</template>
         </span>
-        <button type="button" :aria-label="`Fade to ${trackLabel(t)}`" @click="emit('fadeTo', i)">Fade</button>
-        <button type="button" :aria-label="`Play ${trackLabel(t)} now`" @click="emit('playNow', i)">Cut</button>
-        <button type="button" :disabled="i === 0" :aria-label="`Move ${trackLabel(t)} up`" @click="emit('move', i, i - 1)">↑</button>
+        <button type="button" :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })" @click="emit('fadeTo', i)">{{ t('common.fade') }}</button>
+        <button type="button" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">{{ t('common.cut') }}</button>
+        <button type="button" :disabled="i === 0" :aria-label="t('desktop.playlist.moveUp', { track: trackLabel(track) })" @click="emit('move', i, i - 1)">↑</button>
         <button
           type="button"
           :disabled="i === state.playlist.length - 1"
-          :aria-label="`Move ${trackLabel(t)} down`"
+          :aria-label="t('desktop.playlist.moveDown', { track: trackLabel(track) })"
           @click="emit('move', i, i + 1)"
         >
           ↓
         </button>
-        <button type="button" :disabled="state.current === i" :aria-label="`Remove ${trackLabel(t)}`" @click="emit('remove', i)">
+        <button type="button" :disabled="state.current === i" :aria-label="t('desktop.playlist.remove', { track: trackLabel(track) })" @click="emit('remove', i)">
           ✕
         </button>
       </li>
@@ -60,7 +61,7 @@ li { display: flex; gap: 0.35rem; align-items: center; padding: 0.3rem 0.4rem; b
 li.current { background: color-mix(in srgb, var(--accent) 25%, transparent); font-weight: 600; }
 li.past { opacity: 0.5; }
 .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta { color: var(--muted); font-size: 0.85rem; min-width: 4.5rem; text-align: right; }
+.meta { color: var(--muted); font-size: 0.85rem; min-width: 4.5rem; text-align: end; }
 li button { padding: 0.2rem 0.5rem; }
 .empty { color: var(--muted); }
 </style>

@@ -8,6 +8,8 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import RemotePanel from './components/RemotePanel.vue'
 import LightsPanel from './components/LightsPanel.vue'
+import LanguageSelect from '../shared/LanguageSelect.vue'
+import { locale, setLocale, t } from '../shared/i18n'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -66,15 +68,16 @@ const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, 
     <header class="top">
       <h1>AI Disco</h1>
       <p data-testid="engine-info">
-        {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
+        {{ info ? t('desktop.engineInfo', { name: info.name, version: info.version }) : t('desktop.engineMissing') }}
       </p>
-      <nav aria-label="Views">
-        <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">Music</button>
-        <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">Lights</button>
+      <nav :aria-label="t('desktop.views')">
+        <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">{{ t('desktop.musicView') }}</button>
+        <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">{{ t('desktop.lightsView') }}</button>
       </nav>
       <RemotePanel v-if="info" />
+      <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
     </header>
-    <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
+    <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <main v-if="tab === 'lights' && info" class="single">
       <LightsPanel />

@@ -1,0 +1,57 @@
+{
+  "ui": {
+    "pageTitle": "AI Disco – seu DJ com IA",
+    "pageDescription": "AI Disco: seu DJ com IA. Playlist, mixagem e show de luzes DMX para qualquer festa. Windows, macOS e Linux.",
+    "language": "Idioma",
+    "sections": "Seções",
+    "navFeatures": "Recursos",
+    "navUseCases": "Ocasiões",
+    "navHowTo": "Como usar",
+    "download": "Baixar para Windows, macOS, Linux",
+    "howItWorks": "Como funciona",
+    "earlyPreview": "Prévia inicial",
+    "version": "Versão {version}",
+    "license": "Gratuito e de código aberto (MIT)",
+    "heroAlt": "App para computador do AI Disco com biblioteca e playlist",
+    "videoTitle": "Veja em ação",
+    "featuresTitle": "Tudo o que uma festa precisa",
+    "useCasesTitle": "Feito para a sua ocasião",
+    "howToTitle": "Como usar o AI Disco",
+    "screenshotAlt": "Captura de tela: {title}",
+    "finalTitle": "Pronto para a festa?",
+    "getIt": "Baixe o AI Disco",
+    "footerLicense": "Licença MIT",
+    "footerSource": "Código-fonte no GitHub",
+    "footerNote": "As capturas de tela e o vídeo são gerados automaticamente a partir do app atual com dados de demonstração (em inglês).",
+    "status": { "available": "Disponível", "in-progress": "Em desenvolvimento", "planned": "Em breve" }
+  },
+  "content": {
+    "tagline": "Seu DJ com IA. Playlist, mixagem e show de luzes para qualquer festa.",
+    "pitch": "Conte ao AI Disco o que você está comemorando. Ele monta a playlist, mixa as músicas como um DJ e transforma suas luzes em um show que acompanha a batida, o refrão e a letra. Os convidados mandam pedidos pelo celular e você mantém o controle pelo seu.",
+    "features": {
+      "playlist": { "title": "Uma playlist para a ocasião", "text": "Descreva o evento com suas palavras, como “aniversário de 40 anos, anos 80 e 90, músicas lentas no final”, e a IA escolhe e ordena as músicas da sua biblioteca." },
+      "mixing": { "title": "Mixa como um DJ", "text": "Dois decks com transições suaves. Faça a transição para qualquer música ou corte na hora, e veja quando cada próxima música começa." },
+      "remote": { "title": "Controle pelo celular", "text": "Abra o controle remoto no celular pelo Wi-Fi. Veja o que está tocando e o que vem a seguir, e faça transições ou troque de música direto da pista. Protegido por senha." },
+      "lights": { "title": "Show de luzes que escuta", "text": "Um show de luzes DMX gerado a partir de cada música: as batidas comandam os flashes, o refrão ganha os grandes momentos e a letra pode acionar cores." },
+      "requests": { "title": "Pedidos dos convidados", "text": "Os convidados pedem músicas, gêneros ou só uma vibe pelo celular e veem quando a música deles vai tocar. Você aprova o que não combina e a playlist se ajusta." },
+      "mood": { "title": "Sente o clima", "text": "Detecção opcional do clima pela webcam, processada só no seu computador, que dá um empurrão na playlist quando a pista precisa de energia." },
+      "videos": { "title": "Vídeos em todas as telas", "text": "Clipes e efeitos visuais em uma ou várias telas, sincronizados entre computadores, até mesmo distribuídos por vários monitores." },
+      "platforms": { "title": "Windows, macOS e Linux", "text": "Um app para qualquer computador. Sua música fica no seu computador; nada é enviado." },
+      "languages": { "title": "Fala a sua língua", "text": "App, controle pelo celular e site em inglês, alemão, francês, espanhol, português do Brasil, italiano e árabe. Escolhe seu idioma automaticamente; troque quando quiser." }
+    },
+    "useCases": [
+      { "title": "Aniversário", "text": "“Aniversário de 40 anos, sucessos dos anos 80 e 90, músicas lentas depois da meia-noite.” Configure em um minuto e aproveite a sua própria festa." },
+      { "title": "Casamento", "text": "Música para o jantar, a primeira dança na hora certa e depois uma pista cheia. Os convidados mandam pedidos e você aprova pelo celular." },
+      { "title": "Evento corporativo", "text": "Música ambiente durante as palestras, uma passagem suave para o modo festa depois e um show de luzes que faz qualquer sala parecer uma balada." },
+      { "title": "Balada em casa", "text": "Algumas luzes DMX, um notebook e sua biblioteca de músicas: a sala vira pista de dança, com clipes na TV." }
+    ],
+    "steps": [
+      { "title": "Instalar", "text": "Baixe o instalador para Windows, macOS ou Linux na versão mais recente e abra o AI Disco." },
+      { "title": "Adicione suas músicas", "text": "Escolha sua pasta de músicas. O AI Disco lê títulos, artistas e durações; seus arquivos nunca saem do seu computador." },
+      { "title": "Monte a playlist", "text": "Adicione músicas ou descreva a ocasião e deixe a IA montar. Reordene arrastando e soltando." },
+      { "title": "Conecte seu celular", "text": "Defina uma senha, escaneie o QR code com o celular e entre. O controle remoto funciona em qualquer navegador de celular." },
+      { "title": "Entre pelo celular", "text": "Digite a senha de DJ uma vez. O controle remoto lembra de você e reconecta sozinho se o Wi-Fi cair." },
+      { "title": "Festa!", "text": "Faça transições ou troque de música pelo celular enquanto o AI Disco mixa e comanda as luzes." }
+    ]
+  }
+}

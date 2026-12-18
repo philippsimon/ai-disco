@@ -62,6 +62,13 @@
       "title": "Windows, macOS and Linux",
       "text": "One app for every desktop. Your music stays local; nothing is uploaded.",
       "status": "available"
+    },
+    {
+      "id": "languages",
+      "icon": "🌍",
+      "title": "Speaks your language",
+      "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
+      "status": "available"
     }
   ],
   "useCases": [

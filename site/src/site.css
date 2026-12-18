@@ -1,4 +1,6 @@
 html { scroll-behavior: smooth; }
+/* The hero screenshot leans towards the text, which is on the right in RTL. */
+[dir='rtl'] { --tilt: 8deg; }
 body { line-height: 1.55; }
 a { color: var(--accent-2); }
 h1, h2, h3 { line-height: 1.15; margin: 0 0 0.6em; }

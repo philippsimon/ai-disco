@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { content, shot, statusLabel } from './content'
+import { shot } from './content'
+import { locale, localContent as content, setLocale, t } from './i18n'
+import LanguageSelect from '../../src/shared/LanguageSelect.vue'
 
 const version = __APP_VERSION__
-const release = `${content.repo}/releases/latest`
+const release = `${content.value.repo}/releases/latest`
 const videoSrc = 'video/ai-disco-tour.mp4'
 const hasVideo = ref(false)
 const isPhone = (id?: string) => !!id && id.startsWith('remote-')
@@ -20,11 +22,12 @@ onMounted(async () => {
 <template>
   <header class="nav">
     <a href="#top" class="logo"><img :src="'icon.png'" alt="" width="28" height="28" />{{ content.name }}</a>
-    <nav aria-label="Sections">
-      <a href="#features">Features</a>
-      <a href="#use-cases">Use cases</a>
-      <a href="#how-to">How to use</a>
+    <nav :aria-label="t('sections')">
+      <a href="#features">{{ t('navFeatures') }}</a>
+      <a href="#use-cases">{{ t('navUseCases') }}</a>
+      <a href="#how-to">{{ t('navHowTo') }}</a>
       <a :href="content.repo">GitHub</a>
+      <LanguageSelect :model-value="locale" :label="t('language')" @update:model-value="setLocale" />
     </nav>
   </header>
 
@@ -35,35 +38,35 @@ onMounted(async () => {
         <h1><span class="glow">{{ content.tagline }}</span></h1>
         <p class="pitch">{{ content.pitch }}</p>
         <p class="cta">
-          <a class="btn primary" :href="release">Download for Windows, macOS, Linux</a>
-          <a class="btn" href="#how-to">How it works</a>
+          <a class="btn primary" :href="release">{{ t('download') }}</a>
+          <a class="btn" href="#how-to">{{ t('howItWorks') }}</a>
         </p>
-        <p class="small">{{ version === '0.0.0' ? 'Early preview' : `Version ${version}` }} · Free and open source (MIT)</p>
+        <p class="small">{{ version === '0.0.0' ? t('earlyPreview') : t('version', { version }) }} · {{ t('license') }}</p>
       </div>
       <figure class="frame hero-shot">
-        <img :src="shot('desktop-playlist')" alt="AI Disco desktop app with library and playlist" />
+        <img :src="shot('desktop-playlist')" :alt="t('heroAlt')" />
       </figure>
     </section>
 
     <section v-if="hasVideo" class="video" aria-labelledby="video-title">
-      <h2 id="video-title">See it in action</h2>
+      <h2 id="video-title">{{ t('videoTitle') }}</h2>
       <video class="frame" :src="videoSrc" controls preload="metadata" :poster="shot('desktop-playlist')" />
     </section>
 
     <section id="features" aria-labelledby="features-title">
-      <h2 id="features-title">Everything a party needs</h2>
+      <h2 id="features-title">{{ t('featuresTitle') }}</h2>
       <ul class="grid">
         <li v-for="f in content.features" :key="f.id" class="card">
           <span class="icon" aria-hidden="true">{{ f.icon }}</span>
           <h3>{{ f.title }}</h3>
           <p>{{ f.text }}</p>
-          <span class="badge" :class="f.status">{{ statusLabel[f.status] }}</span>
+          <span class="badge" :class="f.status">{{ t(`status.${f.status}`) }}</span>
         </li>
       </ul>
     </section>
 
     <section id="use-cases" aria-labelledby="use-title">
-      <h2 id="use-title">Made for your occasion</h2>
+      <h2 id="use-title">{{ t('useCasesTitle') }}</h2>
       <ul class="grid four">
         <li v-for="u in content.useCases" :key="u.title" class="card">
           <span class="icon" aria-hidden="true">{{ u.icon }}</span>
@@ -74,7 +77,7 @@ onMounted(async () => {
     </section>
 
     <section id="how-to" aria-labelledby="how-title">
-      <h2 id="how-title">How to use AI Disco</h2>
+      <h2 id="how-title">{{ t('howToTitle') }}</h2>
       <ol class="steps">
         <li v-for="(s, i) in content.steps" :key="s.title" class="step">
           <div class="step-text">
@@ -83,22 +86,21 @@ onMounted(async () => {
             <p>{{ s.text }}</p>
           </div>
           <figure v-if="s.screenshot" class="frame" :class="{ phone: isPhone(s.screenshot) }">
-            <img :src="shot(s.screenshot)" :alt="`Screenshot: ${s.title}`" loading="lazy" />
+            <img :src="shot(s.screenshot)" :alt="t('screenshotAlt', { title: s.title })" loading="lazy" />
           </figure>
         </li>
       </ol>
     </section>
 
     <section class="final">
-      <h2>Ready to party?</h2>
-      <p><a class="btn primary" :href="release">Get AI Disco</a></p>
+      <h2>{{ t('finalTitle') }}</h2>
+      <p><a class="btn primary" :href="release">{{ t('getIt') }}</a></p>
     </section>
   </main>
 
   <footer>
     <p>
-      MIT licensed · <a :href="content.repo">Source on GitHub</a> · Screenshots and video are generated
-      automatically from the current app with demo data.
+      {{ t('footerLicense') }} · <a :href="content.repo">{{ t('footerSource') }}</a> · {{ t('footerNote') }}
     </p>
   </footer>
 </template>
@@ -112,7 +114,7 @@ onMounted(async () => {
   border-bottom: 1px solid #221d33;
 }
 .logo { white-space: nowrap; display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--text); text-decoration: none; }
-.nav nav { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+.nav nav { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; }
 .nav nav a { color: var(--muted); text-decoration: none; }
 .nav nav a:hover { color: var(--text); }
 
@@ -127,7 +129,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-align: center; margin-bottom: 2
 .pitch { font-size: 1.15rem; color: var(--muted); }
 .cta { display: flex; gap: 0.8rem; flex-wrap: wrap; margin: 1.6rem 0 0.8rem; }
 .small { font-size: 0.85rem; color: var(--muted); }
-.hero-shot { transform: perspective(1400px) rotateY(-8deg); }
+.hero-shot { transform: perspective(1400px) rotateY(var(--tilt, -8deg)); }
 .lights { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: -1; }
 .lights span {
   position: absolute; width: 40vw; height: 40vw; border-radius: 50%; filter: blur(90px); opacity: 0.35;
@@ -161,7 +163,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-align: center; margin-bottom: 2
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 2rem 1rem 3rem; border-top: 1px solid #221d33; }
 
 @media (max-width: 600px) {
-  .nav nav a:not(:last-child) { display: none; }
+  .nav nav a { display: none; }
 }
 @media (max-width: 800px) {
   .hero, .step { grid-template-columns: 1fr; }
