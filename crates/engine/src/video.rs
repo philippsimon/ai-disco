@@ -86,6 +86,9 @@ pub enum LyricsStyle {
     Kinetic,
     /// A scrolling column of lines, the current one sharp and large.
     Flow,
+    /// Huge bold capitals, a word per row, each word in its own palette
+    /// colour, words appear as they are sung (concert poster look).
+    Poster,
 }
 
 /// How the word being sung is marked.
