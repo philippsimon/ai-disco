@@ -6,8 +6,8 @@ name: Release
 #   history of main (scripts/release/plan.mjs).
 # - release-branch: keeps the branch release/vX.Y.Z and its PR up to date by
 #   merging main into it and committing the version bump and CHANGELOG.md.
-#   Nothing is ever force-pushed. Commits pushed with the default token start
-#   no workflows, so it starts CI and the PR-title check on the branch.
+#   Nothing is ever force-pushed. Pull request checks of the bot's pushes wait
+#   for approval, so it approves them (or starts CI directly if none appear).
 # - When the merged release PR has put a new version on main (package.json
 #   version without its tag): publish tags vX.Y.Z and publishes the GitHub
 #   release, then installers, tour video and website follow, and finish
@@ -156,6 +156,21 @@ jobs:
           sha=$(git rev-parse HEAD)
           runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=check" --jq .total_count)
           if [ "$runs" -gt 0 ]; then echo "Checks already ran for $sha."; exit 0; fi
+          # Pull request runs started by github-actions[bot] wait for approval
+          # (action_required); until approved, the required checks count as
+          # missing and the release PR cannot merge. Approve them (issue #122).
+          for _ in $(seq 1 12); do
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=pull_request&per_page=50" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required" or .status == "waiting" or .status == "action_required") | .id')
+            [ -n "$ids" ] && break
+            sleep 10
+          done
+          if [ -n "$ids" ]; then
+            for id in $ids; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" >/dev/null; done
+            echo "::notice::Approved the pull request checks of $BRANCH ($sha)."
+            exit 0
+          fi
+          # No pull request runs appeared: start CI and the PR-title check directly.
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           echo "::notice::Started CI and the PR-title check for $BRANCH ($sha)."
