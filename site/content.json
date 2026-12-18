@@ -17,7 +17,7 @@
       "icon": "🎚️",
       "title": "Mixes like a DJ",
       "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
-      "status": "in-progress",
+      "status": "available",
       "screenshot": "desktop-playlist"
     },
     {
@@ -25,7 +25,7 @@
       "icon": "📱",
       "title": "Phone remote",
       "text": "Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password.",
-      "status": "in-progress",
+      "status": "available",
       "screenshot": "remote-now-playing"
     },
     {

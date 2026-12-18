@@ -43,8 +43,8 @@ control from yours.
 | | Feature | Status |
 | --- | --- | --- |
 | ✨ | **A playlist for the occasion.** Describe the event in your own words, like "40th birthday, 80s and 90s, slow songs at the end", and the AI picks and orders the songs from your library. | Coming soon |
-| 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | In development |
-| 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | In development |
+| 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | Available |
+| 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | Available |
 | 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, lyrics can trigger colours. | Coming soon |
 | 🙋 | **Guest wishes.** Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. | Coming soon |
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Coming soon |
