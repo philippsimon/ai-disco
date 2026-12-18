@@ -25,6 +25,24 @@ const ptBR: Messages = {
     lightsView: 'Luzes',
     videoView: 'Vídeo',
     noSound: 'Sem saída de som: {error}',
+    settingsView: "Configurações",
+    addMusic: "Adicionar música",
+    settings: {
+      sections: "Seções de configurações",
+      ai: "IA",
+      remote: "Controle pelo celular",
+      guests: "Pedidos dos convidados",
+      lights: "Luzes e DMX",
+      video: "Vídeo",
+      images: "Imagens do evento",
+      general: "Geral",
+      aiReady: "Pronta para planejar playlists.",
+      hints: {
+        ai: "Qual IA planeja playlists, avalia pedidos e cria cenas de luz.",
+        remote: "Controle a música pelo celular. Escaneie o código no Wi-Fi da festa.",
+        guests: "Os convidados escaneiam este código para pedir músicas. Os pedidos aparecem ao lado da sua playlist.",
+      },
+    },
     images: {
       title: "Imagens do evento",
       add: "Adicionar logos ou fotos",
@@ -78,6 +96,8 @@ const ptBR: Messages = {
         notFound: 'Não encontrado',
         played: 'Tocou',
       },
+      setup: "Configurações",
+      off: "Os pedidos dos convidados estão desativados.",
     },
     ai: {
       title: 'Playlist com IA',
@@ -108,6 +128,8 @@ const ptBR: Messages = {
       ollamaNoModels: 'O Ollama ainda não tem modelos. Baixe um, por ex., "ollama pull qwen3.5:9b".',
       localLimit: 'Modelos locais veem até {count} músicas que combinam melhor com a ocasião.',
       plannedBy: 'Planejado por {name}',
+      notReady: "Nenhuma IA está pronta ainda.",
+      openSettings: "Configurar IA",
     },
     library: {
       title: 'Biblioteca',
@@ -128,7 +150,7 @@ const ptBR: Messages = {
       moveDown: 'Mover {track} para baixo',
       remove: 'Remover {track}',
     },
-    transport: { crossfading: 'em transição', crossfade: 'Crossfade {secs} s' },
+    transport: { crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}" },
     remote: {
       button: 'Controle pelo celular',
       openOnPhone: 'Abra em um celular na mesma rede Wi-Fi:',

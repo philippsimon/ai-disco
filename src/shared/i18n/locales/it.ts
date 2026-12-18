@@ -25,6 +25,24 @@ const it: Messages = {
     lightsView: 'Luci',
     videoView: 'Video',
     noSound: 'Nessuna uscita audio: {error}',
+    settingsView: "Impostazioni",
+    addMusic: "Aggiungi musica",
+    settings: {
+      sections: "Sezioni delle impostazioni",
+      ai: "IA",
+      remote: "Telecomando sul telefono",
+      guests: "Richieste degli ospiti",
+      lights: "Luci e DMX",
+      video: "Video",
+      images: "Immagini dell’evento",
+      general: "Generale",
+      aiReady: "Pronta a pianificare playlist.",
+      hints: {
+        ai: "Quale IA pianifica le playlist, valuta le richieste e scrive le scene luci.",
+        remote: "Controlla la musica dal telefono. Scansiona il codice nel Wi-Fi della festa.",
+        guests: "Gli ospiti scansionano questo codice per richiedere canzoni. Le richieste compaiono accanto alla tua playlist.",
+      },
+    },
     images: {
       title: "Immagini dell'evento",
       add: "Aggiungi loghi o foto",
@@ -78,6 +96,8 @@ const it: Messages = {
         notFound: 'Non trovata',
         played: 'Riprodotta',
       },
+      setup: "Impostazioni",
+      off: "Le richieste degli ospiti sono disattivate.",
     },
     ai: {
       title: 'Playlist IA',
@@ -108,6 +128,8 @@ const it: Messages = {
       ollamaNoModels: 'Ollama non ha ancora modelli. Scaricane uno, ad es. "ollama pull qwen3.5:9b".',
       localLimit: 'I modelli locali vedono fino a {count} brani più adatti all\'occasione.',
       plannedBy: 'Pianificata da {name}',
+      notReady: "Nessuna IA è ancora pronta.",
+      openSettings: "Configura IA",
     },
     library: {
       title: 'Libreria',
@@ -128,7 +150,7 @@ const it: Messages = {
       moveDown: 'Sposta {track} giù',
       remove: 'Rimuovi {track}',
     },
-    transport: { crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s' },
+    transport: { crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}" },
     remote: {
       button: 'Telecomando dal telefono',
       openOnPhone: 'Apri su un telefono nella stessa rete Wi-Fi:',

@@ -34,6 +34,24 @@ const en = {
     lightsView: 'Lights',
     videoView: 'Video',
     noSound: 'No sound output: {error}',
+    settingsView: "Settings",
+    addMusic: "Add music",
+    settings: {
+      sections: "Settings sections",
+      ai: "AI",
+      remote: "Phone remote",
+      guests: "Guest wishes",
+      lights: "Lights & DMX",
+      video: "Video",
+      images: "Event images",
+      general: "General",
+      aiReady: "Ready to plan playlists.",
+      hints: {
+        ai: "Which AI plans playlists, judges wishes and writes light scenes.",
+        remote: "Control the music from your phone. Scan the code in the party Wi-Fi.",
+        guests: "Guests scan this code to wish for songs. Wishes show up next to your playlist.",
+      },
+    },
     images: {
       title: "Event images",
       add: "Add logos or photos",
@@ -87,6 +105,8 @@ const en = {
         notFound: 'Not found',
         played: 'Played',
       },
+      setup: "Settings",
+      off: "Guest wishes are switched off.",
     },
     ai: {
       title: 'AI playlist',
@@ -117,6 +137,8 @@ const en = {
       ollamaNoModels: 'Ollama has no models yet. Pull one, e.g. "ollama pull qwen3.5:9b".',
       localLimit: 'Local models see up to {count} songs that match the occasion best.',
       plannedBy: 'Planned by {name}',
+      notReady: "No AI is ready yet.",
+      openSettings: "Set up AI",
     },
     library: {
       title: 'Library',
@@ -140,6 +162,8 @@ const en = {
     transport: {
       crossfading: 'crossfading',
       crossfade: 'Crossfade {secs} s',
+      label: "Now playing",
+      upNext: "Up next: {track}",
     },
     remote: {
       button: 'Phone remote',

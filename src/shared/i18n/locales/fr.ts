@@ -25,6 +25,24 @@ const fr: Messages = {
     lightsView: 'Lumières',
     videoView: 'Vidéo',
     noSound: 'Aucune sortie audio : {error}',
+    settingsView: "Réglages",
+    addMusic: "Ajouter de la musique",
+    settings: {
+      sections: "Sections des réglages",
+      ai: "IA",
+      remote: "Télécommande mobile",
+      guests: "Souhaits des invités",
+      lights: "Lumières & DMX",
+      video: "Vidéo",
+      images: "Images de l’événement",
+      general: "Général",
+      aiReady: "Prête à planifier des playlists.",
+      hints: {
+        ai: "L’IA qui planifie les playlists, juge les souhaits et écrit les scènes lumière.",
+        remote: "Contrôlez la musique depuis votre téléphone. Scannez le code dans le Wi-Fi de la fête.",
+        guests: "Les invités scannent ce code pour souhaiter des chansons. Les souhaits s’affichent à côté de votre playlist.",
+      },
+    },
     images: {
       title: "Images de l'événement",
       add: "Ajouter logos ou photos",
@@ -78,6 +96,8 @@ const fr: Messages = {
         notFound: 'Introuvable',
         played: 'Jouée',
       },
+      setup: "Réglages",
+      off: "Les souhaits des invités sont désactivés.",
     },
     ai: {
       title: 'Playlist IA',
@@ -108,6 +128,8 @@ const fr: Messages = {
       ollamaNoModels: 'Ollama n\'a encore aucun modèle. Téléchargez-en un, par ex. "ollama pull qwen3.5:9b".',
       localLimit: 'Les modèles locaux voient jusqu\'à {count} titres qui correspondent le mieux à l\'occasion.',
       plannedBy: 'Planifié par {name}',
+      notReady: "Aucune IA n’est encore prête.",
+      openSettings: "Configurer l’IA",
     },
     library: {
       title: 'Bibliothèque',
@@ -128,7 +150,7 @@ const fr: Messages = {
       moveDown: 'Descendre {track}',
       remove: 'Retirer {track}',
     },
-    transport: { crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s' },
+    transport: { crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}" },
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',
