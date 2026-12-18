@@ -329,7 +329,8 @@ impl Engine {
             master: 1.0,
             ..cfg.show.clone()
         };
-        let looks = show::render(cfg.patch.len(), &[deck], None, &settings);
+        let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
+        let looks = show::render_slots(&slots, &[deck], None, &settings);
         let sel = figures::select(&cfg.patch, plan.as_deref(), Some(&a), time, seed(track_id));
         Ok(PreviewFrame {
             looks,

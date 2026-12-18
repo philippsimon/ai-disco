@@ -65,8 +65,22 @@ export interface PatchedFixture {
   name: string
   description?: string
   profile: Profile
+  /** Name of the fixture's group; empty or missing = no group. */
+  group?: string
   universe: number
   address: number
+}
+
+/** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
+export type GroupMotion = 'together' | 'opposite'
+export type GroupColours = 'song' | 'neighbour' | 'contrast' | 'warm' | 'cool'
+export const GROUP_MOTIONS: GroupMotion[] = ['together', 'opposite']
+export const GROUP_COLOURS: GroupColours[] = ['song', 'neighbour', 'contrast', 'warm', 'cool']
+
+export interface FixtureGroup {
+  name: string
+  motion: GroupMotion
+  colours: GroupColours
 }
 
 export type OutputConfig =
@@ -107,6 +121,8 @@ export interface LightConfig {
   show: ShowSettings
   /** The DJ's own fixture types. */
   profiles: Profile[]
+  /** Groups of fixtures that play together. */
+  groups: FixtureGroup[]
   lyrics: LyricsSettings
   palette: PaletteSettings
 }

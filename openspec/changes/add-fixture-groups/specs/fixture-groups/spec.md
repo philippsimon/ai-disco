@@ -1,0 +1,29 @@
+## ADDED Requirements
+
+### Requirement: Groups play in sync
+The DJ SHALL be able to put fixtures into named groups. All fixtures of a group SHALL run the same effect timing, while different groups run different effects at the same time.
+
+#### Scenario: Two groups in a chorus
+- **WHEN** four pars form two groups of two and a chorus plays
+- **THEN** both pars of a group show the same light, and the groups alternate against each other
+
+### Requirement: Group motion
+Each group SHALL move its moving heads either together or opposite; in an opposite group every second head mirrors its pan.
+
+#### Scenario: Opposite moving heads
+- **WHEN** a group of two moving heads is set to opposite
+- **THEN** their pan values add up to the full range at every moment
+
+### Requirement: Group colours
+Each group SHALL derive its colours from the song colours: the song colours, close to them, their contrast, warm or cool, so groups can contrast or match while the colours still follow the song.
+
+#### Scenario: Cool against warm
+- **WHEN** one group is cool and another warm
+- **THEN** the cool group is bluer than the warm group in every section
+
+### Requirement: Regrouping keeps scenes
+Changing groups SHALL NOT invalidate approved light scenes of the rig.
+
+#### Scenario: Group a fixture
+- **WHEN** the DJ moves a fixture into a group
+- **THEN** the rig keeps its key and approved scenes stay approved

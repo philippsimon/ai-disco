@@ -144,7 +144,8 @@ pub fn select(
             if c.function != Channel::Pattern || n == 0 || sel.ranges.contains_key(&(fi, ci)) {
                 continue;
             }
-            let base = seed as usize % n + fi;
+            // Lasers of a group show the same figure.
+            let base = seed as usize % n + super::groups::figure_leader(patch, fi);
             let idx = match pos {
                 Some((kind, si, bar)) => match auto_every(kind) {
                     Some(every) => base + si * 3 + bar / every,

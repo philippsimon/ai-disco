@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::figures::Selection;
 use super::fixture::{Channel, PatchedFixture};
+use super::groups::{slots, Slot};
 use crate::analysis::{Analysis, SectionKind};
 
 /// Colour and movement of one fixture, all values 0..1.
@@ -133,10 +134,13 @@ fn colour(hue: f32, sat: f32, v: f32) -> Look {
     }
 }
 
-/// Look of fixture `i` of `n` for one deck.
-fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
+/// Look of a fixture in `slot` for one deck. Fixtures of a group share their
+/// slot's unit, so they run in sync.
+fn deck_look(slot: &Slot, d: &DeckInput, strobe_allowed: bool) -> Look {
+    let (i, n) = (slot.unit, slot.units.max(1));
     let base_hue = (d.seed % 360) as f32 / 360.0;
-    let spread = i as f32 / n.max(1) as f32;
+    let spread = i as f32 / n as f32;
+    let colour = |hue: f32, sat: f32, v: f32| colour(slot.colours.hue(hue), sat, v);
     // With a palette, colours stay close to it (smaller hue drift).
     let drift = if d.palette.is_some() { 0.3 } else { 1.0 };
     let Some(a) = d.analysis else {
@@ -155,6 +159,9 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         l.tilt = 0.5;
         l.speed = 0.3;
         l.zoom = 0.5;
+        if slot.mirror {
+            l.pan = 1.0 - l.pan;
+        }
         return l;
     };
     let t = d.time;
@@ -205,7 +212,7 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         }
         SectionKind::Verse => {
             // Chase: one fixture per beat is accented.
-            let lead = beat % n.max(1) == i;
+            let lead = beat % n == i;
             let mut l = colour(
                 hue + ((bar % 2) as f32 * 0.08 + spread * 0.15) * drift,
                 sat,
@@ -234,21 +241,36 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
     l.tilt = 0.45 + 0.1 * pulse;
     l.speed = (a.bpm as f32 / 180.0).clamp(0.1, 1.0);
     l.zoom = 0.4 + 0.6 * energy;
+    if slot.mirror {
+        l.pan = 1.0 - l.pan;
+    }
     l
 }
 
-/// Looks for `n` fixtures from all audible decks, cue flashes and settings.
+/// Looks for `n` fixtures without groups from all audible decks, cue flashes
+/// and settings.
 pub fn render(n: usize, decks: &[DeckInput], flash: Option<Flash>, s: &ShowSettings) -> Vec<Look> {
+    render_slots(&slots(&[], &[], n), decks, flash, s)
+}
+
+/// Looks for the fixtures in `slots` (see [`super::groups::slots`]).
+pub fn render_slots(
+    slots: &[Slot],
+    decks: &[DeckInput],
+    flash: Option<Flash>,
+    s: &ShowSettings,
+) -> Vec<Look> {
     if s.blackout {
-        return vec![Look::default(); n];
+        return vec![Look::default(); slots.len()];
     }
     let total: f32 = decks.iter().map(|d| d.gain).sum::<f32>().max(1e-6);
-    (0..n)
-        .map(|i| {
+    slots
+        .iter()
+        .map(|slot| {
             let mut l = decks
                 .iter()
                 .filter(|d| d.gain > 0.0)
-                .map(|d| deck_look(i, n, d, s.strobe_allowed).scaled(d.gain / total))
+                .map(|d| deck_look(slot, d, s.strobe_allowed).scaled(d.gain / total))
                 .fold(Look::default(), Look::add);
             if let Some(f) = flash {
                 let c = colour(f.hue, 1.0, 1.0);
@@ -372,6 +394,50 @@ mod tests {
     }
 
     #[test]
+    fn groups_play_in_sync_with_their_own_colours_and_motion() {
+        use crate::lights::groups::{FixtureGroup, GroupColours, GroupMotion};
+        let groups = vec![
+            FixtureGroup {
+                name: "Left".into(),
+                motion: GroupMotion::Opposite,
+                colours: GroupColours::Cool,
+            },
+            FixtureGroup {
+                name: "Right".into(),
+                motion: GroupMotion::Together,
+                colours: GroupColours::Warm,
+            },
+        ];
+        let f = |g: &str| PatchedFixture {
+            group: g.into(),
+            ..Default::default()
+        };
+        let patch = vec![f("Left"), f("Left"), f("Right"), f("Right")];
+        let slots = slots(&patch, &groups, 4);
+        let s = ShowSettings::default();
+        for kind in [SectionKind::Verse, SectionKind::Chorus] {
+            let a = analysis(kind);
+            for t in [10.0, 10.25, 13.0] {
+                let l = render_slots(&slots, &[deck(&a, t)], None, &s);
+                // Same group: same light, opposite motion mirrors pan.
+                assert_eq!(l[2], l[3], "{kind:?} {t}");
+                assert_eq!(
+                    (l[0].r, l[0].g, l[0].b, l[0].dimmer),
+                    (l[1].r, l[1].g, l[1].b, l[1].dimmer)
+                );
+                assert!((l[0].pan + l[1].pan - 1.0).abs() < 1e-5);
+                // Cool group is bluer than the warm group.
+                assert!(
+                    l[0].b - l[0].r > l[2].b - l[2].r,
+                    "{kind:?} {t}: {:?} {:?}",
+                    l[0],
+                    l[2]
+                );
+            }
+        }
+    }
+
+    #[test]
     fn palette_sets_the_section_colours() {
         let red_blue = crate::palette::Palette {
             colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
@@ -380,7 +446,14 @@ mod tests {
         let a = analysis(SectionKind::Verse);
         let mut d = deck(&a, 1.0);
         d.palette = Some(&red_blue);
-        let l = deck_look(0, 1, &d, false);
+        let l = deck_look(
+            &Slot {
+                units: 1,
+                ..Default::default()
+            },
+            &d,
+            false,
+        );
         // Verse uses the palette's second colour (blue), drift stays small.
         assert!(l.b > 0.9 && l.r < 0.5, "{l:?}");
     }

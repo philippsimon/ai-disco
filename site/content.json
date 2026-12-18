@@ -61,6 +61,14 @@
       "screenshot": "desktop-scene"
     },
     {
+      "id": "groups",
+      "icon": "🎚️",
+      "title": "Groups that play together",
+      "text": "Put lamps into groups: each group runs its effects in sync while other groups do something else. Moving heads turn together or mirrored, and each group colours the song its own way, cool against warm or in harmony.",
+      "status": "available",
+      "screenshot": "desktop-groups"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",

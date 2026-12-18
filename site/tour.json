@@ -112,6 +112,25 @@
       ]
     },
     {
+      "id": "desktop-groups",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Lights')"
+        },
+        {
+          "waitMs": 800
+        },
+        {
+          "scrollTo": "[data-testid='groups']"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
       "id": "desktop-ai-plan",
       "page": "index.html",
       "viewport": "desktop",

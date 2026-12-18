@@ -1,4 +1,4 @@
-import { addFixtures, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
+import { addFixtures, addGroup, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -22,6 +22,7 @@ describe('lights helpers', () => {
       output: { kind: 'off' },
       show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
       profiles: [],
+      groups: [],
       lyrics: { enabled: false, cues: [] },
       palette: { fromVideo: true, fromLyrics: false },
       patch: addFixtures([], rgb, 2),
@@ -73,6 +74,40 @@ describe('moving heads', () => {
     expect(aim({ pan: 0, tilt: 1 })).toEqual({ x: -1, y: 1 })
     expect(aim({ pan: 1.4, tilt: -2 })).toEqual({ x: 1, y: 0 })
     expect(aim(undefined)).toEqual({ x: 0, y: 0.5 })
+  })
+})
+
+describe('fixture groups', () => {
+  const make = (): LightConfig => ({
+    output: { kind: 'off' },
+    show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+    profiles: [],
+    groups: [],
+    lyrics: { enabled: false, cues: [] },
+    palette: { fromVideo: true, fromLyrics: false },
+    patch: addFixtures([], rgb, 3),
+  })
+
+  it('adds contrasting groups with free names', () => {
+    const c = make()
+    const name = (n: number) => `Group ${n}`
+    expect(addGroup(c, name)).toEqual({ name: 'Group 1', motion: 'together', colours: 'song' })
+    expect(addGroup(c, name).colours).toBe('cool')
+    c.groups[0]!.name = 'Group 3'
+    expect(addGroup(c, name).name).toBe('Group 4')
+  })
+
+  it('renames and removes groups with their fixtures', () => {
+    const c = make()
+    addGroup(c, () => 'Left')
+    c.patch[0]!.group = 'Left'
+    c.patch[2]!.group = 'Left'
+    expect(renameGroup(c, 'Left', '  ')).toBe(false)
+    expect(renameGroup(c, 'Left', 'Front')).toBe(true)
+    expect(c.patch.map((f) => f.group ?? '')).toEqual(['Front', '', 'Front'])
+    removeGroup(c, 'Front')
+    expect(c.groups).toEqual([])
+    expect(c.patch.map((f) => f.group ?? '')).toEqual(['', '', ''])
   })
 })
 
