@@ -43,4 +43,6 @@ release-please (ADR-0003). Use Conventional Commit PR titles.
 request (a Windows/macOS/Linux build matrix is added with the stack).
 `pr-title.yml` checks Conventional Commit PR titles, `release.yml` maintains
 the release PR, `project-sync.yml` mirrors labels to the project board and
-`claude-review.yml` runs an optional automatic review.
+`claude-review.yml` runs an optional automatic review. The macOS build can
+run on the owner's Mac when it is online: see
+[self-hosted-runner.md](self-hosted-runner.md).

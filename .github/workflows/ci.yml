@@ -26,13 +26,46 @@ jobs:
       - uses: ./.github/actions/setup
       - run: scripts/check.sh
 
+  # Picks where the macOS build runs: the owner's self-hosted Mac when it is
+  # online and idle, otherwise GitHub's macos-latest. Fork PRs always use
+  # GitHub's runners. See docs/self-hosted-runner.md.
+  runner:
+    runs-on: ubuntu-latest
+    outputs:
+      macos: ${{ steps.pick.outputs.macos }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          LABEL: ai-disco-mac
+        run: |
+          target='"macos-latest"'
+          if [ "$SAME_REPO" != "true" ]; then
+            echo "::notice::Fork PR: GitHub-hosted runner."
+          elif [ -z "$GH_TOKEN" ]; then
+            echo "::notice::RUNNER_STATUS_TOKEN not set: GitHub-hosted runner."
+          else
+            idle=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100" \
+              --jq "[.runners[] | select(.status == \"online\" and .busy == false and any(.labels[]; .name == \"$LABEL\"))] | length" \
+              2>/dev/null || true)
+            if [[ "$idle" =~ ^[1-9][0-9]*$ ]]; then
+              target="[\"self-hosted\",\"$LABEL\"]"
+              echo "::notice::Self-hosted Mac is online: using it."
+            else
+              echo "::notice::Self-hosted Mac offline or busy: GitHub-hosted runner."
+            fi
+          fi
+          echo "macos=$target" >> "$GITHUB_OUTPUT"
+
   # The engine and the Tauri shell must build and pass tests on every desktop OS.
   build:
+    needs: runner
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON(needs.runner.outputs.macos) || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
