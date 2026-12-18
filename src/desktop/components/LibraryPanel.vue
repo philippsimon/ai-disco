@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Track } from '../../shared/types'
-import { formatTime, trackLabel } from '../../shared/format'
+import { formatTime, isVideoFile, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 const props = defineProps<{ tracks: Track[]; scanning: boolean; inPlaylist: Set<string> }>()
@@ -39,6 +39,7 @@ const filtered = computed(() => {
     <ul>
       <li v-for="track in filtered" :key="track.id">
         <span class="label">{{ trackLabel(track) }}</span>
+        <span v-if="isVideoFile(track.path)" class="video" :title="t('desktop.library.videoTitle')">{{ t('desktop.library.video') }}</span>
         <span class="meta">{{ track.genre ?? '' }} {{ formatTime(track.durationSecs) }}</span>
         <button
           type="button"
@@ -65,4 +66,5 @@ li { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-
 .meta { color: var(--muted); font-size: 0.85rem; }
 li button { padding: 0.2rem 0.6rem; }
 .empty { color: var(--muted); }
+.video { font-size: 0.75rem; padding: 0 0.4rem; border-radius: 999px; background: var(--accent-2); color: var(--bg); }
 </style>

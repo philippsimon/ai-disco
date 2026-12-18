@@ -1,4 +1,4 @@
-import { formatTime, moveItem, trackLabel } from './format'
+import { formatTime, isVideoFile, moveItem, trackLabel } from './format'
 
 describe('formatTime', () => {
   it('formats minutes and hours', () => {
@@ -22,5 +22,14 @@ describe('moveItem', () => {
     expect(moveItem(l, 0, 2)).toEqual(['b', 'c', 'a'])
     expect(l).toEqual(['a', 'b', 'c'])
     expect(moveItem(l, 0, 5)).toEqual(l)
+  })
+})
+
+describe('isVideoFile', () => {
+  it('recognises music video files by extension', () => {
+    expect(isVideoFile('/music/Clip.MP4')).toBe(true)
+    expect(isVideoFile('C:\\Videos\\Live.mkv')).toBe(true)
+    expect(isVideoFile('/music/Song.mp3')).toBe(false)
+    expect(isVideoFile('/music/noext')).toBe(false)
   })
 })
