@@ -97,6 +97,19 @@ export function figureShape(name: string, description = ''): FigureShape {
 /** True for fixtures that draw figures (they have a pattern channel). */
 export const drawsFigures = (f: PatchedFixture) => f.profile.channels.some((c) => c.type === 'pattern')
 
+/** Whether a fixture can point somewhere (a moving head or scanner). */
+export const movesHead = (f: PatchedFixture) => f.profile.channels.some((c) => c.type === 'pan' || c.type === 'tilt')
+
+/**
+ * Where a moving head points, seen from the dance floor: `x` from -1 (fully
+ * left) to 1 (fully right) from pan, `y` from 0 (down to the floor) to 1 (up)
+ * from tilt. Missing values count as centred.
+ */
+export function aim(look: Pick<Look, 'pan' | 'tilt'> | undefined): { x: number; y: number } {
+  const clamp = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.5))
+  return { x: (clamp(look?.pan ?? 0.5) - 0.5) * 2, y: clamp(look?.tilt ?? 0.5) }
+}
+
 /** Fully saturated colour of a hue 0..1 as #rrggbb. */
 export function hueToHex(hue: number): string {
   const h = (((hue % 1) + 1) % 1) * 6
