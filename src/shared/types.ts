@@ -260,6 +260,10 @@ export interface ShowFrame {
   color: [number, number, number]
   effects: boolean
   strobeAllowed: boolean
+  /** Event image for this song section. */
+  image: ImageCue | null
+  /** Id of the permanent corner logo. */
+  watermark: string | null
 }
 
 export type ScreenMessage =

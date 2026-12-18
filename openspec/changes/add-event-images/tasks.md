@@ -5,5 +5,5 @@
 - [x] 1.3 Light show uses image colours as palette (unit test)
 - [x] 1.4 Tauri commands for the image library and settings
 - [x] 1.5 Desktop images panel with tags and priority (component test), all locales
-- [ ] 1.6 Show frame carries image cue and watermark; screens draw them; image route with screen key (integration test)
-- [ ] 1.7 Website feature `branding`, tour scene and demo fixtures
+- [x] 1.6 Show frame carries image cue and watermark; screens draw them; image route with screen key (integration test)
+- [x] 1.7 Website feature `branding`, tour scene and demo fixtures

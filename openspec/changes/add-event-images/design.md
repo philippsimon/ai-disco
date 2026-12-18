@@ -30,11 +30,13 @@ palette instead of seed/section hues; colour alternations walk the palette.
 
 ## Screens
 
-The show frame sent to screens (add-video-output) carries `image` (cue) and
-`watermark` (id). Screens fetch `/media/image/<id>?key=<screen key>` once
-and draw them in `visuals.ts`: big images centred with a beat pulse and a
-soft glow, small ones and the watermark in corners. Coordinates are canvas
-coordinates, so a picture spans a video wall like the other visuals.
+`ShowFrame` (add-video-output) carries `image` (cue) and `watermark` (id).
+Screens load `/media/image/<id>?key=<screen key>` (same key check as
+videos) as `<img>` layers above canvas and videos, so images also show over
+music videos: big cues centred with a beat pulse and a soft glow, small cues
+in the bottom inline-end corner, the watermark in the top inline-start
+corner. Positions are percentages of the shared canvas, so a picture spans a
+video wall like the other visuals. Cues fade in and out (600 ms).
 
 ## UI
 

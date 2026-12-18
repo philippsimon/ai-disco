@@ -101,6 +101,7 @@ fn router(state: AppState) -> Router {
         .route("/api/show/ws", get(show_ws))
         .route("/api/show/screens", get(show_screens))
         .route("/media/video/{id}", get(video_file))
+        .route("/media/image/{id}", get(image_file))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
     Router::new()
         .route("/", get(|| async { Redirect::temporary("/remote.html") }))
@@ -316,6 +317,17 @@ async fn require_key(
 
 async fn show_screens(State(s): State<AppState>) -> Response {
     Json(s.engine.video_settings().screens).into_response()
+}
+
+async fn image_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
+    use tower::ServiceExt;
+    let Some((path, _)) = s.engine.image_file(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(r) = tower_http::services::ServeFile::new(path)
+        .oneshot(req)
+        .await;
+    r.into_response()
 }
 
 async fn video_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
@@ -698,6 +710,49 @@ mod tests {
         engine.set_guest_settings(g);
         let r = wish("rainy", "song", "g3").await.unwrap();
         assert_eq!(r.status(), S::FORBIDDEN);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn screens_get_event_images_with_the_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::headless(Some(dir.path().join("settings.json")));
+        let img = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let png = png.into_inner();
+        let file = dir.path().join("logo.png");
+        std::fs::write(&file, &png).unwrap();
+        let logo = engine.add_image(&file).unwrap();
+        engine
+            .update_image(
+                &logo.id,
+                crate::images::ImageUpdate {
+                    tags: vec!["watermark".into()],
+                    priority: 5,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            engine.show_frame().watermark.as_deref(),
+            Some(logo.id.as_str())
+        );
+
+        let key = engine.video_settings().key;
+        let h = start(engine.clone(), 0, assets()).unwrap();
+        let base = format!("http://127.0.0.1:{}", h.addr.port());
+        let c = reqwest::Client::new();
+        let url = format!("{base}/media/image/{}", logo.id);
+        assert_eq!(c.get(&url).send().await.unwrap().status(), S::UNAUTHORIZED);
+        let r = c.get(format!("{url}?key={key}")).send().await.unwrap();
+        assert_eq!(r.status(), S::OK);
+        assert_eq!(r.headers()["content-type"], "image/png");
+        assert_eq!(r.bytes().await.unwrap().as_ref(), png.as_slice());
+        let r = c
+            .get(format!("{base}/media/image/none?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NOT_FOUND);
     }
 
     #[tokio::test(flavor = "multi_thread")]

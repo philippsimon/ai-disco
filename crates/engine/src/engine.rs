@@ -586,6 +586,8 @@ impl Engine {
             color: lights.color,
             effects: self.video_settings().effects,
             strobe_allowed: cfg.show.strobe_allowed,
+            image: lights.image,
+            watermark: crate::images::watermark(lock(&self.images).list()).map(|i| i.id.clone()),
         }
     }
 

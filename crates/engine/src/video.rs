@@ -164,6 +164,10 @@ pub struct ShowFrame {
     pub color: [f32; 3],
     pub effects: bool,
     pub strobe_allowed: bool,
+    /// Event image chosen for this song section (see `images::choose`).
+    pub image: Option<crate::images::ImageCue>,
+    /// Id of the permanent corner logo, if any.
+    pub watermark: Option<String>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.

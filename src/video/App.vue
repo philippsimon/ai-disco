@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
 import { drawVisuals } from './visuals'
+import { imageUrl, placeImage } from './images'
 
 const params = new URLSearchParams(location.search)
 const key = params.get('key') ?? ''
@@ -13,6 +14,7 @@ const frame = ref<ShowFrame | null>(null)
 const screen = ref<Screen | null>(null)
 const connected = ref(false)
 const flash = ref(0)
+const pulse = ref(0)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const videos = new Map<string, HTMLVideoElement>()
 const samples: ClockSample[] = []
@@ -26,6 +28,8 @@ let stopped = false
 
 const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
 const box = computed(() => canvasBox(crop.value))
+const cue = computed(() => (frame.value?.playing ? frame.value.image : null))
+const placement = computed(() => (cue.value ? placeImage(cue.value, pulse.value) : null))
 const videoDecks = computed(() =>
   screen.value?.content === 'visuals' ? [] : (frame.value?.decks.filter((d) => d.hasVideo) ?? []),
 )
@@ -76,7 +80,8 @@ function loop() {
   const now = serverNow()
   const lead = f.decks[0]
   const leadPos = lead ? positionNow(lead, f.atMs, now, f.playing) : 0
-  flash.value = f.effects && lead ? beatPulse(lead, leadPos) * (0.15 + 0.35 * lead.energy) : 0
+  pulse.value = lead ? beatPulse(lead, leadPos) : 0
+  flash.value = f.effects && lead ? pulse.value * (0.15 + 0.35 * lead.energy) : 0
 
   const correct = now - lastCorrection > 250
   if (correct) lastCorrection = now
@@ -137,6 +142,18 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <Transition name="fade">
+        <img
+          v-if="cue && placement"
+          :key="cue.id"
+          class="event"
+          :class="{ big: placement.big }"
+          :src="imageUrl(cue.id, key)"
+          :style="placement.style"
+          alt=""
+        />
+      </Transition>
+      <img v-if="frame?.watermark" class="event watermark" :src="imageUrl(frame.watermark, key)" alt="" />
       <div
         class="flash"
         :style="{
@@ -156,5 +173,10 @@ onUnmounted(() => {
 canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
 video { object-fit: cover; transition: opacity 120ms linear; }
 .flash { mix-blend-mode: screen; pointer-events: none; }
+.event { position: absolute; object-fit: contain; pointer-events: none; transition: transform 80ms linear; }
+.event.big { filter: drop-shadow(0 0 2vmin rgb(255 255 255 / 0.35)); }
+.watermark { inset-block-start: 3%; inset-inline-start: 3%; height: 12%; max-width: 25%; opacity: 0.85; }
+.fade-enter-active, .fade-leave-active { transition: opacity 600ms ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 .note { position: absolute; bottom: 1rem; left: 1rem; color: #888; font: 14px system-ui, sans-serif; }
 </style>
