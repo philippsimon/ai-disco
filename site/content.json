@@ -8,9 +8,17 @@
       "id": "playlist",
       "icon": "✨",
       "title": "A playlist for the occasion",
-      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library. Use Claude, a free Gemini key, or a local model with Ollama that works offline.",
+      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library.",
       "status": "available",
       "screenshot": "desktop-ai-plan"
+    },
+    {
+      "id": "providers",
+      "icon": "🧠",
+      "title": "Your choice of AI",
+      "text": "Plan with Claude, with a free Gemini key, or with a local model through Ollama that runs offline on your computer. Guest wishes use the same AI.",
+      "status": "available",
+      "screenshot": "desktop-ai-providers"
     },
     {
       "id": "mixing",
