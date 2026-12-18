@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use crate::analysis::{analyze, Analysis, AnalysisCache, SectionKind};
 use crate::decode::Pcm;
+use crate::images::{self, EventImage, ImageCue, ImageSettings, Moment};
 use crate::library::Track;
 use crate::lights::dmx::{self, DmxSink};
 use crate::lights::show::{self, DeckInput, Flash};
@@ -28,6 +29,8 @@ pub struct LightStatus {
     pub section: Option<SectionKind>,
     pub analyzing: Vec<String>,
     pub output_error: Option<String>,
+    /// Event image the show uses now (screens show it, lights take its colours).
+    pub image: Option<ImageCue>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -43,6 +46,9 @@ pub struct LightShow {
     config_gen: Mutex<u64>,
     status: Mutex<LightStatus>,
     flash: Mutex<Option<(Flash, Instant)>>,
+    images: Mutex<(Vec<EventImage>, ImageSettings)>,
+    /// Genre per loaded track id (image tags can match it).
+    genres: Mutex<HashMap<String, String>>,
 }
 
 impl LightShow {
@@ -55,6 +61,8 @@ impl LightShow {
             config_gen: Mutex::new(0),
             status: Mutex::new(LightStatus::default()),
             flash: Mutex::new(None),
+            images: Mutex::new((Vec::new(), ImageSettings::default())),
+            genres: Mutex::new(HashMap::new()),
         })
     }
 
@@ -85,6 +93,11 @@ impl LightShow {
         lock(&self.analyses).get(track_id).cloned()
     }
 
+    /// Sets the event images the show picks from.
+    pub fn set_images(&self, list: Vec<EventImage>, settings: ImageSettings) {
+        *lock(&self.images) = (list, settings);
+    }
+
     /// Triggers a colour flash (e.g. lyric keyword) that fades over `secs`.
     pub fn flash(&self, hue: f32, secs: f64) {
         *lock(&self.flash) = Some((
@@ -95,6 +108,9 @@ impl LightShow {
 
     /// Analyses a decoded track in the background (or loads it from cache).
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
+        if let Some(g) = &track.genre {
+            lock(&self.genres).insert(track.id.clone(), g.clone());
+        }
         if lock(&self.analyses).contains_key(&track.id) || lock(&self.analyzing).contains(&track.id)
         {
             return;
@@ -129,13 +145,49 @@ impl LightShow {
         let audible = mixer.audible();
         let analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
+        let (image_list, image_settings) = lock(&self.images).clone();
+        let genres = lock(&self.genres).clone();
+        // Image per deck: chosen per song section, so it changes with the music.
+        let cues: Vec<Option<ImageCue>> = audible
+            .iter()
+            .map(|(id, t, _)| {
+                let a = analyses.get(id)?;
+                let index = a
+                    .sections
+                    .iter()
+                    .position(|s| *t >= s.start && *t < s.end)?;
+                images::choose(
+                    &image_list,
+                    &Moment {
+                        track_id: id,
+                        section_index: index,
+                        section: a.sections[index].kind,
+                        energy: a.energy_at(*t),
+                        genre: genres.get(id).map(String::as_str),
+                    },
+                )
+            })
+            .collect();
+        let palettes: Vec<Vec<f32>> = cues
+            .iter()
+            .map(|c| match c {
+                Some(c) if image_settings.light_colors => image_list
+                    .iter()
+                    .find(|i| i.id == c.id)
+                    .map(EventImage::hues)
+                    .unwrap_or_default(),
+                _ => Vec::new(),
+            })
+            .collect();
         let decks: Vec<DeckInput> = audible
             .iter()
-            .map(|(id, time, gain)| DeckInput {
+            .zip(&palettes)
+            .map(|((id, time, gain), palette)| DeckInput {
                 analysis: analyses.get(id).map(|a| a.as_ref()),
                 time: *time,
                 gain: if paused { 0.0 } else { *gain },
                 seed: seed(id),
+                palette,
             })
             .collect();
         let flash = {
@@ -158,6 +210,11 @@ impl LightShow {
         let lead = audible.first();
         let mut st = lock(&self.status);
         st.looks = looks.clone();
+        st.image = if paused {
+            None
+        } else {
+            cues.into_iter().next().flatten()
+        };
         st.bpm = lead.and_then(|(id, _, _)| analyses.get(id)).map(|a| a.bpm);
         st.section = lead
             .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))

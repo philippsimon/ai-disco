@@ -10,6 +10,7 @@ pub mod analysis;
 pub mod decode;
 pub mod engine;
 pub mod error;
+pub mod images;
 pub mod library;
 pub mod lights;
 pub mod lightshow;

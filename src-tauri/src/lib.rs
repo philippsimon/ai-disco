@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
@@ -183,6 +184,65 @@ fn guests_set_settings(engine: Eng, settings: GuestSettings) {
 }
 
 #[tauri::command]
+fn images_list(engine: Eng) -> Vec<EventImage> {
+    engine.images()
+}
+
+/// Adds image files; returns the added images and one error per failed file.
+#[tauri::command]
+async fn images_add(
+    engine: Eng<'_>,
+    paths: Vec<PathBuf>,
+) -> Result<(Vec<EventImage>, Vec<String>), String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut added = Vec::new();
+        let mut errors = Vec::new();
+        for p in paths {
+            match engine.add_image(&p) {
+                Ok(i) => added.push(i),
+                Err(e) => errors.push(format!(
+                    "{}: {e}",
+                    p.file_name().unwrap_or_default().to_string_lossy()
+                )),
+            }
+        }
+        (added, errors)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn images_update(engine: Eng, id: String, update: ImageUpdate) -> Result<EventImage, String> {
+    engine.update_image(&id, update).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn images_remove(engine: Eng, id: String) -> Result<(), String> {
+    engine.remove_image(&id).map_err(|e| e.to_string())
+}
+
+/// The image file's bytes (the UI shows thumbnails from them).
+#[tauri::command]
+fn images_file(engine: Eng, id: String) -> Result<tauri::ipc::Response, String> {
+    let (path, _) = engine.image_file(&id).ok_or("Unknown image.")?;
+    std::fs::read(path)
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn images_settings(engine: Eng) -> ImageSettings {
+    engine.image_settings()
+}
+
+#[tauri::command]
+fn images_set_settings(engine: Eng, settings: ImageSettings) {
+    engine.set_image_settings(settings)
+}
+
+#[tauri::command]
 fn remote_set_password(engine: Eng, password: String) -> Result<(), String> {
     engine.set_remote_password(&password)
 }
@@ -261,6 +321,13 @@ pub fn run() {
             wishes_reject,
             guests_settings,
             guests_set_settings,
+            images_list,
+            images_add,
+            images_update,
+            images_remove,
+            images_file,
+            images_settings,
+            images_set_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");

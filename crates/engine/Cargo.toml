@@ -26,6 +26,7 @@ anthropic = { version = "0.3", features = ["schemars"] }
 schemars = "1"
 keyring = "4"
 serialport = { version = "4", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 
 [dev-dependencies]
 tempfile = "3"

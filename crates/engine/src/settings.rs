@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::images::ImageSettings;
 use crate::lights::LightConfig;
 use crate::remote::auth::StoredPassword;
 
@@ -19,6 +20,7 @@ pub struct Settings {
     pub remote_password: Option<StoredPassword>,
     pub lights: LightConfig,
     pub guests: GuestSettings,
+    pub images: ImageSettings,
 }
 
 /// Guest wishes page.
@@ -52,6 +54,7 @@ impl Default for Settings {
             remote_password: None,
             lights: LightConfig::default(),
             guests: GuestSettings::default(),
+            images: ImageSettings::default(),
         }
     }
 }

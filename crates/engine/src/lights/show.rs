@@ -83,6 +83,9 @@ pub struct DeckInput<'a> {
     pub gain: f32,
     /// Varies colours per song (e.g. a hash of the track id).
     pub seed: u64,
+    /// Hues 0..1 to use instead of the song colours (e.g. the colours of
+    /// the event logo on screen). Empty: song colours.
+    pub palette: &'a [f32],
 }
 
 /// A short colour flash triggered by a cue (e.g. a lyric keyword).
@@ -149,7 +152,21 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         SectionKind::Chorus => 0.5,
         SectionKind::Break => 0.7,
     };
-    let hue = base_hue + section_shift;
+    // With a palette (event logo colours) the looks stay in its hues:
+    // `alt` picks the next palette colour where a show alternates colours.
+    let pick = |k: usize| d.palette[k % d.palette.len()];
+    let hue = if d.palette.is_empty() {
+        base_hue + section_shift
+    } else {
+        pick(0)
+    };
+    let alt_hue = |offset: f32, k: usize| {
+        if d.palette.is_empty() {
+            hue + offset
+        } else {
+            pick(k)
+        }
+    };
     let mut l = match kind {
         SectionKind::Intro | SectionKind::Outro => {
             let breathe = 0.5 + 0.5 * ((t / (240.0 / a.bpm)) as f32 * std::f32::consts::TAU).sin();
@@ -166,14 +183,22 @@ fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
         SectionKind::Verse => {
             // Chase: one fixture per beat is accented.
             let lead = beat % n.max(1) == i;
-            let mut l = colour(hue + (bar % 2) as f32 * 0.08 + spread * 0.15, 1.0, 1.0);
+            let mut l = colour(
+                alt_hue((bar % 2) as f32 * 0.08 + spread * 0.15, bar % 2),
+                1.0,
+                1.0,
+            );
             l.dimmer = 0.3 + if lead { 0.7 * pulse } else { 0.25 * pulse };
             l
         }
         SectionKind::Chorus => {
             // Alternate two colours per bar, everything pulses on the beat.
             let alt = (bar + i).is_multiple_of(2);
-            let mut l = colour(hue + if alt { 0.0 } else { 0.5 }, 0.95, 1.0);
+            let mut l = colour(
+                alt_hue(if alt { 0.0 } else { 0.5 }, usize::from(!alt)),
+                0.95,
+                1.0,
+            );
             l.dimmer = 0.55 + 0.45 * pulse;
             // Strobe burst on the last two beats of each 8-bar phrase.
             if strobe_allowed && bar % 8 == 7 && beat % 4 >= 2 {
@@ -286,6 +311,7 @@ mod tests {
             time,
             gain: 1.0,
             seed: 42,
+            palette: &[],
         }
     }
 
@@ -369,6 +395,25 @@ mod tests {
         assert_eq!(&dmx[&0][0..3], &[128, 0, 128]);
         // With dimmer channel: full colour, separate dimmer.
         assert_eq!(&dmx[&1][9..13], &[128, 255, 0, 255]);
+    }
+
+    #[test]
+    fn palette_replaces_song_colours() {
+        let a = analysis(SectionKind::Chorus);
+        let s = ShowSettings::default();
+        let red_blue = [0.0, 2.0 / 3.0];
+        let d = DeckInput {
+            palette: &red_blue,
+            ..deck(&a, 10.0)
+        };
+        let looks = render(2, &[d], None, &s);
+        // Chorus alternates the two palette colours across fixtures.
+        let red = |l: &Look| l.r > 0.9 && l.g < 0.1 && l.b < 0.1;
+        let blue = |l: &Look| l.b > 0.9 && l.r < 0.1 && l.g < 0.1;
+        assert!(
+            (red(&looks[0]) && blue(&looks[1])) || (blue(&looks[0]) && red(&looks[1])),
+            "{looks:?}"
+        );
     }
 
     #[test]
