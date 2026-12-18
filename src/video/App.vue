@@ -5,6 +5,7 @@ import type { Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shar
 import { defaultLyrics } from '../shared/screens'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
 import { drawVisuals } from './visuals'
+import { imageUrl, placeImage } from './images'
 import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
 import { paletteFromPixels } from './palette'
@@ -43,6 +44,8 @@ const SAMPLES = 8
 
 const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
 const box = computed(() => canvasBox(crop.value))
+const cue = computed(() => (frame.value?.playing ? frame.value.image : null))
+const placement = computed(() => (cue.value ? placeImage(cue.value, pulse.value) : null))
 const videoDecks = computed(() =>
   screen.value?.content !== 'videoOrVisuals' ? [] : (frame.value?.decks.filter((d) => d.hasVideo) ?? []),
 )
@@ -192,6 +195,18 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <Transition name="fade">
+        <img
+          v-if="cue && placement"
+          :key="cue.id"
+          class="event"
+          :class="{ big: placement.big }"
+          :src="imageUrl(cue.id, key)"
+          :style="placement.style"
+          alt=""
+        />
+      </Transition>
+      <img v-if="frame?.watermark" class="event watermark" :src="imageUrl(frame.watermark, key)" alt="" />
       <div v-if="screen?.content === 'lyrics'" class="dim" />
       <div
         class="flash"
@@ -220,6 +235,11 @@ onUnmounted(() => {
 canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
 video { object-fit: cover; transition: opacity 120ms linear; }
 .flash { mix-blend-mode: screen; pointer-events: none; }
+.event { position: absolute; object-fit: contain; pointer-events: none; transition: transform 80ms linear; }
+.event.big { filter: drop-shadow(0 0 2vmin rgb(255 255 255 / 0.35)); }
+.watermark { inset-block-start: 3%; inset-inline-start: 3%; height: 12%; max-width: 25%; opacity: 0.85; }
+.fade-enter-active, .fade-leave-active { transition: opacity 600ms ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 .dim { position: absolute; inset: 0; background: rgb(0 0 0 / 65%); }
 .note { position: absolute; bottom: 1rem; left: 1rem; color: #888; font: 14px system-ui, sans-serif; }
 </style>

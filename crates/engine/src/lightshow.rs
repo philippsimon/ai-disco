@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use crate::analysis::{analyze, Analysis, AnalysisCache, SectionKind};
 use crate::decode::Pcm;
+use crate::images::{self, EventImage, ImageCue, ImageSettings, Moment};
 use crate::library::Track;
 use crate::lightplan;
 use crate::lights::dmx::{self, DmxSink};
@@ -36,6 +37,8 @@ pub struct LightStatus {
     pub section: Option<SectionKind>,
     pub analyzing: Vec<String>,
     pub output_error: Option<String>,
+    /// Event image the show uses now (screens show it, lights take its colours).
+    pub image: Option<ImageCue>,
     /// Figures shown now (fixture, channel, range names).
     pub figures: Vec<ActiveFigure>,
     /// The AI idea for the current section, if the song has a plan.
@@ -84,6 +87,9 @@ pub struct LightShow {
     config_gen: Mutex<u64>,
     status: Mutex<LightStatus>,
     flash: Mutex<Option<(Flash, Instant)>>,
+    images: Mutex<(Vec<EventImage>, ImageSettings)>,
+    /// Genre per loaded track id (image tags can match it).
+    genres: Mutex<HashMap<String, String>>,
     /// AI light plans by track id, with the rig hash they were made for.
     plans: Mutex<HashMap<String, (u64, Arc<LightPlan>)>>,
     plan_state: Mutex<HashMap<String, AiPlanState>>,
@@ -128,6 +134,8 @@ impl LightShow {
             config_gen: Mutex::new(0),
             status: Mutex::new(LightStatus::default()),
             flash: Mutex::new(None),
+            images: Mutex::new((Vec::new(), ImageSettings::default())),
+            genres: Mutex::new(HashMap::new()),
             plans: Mutex::new(HashMap::new()),
             plan_state: Mutex::new(HashMap::new()),
             planner: Mutex::new(None),
@@ -191,6 +199,11 @@ impl LightShow {
         lock(&self.analyses).get(track_id).cloned()
     }
 
+    /// Sets the event images the show picks from.
+    pub fn set_images(&self, list: Vec<EventImage>, settings: ImageSettings) {
+        *lock(&self.images) = (list, settings);
+    }
+
     /// Triggers a colour flash (e.g. lyric keyword) that fades over `secs`.
     pub fn flash(&self, hue: f32, secs: f64) {
         *lock(&self.flash) = Some((
@@ -225,6 +238,9 @@ impl LightShow {
             PaletteSource::Lights => true,
             PaletteSource::Lyrics => cfg.palette.from_lyrics,
             PaletteSource::Video => cfg.palette.from_video,
+            // Image colours apply only while the image is shown (`frame`),
+            // they are never a song's palette.
+            PaletteSource::Image => false,
         }
     }
 
@@ -327,6 +343,9 @@ impl LightShow {
     /// Analyses a decoded track in the background (or loads it from cache)
     /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
+        if let Some(g) = &track.genre {
+            lock(&self.genres).insert(track.id.clone(), g.clone());
+        }
         if let Some(p) = self.palette_cache.as_ref().and_then(|c| c.get(&track.id)) {
             lock(&self.palettes)
                 .entry(track.id.clone())
@@ -374,8 +393,42 @@ impl LightShow {
         let audible = mixer.audible();
         let analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
-        let palettes: Vec<Arc<Palette>> =
-            audible.iter().map(|(id, _, _)| self.palette(id)).collect();
+        let (image_list, image_settings) = lock(&self.images).clone();
+        let genres = lock(&self.genres).clone();
+        // Image per deck: chosen per song section, so it changes with the music.
+        let cues: Vec<Option<ImageCue>> = audible
+            .iter()
+            .map(|(id, t, _)| {
+                let a = analyses.get(id)?;
+                let index = a
+                    .sections
+                    .iter()
+                    .position(|s| *t >= s.start && *t < s.end)?;
+                images::choose(
+                    &image_list,
+                    &Moment {
+                        track_id: id,
+                        section_index: index,
+                        section: a.sections[index].kind,
+                        energy: a.energy_at(*t),
+                        genre: genres.get(id).map(String::as_str),
+                    },
+                )
+            })
+            .collect();
+        let palettes: Vec<Arc<Palette>> = audible
+            .iter()
+            .zip(&cues)
+            .map(|((id, _, _), cue)| {
+                // The logo on screen colours the lights while it is shown.
+                cue.as_ref()
+                    .filter(|_| image_settings.light_colors)
+                    .and_then(|c| image_list.iter().find(|i| i.id == c.id))
+                    .and_then(EventImage::palette)
+                    .map(Arc::new)
+                    .unwrap_or_else(|| self.palette(id))
+            })
+            .collect();
         let decks: Vec<DeckInput> = audible
             .iter()
             .zip(&palettes)
@@ -465,6 +518,11 @@ impl LightShow {
         };
         let mut st = lock(&self.status);
         st.looks = looks.clone();
+        st.image = if paused {
+            None
+        } else {
+            cues.into_iter().next().flatten()
+        };
         st.bpm = lead.and_then(|(id, _, _)| analyses.get(id)).map(|a| a.bpm);
         st.section = lead
             .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))
@@ -573,6 +631,55 @@ fn seed(id: &str) -> u64 {
 mod tests {
     use super::*;
     use crate::lights::{builtin_profiles, PatchedFixture};
+
+    #[test]
+    fn shown_event_image_colours_the_lights() {
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![PatchedFixture {
+                    name: "par".into(),
+                    profile: builtin_profiles()[1].clone(),
+                    universe: 0,
+                    address: 1,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            None,
+        );
+        // Many red top-priority images: an image is (deterministically) picked.
+        let red: Vec<EventImage> = (0..20)
+            .map(|i| EventImage {
+                id: format!("red{i}"),
+                name: "red.png".into(),
+                mime: "image/png".into(),
+                width: 1,
+                height: 1,
+                tags: vec![],
+                priority: 5,
+                colors: vec![[255, 0, 0]],
+            })
+            .collect();
+        show.set_images(red, ImageSettings::default());
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 8.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        let track = crate::library::read_track(&path);
+        show.track_loaded(&track, pcm.clone());
+        let start = Instant::now();
+        while show.analysis(&track.id).is_none() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now(track.id.clone(), pcm);
+        let mut buf = vec![0.0; 2 * 44_100 * 2];
+        mixer.render(&mut buf);
+        let l = show.frame(&mixer)[0];
+        assert!(show.status().image.is_some());
+        assert!(l.r > 0.9 && l.g < 0.4 && l.b < 0.4, "{l:?}");
+    }
 
     #[test]
     fn analyses_loaded_tracks_and_drives_looks() {

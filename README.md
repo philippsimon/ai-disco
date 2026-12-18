@@ -49,6 +49,7 @@ control from yours.
 | 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. | Available |
 | 🎛️ | **Your rig, described once.** Describe every fixture and channel, name the figures of your lasers and import fixtures from the Open Fixture Library. The AI reads the descriptions and plans which figures each song shows. | Available |
 | 🙋 | **Guest wishes.** Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. | Available |
+| 🖼️ | **Your logo in the show.** Add the event logo, photos or sponsors, tag them and set priorities. The screens show them at fitting moments, and the lights take on the logo's colours. | Available |
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Available |
 | 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. | Available |
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |

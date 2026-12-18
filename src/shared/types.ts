@@ -113,7 +113,7 @@ export interface LightConfig {
 
 /** RGB, each 0..1. */
 export type Rgb = [number, number, number]
-export type PaletteSource = 'lights' | 'lyrics' | 'video'
+export type PaletteSource = 'lights' | 'lyrics' | 'video' | 'image'
 
 // Synced lyrics (crates/engine/src/lyrics.rs)
 export interface LyricWord {
@@ -156,6 +156,7 @@ export interface LightStatus {
   section: SectionKind | null
   analyzing: string[]
   outputError: string | null
+  image: ImageCue | null
   /** Figures shown now. */
   figures?: ActiveFigure[]
   /** The AI idea for the current section. */
@@ -260,6 +261,37 @@ export interface GuestSettings {
   occasion: string
 }
 
+/** An event logo or photo (crates/engine/src/images.rs). */
+export interface EventImage {
+  id: string
+  name: string
+  mime: string
+  width: number
+  height: number
+  tags: string[]
+  /** 0 (off) .. 5. */
+  priority: number
+  colors: [number, number, number][]
+}
+
+export interface ImageUpdate {
+  tags: string[]
+  priority: number
+}
+
+export interface ImageSettings {
+  lightColors: boolean
+}
+
+/** Image the show uses now; scale >= 0.6 means big in the centre. */
+export interface ImageCue {
+  id: string
+  scale: number
+}
+
+/** Tags that limit an image to matching moments. */
+export const MOMENT_TAGS = ['intro', 'verse', 'chorus', 'break', 'outro', 'calm', 'party'] as const
+export const WATERMARK_TAG = 'watermark'
 // Video screens (crates/engine/src/video.rs)
 export interface Crop {
   x: number
@@ -318,6 +350,10 @@ export interface ShowFrame {
   color: [number, number, number]
   effects: boolean
   strobeAllowed: boolean
+  /** Event image for this song section. */
+  image: ImageCue | null
+  /** Id of the permanent corner logo. */
+  watermark: string | null
 }
 
 export type ScreenMessage =

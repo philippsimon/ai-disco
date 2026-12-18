@@ -61,6 +61,14 @@
       "screenshot": "guest-wishes"
     },
     {
+      "id": "branding",
+      "icon": "🖼️",
+      "title": "Your logo in the show",
+      "text": "Add the event logo, photos or sponsors, tag them and set priorities. The screens show them at fitting moments, and the lights take on the logo's colours.",
+      "status": "available",
+      "screenshot": "desktop-images"
+    },
+    {
       "id": "mood",
       "icon": "🎥",
       "title": "Reads the room",
