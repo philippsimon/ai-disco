@@ -218,6 +218,9 @@ pub struct PatchedFixture {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     pub profile: Profile,
+    /// Name of the fixture's group (see `groups`); empty = no group.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub group: String,
     /// DMX universe, starting at 0.
     pub universe: u16,
     /// Start address 1..=512.

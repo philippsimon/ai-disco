@@ -3,12 +3,14 @@
 pub mod dmx;
 pub mod figures;
 pub mod fixture;
+pub mod groups;
 pub mod ofl;
 pub mod show;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
 pub use fixture::{builtin_profiles, Channel, ChannelSpec, PatchedFixture, Profile, ValueRange};
+pub use groups::{FixtureGroup, GroupColours, GroupMotion};
 pub use show::{Look, ShowSettings};
 
 use serde::{Deserialize, Serialize};
@@ -22,6 +24,8 @@ pub struct LightConfig {
     pub show: ShowSettings,
     /// The DJ's own fixture types (edited or imported).
     pub profiles: Vec<Profile>,
+    /// Groups of fixtures that play together (see `groups`).
+    pub groups: Vec<FixtureGroup>,
     pub lyrics: LyricsSettings,
     pub palette: PaletteSettings,
 }

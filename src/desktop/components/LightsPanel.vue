@@ -5,6 +5,7 @@ import { addFixtures, hexToHue, hueToHex, newProfile as emptyProfile, saveProfil
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
+import GroupsEditor from './GroupsEditor.vue'
 import ScenePanel from './ScenePanel.vue'
 import StagePreview from './StagePreview.vue'
 
@@ -264,6 +265,7 @@ async function importOfl() {
             <th>{{ t('desktop.lights.name') }}</th>
             <th>{{ t('desktop.lights.type') }}</th>
             <th>{{ t('desktop.lights.description') }}</th>
+            <th v-if="config.groups.length">{{ t('desktop.lights.groups.column') }}</th>
             <th>{{ t('desktop.lights.universe') }}</th>
             <th>{{ t('desktop.lights.address') }}</th>
             <th />
@@ -285,6 +287,16 @@ async function importOfl() {
                 @change="save"
               />
             </td>
+            <td v-if="config.groups.length">
+              <select
+                :value="f.group ?? ''"
+                :aria-label="t('desktop.lights.groups.fixtureGroup', { name: f.name })"
+                @change="f.group = ($event.target as HTMLSelectElement).value; save()"
+              >
+                <option value="">{{ t('desktop.lights.groups.none') }}</option>
+                <option v-for="g in config.groups" :key="g.name" :value="g.name">{{ g.name }}</option>
+              </select>
+            </td>
             <td><input v-model.number="f.universe" type="number" min="0" :aria-label="t('desktop.lights.fixtureUniverse', { name: f.name })" @change="save" /></td>
             <td><input v-model.number="f.address" type="number" min="1" max="512" :aria-label="t('desktop.lights.fixtureAddress', { name: f.name })" @change="save" /></td>
             <td><button type="button" :aria-label="t('desktop.lights.removeFixture', { name: f.name })" @click="remove(i)">✕</button></td>
@@ -292,6 +304,8 @@ async function importOfl() {
         </tbody>
       </table>
     </fieldset>
+
+    <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
   </section>
 </template>
 
@@ -313,7 +327,7 @@ td { padding: 0.15rem 0.3rem; }
 td.wide, td.wide input { width: 100%; }
 .full { flex-basis: 100%; }
 .figure { margin-inline-start: 0.5rem; }
-.link { background: none; border: none; color: var(--text); text-decoration: underline dotted; cursor: pointer; padding: 0; font: inherit; text-align: start; }
+.link { background: none; border: none; color: var(--text); text-decoration: underline dotted; cursor: pointer; padding: 0; font: inherit; text-align: start; white-space: nowrap; }
 .lyric { color: var(--accent-2); font-style: italic; }
 .cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .cue { display: inline-flex; gap: 0.2rem; align-items: center; }
