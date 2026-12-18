@@ -1,4 +1,5 @@
 import type { Crop, Screen } from './types'
+import { t } from './i18n'
 
 /** URL of a screen page served by the engine at `base` (ends with /). */
 export function screenUrl(base: string, screen: Screen, key: string): string {
@@ -22,7 +23,7 @@ export function nextScreenId(screens: Screen[]): string {
 export function videoWall(n: number): Screen[] {
   return Array.from({ length: n }, (_, i) => ({
     id: String(i + 1),
-    name: `Wall ${i + 1} of ${n}`,
+    name: t('desktop.video.wallName', { k: i + 1, n }),
     crop: column(i, n),
     content: 'videoOrVisuals' as const,
   }))
@@ -30,9 +31,9 @@ export function videoWall(n: number): Screen[] {
 
 /** Short description of a crop for the UI. */
 export function cropLabel(c: Crop): string {
-  if (c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1) return 'Full picture'
+  if (c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1) return t('desktop.video.fullPicture')
   const n = Math.round(1 / c.w)
-  if (c.y === 0 && c.h === 1 && Math.abs(c.w * n - 1) < 1e-6) return `Part ${Math.round(c.x * n) + 1} of ${n} (left to right)`
+  if (c.y === 0 && c.h === 1 && Math.abs(c.w * n - 1) < 1e-6) return t('desktop.video.partLabel', { k: Math.round(c.x * n) + 1, n })
   const p = (v: number) => `${Math.round(v * 100)}%`
   return `x ${p(c.x)}, y ${p(c.y)}, ${p(c.w)} × ${p(c.h)}`
 }

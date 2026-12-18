@@ -11,6 +11,8 @@ import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import VideoPanel from './components/VideoPanel.vue'
+import LanguageSelect from '../shared/LanguageSelect.vue'
+import { locale, setLocale, t } from '../shared/i18n'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -86,19 +88,20 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <header class="top">
       <h1>AI Disco</h1>
       <p data-testid="engine-info">
-        {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
+        {{ info ? t('desktop.engineInfo', { name: info.name, version: info.version }) : t('desktop.engineMissing') }}
       </p>
-      <nav aria-label="Views">
-        <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">Music</button>
-        <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">Lights</button>
-        <button type="button" :aria-pressed="tab === 'video'" @click="tab = 'video'">Video</button>
+      <nav :aria-label="t('desktop.views')">
+        <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">{{ t('desktop.musicView') }}</button>
+        <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">{{ t('desktop.lightsView') }}</button>
+        <button type="button" :aria-pressed="tab === 'video'" @click="tab = 'video'">{{ t('desktop.videoView') }}</button>
         <button type="button" :aria-pressed="tab === 'wishes'" @click="tab = 'wishes'">
-          Wishes<span v-if="waitingWishes" class="badge" :aria-label="`${waitingWishes} waiting`">{{ waitingWishes }}</span>
+          {{ t('desktop.wishesView') }}<span v-if="waitingWishes" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
         </button>
       </nav>
       <RemotePanel v-if="info" />
+      <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
     </header>
-    <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
+    <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <main v-if="tab === 'lights' && info" class="single">
       <LightsPanel />
@@ -141,7 +144,7 @@ main.single { grid-template-columns: 1fr; }
 .col { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .col > :last-child { flex: 1; }
 nav { display: flex; gap: 0.25rem; }
-.badge { margin-left: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
+.badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
 nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }
 </style>
