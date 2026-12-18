@@ -40,7 +40,7 @@ await run('ffmpeg', [
   '-ss', offset.toFixed(2), '-i', raw,
   '-i', music,
   '-t', String(secs),
-  '-filter_complex', `[1:a]volume=0.8,afade=t=in:d=1.5,afade=t=out:st=${fadeOut}:d=2[a]`,
+  '-filter_complex', `[1:a]volume=0.2,afade=t=in:d=1.5,afade=t=out:st=${fadeOut}:d=2[a]`,
   '-map', '0:v', '-map', '[a]',
   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-preset', 'medium', '-r', '30',
   '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart',
