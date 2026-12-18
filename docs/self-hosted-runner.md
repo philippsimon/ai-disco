@@ -61,7 +61,10 @@ installed by the workflow itself.
 
 Open *Settings → Actions → Runners → New self-hosted runner*, choose macOS and
 your architecture, and run the *Download* commands shown there in
-`~/actions-runner`. Then, in the same folder:
+`~/actions-runner`. On Apple Silicon pick **ARM64** even if your terminal runs
+under Rosetta (`sysctl -n hw.optional.arm64` prints `1`): an x64 runner runs
+under Rosetta and every link step fails with
+`xcrun: unable to load libxcrun ... need 'x86_64'`. Then, in the same folder:
 
 ```sh
 cd ~/actions-runner
@@ -95,6 +98,10 @@ cd ~/actions-runner
 ```
 
 ## Notes
+
+- The `runner` job logs every registered runner with status and labels. If
+  the Mac is online but not used, check that it has the label `ai-disco-mac`
+  (*Settings → Actions → Runners → the runner → Labels*).
 
 - The runner uses your macOS account. For extra isolation, create a separate
   standard macOS user and install the runner there.
