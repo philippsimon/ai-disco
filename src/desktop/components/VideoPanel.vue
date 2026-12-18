@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import type { Screen, VideoSettings } from '../../shared/types'
-import { column, cropLabel, nextScreenId, screenUrl, videoWall } from '../../shared/screens'
+import type { LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
+import { column, cropLabel, defaultLyrics, nextScreenId, screenUrl, videoWall } from '../../shared/screens'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
+
+const LYRICS_STYLES: LyricsStyle[] = ['classic', 'neon', 'kinetic', 'flow', 'poster']
+const WORD_HIGHLIGHTS: WordHighlight[] = ['none', 'glow', 'underline', 'ball']
 
 const settings = ref<VideoSettings | null>(null)
 const monitors = ref<engine.MonitorInfo[]>([])
@@ -32,7 +35,10 @@ onMounted(async () => {
   monitors.value = m
   localBase.value = port ? `http://127.0.0.1:${port}/` : null
   lanBase.value = remote.url
-  s.screens.forEach((sc, i) => (chosenMonitor.value[sc.id] = Math.min(i, Math.max(0, m.length - 1))))
+  s.screens.forEach((sc, i) => {
+    chosenMonitor.value[sc.id] = Math.min(i, Math.max(0, m.length - 1))
+    sc.lyrics ??= defaultLyrics()
+  })
   await refreshWindows()
 })
 
@@ -53,7 +59,30 @@ async function run(fn: () => Promise<unknown>) {
 function addScreen() {
   if (!settings.value) return
   const id = nextScreenId(settings.value.screens)
-  settings.value.screens.push({ id, name: t('desktop.video.screenDefault', { id }), crop: { x: 0, y: 0, w: 1, h: 1 }, content: 'videoOrVisuals' })
+  settings.value.screens.push({
+    id,
+    name: t('desktop.video.screenDefault', { id }),
+    crop: { x: 0, y: 0, w: 1, h: 1 },
+    content: 'videoOrVisuals',
+    lyrics: defaultLyrics(),
+  })
+  void save()
+}
+
+/** Adds a karaoke screen on the next free monitor (e.g. a second monitor). */
+function addLyricsScreen() {
+  if (!settings.value) return
+  const id = nextScreenId(settings.value.screens)
+  settings.value.screens.push({
+    id,
+    name: t('desktop.video.lyricsScreenDefault', { id }),
+    crop: { x: 0, y: 0, w: 1, h: 1 },
+    content: 'lyrics',
+    lyrics: { ...defaultLyrics(), style: 'poster' },
+  })
+  const used = new Set(Object.values(chosenMonitor.value))
+  const free = monitors.value.find((m) => !used.has(m.index)) ?? monitors.value.at(-1)
+  chosenMonitor.value[id] = free?.index ?? 0
   void save()
 }
 
@@ -107,6 +136,7 @@ async function newKey() {
   <section v-if="settings" class="video" aria-labelledby="video-heading">
     <h2 id="video-heading">{{ t('desktop.video.title') }}</h2>
     <p class="muted">{{ t('desktop.video.intro') }}</p>
+    <p class="muted">{{ t('desktop.video.lyricsIntro') }}</p>
     <div class="row">
       <button type="button" @click="chooseFolder">{{ t('desktop.video.chooseFolder') }}</button>
       <span class="muted">{{ settings.videoDir ?? t('desktop.video.onlyNextToSongs') }}</span>
@@ -117,7 +147,7 @@ async function newKey() {
       <legend>{{ t('desktop.video.screens') }}</legend>
       <table>
         <thead>
-          <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>
+          <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.lyrics') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>
         </thead>
         <tbody>
           <tr v-for="(sc, i) in settings.screens" :key="sc.id">
@@ -139,7 +169,21 @@ async function newKey() {
               <select v-model="sc.content" :aria-label="t('desktop.video.contentOf', { name: sc.name })" @change="save">
                 <option value="videoOrVisuals">{{ t('desktop.video.videoOrVisuals') }}</option>
                 <option value="visuals">{{ t('desktop.video.visualsOnly') }}</option>
+                <option value="lyrics">{{ t('desktop.video.lyricsContent') }}</option>
               </select>
+            </td>
+            <td class="lyrics">
+              <label v-if="sc.content !== 'lyrics'" class="check">
+                <input v-model="sc.lyrics.overlay" type="checkbox" @change="save" /> {{ t('desktop.video.lyricsOnTop') }}
+              </label>
+              <template v-if="sc.content === 'lyrics' || sc.lyrics.overlay">
+                <select v-model="sc.lyrics.style" :aria-label="t('desktop.video.lyricsStyleOf', { name: sc.name })" @change="save">
+                  <option v-for="st in LYRICS_STYLES" :key="st" :value="st">{{ t(`desktop.video.lyricsStyles.${st}`) }}</option>
+                </select>
+                <select v-model="sc.lyrics.highlight" :aria-label="t('desktop.video.wordMarkerOf', { name: sc.name })" @change="save">
+                  <option v-for="h in WORD_HIGHLIGHTS" :key="h" :value="h">{{ t(`desktop.video.wordMarkers.${h}`) }}</option>
+                </select>
+              </template>
             </td>
             <td class="here">
               <select v-model.number="chosenMonitor[sc.id]" :aria-label="t('desktop.video.monitorFor', { name: sc.name })">
@@ -158,6 +202,7 @@ async function newKey() {
       </table>
       <div class="row">
         <button type="button" @click="addScreen">{{ t('desktop.video.addScreen') }}</button>
+        <button type="button" @click="addLyricsScreen">{{ t('desktop.video.addLyricsScreen') }}</button>
         <label class="inline">
           {{ t('desktop.video.wallBefore') }}
           <input v-model.number="wallSize" type="number" min="2" max="12" :aria-label="t('desktop.video.wallCount')" />
@@ -216,6 +261,7 @@ th { text-align: left; color: var(--muted); font-weight: normal; }
 td { padding: 0.2rem 0.3rem; vertical-align: top; }
 td small { display: block; }
 .here { display: flex; gap: 0.3rem; }
+.lyrics { display: flex; flex-direction: column; gap: 0.2rem; }
 .qr { width: 180px; }
 .qr :deep(svg) { width: 100%; height: auto; border-radius: 8px; }
 code { word-break: break-all; }

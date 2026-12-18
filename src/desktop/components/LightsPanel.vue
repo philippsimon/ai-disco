@@ -189,6 +189,19 @@ async function importOfl() {
       </div>
     </fieldset>
 
+    <fieldset v-if="config.palette">
+      <legend>{{ t('desktop.lights.songColours') }}</legend>
+      <p class="muted">{{ t('desktop.lights.songColoursHelp') }}</p>
+      <label class="check">
+        <input v-model="config.palette.fromVideo" type="checkbox" @change="save" />
+        {{ t('desktop.lights.paletteFromVideo') }}
+      </label>
+      <label class="check">
+        <input v-model="config.palette.fromLyrics" type="checkbox" @change="save" />
+        {{ t('desktop.lights.paletteFromLyrics') }}
+      </label>
+    </fieldset>
+
     <fieldset>
       <legend>{{ t('desktop.lights.output') }}</legend>
       <label>

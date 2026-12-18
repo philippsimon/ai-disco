@@ -23,6 +23,7 @@ describe('lights helpers', () => {
       show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
       profiles: [],
       lyrics: { enabled: false, cues: [] },
+      palette: { fromVideo: true, fromLyrics: false },
       patch: addFixtures([], rgb, 2),
     }
     const laser: Profile = {
