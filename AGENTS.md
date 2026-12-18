@@ -35,17 +35,28 @@ allows.
 | `scripts/check.sh` | Everything that gates a merge (`--web-only` / `--rust-only`) |
 | `openspec list` / `openspec validate --all` | Inspect / validate specs |
 | `scripts/ticket.sh next\|board\|move\|block` | Backlog and board status (labels) |
-| `scripts/worktree.sh new\|pr <id> [issue]` | Worktree per ticket, open its PR |
+| `scripts/worktree.sh new <issue> <id>` / `pr <id>` | Worktree + branch `feature/<issue>-<id>`, open its PR |
 | `npm run site:dev` / `npm run site:build` | Project website; build adds screenshots and the tour video |
 
 ## Workflow rules
 
 - Spec first: every feature starts as an OpenSpec change
   (`openspec new change <id>`: proposal, specs, design, tasks).
-- One change = one branch `feature/<id>` = one worktree
-  (`scripts/worktree.sh new <id>`).
+- One change = one branch `<type>/<issue>-<change-id>` (e.g.
+  `feature/40-dmx-preview`; type = feature, fix, docs, ci, build, chore,
+  refactor, test, perf) = one worktree
+  (`scripts/worktree.sh new <issue> <change-id> [type]`). Create the issue
+  first; CI fails PRs from branches with other names. Agent sessions that are
+  given a fixed branch name rename it before opening the PR.
+- Traceability: every PR description contains `Closes #<issue>` (or
+  `Refs #<issue>` for partial work; CI checks it against the branch), and every
+  commit references the issue (`git config core.hooksPath scripts/git-hooks`
+  adds `Refs: #<issue>` automatically; `worktree.sh new` sets it). Create
+  branches as linked branches of their issue (`gh issue develop <issue>
+  --name <branch> --base main`, done by `worktree.sh new`) so the issue lists
+  them under *Development*.
 - Every change has a ticket (GitHub issue) and lands through a PR that
-  closes it (`scripts/worktree.sh pr <id> <issue>`). Never push to `main`.
+  closes it (`scripts/worktree.sh pr <id>`). Never push to `main`.
 - A PR merges automatically (squash) when CI is green and a reviewer agent
   that did not write it approved. Max. 4 tickets in progress at once.
 - PR titles and commits use Conventional Commits (`feat:`, `fix:`, ...);
