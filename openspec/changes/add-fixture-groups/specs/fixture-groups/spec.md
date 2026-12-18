@@ -31,3 +31,10 @@ Changing groups SHALL NOT invalidate approved light scenes of the rig.
 #### Scenario: Group a fixture
 - **WHEN** the DJ moves a fixture into a group
 - **THEN** the rig keeps its key and approved scenes stay approved
+
+### Requirement: Linked groups
+A group SHALL be able to belong to another group. It then plays in sync with that group, with its motion and colours, and its moving heads move either the same way or mirrored against it. Links SHALL NOT form loops.
+
+#### Scenario: Same lamps left and right of the stage
+- **WHEN** the group "Right" belongs to "Left", mirrored, and both hold moving heads
+- **THEN** both groups show the same light at the same time and their pan values mirror each other

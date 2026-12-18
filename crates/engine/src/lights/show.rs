@@ -163,7 +163,7 @@ fn deck_look(slot: &Slot, d: &DeckInput, strobe_allowed: bool) -> Look {
         l.tilt = 0.5;
         l.speed = 0.3;
         l.zoom = 0.5;
-        if slot.odd && slot.motion.opposite_now(None, 0.0) {
+        if (slot.odd && slot.motion.opposite_now(None, 0.0)) != slot.link_mirror {
             l.pan = 1.0 - l.pan;
         }
         return l;
@@ -245,7 +245,7 @@ fn deck_look(slot: &Slot, d: &DeckInput, strobe_allowed: bool) -> Look {
     l.tilt = 0.45 + 0.1 * pulse;
     l.speed = (a.bpm as f32 / 180.0).clamp(0.1, 1.0);
     l.zoom = 0.4 + 0.6 * energy;
-    if slot.odd && slot.motion.opposite_now(Some(kind), energy) {
+    if (slot.odd && slot.motion.opposite_now(Some(kind), energy)) != slot.link_mirror {
         l.pan = 1.0 - l.pan;
     }
     l
@@ -402,11 +402,13 @@ mod tests {
                 name: "Left".into(),
                 motion: GroupMotion::Opposite,
                 colours: GroupColours::Cool,
+                ..Default::default()
             },
             FixtureGroup {
                 name: "Right".into(),
                 motion: GroupMotion::Together,
                 colours: GroupColours::Warm,
+                ..Default::default()
             },
         ];
         let f = |g: &str| PatchedFixture {
@@ -435,6 +437,39 @@ mod tests {
                     l[2]
                 );
             }
+        }
+    }
+
+    #[test]
+    fn linked_mirrored_groups_move_symmetrically_in_sync() {
+        use crate::lights::groups::{FixtureGroup, GroupLink, GroupMotion};
+        let groups = vec![
+            FixtureGroup {
+                name: "Left".into(),
+                motion: GroupMotion::Together,
+                ..Default::default()
+            },
+            FixtureGroup {
+                name: "Right".into(),
+                linked_to: "Left".into(),
+                link: GroupLink::Mirrored,
+                ..Default::default()
+            },
+        ];
+        let f = |g: &str| PatchedFixture {
+            group: g.into(),
+            ..Default::default()
+        };
+        let slots = slots(&[f("Left"), f("Right")], &groups, 2);
+        let a = analysis(SectionKind::Chorus);
+        for t in [10.0, 11.3, 14.7] {
+            let l = render_slots(&slots, &[deck(&a, t)], None, &ShowSettings::default());
+            assert_eq!(
+                (l[0].r, l[0].g, l[0].b, l[0].dimmer),
+                (l[1].r, l[1].g, l[1].b, l[1].dimmer)
+            );
+            assert!((l[0].pan + l[1].pan - 1.0).abs() < 1e-5);
+            assert_eq!(l[0].tilt, l[1].tilt);
         }
     }
 

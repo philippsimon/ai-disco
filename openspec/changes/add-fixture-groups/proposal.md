@@ -21,6 +21,10 @@ against a reddish one, without losing the song's colours (issue #60).
   same), `contrast` (opposite hue), `warm` (pulled towards red), `cool`
   (pulled towards blue). They follow the song's sections, so colours keep
   changing and still fit together.
+- A group can belong to another group (`linkedTo`, `link` same or mirrored):
+  it plays in sync with that group, with its motion and colours; mirrored
+  heads turn the other way, so the same lamps left and right of the stage
+  move symmetrically. Loops are ignored.
 - Lasers of a group with the same fixture type show the same automatic figure.
 - The AI planner's rig description names each fixture's group. Groups are
   left out of the rig hash, so regrouping does not invalidate approved scenes.

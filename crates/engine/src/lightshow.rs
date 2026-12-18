@@ -502,6 +502,7 @@ impl LightShow {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
                 figures::select(
                     &cfg.patch,
+                    &cfg.groups,
                     plan.as_deref(),
                     analyses.get(id).map(|a| a.as_ref()),
                     *t,

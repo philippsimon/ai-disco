@@ -338,6 +338,14 @@ const ptBR: Messages = {
         column: 'Grupo',
         fixtureGroup: 'Grupo de {name}',
         none: 'Sem grupo',
+        belongsTo: 'Pertence a',
+        ownGroup: '– grupo próprio –',
+        linkMotion: 'Moving heads em relação a ele',
+        likeGroup: 'Movimento e cores como {name}',
+        links: {
+          same: 'Mesmo sentido',
+          mirrored: 'Espelhado (simétrico)',
+        },
         motions: {
           auto: 'Conforme o clima da música',
           together: 'Juntas (mesmo sentido)',

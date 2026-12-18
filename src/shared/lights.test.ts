@@ -1,4 +1,4 @@
-import { addFixtures, addGroup, addPreset, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
+import { addFixtures, addGroup, addPreset, linkTargets, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -105,7 +105,16 @@ describe('fixture groups', () => {
     expect(renameGroup(c, 'Left', '  ')).toBe(false)
     expect(renameGroup(c, 'Left', 'Front')).toBe(true)
     expect(c.patch.map((f) => f.group ?? '')).toEqual(['Front', '', 'Front'])
-    removeGroup(c, 'Front')
+    addGroup(c, () => 'Right')
+    c.groups[1]!.linkedTo = 'Front'
+    renameGroup(c, 'Front', 'Left')
+    expect(c.groups[1]!.linkedTo).toBe('Left')
+    // A group cannot belong to a group that belongs to it.
+    expect(linkTargets(c, 'Left').map((g) => g.name)).toEqual([])
+    expect(linkTargets(c, 'Right').map((g) => g.name)).toEqual(['Left'])
+    removeGroup(c, 'Left')
+    expect(c.groups.map((g) => [g.name, g.linkedTo])).toEqual([['Right', '']])
+    removeGroup(c, 'Right')
     expect(c.groups).toEqual([])
     expect(c.patch.map((f) => f.group ?? '')).toEqual(['', '', ''])
   })

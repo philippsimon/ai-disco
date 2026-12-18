@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Fixture groups: lamps of a group run their effects in sync; each group
-// moves together or opposite and has its own colours relative to the song.
-import { GROUP_COLOURS, GROUP_MOTIONS, type LightConfig } from '../../shared/types'
-import { addGroup, groupMembers, removeGroup, renameGroup } from '../../shared/lights'
+// moves together or opposite and has its own colours relative to the song. A
+// group can belong to another one (e.g. the same lamps left and right of the
+// stage): it plays in sync with it, its moving heads the same way or mirrored.
+import { GROUP_COLOURS, GROUP_LINKS, GROUP_MOTIONS, type FixtureGroup, type LightConfig } from '../../shared/types'
+import { addGroup, groupMembers, linkTargets, removeGroup, renameGroup } from '../../shared/lights'
 import { t } from '../../shared/i18n'
 
 const props = defineProps<{ config: LightConfig }>()
@@ -24,6 +26,12 @@ function remove(name: string) {
   emit('save')
 }
 
+function setLink(g: FixtureGroup, e: Event) {
+  g.linkedTo = (e.target as HTMLSelectElement).value
+  g.link ??= 'same'
+  emit('save')
+}
+
 const members = (name: string) =>
   groupMembers(props.config, name)
     .map((f) => f.name)
@@ -40,17 +48,31 @@ const members = (name: string) =>
         <input :value="g.name" @change="rename(g.name, $event)" />
       </label>
       <label>
+        {{ t('desktop.lights.groups.belongsTo') }}
+        <select :value="g.linkedTo ?? ''" @change="setLink(g, $event)">
+          <option value="">{{ t('desktop.lights.groups.ownGroup') }}</option>
+          <option v-for="o in linkTargets(config, g.name)" :key="o.name" :value="o.name">{{ o.name }}</option>
+        </select>
+      </label>
+      <label v-if="g.linkedTo">
+        {{ t('desktop.lights.groups.linkMotion') }}
+        <select v-model="g.link" @change="emit('save')">
+          <option v-for="l in GROUP_LINKS" :key="l" :value="l">{{ t(`desktop.lights.groups.links.${l}`) }}</option>
+        </select>
+      </label>
+      <label v-if="!g.linkedTo">
         {{ t('desktop.lights.groups.motion') }}
         <select v-model="g.motion" @change="emit('save')">
           <option v-for="m in GROUP_MOTIONS" :key="m" :value="m">{{ t(`desktop.lights.groups.motions.${m}`) }}</option>
         </select>
       </label>
-      <label>
+      <label v-if="!g.linkedTo">
         {{ t('desktop.lights.groups.colours') }}
         <select v-model="g.colours" @change="emit('save')">
           <option v-for="c in GROUP_COLOURS" :key="c" :value="c">{{ t(`desktop.lights.groups.colourOptions.${c}`) }}</option>
         </select>
       </label>
+      <span v-if="g.linkedTo" class="members">{{ t('desktop.lights.groups.likeGroup', { name: g.linkedTo }) }}</span>
       <span class="members">{{ members(g.name) || t('desktop.lights.groups.empty') }}</span>
       <button type="button" :aria-label="t('desktop.lights.groups.remove', { name: g.name })" @click="remove(g.name)">✕</button>
     </div>
@@ -63,7 +85,7 @@ const members = (name: string) =>
 <style scoped>
 .groups { border: 1px solid #3a3352; border-radius: 10px; display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem; }
 .muted { color: var(--muted); margin: 0; }
-.group { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 1fr) minmax(10rem, 1fr) minmax(8rem, 2fr) auto; gap: 0.75rem; align-items: end; }
+.group { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(10rem, 1fr) minmax(10rem, 1fr) minmax(8rem, 2fr) auto; gap: 0.75rem; align-items: end; }
 label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 input, select { font: inherit; padding: 0.3rem; border-radius: 6px; border: 1px solid #3a3352; background: var(--bg); color: var(--text); }
 .members { color: var(--muted); align-self: center; }

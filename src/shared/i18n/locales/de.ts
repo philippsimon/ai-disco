@@ -338,6 +338,14 @@ const de: Messages = {
         column: 'Gruppe',
         fixtureGroup: 'Gruppe von {name}',
         none: 'Keine Gruppe',
+        belongsTo: 'Gehört zu',
+        ownGroup: '– eigene Gruppe –',
+        linkMotion: 'Moving Heads dazu',
+        likeGroup: 'Bewegung und Farben wie {name}',
+        links: {
+          same: 'Gleichläufig',
+          mirrored: 'Gegenläufig (symmetrisch)',
+        },
         motions: {
           auto: 'Nach Stimmung im Lied',
           together: 'Gleichläufig',
