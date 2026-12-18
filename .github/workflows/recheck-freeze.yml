@@ -1,0 +1,31 @@
+name: Recheck release freeze
+
+# Re-runs the PR-title check of every open PR, so the release freeze step in
+# it (pr-title.yml) blocks or unblocks them when a test release appears or
+# goes away. Called by release-train.yml and release.yml; can run by hand.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 })
+            for (const pr of prs) {
+              if (pr.head.ref.startsWith('release-please--')) continue
+              const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'pr-title.yml', head_sha: pr.head.sha, event: 'pull_request', per_page: 1 })
+              const run = data.workflow_runs[0]
+              if (!run || run.status !== 'completed') continue
+              await github.rest.actions.reRunWorkflow({ owner, repo, run_id: run.id })
+              core.info(`#${pr.number}: re-running PR title check`)
+            }

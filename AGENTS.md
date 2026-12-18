@@ -74,6 +74,10 @@ allows.
   (`margin-inline-start`, not `margin-left`) so Arabic (RTL) works.
 - Every ticket belongs to a release: put it into `site/roadmap.json` and give
   the issue and its PR that milestone (`docs/releasing.md`).
+- Release freeze: while a `vX.Y.Z-test` release exists (test build up to the
+  finished release build), merge nothing into `main` except fixes with that
+  milestone; the PR-title check enforces it. Never run *Release (final)*: the
+  owner releases by hand after testing.
 - Small commits, imperative messages, no unrelated reformatting.
 
 ## Layout

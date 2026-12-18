@@ -1,0 +1,42 @@
+name: Main build
+
+# Publishes the newest main as the pre-release "main-latest" with installers,
+# so every change can be tried before it is released (docs/releasing.md).
+# The tag moves with main: the old pre-release and tag are replaced.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: main-build
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.id }}
+    steps:
+      - id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: main-latest
+        run: |
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          notes="Latest build of \`main\` ($GITHUB_SHA), for testing. Not a release: it may contain unfinished work.
+          Released versions: https://github.com/$GITHUB_REPOSITORY/releases/latest"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "main (latest build, ${GITHUB_SHA::7})" --notes "$notes"
+          echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)" >> "$GITHUB_OUTPUT"
+
+  installers:
+    needs: release
+    uses: ./.github/workflows/installers.yml
+    with:
+      ref: ${{ github.sha }}
+      release_id: ${{ needs.release.outputs.release_id }}
