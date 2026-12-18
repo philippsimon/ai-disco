@@ -1,6 +1,6 @@
 # 0003. Versioning and releases
 
-- Status: Accepted (taken over from the owner's AI project setup, iq-test ADR-0011)
+- Status: Accepted (taken over from the owner's AI project setup, iq-test ADR-0011); release PR merge rule superseded by 0006
 - Date: 2026-12-18
 - Deciders: Philipp (owner), Claude
 

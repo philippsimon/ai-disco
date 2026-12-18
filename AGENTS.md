@@ -21,6 +21,8 @@ allows.
 4. `docs/scrum.md` – roles, board, priorities, dependencies, Definition of
    Done (ADR-0002). Pick work with `scripts/ticket.sh next`.
 5. `docs/workflow.md` – branch + worktree workflow.
+6. `docs/releasing.md` – release plan (`site/roadmap.json`, milestones) and
+   how releases ship by themselves.
 
 ## Commands
 
@@ -59,6 +61,8 @@ allows.
   and translate them in every other locale there (de, fr, es, pt-BR, it, ar);
   website texts go into `site/i18n/*.json`. Use logical CSS properties
   (`margin-inline-start`, not `margin-left`) so Arabic (RTL) works.
+- Every ticket belongs to a release: put it into `site/roadmap.json` and give
+  the issue and its PR that milestone (`docs/releasing.md`).
 - Small commits, imperative messages, no unrelated reformatting.
 
 ## Layout

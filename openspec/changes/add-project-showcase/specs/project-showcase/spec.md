@@ -10,9 +10,9 @@ The repository README SHALL present the product to new users first (pitch, featu
 ### Requirement: Project website
 The project SHALL publish a website on GitHub Pages that presents the features and use cases and explains, step by step, how to use the app and the phone remote. The site copy SHALL come from one content file shared with the tour video.
 
-#### Scenario: Change merged to main
-- **WHEN** a commit lands on `main`
-- **THEN** the Pages workflow rebuilds the website with fresh screenshots and deploys it
+#### Scenario: Release published
+- **WHEN** a release is published
+- **THEN** the Pages workflow rebuilds the website from the release tag with fresh screenshots and deploys it; commits to `main` between releases do not change the website
 
 #### Scenario: Feature status
 - **WHEN** a feature in the content file is marked `planned` or `in-progress`

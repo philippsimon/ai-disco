@@ -42,6 +42,8 @@ img { max-width: 100%; display: block; }
 .badge.available { color: #6dfca8; }
 .badge.in-progress { color: #ffd166; }
 .badge.planned { color: var(--muted); }
+.badge.released { color: #6dfca8; }
+.badge.next { color: var(--accent); }
 
 .frame {
   border-radius: 14px;
