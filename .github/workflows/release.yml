@@ -1,7 +1,8 @@
 name: Release
 
 # release-please keeps a release PR up to date (version bump + CHANGELOG.md).
-# Merging it tags vX.Y.Z and publishes a GitHub release (ADR-0003).
+# Merging it tags vX.Y.Z, publishes a GitHub release (ADR-0003) and attaches
+# installers for Windows, macOS and Linux (ADR-0004).
 # With PROJECT_TOKEN the release PR also triggers CI; with the default token
 # it does not (GitHub rule), so add the secret before requiring checks.
 
@@ -18,9 +19,42 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - id: rp
+        uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.PROJECT_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  installers:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            args: ""
+          - os: windows-latest
+            args: ""
+          - os: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: ./.github/actions/setup
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.release-please.outputs.tag_name }}
+          args: ${{ matrix.args }}

@@ -13,12 +13,28 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  OPENSPEC_TELEMETRY: "0"
+  CARGO_TERM_COLOR: always
+
 jobs:
+  # Required check: web checks + Rust fmt/clippy/tests on Linux.
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - uses: ./.github/actions/setup
       - run: scripts/check.sh
+
+  # The engine and the Tauri shell must build and pass tests on every desktop OS.
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - run: cargo test --workspace

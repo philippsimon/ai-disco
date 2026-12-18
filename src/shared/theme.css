@@ -1,0 +1,23 @@
+:root {
+  color-scheme: dark;
+  --bg: #0d0b14;
+  --surface: #1a1726;
+  --text: #f3f0ff;
+  --muted: #a49cc2;
+  --accent: #c86bff;
+  --accent-2: #3fd0ff;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+body { margin: 0; }
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #3a3352;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }

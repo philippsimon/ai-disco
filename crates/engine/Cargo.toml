@@ -1,0 +1,12 @@
+[package]
+name = "ai-disco-engine"
+description = "Audio, analysis, light show and remote server for AI Disco (no UI)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

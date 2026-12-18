@@ -26,7 +26,11 @@ allows.
 
 | Command | Purpose |
 | --- | --- |
-| `scripts/check.sh` | Everything that gates a merge (extended once the stack is chosen) |
+| `npm ci` | Install web dependencies (Rust deps come with `cargo`) |
+| `npm run tauri dev` | Run the desktop app with hot reload |
+| `npm run dev` | UI only in a browser (engine not connected) |
+| `npm run tauri build` | Build the installer for the current OS |
+| `scripts/check.sh` | Everything that gates a merge (`--web-only` / `--rust-only`) |
 | `openspec list` / `openspec validate --all` | Inspect / validate specs |
 | `scripts/ticket.sh next\|board\|move\|block` | Backlog and board status (labels) |
 | `scripts/worktree.sh new\|pr <id> [issue]` | Worktree per ticket, open its PR |
@@ -47,6 +51,16 @@ allows.
   and ask the owner; keep working on the recommended option if it is easy to
   undo.
 - Small commits, imperative messages, no unrelated reformatting.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `crates/engine/` | All logic, no UI and no Tauri dependency |
+| `src-tauri/` | Tauri shell: commands/events between UI and engine |
+| `src/desktop/` | Desktop UI (Vue 3); `engine.ts` wraps Tauri commands |
+| `src/remote/` | Phone remote (Vue 3), served by the engine on the LAN |
+| `src/shared/` | Code and styles shared by both UIs |
 
 ## Code rules
 
