@@ -7,9 +7,10 @@ use std::time::Duration;
 
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
+use ai_disco_engine::llm::Provider;
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::GuestSettings;
+use ai_disco_engine::settings::{AiSettings, GuestSettings};
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -96,14 +97,53 @@ fn lights_status(engine: Eng) -> LightStatus {
     engine.lights.status()
 }
 
+/// Whether the selected AI provider is ready (has its key, or needs none).
 #[tauri::command]
-fn ai_key_set() -> bool {
-    ai_disco_engine::secrets::anthropic_api_key().is_some()
+fn ai_key_set(engine: Eng) -> bool {
+    engine.llm().is_ok()
+}
+
+/// Saves an API key in the OS keychain (default: the selected provider).
+#[tauri::command]
+fn ai_set_key(engine: Eng, key: String, provider: Option<Provider>) -> Result<(), String> {
+    let p = provider.unwrap_or(engine.settings().ai.provider);
+    ai_disco_engine::secrets::set_api_key(p, &key)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiStatus {
+    settings: AiSettings,
+    /// Providers with a stored or environment API key.
+    keys: Vec<Provider>,
+    /// Ready to plan with the selected provider.
+    ready: bool,
 }
 
 #[tauri::command]
-fn ai_set_key(key: String) -> Result<(), String> {
-    ai_disco_engine::secrets::set_anthropic_api_key(&key)
+fn ai_status(engine: Eng) -> AiStatus {
+    let keys = [Provider::Claude, Provider::Gemini]
+        .into_iter()
+        .filter(|p| ai_disco_engine::secrets::api_key(*p).is_some())
+        .collect();
+    AiStatus {
+        settings: engine.settings().ai,
+        keys,
+        ready: engine.llm().is_ok(),
+    }
+}
+
+#[tauri::command]
+fn ai_set_settings(engine: Eng, settings: AiSettings) {
+    engine.set_ai_settings(settings);
+}
+
+/// Models installed in a local Ollama.
+#[tauri::command]
+async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
+    ai_disco_engine::llm::ollama_models(&url)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -255,6 +295,9 @@ pub fn run() {
             lights_status,
             ai_key_set,
             ai_set_key,
+            ai_status,
+            ai_set_settings,
+            ai_ollama_models,
             ai_plan_playlist,
             wishes_list,
             wishes_approve,

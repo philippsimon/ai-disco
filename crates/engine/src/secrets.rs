@@ -1,26 +1,46 @@
-//! API keys live in the OS keychain (AGENTS.md), or come from the
-//! `ANTHROPIC_API_KEY` environment variable.
+//! API keys live in the OS keychain (AGENTS.md), or come from environment
+//! variables (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`).
+
+use crate::llm::Provider;
 
 const SERVICE: &str = "ai-disco";
-const ANTHROPIC_USER: &str = "anthropic-api-key";
 
-fn entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, ANTHROPIC_USER).map_err(|e| e.to_string())
+fn account(p: Provider) -> Option<&'static str> {
+    match p {
+        Provider::Claude => Some("anthropic-api-key"),
+        Provider::Gemini => Some("gemini-api-key"),
+        Provider::Ollama => None,
+    }
 }
 
-/// The Claude API key: environment first, then the keychain.
-pub fn anthropic_api_key() -> Option<String> {
-    if let Ok(k) = std::env::var("ANTHROPIC_API_KEY") {
-        if !k.trim().is_empty() {
-            return Some(k);
+fn env_vars(p: Provider) -> &'static [&'static str] {
+    match p {
+        Provider::Claude => &["ANTHROPIC_API_KEY"],
+        Provider::Gemini => &["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        Provider::Ollama => &[],
+    }
+}
+
+fn entry(p: Provider) -> Result<keyring::Entry, String> {
+    let user = account(p).ok_or_else(|| format!("{} needs no API key", p.label()))?;
+    keyring::Entry::new(SERVICE, user).map_err(|e| e.to_string())
+}
+
+/// The provider's API key: environment first, then the keychain.
+pub fn api_key(p: Provider) -> Option<String> {
+    for var in env_vars(p) {
+        if let Ok(k) = std::env::var(var) {
+            if !k.trim().is_empty() {
+                return Some(k);
+            }
         }
     }
-    entry().ok()?.get_password().ok()
+    entry(p).ok()?.get_password().ok()
 }
 
 /// Saves the key in the OS keychain; an empty key deletes it.
-pub fn set_anthropic_api_key(key: &str) -> Result<(), String> {
-    let e = entry()?;
+pub fn set_api_key(p: Provider, key: &str) -> Result<(), String> {
+    let e = entry(p)?;
     if key.trim().is_empty() {
         match e.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -29,4 +49,14 @@ pub fn set_anthropic_api_key(key: &str) -> Result<(), String> {
     } else {
         e.set_password(key.trim()).map_err(|e| e.to_string())
     }
+}
+
+/// The Claude API key (see [`api_key`]).
+pub fn anthropic_api_key() -> Option<String> {
+    api_key(Provider::Claude)
+}
+
+/// Saves the Claude API key (see [`set_api_key`]).
+pub fn set_anthropic_api_key(key: &str) -> Result<(), String> {
+    set_api_key(Provider::Claude, key)
 }
