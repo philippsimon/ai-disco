@@ -1,16 +1,19 @@
 name: Release
 
-# release-please keeps a release PR up to date (version bump + CHANGELOG.md).
-# Merging it tags vX.Y.Z, publishes a GitHub release (ADR-0003) and attaches
-# installers for Windows, macOS and Linux (ADR-0004) and the tour video
-# (add-project-showcase), then deploys the website for it.
-# With PROJECT_TOKEN the release PR also triggers CI. With the default token it
-# does not (GitHub rule), so release-pr-checks starts CI and the PR-title check
-# on the release branch on demand. release-train.yml publishes vX.Y.Z-test when
-# the milestone is done; a person merges the release PR with release-final.yml.
-# Once installers, video and website are done, finish removes the test
-# release, which lifts the release freeze, and closes the milestone
-# (docs/releasing.md, ADR-0007).
+# Releases without squash merges and without rewritten branches (ADR-0008,
+# docs/releasing.md). On every push to main:
+# - plan: computes the next version and changelog from the first-parent
+#   history of main (scripts/release/plan.mjs).
+# - release-branch: keeps the branch release/vX.Y.Z and its PR up to date by
+#   merging main into it and committing the version bump and CHANGELOG.md.
+#   Nothing is ever force-pushed. Commits pushed with the default token start
+#   no workflows, so it starts CI and the PR-title check on the branch.
+# - When the merged release PR has put a new version on main (package.json
+#   version without its tag): publish tags vX.Y.Z and publishes the GitHub
+#   release, then installers, tour video and website follow, and finish
+#   removes the test release, closes the milestone and deletes the branch.
+# release-train.yml publishes vX.Y.Z-test from the release branch; the owner
+# merges the release PR with release-final.yml (ADR-0007).
 
 on:
   push:
@@ -23,23 +26,143 @@ permissions:
   issues: write
   actions: write
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 jobs:
-  release-please:
+  plan:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
-      tag_name: ${{ steps.rp.outputs.tag_name }}
+      release_created: ${{ steps.plan.outputs.release_created }}
+      tag_name: ${{ steps.plan.outputs.tag_name }}
+      next: ${{ steps.plan.outputs.next }}
     steps:
-      - id: rp
-        uses: googleapis/release-please-action@v5
+      - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.PROJECT_TOKEN || github.token }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+          ref: main
+          fetch-depth: 0
+      - id: plan
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "main is at the new version $version: publish v$version."
+            echo "release_created=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=v$version" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/release/plan.mjs > "$RUNNER_TEMP/plan.json"
+          next=$(node -p "require('$RUNNER_TEMP/plan.json').version || ''")
+          echo "Next release: ${next:-none}"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs.next != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/plan.json
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag_name }}
+        run: |
+          # This release's section of CHANGELOG.md is the release text.
+          awk -v v="${TAG#v}" '
+            /^## / { if (on) exit; if (index($0, "[" v "]") || index($0, "## " v " ")) { on = 1; next } }
+            on { print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
+            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest
+
+  # Keeps release/vX.Y.Z and its PR up to date. Never rewrites the branch.
+  release-branch:
+    needs: plan
+    if: needs.plan.outputs.next != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}
+      - id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.next }}
+        run: |
+          branch="release/v$VERSION"
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A release branch of another version (e.g. 0.2.1 became 0.3.0) is
+          # closed and deleted; deleting is not rewriting.
+          for other in $(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[] | select(.head.ref | startswith("release/v")) | .head.ref'); do
+            [ "$other" = "$branch" ] && continue
+            n=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$other" --jq '.[0].number')
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$n" -f state=closed >/dev/null
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$other" || true
+            echo "::notice::Closed #$n: the next release is v$VERSION."
+          done
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git checkout -B "$branch" "origin/$branch"
+            git merge --no-edit -m "Merge main into $branch" origin/main
+          else
+            git checkout -b "$branch" origin/main
+          fi
+          node scripts/release/plan.mjs --write "$RUNNER_TEMP/plan.json"
+          git add -A package.json package-lock.json Cargo.toml Cargo.lock CHANGELOG.md
+          git diff --cached --quiet || git commit -m "chore(release): v$VERSION"
+          git push origin "$branch"
+      - uses: actions/github-script@v9
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+          VERSION: ${{ needs.plan.outputs.next }}
+          PLAN: ${{ runner.temp }}/plan.json
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const fs = require('node:fs')
+            const plan = JSON.parse(fs.readFileSync(process.env.PLAN, 'utf8'))
+            const title = `chore(release): v${process.env.VERSION}`
+            const body = [
+              `Release v${process.env.VERSION}. This branch only gets merges from main and release commits; it is never rewritten.`,
+              'When its milestone is done and CI is green, the release train publishes a test build; the owner releases with Actions → Release (final) (docs/releasing.md).',
+              '',
+              plan.notes,
+            ].join('\n')
+            const [pr] = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', head: `${owner}:${process.env.BRANCH}`, per_page: 10 })
+            if (pr) await github.rest.pulls.update({ owner, repo, pull_number: pr.number, title, body })
+            else {
+              const { data } = await github.rest.pulls.create({ owner, repo, head: process.env.BRANCH, base: 'main', title, body })
+              core.notice(`Opened release PR #${data.number}.`)
+            }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          if [ "$HAS_PROJECT_TOKEN" = "true" ]; then
+            echo "PROJECT_TOKEN set: the release PR triggers CI by itself."; exit 0
+          fi
+          sha=$(git rev-parse HEAD)
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=check" --jq .total_count)
+          if [ "$runs" -gt 0 ]; then echo "Checks already ran for $sha."; exit 0; fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          echo "::notice::Started CI and the PR-title check for $BRANCH ($sha)."
 
   release-id:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [plan, publish]
+    if: needs.plan.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     outputs:
       id: ${{ steps.id.outputs.id }}
@@ -47,24 +170,24 @@ jobs:
       - id: id
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
+          TAG: ${{ needs.plan.outputs.tag_name }}
         run: echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)" >> "$GITHUB_OUTPUT"
 
   installers:
-    needs: [release-please, release-id]
+    needs: [plan, release-id]
     uses: ./.github/workflows/installers.yml
     with:
-      ref: ${{ needs.release-please.outputs.tag_name }}
+      ref: ${{ needs.plan.outputs.tag_name }}
       release_id: ${{ needs.release-id.outputs.id }}
 
   tour-video:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [plan, publish]
+    if: needs.plan.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ needs.plan.outputs.tag_name }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -76,51 +199,28 @@ jobs:
       - name: Attach the video to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist-site/video/ai-disco-tour.mp4 --clobber
-
-  # Required checks for the release PR: commits pushed with the default token
-  # start no workflows, but a workflow_dispatch does, and its check runs count
-  # for the branch head. Runs once per head commit.
-  release-pr-checks:
-    needs: release-please
-    if: needs.release-please.outputs.release_created != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
-          BRANCH: release-please--branches--main--components--ai-disco
-        run: |
-          if [ "$HAS_PROJECT_TOKEN" = "true" ]; then
-            echo "PROJECT_TOKEN set: the release PR triggers CI by itself."; exit 0
-          fi
-          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" --jq .commit.sha 2>/dev/null); then
-            echo "No release branch: nothing to release yet."; exit 0
-          fi
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=check" --jq .total_count)
-          if [ "$runs" -gt 0 ]; then
-            echo "Checks already ran for $sha."; exit 0
-          fi
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          echo "::notice::Started CI and the PR-title check for the release PR ($sha)."
+        run: gh release upload "${{ needs.plan.outputs.tag_name }}" dist-site/video/ai-disco-tour.mp4 --clobber
 
   # After the release is complete: removes the vX.Y.Z-test pre-release and tag
-  # (ends the release freeze) and closes the milestone. Issues of later
+  # (ends the release freeze), deletes the merged release branch and closes
+  # the milestone. Issues of later
   # milestones that were already closed shipped in this release, so they move
   # into it.
   finish:
-    needs: [release-please, installers, tour-video, website]
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [plan, installers, tour-video, website]
+    if: needs.plan.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: gh release delete "$TAG-test" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No $TAG-test release."
+          TAG: ${{ needs.plan.outputs.tag_name }}
+        run: |
+          gh release delete "$TAG-test" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No $TAG-test release."
+          # The released branch is merged; deleting it is not rewriting it.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG" || echo "No branch release/$TAG."
       - uses: actions/github-script@v9
         env:
-          TAG: ${{ needs.release-please.outputs.tag_name }}
+          TAG: ${{ needs.plan.outputs.tag_name }}
         with:
           script: |
             const { owner, repo } = context.repo
@@ -143,15 +243,15 @@ jobs:
 
   # The website shows the latest release (pages.yml).
   website:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [plan, publish]
+    if: needs.plan.outputs.release_created == 'true'
     permissions:
       contents: read
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
     with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
+      tag: ${{ needs.plan.outputs.tag_name }}
 
   unfreeze:
     needs: finish
