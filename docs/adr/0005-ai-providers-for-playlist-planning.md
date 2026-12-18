@@ -1,6 +1,6 @@
 # 0005. AI providers for playlist planning (local, free and subscription options)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Philipp (owner)
 
@@ -174,7 +174,11 @@ latency and peak memory. Run against Claude, Gemini free tier and 2–3 local
 models on a Mac (self-hosted runner) and a Windows laptop. Results go into
 the PR that implements the chosen option.
 
-## Decision (proposed, waiting for the owner)
+## Decision
+
+Accepted by Philipp on 2026-12-18: offer Claude (API key), Gemini and
+Ollama as providers the user can choose. Gemini's free-tier data use for
+training is acceptable.
 
 1. Introduce a `PlaylistPlanner` trait in the engine with providers chosen
    in Settings. Claude (PR #17) stays the default when a key is present.
