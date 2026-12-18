@@ -1,13 +1,14 @@
-//! HTTP API and WebSocket for the DJ remote. Every control endpoint needs a
-//! session token from `/api/login`; without a password set in the desktop
-//! app nobody can log in.
+//! HTTP API and WebSocket for the DJ remote and the guest page. Every DJ
+//! endpoint needs a session token from `/api/login`; without a password set
+//! in the desktop app nobody can log in. Guest endpoints (`/api/guest/*`)
+//! are public and only show titles and timing.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::middleware;
 use axum::response::{IntoResponse, Redirect, Response};
@@ -18,6 +19,7 @@ use tokio::sync::oneshot;
 
 use crate::engine::Engine;
 use crate::player::Transition;
+use crate::requests::{NewWish, WishError};
 
 /// Returns (bytes, MIME type) for a path of the built web UI, e.g. `remote.html`.
 pub type AssetResolver = Arc<dyn Fn(&str) -> Option<(Vec<u8>, String)> + Send + Sync>;
@@ -91,11 +93,20 @@ fn router(state: AppState) -> Router {
         .route("/api/pause", post(pause))
         .route("/api/crossfade", post(crossfade))
         .route("/api/ws", get(ws))
+        .route("/api/wishes", get(wishes))
+        .route("/api/wishes/{id}/approve", post(approve_wish))
+        .route("/api/wishes/{id}/reject", post(reject_wish))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     Router::new()
         .route("/", get(|| async { Redirect::temporary("/remote.html") }))
         .route("/api/info", get(info))
         .route("/api/login", post(login))
+        .route(
+            "/guest",
+            get(|| async { Redirect::temporary("/guest.html") }),
+        )
+        .route("/api/guest/queue", get(guest_queue))
+        .route("/api/guest/wishes", get(guest_wishes).post(add_wish))
         .merge(protected)
         .fallback(static_asset)
         .with_state(state)
@@ -226,6 +237,57 @@ struct Crossfade {
 async fn crossfade(State(s): State<AppState>, Json(b): Json<Crossfade>) -> StatusCode {
     s.engine.set_crossfade(b.secs);
     StatusCode::NO_CONTENT
+}
+
+async fn guest_queue(State(s): State<AppState>) -> Response {
+    Json(s.engine.guest_queue()).into_response()
+}
+
+#[derive(Deserialize)]
+struct GuestQuery {
+    guest: String,
+}
+
+async fn guest_wishes(State(s): State<AppState>, Query(q): Query<GuestQuery>) -> Response {
+    Json(s.engine.guest_wishes(&q.guest)).into_response()
+}
+
+async fn add_wish(State(s): State<AppState>, Json(w): Json<NewWish>) -> Response {
+    match s.engine.add_wish(w) {
+        Ok(w) => {
+            let engine = s.engine.clone();
+            let id = w.id;
+            tokio::spawn(async move { engine.judge_wish(id).await });
+            (StatusCode::CREATED, Json(serde_json::json!({ "id": id }))).into_response()
+        }
+        Err(e) => {
+            let code = match e {
+                WishError::Closed => StatusCode::FORBIDDEN,
+                WishError::Length => StatusCode::BAD_REQUEST,
+                WishError::TooMany | WishError::TooFast => StatusCode::TOO_MANY_REQUESTS,
+            };
+            (code, e.to_string()).into_response()
+        }
+    }
+}
+
+async fn wishes(State(s): State<AppState>) -> Response {
+    Json(s.engine.wishes()).into_response()
+}
+
+fn text_result(r: Result<(), String>) -> Response {
+    match r {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+async fn approve_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
+    text_result(s.engine.approve_wish(id))
+}
+
+async fn reject_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
+    text_result(s.engine.reject_wish(id))
 }
 
 async fn ws(State(s): State<AppState>, upgrade: WebSocketUpgrade) -> Response {
@@ -400,5 +462,137 @@ mod tests {
         let e = Engine::headless(None);
         assert!(e.set_remote_password("abc").is_err());
         assert!(!e.remote_password_set());
+    }
+
+    fn song(id: &str, title: &str, genre: &str) -> Track {
+        Track {
+            id: id.into(),
+            path: format!("{id}.wav").into(),
+            title: title.into(),
+            artist: Some("Band".into()),
+            album: None,
+            genre: Some(genre.into()),
+            year: None,
+            duration_secs: 180.0,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn guests_wish_and_dj_approves() {
+        // Local judging only: make sure no API key is used.
+        std::env::remove_var("ANTHROPIC_API_KEY");
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::headless(Some(dir.path().join("settings.json")));
+        engine.set_library_for_tests(vec![
+            song("p1", "Sunny Day", "Pop"),
+            song("p2", "Rainy Night", "Pop"),
+            song("p3", "Golden Hour", "Pop"),
+            song("c1", "La Mer", "Chanson"),
+        ]);
+        engine.player.set_playlist(vec![
+            song("p1", "Sunny Day", "Pop"),
+            song("p2", "Rainy Night", "Pop"),
+        ]);
+        engine.set_remote_password("party2026").unwrap();
+        let h = start(engine.clone(), 0, assets()).unwrap();
+        let base = format!("http://127.0.0.1:{}", h.addr.port());
+        let c = reqwest::Client::new();
+
+        let q: serde_json::Value = c
+            .get(format!("{base}/api/guest/queue"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(q["open"], true);
+        assert!(
+            q.to_string().find("wav").is_none(),
+            "no file paths for guests"
+        );
+
+        let wish = |text: &str, kind: &str, guest: &str| {
+            c.post(format!("{base}/api/guest/wishes"))
+                .json(&serde_json::json!({"guest": guest, "name": "Anna", "kind": kind, "text": text}))
+                .send()
+        };
+        let r = wish("golden hour", "song", "g1").await.unwrap();
+        assert_eq!(r.status(), S::CREATED);
+        let r = wish("chanson", "style", "g2").await.unwrap();
+        assert_eq!(r.status(), S::CREATED);
+        let r = wish("again", "song", "g1").await.unwrap();
+        assert_eq!(r.status(), S::TOO_MANY_REQUESTS);
+
+        // Wait for local judging.
+        let mine = loop {
+            let v: serde_json::Value = c
+                .get(format!("{base}/api/guest/wishes?guest=g1"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            if v[0]["status"] != "checking" {
+                break v;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert_eq!(mine[0]["status"], "scheduled");
+        assert_eq!(mine[0]["songs"][0], "Band – Golden Hour");
+        let ids: Vec<String> = engine
+            .player
+            .state()
+            .playlist
+            .iter()
+            .map(|t| t.id.clone())
+            .collect();
+        assert!(ids.contains(&"p3".to_string()));
+
+        // The chanson does not fit the pop around: the DJ decides.
+        let r = c.get(format!("{base}/api/wishes")).send().await.unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let token = engine.remote_login("party2026").unwrap();
+        let all: serde_json::Value = loop {
+            let v: serde_json::Value = c
+                .get(format!("{base}/api/wishes"))
+                .bearer_auth(&token)
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            if v[0]["status"] != "checking" {
+                break v;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert_eq!(all[0]["text"], "chanson");
+        assert_eq!(all[0]["status"], "needsApproval");
+        let id = all[0]["id"].as_u64().unwrap();
+        let r = c
+            .post(format!("{base}/api/wishes/{id}/approve"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NO_CONTENT);
+        let ids: Vec<String> = engine
+            .player
+            .state()
+            .playlist
+            .iter()
+            .map(|t| t.id.clone())
+            .collect();
+        assert!(ids.contains(&"c1".to_string()));
+
+        // Closed: no more wishes.
+        let mut g = engine.guest_settings();
+        g.enabled = false;
+        engine.set_guest_settings(g);
+        let r = wish("rainy", "song", "g3").await.unwrap();
+        assert_eq!(r.status(), S::FORBIDDEN);
     }
 }

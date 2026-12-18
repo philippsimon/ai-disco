@@ -41,7 +41,8 @@
       "icon": "🙋",
       "title": "Guest wishes",
       "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts.",
-      "status": "planned"
+      "status": "available",
+      "screenshot": "guest-wishes"
     },
     {
       "id": "mood",

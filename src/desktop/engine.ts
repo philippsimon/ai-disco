@@ -1,8 +1,20 @@
 // Typed wrappers around the Tauri commands of src-tauri/src/lib.rs.
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
-import type { GeneratedPlaylist, LightConfig, LightStatus, PlayerState, PlaylistRequest, Profile, Track, Transition } from '../shared/types'
+import type {
+  GeneratedPlaylist,
+  GuestSettings,
+  LightConfig,
+  LightStatus,
+  PlayerState,
+  PlaylistRequest,
+  Profile,
+  Track,
+  Transition,
+  Wish,
+} from '../shared/types'
 
 export interface EngineInfo {
   name: string
@@ -21,7 +33,7 @@ export const audioError = () => invoke<string | null>('audio_error')
 
 /** Lets the user pick a music folder; null if cancelled. */
 export async function pickFolder(): Promise<string | null> {
-  const dir = await open({ directory: true, multiple: false, title: 'Choose your music folder' })
+  const dir = await open({ directory: true, multiple: false, title: t('desktop.library.chooseFolder') })
   return typeof dir === 'string' ? dir : null
 }
 
@@ -44,6 +56,8 @@ export interface RemoteInfo {
   qrSvg: string | null
   passwordSet: boolean
   error: string | null
+  guestUrl: string | null
+  guestQrSvg: string | null
 }
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
@@ -58,3 +72,9 @@ export const lightsStatus = () => invoke<LightStatus>('lights_status')
 export const aiKeySet = () => invoke<boolean>('ai_key_set')
 export const aiSetKey = (key: string) => invoke<void>('ai_set_key', { key })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const wishes = () => invoke<Wish[]>('wishes_list')
+export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
+export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const guestSettings = () => invoke<GuestSettings>('guests_settings')
+export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })

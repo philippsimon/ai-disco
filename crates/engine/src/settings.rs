@@ -18,6 +18,29 @@ pub struct Settings {
     /// Password for the DJ remote. Without one, the remote cannot be used.
     pub remote_password: Option<StoredPassword>,
     pub lights: LightConfig,
+    pub guests: GuestSettings,
+}
+
+/// Guest wishes page.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GuestSettings {
+    /// Guests can send wishes.
+    pub enabled: bool,
+    /// Fitting wishes go into the playlist without asking the DJ.
+    pub auto_accept: bool,
+    /// The party, e.g. "40th birthday, 80s and 90s"; used to judge wishes.
+    pub occasion: String,
+}
+
+impl Default for GuestSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            auto_accept: true,
+            occasion: String::new(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -28,6 +51,7 @@ impl Default for Settings {
             remote_port: DEFAULT_REMOTE_PORT,
             remote_password: None,
             lights: LightConfig::default(),
+            guests: GuestSettings::default(),
         }
     }
 }

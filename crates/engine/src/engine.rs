@@ -11,7 +11,8 @@ use crate::mixer::Mixer;
 use crate::output::{self, AudioOutput};
 use crate::player::Player;
 use crate::remote::auth::{Sessions, StoredPassword, MIN_PASSWORD_LEN};
-use crate::settings::Settings;
+use crate::requests::{self, NewWish, Verdict, Wish, WishError, WishStatus, Wishes};
+use crate::settings::{GuestSettings, Settings};
 
 /// Sample rate used when no audio device is available (CI, headless).
 pub const FALLBACK_RATE: u32 = 48_000;
@@ -25,7 +26,32 @@ pub struct Engine {
     settings: Mutex<Settings>,
     settings_path: Option<PathBuf>,
     sessions: Mutex<Sessions>,
+    wishes: Mutex<Wishes>,
 }
+
+/// A song as guests see it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueSong {
+    pub title: String,
+    pub artist: Option<String>,
+    pub starts_in_secs: f64,
+    /// Comes from a guest wish.
+    pub wished: bool,
+}
+
+/// What the guest page shows.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestQueue {
+    pub open: bool,
+    pub now: Option<QueueSong>,
+    pub remaining_secs: f64,
+    pub upcoming: Vec<QueueSong>,
+}
+
+/// Songs shown to guests.
+const GUEST_UPCOMING: usize = 15;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -95,6 +121,7 @@ impl Engine {
             settings: Mutex::new(settings),
             settings_path,
             sessions: Mutex::new(Sessions::default()),
+            wishes: Mutex::new(Wishes::default()),
         });
         spawn_control_loop(Arc::downgrade(&engine));
         engine
@@ -135,6 +162,8 @@ impl Engine {
         req: &crate::ai::PlaylistRequest,
     ) -> Result<crate::ai::GeneratedPlaylist, crate::ai::AiError> {
         let key = crate::secrets::anthropic_api_key().ok_or(crate::ai::AiError::NoKey)?;
+        // Remember the occasion: guest wishes are judged against it.
+        self.update_settings(|s| s.guests.occasion = req.occasion.trim().to_string());
         let library = self.library();
         let analyses = self.lights.analyses();
         crate::ai::plan_playlist(&key, &library, &analyses, req).await
@@ -189,12 +218,175 @@ impl Engine {
             .clone()
     }
 
+    /// Replaces the library without scanning (tests).
+    #[cfg(test)]
+    pub(crate) fn set_library_for_tests(&self, tracks: Vec<Track>) {
+        *lock(&self.library) = tracks;
+    }
+
     /// Finds library tracks by id, keeping the given order.
     pub fn tracks_by_id(&self, ids: &[String]) -> Vec<Track> {
         let lib = lock(&self.library);
         ids.iter()
             .filter_map(|id| lib.iter().find(|t| &t.id == id).cloned())
             .collect()
+    }
+
+    pub fn guest_settings(&self) -> GuestSettings {
+        lock(&self.settings).guests.clone()
+    }
+
+    pub fn set_guest_settings(&self, g: GuestSettings) {
+        self.update_settings(|s| s.guests = g);
+    }
+
+    /// What the guest page shows: playing song and the next songs.
+    pub fn guest_queue(&self) -> GuestQueue {
+        let state = self.player.state();
+        let wished: std::collections::HashSet<String> = lock(&self.wishes)
+            .all()
+            .iter()
+            .filter(|w| w.status == WishStatus::Scheduled)
+            .flat_map(|w| w.tracks.iter().map(|t| t.id.clone()))
+            .collect();
+        let song = |t: &crate::Track, starts: f64| QueueSong {
+            title: t.title.clone(),
+            artist: t.artist.clone(),
+            starts_in_secs: starts,
+            wished: wished.contains(&t.id),
+        };
+        GuestQueue {
+            open: self.guest_settings().enabled,
+            now: state
+                .current
+                .and_then(|c| state.playlist.get(c))
+                .map(|t| song(t, 0.0)),
+            remaining_secs: (state.duration_secs - state.position_secs).max(0.0),
+            upcoming: state
+                .upcoming
+                .iter()
+                .take(GUEST_UPCOMING)
+                .filter_map(|u| {
+                    state
+                        .playlist
+                        .get(u.index)
+                        .map(|t| song(t, u.starts_in_secs))
+                })
+                .collect(),
+        }
+    }
+
+    /// Stores a guest wish; judge it next with [`Engine::judge_wish`].
+    pub fn add_wish(&self, w: NewWish) -> Result<Wish, WishError> {
+        if !self.guest_settings().enabled {
+            return Err(WishError::Closed);
+        }
+        lock(&self.wishes).add(w, std::time::Instant::now())
+    }
+
+    /// Finds and judges a wish (Claude if a key is set, otherwise a local
+    /// text match) and schedules it or leaves it to the DJ.
+    pub async fn judge_wish(&self, id: u64) {
+        let Some(wish) = lock(&self.wishes).get_mut(id).map(|w| w.clone()) else {
+            return;
+        };
+        let library = self.library();
+        let state = self.player.state();
+        let mut verdict = None;
+        if let Some(key) = crate::secrets::anthropic_api_key() {
+            let cur = state.current.unwrap_or(0);
+            let recent: Vec<_> = state
+                .current
+                .and_then(|c| state.playlist.get(c.saturating_sub(5)..=c))
+                .map(<[_]>::to_vec)
+                .unwrap_or_default();
+            let upcoming: Vec<_> = state
+                .playlist
+                .iter()
+                .skip(cur + 1)
+                .take(5)
+                .cloned()
+                .collect();
+            let occasion = self.guest_settings().occasion;
+            let ctx = crate::ai::WishContext {
+                occasion: &occasion,
+                recent: &recent,
+                upcoming: &upcoming,
+            };
+            let analyses = self.lights.analyses();
+            match crate::ai::judge_wish(&key, &library, &analyses, &ctx, wish.kind, &wish.text)
+                .await
+            {
+                Ok(v) => verdict = Some(v),
+                Err(e) => tracing::warn!("wish judge failed, using local match: {e}"),
+            }
+        }
+        let verdict = verdict
+            .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
+        self.apply_verdict(id, verdict);
+    }
+
+    /// Schedules a judged wish or parks it for the DJ.
+    pub fn apply_verdict(&self, id: u64, v: Verdict) {
+        let auto = self.guest_settings().auto_accept;
+        let mut wishes = lock(&self.wishes);
+        let Some(w) = wishes.get_mut(id) else { return };
+        w.reason = v.reason;
+        w.tracks = v.tracks;
+        w.status = if w.tracks.is_empty() {
+            WishStatus::NotFound
+        } else {
+            WishStatus::NeedsApproval
+        };
+        if v.fits && auto && !w.tracks.is_empty() {
+            self.schedule(&mut wishes, id);
+        }
+    }
+
+    fn schedule(&self, wishes: &mut Wishes, id: u64) {
+        let pos = wishes.insert_position(&self.player.state());
+        let Some(w) = wishes.get_mut(id) else { return };
+        self.player.insert(pos, w.tracks.clone());
+        w.status = WishStatus::Scheduled;
+    }
+
+    /// The DJ plays a waiting wish anyway.
+    pub fn approve_wish(&self, id: u64) -> Result<(), String> {
+        let mut wishes = lock(&self.wishes);
+        let w = wishes.get_mut(id).ok_or("Unknown wish.")?;
+        if w.tracks.is_empty() {
+            return Err("No song found for this wish.".into());
+        }
+        if !matches!(w.status, WishStatus::NeedsApproval | WishStatus::Rejected) {
+            return Err("This wish is not waiting for approval.".into());
+        }
+        w.reason = "Approved by the DJ.".into();
+        self.schedule(&mut wishes, id);
+        Ok(())
+    }
+
+    pub fn reject_wish(&self, id: u64) -> Result<(), String> {
+        let mut wishes = lock(&self.wishes);
+        let w = wishes.get_mut(id).ok_or("Unknown wish.")?;
+        w.status = WishStatus::Rejected;
+        w.reason = "The DJ decided against it.".into();
+        Ok(())
+    }
+
+    /// All wishes for the DJ, newest first.
+    pub fn wishes(&self) -> Vec<Wish> {
+        let state = self.player.state();
+        let mut w = lock(&self.wishes);
+        w.refresh(&state);
+        w.all()
+    }
+
+    /// A guest device's wishes with their estimated start.
+    pub fn guest_wishes(&self, guest: &str) -> Vec<requests::GuestWish> {
+        let state = self.player.state();
+        let mut w = lock(&self.wishes);
+        w.refresh(&state);
+        w.for_guest(guest, &state)
     }
 
     /// Stops audio output.

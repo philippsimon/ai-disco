@@ -9,6 +9,7 @@ import TransportBar from './components/TransportBar.vue'
 import RemotePanel from './components/RemotePanel.vue'
 import LightsPanel from './components/LightsPanel.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
+import WishesPanel from './components/WishesPanel.vue'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
@@ -28,9 +29,15 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const tab = ref<'music' | 'lights'>('music')
+const tab = ref<'music' | 'lights' | 'wishes'>('music')
+const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
+let wishTimer: ReturnType<typeof setInterval> | undefined
+
+async function countWishes() {
+  waitingWishes.value = (await engine.wishes()).filter((w) => w.status === 'needsApproval').length
+}
 
 onMounted(async () => {
   info.value = await engine.engineInfo()
@@ -39,8 +46,13 @@ onMounted(async () => {
   library.value = await engine.getLibrary()
   state.value = await engine.playerState()
   unlisten = await engine.onPlayerState((s) => (state.value = s))
+  // Show waiting guest wishes on the tab even when it is not open.
+  wishTimer = setInterval(countWishes, 5000)
 })
-onUnmounted(() => unlisten?.())
+onUnmounted(() => {
+  unlisten?.()
+  clearInterval(wishTimer)
+})
 
 async function chooseFolder() {
   const dir = await engine.pickFolder()
@@ -80,6 +92,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <nav :aria-label="t('desktop.views')">
         <button type="button" :aria-pressed="tab === 'music'" @click="tab = 'music'">{{ t('desktop.musicView') }}</button>
         <button type="button" :aria-pressed="tab === 'lights'" @click="tab = 'lights'">{{ t('desktop.lightsView') }}</button>
+        <button type="button" :aria-pressed="tab === 'wishes'" @click="tab = 'wishes'">
+          {{ t('desktop.wishesView') }}<span v-if="waitingWishes" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
+        </button>
       </nav>
       <RemotePanel v-if="info" />
       <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
@@ -88,6 +103,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <main v-if="tab === 'lights' && info" class="single">
       <LightsPanel />
+    </main>
+    <main v-else-if="tab === 'wishes' && info" class="single">
+      <WishesPanel @waiting="(n) => (waitingWishes = n)" />
     </main>
     <main v-else>
       <div class="col">
@@ -121,6 +139,7 @@ main.single { grid-template-columns: 1fr; }
 .col { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .col > :last-child { flex: 1; }
 nav { display: flex; gap: 0.25rem; }
+.badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
 nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }
 </style>

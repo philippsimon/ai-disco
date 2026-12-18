@@ -102,3 +102,51 @@ export interface GeneratedPlaylist {
   reasons: string[]
   minutes: number
 }
+
+// Guest wishes (crates/engine/src/requests.rs)
+export type WishKind = 'song' | 'style'
+export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played'
+
+/** A wish as the DJ sees it. */
+export interface Wish {
+  id: number
+  name: string
+  kind: WishKind
+  text: string
+  status: WishStatus
+  reason: string
+  tracks: Track[]
+  ageSecs: number
+}
+
+/** A wish as its guest sees it. */
+export interface GuestWish {
+  id: number
+  kind: WishKind
+  text: string
+  status: WishStatus
+  reason: string
+  songs: string[]
+  startsInSecs: number | null
+  playing: boolean
+}
+
+export interface QueueSong {
+  title: string
+  artist: string | null
+  startsInSecs: number
+  wished: boolean
+}
+
+export interface GuestQueue {
+  open: boolean
+  now: QueueSong | null
+  remainingSecs: number
+  upcoming: QueueSong[]
+}
+
+export interface GuestSettings {
+  enabled: boolean
+  autoAccept: boolean
+  occasion: string
+}

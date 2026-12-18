@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { PlayerState } from '../shared/types'
+import type { PlayerState, Wish } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import LanguageSelect from '../shared/LanguageSelect.vue'
@@ -12,7 +12,17 @@ const password = ref('')
 const loginError = ref('')
 const state = ref<PlayerState | null>(null)
 const actionError = ref('')
+const waiting = ref<Wish[]>([])
 let stop: (() => void) | undefined
+let wishTimer: ReturnType<typeof setInterval> | undefined
+
+async function loadWishes() {
+  try {
+    waiting.value = (await api.wishes()).filter((w) => w.status === 'needsApproval')
+  } catch (e) {
+    if (e instanceof api.Unauthorized) loggedIn.value = false
+  }
+}
 
 const current = computed(() =>
   state.value && state.value.current !== null ? state.value.playlist[state.value.current] : undefined,
@@ -24,6 +34,9 @@ const progress = computed(() =>
 
 function connect() {
   stop?.()
+  clearInterval(wishTimer)
+  void loadWishes()
+  wishTimer = setInterval(loadWishes, 5000)
   stop = api.subscribe(
     (s) => (state.value = s),
     () => (loggedIn.value = false),
@@ -34,7 +47,10 @@ onMounted(async () => {
   passwordSet.value = (await api.serverInfo()).passwordSet
   if (loggedIn.value) connect()
 })
-onUnmounted(() => stop?.())
+onUnmounted(() => {
+  stop?.()
+  clearInterval(wishTimer)
+})
 
 async function submit() {
   loginError.value = ''
@@ -52,6 +68,7 @@ async function act(fn: () => Promise<unknown>) {
   actionError.value = ''
   try {
     await fn()
+    await loadWishes()
   } catch (e) {
     if (e instanceof api.Unauthorized) loggedIn.value = false
     else actionError.value = e instanceof Error ? e.message : String(e)
@@ -91,6 +108,18 @@ async function act(fn: () => Promise<unknown>) {
         </div>
       </section>
       <p v-if="actionError || state.error" role="alert">{{ actionError || state.error }}</p>
+      <section v-if="waiting.length" class="wishes" :aria-label="t('remote.wishesWaiting')">
+        <h2>{{ t('remote.wishesWaiting') }}</h2>
+        <div v-for="w in waiting" :key="w.id" class="wish">
+          <div class="title">
+            {{ w.text }}<small v-if="w.name"> {{ t('common.from', { name: w.name }) }}</small>
+            <small>{{ w.tracks.map(trackLabel).join(' · ') }}</small>
+            <small>{{ w.reason }}</small>
+          </div>
+          <button type="button" @click="act(() => api.approveWish(w.id))">{{ t('remote.play') }}</button>
+          <button type="button" @click="act(() => api.rejectWish(w.id))">{{ t('remote.no') }}</button>
+        </div>
+      </section>
       <ol class="list">
         <li
           v-for="(track, i) in state.playlist"
@@ -148,4 +177,8 @@ input { font: inherit; font-size: 1.1rem; padding: 0.6rem; border-radius: 8px; b
 .title { flex: 1; display: flex; flex-direction: column; }
 .title small { color: var(--muted); }
 .list button { padding: 0.6rem 0.8rem; }
+.wishes { border: 1px solid var(--accent-2); border-radius: 12px; padding: 0.6rem; margin-bottom: 0.75rem; }
+.wishes h2 { font-size: 1rem; margin: 0 0 0.4rem; color: var(--accent-2); }
+.wish { display: flex; gap: 0.5rem; align-items: center; padding: 0.4rem 0; }
+.wish button { padding: 0.6rem 0.8rem; }
 </style>
