@@ -933,7 +933,7 @@
           },
           "universe": 0,
           "address": 36,
-          "group": "Heads"
+          "group": "Head left"
         },
         {
           "name": "Moving head right",
@@ -965,7 +965,7 @@
           },
           "universe": 0,
           "address": 43,
-          "group": "Heads"
+          "group": "Head right"
         }
       ],
       "show": {
@@ -1114,18 +1114,27 @@
       "groups": [
         {
           "name": "Left",
-          "motion": "together",
+          "motion": "auto",
           "colours": "cool"
         },
         {
           "name": "Right",
-          "motion": "together",
+          "motion": "auto",
+          "colours": "song",
+          "linkedTo": "Left",
+          "link": "same"
+        },
+        {
+          "name": "Head left",
+          "motion": "auto",
           "colours": "warm"
         },
         {
-          "name": "Heads",
+          "name": "Head right",
           "motion": "auto",
-          "colours": "contrast"
+          "colours": "song",
+          "linkedTo": "Head left",
+          "link": "mirrored"
         }
       ]
     },
@@ -1204,9 +1213,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1215,9 +1224,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1226,9 +1235,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1263,9 +1272,9 @@
         },
         {
           "dimmer": 1.0,
-          "r": 0.2,
-          "g": 1.0,
-          "b": 0.55,
+          "r": 1.0,
+          "g": 0.45,
+          "b": 0.1,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1274,9 +1283,9 @@
         },
         {
           "dimmer": 1.0,
-          "r": 0.2,
-          "g": 1.0,
-          "b": 0.55,
+          "r": 1.0,
+          "g": 0.45,
+          "b": 0.1,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1751,9 +1760,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1762,9 +1771,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1773,9 +1782,9 @@
         },
         {
           "dimmer": 0.9,
-          "r": 1.0,
-          "g": 0.25,
-          "b": 0.1,
+          "r": 0.15,
+          "g": 0.45,
+          "b": 1.0,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1810,9 +1819,9 @@
         },
         {
           "dimmer": 1.0,
-          "r": 0.2,
-          "g": 1.0,
-          "b": 0.55,
+          "r": 1.0,
+          "g": 0.45,
+          "b": 0.1,
           "w": 0,
           "uv": 0,
           "strobe": 0,
@@ -1821,9 +1830,9 @@
         },
         {
           "dimmer": 1.0,
-          "r": 0.2,
-          "g": 1.0,
-          "b": 0.55,
+          "r": 1.0,
+          "g": 0.45,
+          "b": 0.1,
           "w": 0,
           "uv": 0,
           "strobe": 0,

@@ -321,6 +321,14 @@ const es: Messages = {
         column: 'Grupo',
         fixtureGroup: 'Grupo de {name}',
         none: 'Sin grupo',
+        belongsTo: 'Pertenece a',
+        ownGroup: '– grupo propio –',
+        linkMotion: 'Cabezas móviles respecto a él',
+        likeGroup: 'Movimiento y colores como {name}',
+        links: {
+          same: 'Mismo sentido',
+          mirrored: 'En espejo (simétrico)',
+        },
         motions: {
           auto: 'Según el ambiente de la canción',
           together: 'Juntas (mismo sentido)',

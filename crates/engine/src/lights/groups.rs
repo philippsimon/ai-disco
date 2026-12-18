@@ -15,6 +15,44 @@ pub struct FixtureGroup {
     pub name: String,
     pub motion: GroupMotion,
     pub colours: GroupColours,
+    /// Name of the group this one belongs to (empty = none): it then plays in
+    /// sync with that group, with its motion and colours, e.g. the same lamps
+    /// left and right of the stage.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub linked_to: String,
+    /// How a linked group moves against the group it belongs to.
+    pub link: GroupLink,
+}
+
+/// How a linked group's moving heads move against the group it belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupLink {
+    /// The same way (parallel).
+    #[default]
+    Same,
+    /// Mirrored: pan turns the other way, so heads left and right of the
+    /// stage move symmetrically.
+    Mirrored,
+}
+
+/// The group a group plays with (following links) and whether it moves
+/// mirrored against it. Broken or circular links end at the last valid group.
+pub fn root(groups: &[FixtureGroup], g: usize) -> (usize, bool) {
+    let (mut at, mut mirrored) = (g, false);
+    let mut seen = vec![g];
+    while let Some(next) = groups
+        .iter()
+        .position(|x| !groups[at].linked_to.is_empty() && x.name == groups[at].linked_to)
+    {
+        if seen.contains(&next) {
+            break;
+        }
+        mirrored ^= groups[at].link == GroupLink::Mirrored;
+        seen.push(next);
+        at = next;
+    }
+    (at, mirrored)
 }
 
 /// How the moving heads of a group move against each other.
@@ -94,6 +132,8 @@ pub struct Slot {
     /// Every second member of a group: mirrored when the group moves opposite.
     pub odd: bool,
     pub motion: GroupMotion,
+    /// Belongs to a group mirrored against it: pan turns the other way.
+    pub link_mirror: bool,
     pub colours: GroupColours,
     /// Index of the group in the settings, if any.
     pub group: Option<usize>,
@@ -117,7 +157,9 @@ pub fn slots(patch: &[PatchedFixture], groups: &[FixtureGroup], n: usize) -> Vec
         let g = patch.get(i).and_then(group_of);
         let slot = match g {
             Some(g) => {
-                let unit = *unit_of_group[g].get_or_insert_with(|| {
+                // Linked groups share the unit of the group they belong to.
+                let (r, link_mirror) = root(groups, g);
+                let unit = *unit_of_group[r].get_or_insert_with(|| {
                     units += 1;
                     units - 1
                 });
@@ -127,8 +169,9 @@ pub fn slots(patch: &[PatchedFixture], groups: &[FixtureGroup], n: usize) -> Vec
                     unit,
                     units: 0,
                     odd: member % 2 == 1,
-                    motion: groups[g].motion,
-                    colours: groups[g].colours,
+                    motion: groups[r].motion,
+                    link_mirror,
+                    colours: groups[r].colours,
                     group: Some(g),
                 }
             }
@@ -148,16 +191,22 @@ pub fn slots(patch: &[PatchedFixture], groups: &[FixtureGroup], n: usize) -> Vec
     out
 }
 
-/// The fixture whose automatic figures a fixture follows: the first member of
-/// its group with the same fixture type, else itself.
-pub fn figure_leader(patch: &[PatchedFixture], fi: usize) -> usize {
+/// The fixture whose automatic figures a fixture follows: the first fixture
+/// of the same type in its group or a group linked with it, else itself.
+pub fn figure_leader(patch: &[PatchedFixture], groups: &[FixtureGroup], fi: usize) -> usize {
+    let root_of = |f: &PatchedFixture| {
+        let g = groups
+            .iter()
+            .position(|g| !f.group.is_empty() && g.name == f.group)?;
+        Some(root(groups, g).0)
+    };
     let f = &patch[fi];
-    if f.group.is_empty() {
+    let Some(r) = root_of(f) else {
         return fi;
-    }
+    };
     patch
         .iter()
-        .position(|o| o.group == f.group && o.profile.name == f.profile.name)
+        .position(|o| o.profile.name == f.profile.name && root_of(o) == Some(r))
         .unwrap_or(fi)
 }
 
@@ -180,6 +229,7 @@ mod tests {
                 name: "Heads".into(),
                 motion: GroupMotion::Opposite,
                 colours: GroupColours::Cool,
+                ..Default::default()
             },
             FixtureGroup {
                 name: "Pars".into(),
@@ -238,10 +288,66 @@ mod tests {
 
     #[test]
     fn grouped_lasers_follow_the_first_one() {
-        let mut patch = vec![fixture("A", "L"), fixture("B", ""), fixture("C", "L")];
-        assert_eq!(figure_leader(&patch, 2), 0);
-        assert_eq!(figure_leader(&patch, 1), 1);
+        let groups = vec![
+            FixtureGroup {
+                name: "L".into(),
+                ..Default::default()
+            },
+            FixtureGroup {
+                name: "R".into(),
+                linked_to: "L".into(),
+                ..Default::default()
+            },
+        ];
+        let mut patch = vec![
+            fixture("A", "L"),
+            fixture("B", ""),
+            fixture("C", "L"),
+            fixture("D", "R"),
+        ];
+        assert_eq!(figure_leader(&patch, &groups, 2), 0);
+        assert_eq!(figure_leader(&patch, &groups, 1), 1);
+        assert_eq!(figure_leader(&patch, &groups, 3), 0);
         patch[2].profile.name = "Other laser".into();
-        assert_eq!(figure_leader(&patch, 2), 2);
+        assert_eq!(figure_leader(&patch, &groups, 2), 2);
+    }
+
+    #[test]
+    fn linked_groups_play_as_one() {
+        let g = |name: &str, linked_to: &str, link| FixtureGroup {
+            name: name.into(),
+            linked_to: linked_to.into(),
+            link,
+            colours: if linked_to.is_empty() {
+                GroupColours::Cool
+            } else {
+                GroupColours::Warm
+            },
+            ..Default::default()
+        };
+        let groups = vec![
+            g("Left", "", GroupLink::Same),
+            g("Right", "Left", GroupLink::Mirrored),
+            g("Far right", "Right", GroupLink::Mirrored),
+            g("Loop A", "Loop B", GroupLink::Mirrored),
+            g("Loop B", "Loop A", GroupLink::Same),
+        ];
+        assert_eq!(root(&groups, 1), (0, true));
+        assert_eq!(root(&groups, 2), (0, false));
+        assert_eq!(root(&groups, 3), (4, true));
+        let patch = vec![
+            fixture("1", "Left"),
+            fixture("2", "Right"),
+            fixture("3", "Far right"),
+            fixture("4", ""),
+        ];
+        let s = slots(&patch, &groups, 4);
+        assert_eq!(s.iter().map(|s| s.unit).collect::<Vec<_>>(), [0, 0, 0, 1]);
+        assert_eq!(
+            s.iter().map(|s| s.link_mirror).collect::<Vec<_>>(),
+            [false, true, false, false]
+        );
+        // The linked group takes the colours of the group it belongs to.
+        assert_eq!(s[1].colours, GroupColours::Cool);
     }
 }

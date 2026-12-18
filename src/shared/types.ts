@@ -77,10 +77,17 @@ export type GroupColours = 'song' | 'neighbour' | 'contrast' | 'warm' | 'cool'
 export const GROUP_MOTIONS: GroupMotion[] = ['auto', 'together', 'opposite']
 export const GROUP_COLOURS: GroupColours[] = ['song', 'neighbour', 'contrast', 'warm', 'cool']
 
+export type GroupLink = 'same' | 'mirrored'
+export const GROUP_LINKS: GroupLink[] = ['same', 'mirrored']
+
 export interface FixtureGroup {
   name: string
   motion: GroupMotion
   colours: GroupColours
+  /** Group this one belongs to (plays in sync with it); empty or missing = none. */
+  linkedTo?: string
+  /** How it moves against that group. */
+  link?: GroupLink
 }
 
 export type OutputConfig =

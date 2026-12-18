@@ -331,7 +331,14 @@ impl Engine {
         };
         let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
         let looks = show::render_slots(&slots, &[deck], None, &settings);
-        let sel = figures::select(&cfg.patch, plan.as_deref(), Some(&a), time, seed(track_id));
+        let sel = figures::select(
+            &cfg.patch,
+            &cfg.groups,
+            plan.as_deref(),
+            Some(&a),
+            time,
+            seed(track_id),
+        );
         Ok(PreviewFrame {
             looks,
             figures: active_figures(&cfg.patch, &sel),

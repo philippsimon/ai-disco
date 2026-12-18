@@ -333,6 +333,14 @@ const en = {
         column: 'Group',
         fixtureGroup: 'Group of {name}',
         none: 'No group',
+        belongsTo: 'Belongs to',
+        ownGroup: '– own group –',
+        linkMotion: 'Moving heads against it',
+        likeGroup: 'Motion and colours like {name}',
+        links: {
+          same: 'Same direction',
+          mirrored: 'Mirrored (symmetric)',
+        },
         motions: {
           auto: 'By the mood of the song',
           together: 'Together (same direction)',

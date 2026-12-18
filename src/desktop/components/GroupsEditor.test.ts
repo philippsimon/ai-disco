@@ -27,11 +27,26 @@ describe('GroupsEditor', () => {
     c.patch.forEach((f) => (f.group = 'Group 1'))
     await w.vm.$nextTick()
     expect(w.text()).toContain('Head 1, Head 2')
-    const [motion, colours] = w.findAll('select')
+    const [, motion, colours] = w.findAll('select')
     await motion!.setValue('opposite')
     await colours!.setValue('cool')
     expect(c.groups[0]).toMatchObject({ motion: 'opposite', colours: 'cool' })
     expect(w.emitted('save')!.length).toBe(3)
+  })
+
+  it('lets a group belong to another one, mirrored', async () => {
+    const c = config()
+    c.groups.push({ name: 'Left', motion: 'auto', colours: 'cool' }, { name: 'Right', motion: 'auto', colours: 'song' })
+    const w = mount(GroupsEditor, { props: { config: c } })
+    const right = w.findAll('.group')[1]!
+    await right.findAll('select')[0]!.setValue('Left')
+    expect(c.groups[1]).toMatchObject({ linkedTo: 'Left', link: 'same' })
+    expect(right.text()).toContain('Motion and colours like Left')
+    await right.findAll('select')[1]!.setValue('mirrored')
+    expect(c.groups[1]!.link).toBe('mirrored')
+    // Left can no longer belong to Right.
+    const options = w.findAll('.group')[0]!.findAll('select')[0]!.findAll('option').map((o) => o.text())
+    expect(options).not.toContain('Right')
   })
 
   it('renames a group with its lamps and refuses empty names', async () => {

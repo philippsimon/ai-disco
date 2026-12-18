@@ -152,6 +152,7 @@ export function renameGroup(config: LightConfig, oldName: string, name: string):
   if (!g) return false
   g.name = clean
   for (const f of config.patch) if (f.group === oldName) f.group = clean
+  for (const o of config.groups) if (o.linkedTo === oldName) o.linkedTo = clean
   return true
 }
 
@@ -159,6 +160,16 @@ export function renameGroup(config: LightConfig, oldName: string, name: string):
 export function removeGroup(config: LightConfig, name: string) {
   config.groups = config.groups.filter((g) => g.name !== name)
   for (const f of config.patch) if (f.group === name) f.group = ''
+  for (const o of config.groups) if (o.linkedTo === name) o.linkedTo = ''
+}
+
+/** Groups `name` may belong to: every other group that does not already belong to it. */
+export function linkTargets(config: LightConfig, name: string): FixtureGroup[] {
+  const belongsTo = (g: FixtureGroup, seen: string[] = []): boolean =>
+    !!g.linkedTo &&
+    !seen.includes(g.name) &&
+    (g.linkedTo === name || belongsTo(config.groups.find((x) => x.name === g.linkedTo) ?? ({} as FixtureGroup), [...seen, g.name]))
+  return config.groups.filter((g) => g.name !== name && !belongsTo(g))
 }
 
 export const groupMembers = (config: LightConfig, name: string) => config.patch.filter((f) => f.group === name)

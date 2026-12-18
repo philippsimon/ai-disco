@@ -335,6 +335,14 @@ const ar: Messages = {
         column: 'المجموعة',
         fixtureGroup: 'مجموعة {name}',
         none: 'بلا مجموعة',
+        belongsTo: 'ينتمي إلى',
+        ownGroup: '– مجموعة مستقلة –',
+        linkMotion: 'الرؤوس المتحركة بالنسبة لها',
+        likeGroup: 'الحركة والألوان مثل {name}',
+        links: {
+          same: 'الاتجاه نفسه',
+          mirrored: 'معكوسة (متناظرة)',
+        },
         motions: {
           auto: 'حسب أجواء الأغنية',
           together: 'معًا (الاتجاه نفسه)',
