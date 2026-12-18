@@ -1,0 +1,15 @@
+node_modules
+dist
+target
+*.local
+.DS_Store
+.env
+coverage
+# Music and analysis caches stay local (copyright)
+/library
+/cache
+*.mp3
+*.flac
+*.m4a
+*.wav
+!tests/fixtures/**/*.wav

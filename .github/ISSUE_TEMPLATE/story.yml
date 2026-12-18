@@ -1,0 +1,36 @@
+name: User story / task
+description: A backlog ticket (feature or task). One ticket = one OpenSpec change = one PR.
+labels: ["status:backlog"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: "As a <visitor/maintainer>, I want <goal> so that <benefit>. Or a short task description."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Becomes the spec scenarios (GIVEN / WHEN / THEN).
+    validations:
+      required: true
+  - type: input
+    id: change
+    attributes:
+      label: OpenSpec change id
+      placeholder: add-beat-analysis
+  - type: input
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Issue numbers this ticket depends on. Also add them under Relationships → Blocked by.
+      placeholder: "#3, #5"
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: ["P0 essential", "P1 core", "P2 important", "P3 nice to have"]
+    validations:
+      required: true

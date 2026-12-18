@@ -1,0 +1,20 @@
+name: Bug
+description: Something does not work as specified.
+labels: ["type:bug", "status:backlog"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (OS, audio device, DMX interface, music source)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version

@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+We record significant decisions as ADRs using the format from
+[Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-scrum-workflow.md) | Scrum workflow with worktrees, PR gates and GitHub Projects | Accepted |
+| [0003](0003-versioning-and-releases.md) | Versioning and releases (SemVer, release-please) | Accepted |
+
+## Process
+
+1. Copy `template.md` to `NNNN-short-title.md` with the next free number.
+2. Set status `Proposed` and list the options with consequences.
+3. Decisions that change the product goal or tech stack are **asked of the
+   project owner** before they become `Accepted`. Work may continue on the
+   recommended option while waiting, as long as it is easy to undo.
+4. Never edit an accepted ADR's decision; supersede it with a new ADR.

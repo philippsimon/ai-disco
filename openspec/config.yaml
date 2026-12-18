@@ -1,0 +1,15 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Write all artifacts in English.
+  The app runs on Windows, macOS and Linux; a phone remote reaches it over the local network.
+  Never commit copyrighted audio, lyrics or artwork; tests use generated or royalty-free audio.
+  Each change is implemented on branch feature/<change-id> in its own git worktree (docs/adr/0002).
+  Decisions that change product scope or stack need a Proposed ADR in docs/adr and the owner's answer.
+
+rules:
+  tasks:
+    - Include a test task for every user-visible behaviour.
+  design:
+    - Reference the ADRs the design relies on.

@@ -1,0 +1,26 @@
+name: Release
+
+# release-please keeps a release PR up to date (version bump + CHANGELOG.md).
+# Merging it tags vX.Y.Z and publishes a GitHub release (ADR-0003).
+# With PROJECT_TOKEN the release PR also triggers CI; with the default token
+# it does not (GitHub rule), so add the secret before requiring checks.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.PROJECT_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
