@@ -87,6 +87,66 @@ fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
 }
 
+#[tauri::command]
+fn scene_info(engine: Eng, track_id: String) -> Result<ai_disco_engine::scenes::SceneInfo, String> {
+    engine
+        .inner()
+        .scene_info(&track_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scene_preview(
+    engine: Eng,
+    track_id: String,
+    time: f64,
+) -> Result<ai_disco_engine::scenes::PreviewFrame, String> {
+    engine
+        .scene_preview(&track_id, time)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scene_plan(engine: Eng, track_id: String) -> Result<(), String> {
+    engine
+        .inner()
+        .scene_plan(&track_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scene_revise(engine: Eng, track_id: String, request: String) -> Result<(), String> {
+    engine
+        .inner()
+        .scene_revise(&track_id, &request)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scene_adapt(engine: Eng, track_id: String) -> Result<(), String> {
+    engine
+        .inner()
+        .scene_adapt(&track_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scene_approve(engine: Eng, track_id: String, approved: bool) -> Result<(), String> {
+    engine
+        .scene_approve(&track_id, approved)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn scenes_to_adapt(engine: Eng) -> Vec<Track> {
+    engine.scenes_to_adapt()
+}
+
+#[tauri::command]
+fn songs_dir(engine: Eng) -> Option<String> {
+    engine.songs_dir()
+}
+
 /// Reads an Open Fixture Library JSON file: one fixture type per mode.
 #[tauri::command]
 fn lights_import_ofl(path: PathBuf) -> Result<Vec<Profile>, String> {
@@ -300,6 +360,14 @@ pub fn run() {
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,
+            scene_info,
+            scene_preview,
+            scene_plan,
+            scene_revise,
+            scene_adapt,
+            scene_approve,
+            scenes_to_adapt,
+            songs_dir,
             lights_status,
             ai_key_set,
             ai_set_key,

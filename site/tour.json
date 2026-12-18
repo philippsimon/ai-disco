@@ -1,5 +1,5 @@
 {
-  "$comment": "Screenshot scenes. Each scene opens a page of the app build with mocked engine data (demo/fixtures.json) and saves screenshots/<id>.png. Steps are optional: {\"click\": selector}, {\"fill\": [selector, text]}, {\"wait\": selector}, {\"waitMs\": n}. A failing step only logs a warning.",
+  "$comment": "Screenshot scenes. Each scene opens a page of the app build with mocked engine data (demo/fixtures.json) and saves screenshots/<id>.png. Steps are optional: {\"click\": selector}, {\"fill\": [selector, text]}, {\"wait\": selector}, {\"waitMs\": n}, {\"scrollTo\": selector}. A failing step only logs a warning.",
   "scenes": [
     {
       "id": "desktop-start",
@@ -73,6 +73,25 @@
         },
         {
           "click": "button[aria-label='Edit the type of Laser left']"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-scene",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Lights')"
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "scrollTo": "[data-testid='scene-song']"
         },
         {
           "waitMs": 400

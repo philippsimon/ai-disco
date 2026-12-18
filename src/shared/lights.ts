@@ -67,3 +67,32 @@ export function nextRange(ranges: ValueRange[]): ValueRange {
   const from = Math.min(255, ranges.reduce((m, r) => Math.max(m, r.to + 1), 0))
   return { from, to: Math.min(255, from + 15), name: '', description: '' }
 }
+
+/** Shapes the stage preview can draw for a laser or effect figure. */
+export const FIGURE_SHAPES = ['circle', 'tunnel', 'wave', 'star', 'lines', 'spiral', 'triangle', 'square', 'dots'] as const
+export type FigureShape = (typeof FIGURE_SHAPES)[number]
+
+const SHAPE_WORDS: [FigureShape, RegExp][] = [
+  ['tunnel', /tunnel|tunel|concentric|konzentr|كهف|نفق/i],
+  ['spiral', /spiral|espiral|حلزون/i],
+  ['wave', /wave|welle|onda|vague|sine|sinus|موج/i],
+  ['star', /star|stern|estrel|étoile|etoile|stella|نجم/i],
+  ['triangle', /triang|dreieck|مثلث/i],
+  ['square', /square|quadrat|viereck|carré|cuadrad|quadrad|مربع/i],
+  ['lines', /line|linie|línea|ligne|beam|strahl|fan|fächer|scan|خط/i],
+  ['dots', /dot|punkt|point|punto|ponto|nuage|cloud|wolke|نقط/i],
+  ['circle', /circle|kreis|círculo|cercle|cerchio|ring|دائر/i],
+]
+
+/** Picks a preview shape from a figure's name and description; unknown
+ * figures get a stable shape from their name. */
+export function figureShape(name: string, description = ''): FigureShape {
+  const text = `${name} ${description}`
+  for (const [shape, re] of SHAPE_WORDS) if (re.test(text)) return shape
+  let h = 0
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return FIGURE_SHAPES[h % FIGURE_SHAPES.length]!
+}
+
+/** True for fixtures that draw figures (they have a pattern channel). */
+export const drawsFigures = (f: PatchedFixture) => f.profile.channels.some((c) => c.type === 'pattern')

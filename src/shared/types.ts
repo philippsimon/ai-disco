@@ -119,9 +119,13 @@ export interface LightStatus {
   /** The AI idea for the current section. */
   idea?: string | null
   aiPlan?: AiPlanState
+  /** Fixtures the plan keeps dark now. */
+  dark?: number[]
 }
 
 export interface ActiveFigure {
+  /** Patch index of the fixture. */
+  index: number
   fixture: string
   channel: string
   figure: string
@@ -215,4 +219,55 @@ export interface GuestSettings {
   enabled: boolean
   autoAccept: boolean
   occasion: string
+}
+
+// Light scenes and song files (crates/engine/src/scenes.rs, songdb.rs)
+export interface SectionSummary {
+  start: number
+  end: number
+  kind: SectionKind
+  energy: number
+}
+
+export interface SceneCue {
+  fixture: string
+  channel: number
+  figures: string[]
+}
+
+export interface SceneSection {
+  section: SectionKind | null
+  idea: string
+  changeEveryBars: number
+  dark: string[]
+  cues: SceneCue[]
+}
+
+export interface LightScene {
+  rig: string
+  rigFixtures: string[]
+  status: 'draft' | 'approved'
+  origin: 'ai' | 'revised' | 'adapted'
+  requests: string[]
+  sections: SceneSection[]
+}
+
+export interface SceneInfo {
+  track: Track
+  analysing: boolean
+  bpm: number | null
+  durationSecs: number
+  sections: SectionSummary[]
+  scene: LightScene | null
+  ai: AiPlanState
+  adaptableFrom: string[] | null
+  file: string | null
+}
+
+export interface PreviewFrame {
+  looks: Look[]
+  figures: ActiveFigure[]
+  dark: number[]
+  section: SectionKind | null
+  idea: string | null
 }

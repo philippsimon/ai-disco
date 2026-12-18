@@ -53,6 +53,14 @@
       "screenshot": "desktop-rig"
     },
     {
+      "id": "preview",
+      "icon": "🔦",
+      "title": "Preview, approve, refine",
+      "text": "See each song's light show on a virtual stage, no DMX hardware needed. Approve it, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click.",
+      "status": "available",
+      "screenshot": "desktop-scene"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
