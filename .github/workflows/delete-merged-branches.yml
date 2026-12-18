@@ -2,13 +2,19 @@
 # Release branches (release/vX.Y.Z) stay: release.yml deletes them after the
 # release is built. A manual run cleans up old branches: those with a merged
 # PR and no open one, and those without merged PR whose commits are all on
-# main. Branches of closed, unmerged PRs with own commits stay.
+# main. Branches of closed, unmerged PRs with own commits stay unless they
+# are listed in the run's `branches` input.
 name: Delete merged branches
 
 on:
   pull_request:
     types: [closed]
   workflow_dispatch:
+    inputs:
+      branches:
+        description: Also delete these branches (space separated), e.g. obsolete agent branches whose work landed through another PR
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -24,6 +30,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/github-script@v9
+        env:
+          EXTRA: ${{ inputs.branches }}
         with:
           script: |
             const { owner, repo } = context.repo
@@ -41,6 +49,9 @@ jobs:
             if (context.eventName === 'pull_request') {
               const pr = context.payload.pull_request
               return remove(pr.head.ref, `PR #${pr.number} merged`)
+            }
+            for (const name of (process.env.EXTRA || '').split(/\s+/).filter(Boolean)) {
+              await remove(name, 'listed in the manual run')
             }
             const branches = await github.paginate(github.rest.repos.listBranches, { owner, repo, per_page: 100 })
             for (const { name } of branches) {
