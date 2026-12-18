@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { LightConfig, LightStatus, OutputConfig, Profile } from '../../shared/types'
-import { addFixtures, hexToHue, hueToHex, lookColor } from '../../shared/lights'
+import { addFixtures, hexToHue, hueToHex, lookColor, newProfile as emptyProfile, saveProfile } from '../../shared/lights'
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
+import FixtureTypeEditor from './FixtureTypeEditor.vue'
 
 const config = ref<LightConfig | null>(null)
 const profiles = ref<Profile[]>([])
 const ports = ref<string[]>([])
 const status = ref<LightStatus | null>(null)
-const newProfile = ref(1)
+const newProfile = ref('RGB par (3 ch)')
 const newCount = ref(4)
+/** The fixture type being edited and its name before editing ('' = new). */
+const editing = ref<{ profile: Profile; oldName: string } | null>(null)
+const importMessage = ref('')
+
+/** Own types first; they replace built-in types with the same name. */
+const ownTypes = computed(() => config.value?.profiles ?? [])
+const builtinTypes = computed(() => profiles.value.filter((p) => !ownTypes.value.some((o) => o.name === p.name)))
+const allTypes = computed(() => [...ownTypes.value, ...builtinTypes.value])
+const usedBy = (name: string) => config.value?.patch.filter((f) => f.profile.name === name).length ?? 0
 let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(async () => {
@@ -44,7 +54,7 @@ const outputKind = computed({
 })
 
 function add() {
-  const p = profiles.value[newProfile.value]
+  const p = allTypes.value.find((x) => x.name === newProfile.value)
   if (!config.value || !p) return
   config.value.patch = addFixtures(config.value.patch, p, newCount.value)
   void save()
@@ -53,6 +63,40 @@ function add() {
 function remove(i: number) {
   config.value?.patch.splice(i, 1)
   void save()
+}
+
+function editType(p: Profile) {
+  editing.value = { profile: p, oldName: p.name }
+}
+
+function newType() {
+  editing.value = { profile: emptyProfile(t('desktop.lights.newType')), oldName: '' }
+}
+
+function saveType(p: Profile) {
+  if (!config.value || !editing.value) return
+  config.value = saveProfile(config.value, editing.value.oldName, p)
+  newProfile.value = p.name
+  editing.value = null
+  void save()
+}
+
+async function importOfl() {
+  if (!config.value) return
+  importMessage.value = ''
+  try {
+    const file = await engine.pickFixtureFile()
+    if (!file) return
+    const imported = await engine.importOfl(file)
+    let c = config.value
+    for (const p of imported) c = saveProfile(c, p.name, p)
+    config.value = c
+    if (imported[0]) newProfile.value = imported[0].name
+    importMessage.value = tn('desktop.lights.imported', imported.length)
+    void save()
+  } catch (e) {
+    importMessage.value = t('desktop.lights.importFailed', { error: String(e) })
+  }
 }
 </script>
 
@@ -66,6 +110,20 @@ function remove(i: number) {
       <span v-if="status?.analyzing.length">{{ tn('desktop.lights.analysing', status.analyzing.length) }}</span>
       <span v-if="status?.outputError" role="alert" class="warn">{{ t('desktop.lights.dmxError', { error: status.outputError }) }}</span>
       <span v-if="status?.lyric" class="lyric" data-testid="lyric">♪ {{ status.lyric }}</span>
+    </div>
+
+    <div v-if="status && (status.figures?.length || (status.aiPlan && status.aiPlan.state !== 'auto'))" class="row status" data-testid="figures">
+      <span v-if="status?.aiPlan" :class="{ warn: status.aiPlan.state === 'failed' }">
+        {{
+          status.aiPlan.state === 'failed'
+            ? t('desktop.lights.aiState.failed', { error: status.aiPlan.error })
+            : t(`desktop.lights.aiState.${status.aiPlan.state}`)
+        }}<template v-if="status.idea">: <em>{{ status.idea }}</em></template>
+      </span>
+      <span v-if="status?.figures?.length">
+        {{ t('desktop.lights.figuresNow') }}:
+        <strong v-for="(f, i) in status.figures" :key="i" class="figure">{{ t('desktop.lights.figureLine', { fixture: f.fixture, figure: f.figure }) }}</strong>
+      </span>
     </div>
 
     <div class="preview" :aria-label="t('desktop.lights.preview')">
@@ -88,6 +146,10 @@ function remove(i: number) {
       <label class="check">
         <input v-model="config.show.strobeAllowed" type="checkbox" @change="save" />
         {{ t('desktop.lights.strobe') }}
+      </label>
+      <label class="check">
+        <input v-model="config.show.aiPlans" type="checkbox" @change="save" />
+        {{ t('desktop.lights.aiPlans') }}
       </label>
       <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
         {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
@@ -142,17 +204,41 @@ function remove(i: number) {
     <fieldset>
       <legend>{{ t('desktop.lights.fixtures') }}</legend>
       <div class="row">
-        <select v-model.number="newProfile" :aria-label="t('desktop.lights.fixtureType')">
-          <option v-for="(p, i) in profiles" :key="p.name" :value="i">{{ p.name }}</option>
+        <select v-model="newProfile" :aria-label="t('desktop.lights.fixtureType')">
+          <optgroup v-if="ownTypes.length" :label="t('desktop.lights.ownTypes')">
+            <option v-for="p in ownTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
+          </optgroup>
+          <optgroup :label="t('desktop.lights.builtinTypes')">
+            <option v-for="p in builtinTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
+          </optgroup>
         </select>
         <input v-model.number="newCount" type="number" min="1" max="64" :aria-label="t('desktop.lights.fixtureCount')" />
         <button type="button" @click="add">{{ t('desktop.lights.add') }}</button>
+        <button
+          type="button"
+          @click="editType(allTypes.find((p) => p.name === newProfile) ?? emptyProfile(newProfile))"
+        >
+          {{ t('desktop.lights.editType') }}
+        </button>
+        <button type="button" @click="newType">{{ t('desktop.lights.newType') }}</button>
+        <button type="button" :title="t('desktop.lights.importHint')" @click="importOfl">{{ t('desktop.lights.importOfl') }}</button>
+        <span v-if="importMessage" class="muted" role="status">{{ importMessage }}</span>
       </div>
+      <FixtureTypeEditor
+        v-if="editing"
+        :key="editing.oldName"
+        class="full"
+        :profile="editing.profile"
+        :used-by="usedBy(editing.oldName)"
+        @save="saveType"
+        @cancel="editing = null"
+      />
       <table v-if="config.patch.length">
         <thead>
           <tr>
             <th>{{ t('desktop.lights.name') }}</th>
             <th>{{ t('desktop.lights.type') }}</th>
+            <th>{{ t('desktop.lights.description') }}</th>
             <th>{{ t('desktop.lights.universe') }}</th>
             <th>{{ t('desktop.lights.address') }}</th>
             <th />
@@ -161,7 +247,19 @@ function remove(i: number) {
         <tbody>
           <tr v-for="(f, i) in config.patch" :key="i">
             <td><input v-model="f.name" :aria-label="t('desktop.lights.fixtureName', { n: i + 1 })" @change="save" /></td>
-            <td>{{ f.profile.name }}</td>
+            <td>
+              <button type="button" class="link" :aria-label="t('desktop.lights.editTypeOf', { name: f.name })" @click="editType(f.profile)">
+                {{ f.profile.name }}
+              </button>
+            </td>
+            <td class="wide">
+              <input
+                v-model="f.description"
+                :placeholder="t('desktop.lights.descriptionPlaceholder')"
+                :aria-label="t('desktop.lights.fixtureDescription', { name: f.name })"
+                @change="save"
+              />
+            </td>
             <td><input v-model.number="f.universe" type="number" min="0" :aria-label="t('desktop.lights.fixtureUniverse', { name: f.name })" @change="save" /></td>
             <td><input v-model.number="f.address" type="number" min="1" max="512" :aria-label="t('desktop.lights.fixtureAddress', { name: f.name })" @change="save" /></td>
             <td><button type="button" :aria-label="t('desktop.lights.removeFixture', { name: f.name })" @click="remove(i)">✕</button></td>
@@ -189,6 +287,10 @@ input[type='number'] { width: 5rem; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: start; color: var(--muted); font-weight: normal; }
 td { padding: 0.15rem 0.3rem; }
+td.wide, td.wide input { width: 100%; }
+.full { flex-basis: 100%; }
+.figure { margin-inline-start: 0.5rem; }
+.link { background: none; border: none; color: var(--text); text-decoration: underline dotted; cursor: pointer; padding: 0; font: inherit; text-align: start; }
 .lyric { color: var(--accent-2); font-style: italic; }
 .cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .cue { display: inline-flex; gap: 0.2rem; align-items: center; }
