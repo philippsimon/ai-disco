@@ -1,15 +1,15 @@
 name: PR title
 
-# Squash merges use the PR title as the commit message; release-please derives
-# versions from it (ADR-0003). Enforce Conventional Commits, branch names
+# Merge commits carry the PR title; the release plan derives versions and the
+# changelog from it (ADR-0003, ADR-0008). Enforce Conventional Commits, branch names
 # <type>/<issue>-<slug> and an issue link in the PR description
 # (traceability, docs/workflow.md). While a test release vX.Y.Z-test exists,
 # the release freeze fails this check for every PR that is not part of that
 # release (milestone vX.Y.Z), so nothing else lands before the release
 # (docs/releasing.md).
-# workflow_dispatch: release.yml starts this for the release-please branch,
-# whose commits (pushed with the default token) trigger no pull_request event
-# (docs/releasing.md). It then checks the title of that branch's release PR.
+# workflow_dispatch: release.yml starts this for the release branch
+# release/vX.Y.Z, whose commits (pushed with the default token) trigger no
+# pull_request event (docs/releasing.md). It then checks that branch's PR title.
 
 on:
   pull_request:
@@ -47,7 +47,7 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          case "$BRANCH" in release-please--*) exit 0 ;; esac
+          case "$BRANCH" in release/v*) exit 0 ;; esac
           frozen=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
             --jq '[.[] | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-test$")) | .tag_name | sub("-test$"; "")] | first // ""')
           if [ -z "$frozen" ]; then echo "No test release: no freeze."; exit 0; fi
@@ -66,8 +66,8 @@ jobs:
         run: |
           title=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq '.[0].title // ""')
           echo "PR title: $title"
-          if [[ ! "$title" =~ ^chore(\([a-z0-9-]+\))?:\ release\  ]]; then
-            echo "::error::Run on demand only for the release-please branch with an open release PR."
+          if [[ ! "$BRANCH" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ || ! "$title" =~ ^chore\(release\):\ v[0-9] ]]; then
+            echo "::error::Run on demand only for a release/vX.Y.Z branch with an open release PR."
             exit 1
           fi
 
@@ -80,7 +80,7 @@ jobs:
           CREATED: ${{ github.event.pull_request.created_at }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          case "$BRANCH" in dependabot/* | release-please--*) exit 0 ;; esac
+          case "$BRANCH" in dependabot/* | release/v*) exit 0 ;; esac
           # PRs opened before the convention keep their branch (renaming closes the PR).
           if [[ "$CREATED" < "2026-12-18T21:00:00Z" ]]; then
             echo "::notice::PR opened before the branch convention: not checked."

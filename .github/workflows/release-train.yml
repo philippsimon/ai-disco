@@ -42,7 +42,6 @@ jobs:
       - id: cut
         uses: actions/github-script@v9
         env:
-          BRANCH: release-please--branches--main--components--ai-disco
           REQUIRED: check,build (windows-latest),build (macos-latest),conventional-commit
         with:
           script: |
@@ -58,11 +57,12 @@ jobs:
             if (!next) return core.notice('No open release milestone.')
             if (next.open_issues > 0) return core.notice(`${next.title}: ${next.open_issues} issue(s)/PR(s) still open.`)
 
-            const [pr] = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', head: `${owner}:${process.env.BRANCH}`, per_page: 10 })
+            const pr = (await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: 'main', per_page: 100 }))
+              .find((p) => /^release\/v\d+\.\d+\.\d+$/.test(p.head.ref))
             if (!pr) return core.notice(`${next.title} is done, but there is no release PR (nothing to release yet).`)
-            const version = /release (\d+\.\d+\.\d+)/.exec(pr.title)?.[1]
+            const version = /^release\/v(\d+\.\d+\.\d+)$/.exec(pr.head.ref)[1]
             if (`v${version}` !== next.title) {
-              return core.warning(`Release PR #${pr.number} proposes ${version}, milestone is ${next.title}: no test release. Check the commit types or set "Release-As".`)
+              return core.warning(`Release PR #${pr.number} proposes ${version}, milestone is ${next.title}: no test release. Check the PR titles (feat/fix) or the milestone.`)
             }
 
             const sha = pr.head.sha
@@ -80,11 +80,11 @@ jobs:
             await github.rest.git.deleteRef({ owner, repo, ref: `tags/${tag}` }).catch(() => undefined)
             await github.rest.git.createRef({ owner, repo, ref: `refs/tags/${tag}`, sha })
             const body = [
-              `Test build of **${next.title}** for checking before the release. Not the final release.`,
+              `Test build of **${next.title}** for checking before the release. Not the final release. Built from \`${pr.head.ref}\` at ${sha.slice(0, 7)}.`,
               '',
               `Release it: Actions → Release (final) → Run workflow, version \`${version}\`. Found a problem? Fix it in a PR with milestone ${next.title}; a new test build follows.`,
               '',
-              (pr.body ?? '').split(/^---$/m)[1]?.trim() ?? '',
+              (pr.body ?? '').slice((pr.body ?? '').indexOf('## ')).trim(),
             ].join('\n')
             const rel = await github.rest.repos.createRelease({ owner, repo, tag_name: tag, name: `${next.title} (test)`, body, prerelease: true, make_latest: 'false' })
             core.notice(`Published ${tag} from ${sha}. Other PRs are frozen until the release.`)
