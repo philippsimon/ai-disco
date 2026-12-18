@@ -57,8 +57,11 @@ allows.
   them under *Development*.
 - Every change has a ticket (GitHub issue) and lands through a PR that
   closes it (`scripts/worktree.sh pr <id>`). Never push to `main`.
-- A PR merges automatically (squash) when CI is green and a reviewer agent
-  that did not write it approved. Max. 4 tickets in progress at once.
+- A PR merges automatically with a merge commit (never squash) when CI is
+  green and a reviewer agent that did not write it approved. Max. 4 tickets
+  in progress at once.
+- Never rewrite a pushed branch: no force-push, no rebase, no squash. Bring
+  `main` into a branch with `git merge` (ADR-0008).
 - PR titles and commits use Conventional Commits (`feat:`, `fix:`, ...);
   versions and the changelog are derived from them (ADR-0003).
 - Need a decision that changes the product or stack? Write a `Proposed` ADR

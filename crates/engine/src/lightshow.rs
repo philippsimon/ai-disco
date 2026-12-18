@@ -683,7 +683,12 @@ mod tests {
         let path = dir.path().join("t.wav");
         crate::testutil::write_wav(&path, 44_100, 8.0, 120.0);
         let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
-        let track = crate::library::read_track(&path);
+        let mut track = crate::library::read_track(&path);
+        // The image draw is seeded by the track id; the id from the random
+        // temp path made the "no image" outcome possible (about 2 %), so use a
+        // fixed id that draws an image in every section (checked for sections
+        // 0..8 with the std SipHash `DefaultHasher`).
+        track.id = "image-colours-test-0".into();
         show.track_loaded(&track, pcm.clone());
         let start = Instant::now();
         while show.analysis(&track.id).is_none() {
