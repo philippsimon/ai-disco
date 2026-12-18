@@ -1,22 +1,105 @@
-# AI Disco
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="120" alt="AI Disco logo" />
+</p>
 
-An AI DJ for parties and events:
+<h1 align="center">AI Disco</h1>
 
-- **Playlist for an occasion**: describe the event ("40th birthday, 80s and
-  90s, slow songs at the end") and the AI builds the playlist.
-- **Mixing**: crossfades and beat-matched transitions between songs.
-- **Light show**: a DMX light show generated from each song's rhythm,
-  structure and lyrics.
-- **Runs on Windows, macOS and Linux**, with a **phone remote** (web page on
-  the local network) to see the playlist and fade or switch to another song.
+<p align="center">
+  <strong>Your AI DJ. Playlist, mix and light show for any party.</strong>
+</p>
 
-Status: project setup. Stack: Tauri 2 (Rust core) + Vue 3 / TypeScript
+<p align="center">
+  <a href="https://philippsimon.github.io/ai-disco/">Website</a> ·
+  <a href="https://github.com/philippsimon/ai-disco/releases/latest">Download</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/philippsimon/ai-disco/actions/workflows/ci.yml"><img src="https://github.com/philippsimon/ai-disco/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/philippsimon/ai-disco/releases/latest"><img src="https://img.shields.io/github/v/release/philippsimon/ai-disco?include_prereleases&label=release" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c86bff" alt="MIT licence" /></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-3fd0ff" alt="Windows, macOS, Linux" />
+</p>
+
+Tell AI Disco what you are celebrating. It builds the playlist, mixes the
+songs like a DJ and turns your lights into a show that follows the beat, the
+chorus and the lyrics. Guests send wishes from their phones, and you keep
+control from yours.
+
+<p align="center">
+  <a href="https://philippsimon.github.io/ai-disco/">
+    <img src="https://philippsimon.github.io/ai-disco/screenshots/desktop-playlist.png" width="820" alt="AI Disco desktop app: music library, playlist with start times and crossfade controls" />
+  </a>
+</p>
+
+> 🎬 **See it in action:** every release comes with a short tour video,
+> attached to the [release](https://github.com/philippsimon/ai-disco/releases/latest)
+> and shown on the [website](https://philippsimon.github.io/ai-disco/).
+
+## Features
+
+<!-- features:start (generated from site/content.json by scripts/site/readme.mjs) -->
+| | Feature | Status |
+| --- | --- | --- |
+| ✨ | **A playlist for the occasion.** Describe the event in your own words, like "40th birthday, 80s and 90s, slow songs at the end", and the AI picks and orders the songs from your library. | Available |
+| 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | Available |
+| 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | Available |
+| 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. | Available |
+| 🙋 | **Guest wishes.** Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. | Available |
+| 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Coming soon |
+| 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. | Coming soon |
+| 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
+<!-- features:end -->
+
+## Made for your occasion
+
+- 🎂 **Birthday party:** "40th birthday, 80s and 90s hits, slow songs after
+  midnight." Set it up in a minute and enjoy your own party.
+- 💍 **Wedding:** dinner music, the opening dance on cue, then a full dance
+  floor. Guests send their wishes, you approve them from your phone.
+- 🏢 **Company event:** background music during talks, a smooth switch to
+  party mode afterwards, and a light show that makes any room look like a club.
+- 🏠 **Home disco:** a few DMX lights, a laptop and your music library, and
+  the living room becomes a dance floor.
+
+## How it works
+
+1. **Install** the app for Windows, macOS or Linux from the
+   [latest release](https://github.com/philippsimon/ai-disco/releases/latest).
+2. **Add your music:** choose your music folder. Your files never leave your
+   computer.
+3. **Build the playlist:** add songs, or describe the occasion and let the AI
+   build it.
+4. **Connect your phone:** set a DJ password and scan the QR code.
+5. **Party:** fade or switch songs from your phone while AI Disco mixes and
+   runs the lights.
+
+<p align="center">
+  <img src="https://philippsimon.github.io/ai-disco/screenshots/desktop-remote.png" width="560" alt="Desktop app showing the QR code for the phone remote" />
+  &nbsp;
+  <img src="https://philippsimon.github.io/ai-disco/screenshots/remote-now-playing.png" width="200" alt="Phone remote with the current song and fade and cut buttons" />
+</p>
+
+The [website](https://philippsimon.github.io/ai-disco/) has the full guide.
+Its screenshots and the tour video are generated from the current app on
+every change, so they always show what you get.
+
+## Music sources
+
+AI Disco plays your **local music files**. Amazon Music support is planned
+where its API allows it (the API is in closed beta and only offers
+DRM-protected streams).
+
+## Contributing
+
+AI Disco is built in the open, mostly by AI coding agents working through
+specs, tickets and reviewed pull requests. Start with [AGENTS.md](AGENTS.md),
+the [ADR index](docs/adr/README.md), [docs/workflow.md](docs/workflow.md) and
+[docs/scrum.md](docs/scrum.md).
+
+Stack: Tauri 2 (Rust engine) + Vue 3 / TypeScript
 ([ADR-0004](docs/adr/0004-technology-stack.md)).
-
-## For contributors and agents
-
-Start with [AGENTS.md](AGENTS.md), the [ADR index](docs/adr/README.md),
-[docs/workflow.md](docs/workflow.md) and [docs/scrum.md](docs/scrum.md).
 
 Prerequisites: Node 22, Rust (stable) and the
 [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) for
@@ -26,8 +109,25 @@ your OS (on Linux also `libasound2-dev` and `libudev-dev`).
 npm ci
 npm run tauri dev    # desktop app with hot reload
 scripts/check.sh     # everything that gates a merge
+npm run site:dev     # website with hot reload (run npm run site:capture once for screenshots)
+npm run site:build   # website, screenshots and tour video into dist-site/
 ```
+
+### Website, screenshots and video
+
+Everything is generated from three files, so a new feature only has to touch
+these:
+
+| File | What to add |
+| --- | --- |
+| [`site/content.json`](site/content.json) | Feature text and its `status`, use cases, how-to steps. Then run `node scripts/site/readme.mjs` to update the table above. |
+| [`site/tour.json`](site/tour.json) | A screenshot scene: page, viewport, optional clicks. |
+| [`site/demo/fixtures.json`](site/demo/fixtures.json) | Demo answers for new engine commands or remote API calls. |
+
+The `Website` workflow deploys to GitHub Pages on every push to `main`; the
+`Release` workflow attaches the tour video to every release. Demo data uses
+made-up songs only.
 
 ## License
 
-MIT. Music, lyrics and artwork are never part of this repository.
+[MIT](LICENSE). Music, lyrics and artwork are never part of this repository.
