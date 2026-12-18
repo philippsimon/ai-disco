@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { LightConfig, LightStatus, OutputConfig, Profile } from '../../shared/types'
-import { addFixtures, hexToHue, hueToHex, lookColor, newProfile as emptyProfile, saveProfile } from '../../shared/lights'
+import { addFixtures, hexToHue, hueToHex, newProfile as emptyProfile, saveProfile } from '../../shared/lights'
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
+import ScenePanel from './ScenePanel.vue'
+import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
 const profiles = ref<Profile[]>([])
 const ports = ref<string[]>([])
 const status = ref<LightStatus | null>(null)
+/** Seconds for the figure animation of the live preview. */
+const now = ref(0)
 const newProfile = ref('RGB par (3 ch)')
 const newCount = ref(4)
 /** The fixture type being edited and its name before editing ('' = new). */
@@ -29,7 +33,10 @@ onMounted(async () => {
     engine.lightsProfiles(),
     engine.serialPorts(),
   ])
-  timer = setInterval(async () => (status.value = await engine.lightsStatus()), 100)
+  timer = setInterval(async () => {
+    status.value = await engine.lightsStatus()
+    now.value = performance.now() / 1000
+  }, 100)
 })
 onUnmounted(() => clearInterval(timer))
 
@@ -126,16 +133,19 @@ async function importOfl() {
       </span>
     </div>
 
-    <div class="preview" :aria-label="t('desktop.lights.preview')">
-      <div
-        v-for="(f, i) in config.patch"
-        :key="i"
-        class="lamp"
-        :title="f.name"
-        :style="{ background: status?.looks[i] ? lookColor(status.looks[i]!) : '#000' }"
-      />
-      <p v-if="config.patch.length === 0" class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
-    </div>
+    <p v-if="config.output.kind === 'off' || status?.outputError" class="muted" data-testid="preview-only">
+      {{ t('desktop.lights.scenes.previewOnly') }}
+    </p>
+    <StagePreview
+      v-if="config.patch.length"
+      :patch="config.patch"
+      :looks="status?.looks ?? []"
+      :figures="status?.figures ?? []"
+      :dark="status?.dark ?? []"
+      :time="now"
+      :label="t('desktop.lights.preview')"
+    />
+    <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
 
     <fieldset>
       <legend>{{ t('desktop.lights.show') }}</legend>
@@ -155,6 +165,8 @@ async function importOfl() {
         {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
       </button>
     </fieldset>
+
+    <ScenePanel v-if="config.patch.length" :config="config" />
 
     <fieldset>
       <legend>{{ t('desktop.lights.lyricCues') }}</legend>
@@ -289,8 +301,6 @@ h2 { margin: 0; font-size: 1.1rem; }
 .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
 .status { color: var(--muted); }
 .warn { color: #ff8a9a; }
-.preview { display: flex; flex-wrap: wrap; gap: 0.5rem; min-height: 48px; }
-.lamp { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #3a3352; transition: background 50ms linear; }
 .muted { color: var(--muted); margin: 0; }
 fieldset { border: 1px solid #3a3352; border-radius: 10px; display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; }
 label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }

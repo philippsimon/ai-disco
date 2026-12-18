@@ -18,6 +18,8 @@ import type {
   MoodSettings,
   PlayerState,
   PlaylistRequest,
+  PreviewFrame,
+  SceneInfo,
   Profile,
   Track,
   Transition,
@@ -83,6 +85,15 @@ export async function pickFixtureFile(): Promise<string | null> {
   const file = await open({ multiple: false, filters: [{ name: 'Open Fixture Library', extensions: ['json'] }] })
   return typeof file === 'string' ? file : null
 }
+export const sceneInfo = (trackId: string) => invoke<SceneInfo>('scene_info', { trackId })
+export const scenePreview = (trackId: string, time: number) => invoke<PreviewFrame>('scene_preview', { trackId, time })
+export const scenePlan = (trackId: string) => invoke<void>('scene_plan', { trackId })
+export const sceneRevise = (trackId: string, request: string) => invoke<void>('scene_revise', { trackId, request })
+export const sceneAdapt = (trackId: string) => invoke<void>('scene_adapt', { trackId })
+export const sceneApprove = (trackId: string, approved: boolean) => invoke<void>('scene_approve', { trackId, approved })
+export const scenesToAdapt = () => invoke<Track[]>('scenes_to_adapt')
+export const songsDir = () => invoke<string | null>('songs_dir')
+
 /** Reads an Open Fixture Library file: one fixture type per mode. */
 export const importOfl = (path: string) => invoke<Profile[]>('lights_import_ofl', { path })
 

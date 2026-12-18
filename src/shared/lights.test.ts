@@ -1,4 +1,4 @@
-import { addFixtures, hexToHue, hueToHex, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
+import { addFixtures, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -48,6 +48,16 @@ describe('lights helpers', () => {
     expect(nextRange([r(0, 15), r(16, 31)])).toMatchObject({ from: 32, to: 47 })
     expect(nextRange([])).toMatchObject({ from: 0, to: 15 })
     expect(nextRange([r(0, 250)])).toMatchObject({ from: 251, to: 255 })
+  })
+
+  it('draws figures from their names in any language', () => {
+    expect(figureShape('Tunnel')).toBe('tunnel')
+    expect(figureShape('Kreis')).toBe('circle')
+    expect(figureShape('Welle')).toBe('wave')
+    expect(figureShape('#3', 'a star that sparkles')).toBe('star')
+    const unknown = figureShape('Figure 17')
+    expect(FIGURE_SHAPES).toContain(unknown)
+    expect(figureShape('Figure 17')).toBe(unknown)
   })
 })
 

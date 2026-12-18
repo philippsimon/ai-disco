@@ -44,6 +44,8 @@ pub struct LightStatus {
     /// The AI idea for the current section, if the song has a plan.
     pub idea: Option<String>,
     pub ai_plan: AiPlanState,
+    /// Fixtures the plan keeps dark now.
+    pub dark: Vec<usize>,
     /// Lyric line being sung now (when synced lyrics are known).
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
@@ -54,6 +56,8 @@ pub struct LightStatus {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActiveFigure {
+    /// Patch index of the fixture.
+    pub index: usize,
     pub fixture: String,
     pub channel: String,
     pub figure: String,
@@ -166,6 +170,13 @@ impl LightShow {
     pub fn set_plan(&self, track_id: &str, rig: u64, plan: LightPlan) {
         lock(&self.plans).insert(track_id.to_string(), (rig, Arc::new(plan)));
         self.set_plan_state(track_id, AiPlanState::Planned);
+    }
+
+    pub fn plan_state(&self, track_id: &str) -> AiPlanState {
+        lock(&self.plan_state)
+            .get(track_id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     pub fn set_plan_state(&self, track_id: &str, s: AiPlanState) {
@@ -491,23 +502,7 @@ impl LightShow {
             }
             None => Selection::default(),
         };
-        let active: Vec<ActiveFigure> = sel
-            .ranges
-            .iter()
-            .filter_map(|((fi, ci), ri)| {
-                let f = cfg.patch.get(*fi)?;
-                let c = f.profile.channels.get(*ci)?;
-                Some(ActiveFigure {
-                    fixture: f.name.clone(),
-                    channel: if c.description.is_empty() {
-                        format!("{} {}", ci + 1, lightplan_function(c.function))
-                    } else {
-                        c.description.clone()
-                    },
-                    figure: c.ranges.get(*ri)?.name.clone(),
-                })
-            })
-            .collect();
+        let active = active_figures(&cfg.patch, &sel);
         let plan_state = match lead {
             Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
                 .get(id)
@@ -529,6 +524,7 @@ impl LightShow {
             .map(|s| s.kind);
         st.figures = active;
         st.idea = sel.idea.clone();
+        st.dark = sel.dark.iter().copied().collect();
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
@@ -617,11 +613,31 @@ impl LightShow {
     }
 }
 
-fn lightplan_function(c: crate::lights::Channel) -> String {
-    format!("{c:?}").to_lowercase()
+/// Names of the ranges a selection shows.
+pub fn active_figures(
+    patch: &[crate::lights::PatchedFixture],
+    sel: &Selection,
+) -> Vec<ActiveFigure> {
+    sel.ranges
+        .iter()
+        .filter_map(|((fi, ci), ri)| {
+            let f = patch.get(*fi)?;
+            let c = f.profile.channels.get(*ci)?;
+            Some(ActiveFigure {
+                index: *fi,
+                fixture: f.name.clone(),
+                channel: if c.description.is_empty() {
+                    format!("{} {}", ci + 1, format!("{:?}", c.function).to_lowercase())
+                } else {
+                    c.description.clone()
+                },
+                figure: crate::songdb::range_label(*ri, &c.ranges.get(*ri)?.name),
+            })
+        })
+        .collect()
 }
 
-fn seed(id: &str) -> u64 {
+pub fn seed(id: &str) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     id.hash(&mut h);
     h.finish()

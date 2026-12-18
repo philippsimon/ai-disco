@@ -48,6 +48,7 @@ control from yours.
 | 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | Available |
 | 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. | Available |
 | 🎛️ | **Your rig, described once.** Describe every fixture and channel, name the figures of your lasers and import fixtures from the Open Fixture Library. The AI reads the descriptions and plans which figures each song shows. | Available |
+| 🔦 | **Preview, approve, refine.** See each song's light show on a virtual stage, no DMX hardware needed. Approve it, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click. | Available |
 | 🙋 | **Guest wishes.** Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. | Available |
 | 🖼️ | **Your logo in the show.** Add the event logo, photos or sponsors, tag them and set priorities. The screens show them at fitting moments, and the lights take on the logo's colours. | Available |
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Available |

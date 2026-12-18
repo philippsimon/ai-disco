@@ -72,6 +72,7 @@ for (const scene of tour.scenes) {
       else if (step.fill) await page.fill(step.fill[0], step.fill[1], { timeout: 3000 })
       else if (step.wait) await page.waitForSelector(step.wait, { timeout: 3000 })
       else if (step.waitMs) await page.waitForTimeout(step.waitMs)
+      else if (step.scrollTo) await page.locator(step.scrollTo).evaluate((el) => el.scrollIntoView({ block: 'start' }))
     } catch (e) {
       warnings++
       console.warn(`  ${scene.id}: step ${JSON.stringify(step)} failed: ${e.message.split('\n')[0]}`)

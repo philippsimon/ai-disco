@@ -4,12 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
-use crate::analysis::Analysis;
 use crate::images::{EventImage, ImageError, ImageSettings, ImageStore, ImageUpdate};
 use crate::library::{self, Track};
-use crate::lightplan::{self, PlanCache};
 use crate::lights::LightConfig;
-use crate::lightshow::{AiPlanState, LightShow};
+use crate::lightshow::LightShow;
 use crate::mixer::Mixer;
 use crate::mood::{Mood, MoodLevel, MoodSample, MoodTracker};
 use crate::output::{self, AudioOutput};
@@ -33,10 +31,13 @@ pub struct Engine {
     settings_path: Option<PathBuf>,
     sessions: Mutex<Sessions>,
     wishes: Mutex<Wishes>,
+    /// Song files with light scenes (see `scenes.rs`).
+    pub(crate) songs: Mutex<crate::songdb::SongDb>,
     images: Mutex<ImageStore>,
-    plan_cache: Option<PlanCache>,
     /// AI light plans being made: (track id, rig hash).
-    planning: Mutex<std::collections::HashSet<(String, u64)>>,
+    pub(crate) planning: Mutex<std::collections::HashSet<(String, u64)>>,
+    /// Sample rate of the mixer (for decoding songs to preview).
+    pub(crate) rate: u32,
     /// Music video per track id (looked up once).
     videos: Mutex<std::collections::HashMap<String, Option<PathBuf>>>,
     /// Start of the show clock that screens sync to.
@@ -75,7 +76,7 @@ pub struct GuestQueue {
 /// Songs shown to guests.
 const GUEST_UPCOMING: usize = 15;
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -122,10 +123,12 @@ impl Engine {
             .as_deref()
             .and_then(|p| p.parent())
             .map(|d| d.join("analysis"));
-        let plan_cache = settings_path
-            .as_deref()
-            .and_then(|p| p.parent())
-            .map(|d| PlanCache::new(d.join("lightplans")));
+        let songs = crate::songdb::SongDb::open(
+            settings_path
+                .as_deref()
+                .and_then(|p| p.parent())
+                .map(|d| d.join("songs")),
+        );
         let lights = LightShow::new(settings.lights.clone(), cache_dir);
         let images = ImageStore::open(
             settings_path
@@ -155,9 +158,10 @@ impl Engine {
             settings_path,
             sessions: Mutex::new(Sessions::default()),
             wishes: Mutex::new(Wishes::default()),
+            songs: Mutex::new(songs),
             images: Mutex::new(images),
-            plan_cache,
             planning: Mutex::new(Default::default()),
+            rate,
             videos: Mutex::new(std::collections::HashMap::new()),
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
@@ -167,7 +171,7 @@ impl Engine {
             let weak = Arc::downgrade(&engine);
             engine.lights.set_planner(Arc::new(move |t, a| {
                 if let Some(e) = weak.upgrade() {
-                    e.request_light_plan(t, a);
+                    e.on_analysed(t, a);
                 }
             }));
         }
@@ -306,67 +310,6 @@ impl Engine {
                 self.request_light_plan(&t, a);
             }
         }
-    }
-
-    /// Asks the AI for a light plan for a song, unless AI plans are off,
-    /// no key is set, the rig has nothing to choose or a plan exists.
-    pub fn request_light_plan(self: &Arc<Self>, track: &Track, analysis: Arc<Analysis>) {
-        let cfg = self.lights.config();
-        if !cfg.show.ai_plans || !lightplan::has_choices(&cfg.patch) {
-            return;
-        }
-        let rig = lightplan::rig_hash(&cfg.patch);
-        if self.lights.plan(&track.id, rig).is_some() {
-            return;
-        }
-        if let Some(p) = self.plan_cache.as_ref().and_then(|c| c.get(&track.id, rig)) {
-            self.lights.set_plan(&track.id, rig, p);
-            return;
-        }
-        let Ok(llm) = self.llm() else {
-            return;
-        };
-        if !lock(&self.planning).insert((track.id.clone(), rig)) {
-            return;
-        }
-        self.lights.set_plan_state(&track.id, AiPlanState::Planning);
-        let weak = Arc::downgrade(self);
-        let track = track.clone();
-        std::thread::Builder::new()
-            .name("light-plan".into())
-            .spawn(move || {
-                // The DJ may still be editing the rig: plan only the latest one.
-                std::thread::sleep(Duration::from_secs(3));
-                let Some(e) = weak.upgrade() else { return };
-                let cfg = e.lights.config();
-                if lightplan::rig_hash(&cfg.patch) == rig {
-                    let occasion = e.guest_settings().occasion;
-                    let result = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|err| err.to_string())
-                        .and_then(|rt| {
-                            rt.block_on(lightplan::plan_song(
-                                &llm, &cfg.patch, &track, &analysis, &occasion,
-                            ))
-                            .map_err(|err| err.to_string())
-                        });
-                    match result {
-                        Ok(plan) => {
-                            if let Some(c) = &e.plan_cache {
-                                c.put(&track.id, rig, &plan);
-                            }
-                            e.lights.set_plan(&track.id, rig, plan);
-                        }
-                        Err(err) => {
-                            tracing::warn!("light plan failed: {err}");
-                            e.lights.set_plan_state(&track.id, AiPlanState::Failed(err));
-                        }
-                    }
-                }
-                lock(&e.planning).remove(&(track.id.clone(), rig));
-            })
-            .expect("spawn light plan");
     }
 
     pub fn set_crossfade(&self, secs: f64) {

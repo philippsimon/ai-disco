@@ -24,9 +24,11 @@ pub mod palette;
 pub mod player;
 pub mod remote;
 pub mod requests;
+pub mod scenes;
 pub mod secrets;
 pub mod settings;
 pub mod shortlist;
+pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod video;
