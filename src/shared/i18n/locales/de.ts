@@ -138,7 +138,9 @@ const de: Messages = {
       searchPlaceholder: 'Titel, Interpret, Genre suchen',
       searchLabel: 'Bibliothek durchsuchen',
       addAll: 'Alle hinzufügen',
-      empty: 'Wähle einen Ordner mit MP3-, FLAC-, WAV-, OGG- oder M4A-Dateien.',
+      empty: 'Wähle einen Ordner mit Musik (MP3, FLAC, WAV, OGG, M4A) oder Musikvideos (MP4, MOV, MKV, WebM).',
+      video: 'Video',
+      videoTitle: 'Musikvideo: das Bild läuft auf den Video-Bildschirmen',
       addTrack: '{track} zur Playlist hinzufügen',
     },
     playlist: {
@@ -336,6 +338,7 @@ const de: Messages = {
         noSongs: 'Füge zuerst Lieder zur Bibliothek hinzu.',
         analysing: 'Lied wird für die Vorschau analysiert…',
         previewLabel: 'Lichtvorschau von {song}',
+        direction: '{name}: Pan {pan} %, Tilt {tilt} %',
         play: 'Vorschau abspielen',
         pause: 'Vorschau anhalten',
         position: 'Position im Lied',

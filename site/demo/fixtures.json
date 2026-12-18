@@ -65,7 +65,7 @@
         },
         {
           "id": "t7",
-          "path": "/Music/The Glitter Club/Summer of Strobe.flac",
+          "path": "/Music/The Glitter Club/Summer of Strobe.mp4",
           "title": "Summer of Strobe",
           "artist": "The Glitter Club",
           "album": null,
@@ -301,7 +301,7 @@
       },
       {
         "id": "t7",
-        "path": "/Music/The Glitter Club/Summer of Strobe.flac",
+        "path": "/Music/The Glitter Club/Summer of Strobe.mp4",
         "title": "Summer of Strobe",
         "artist": "The Glitter Club",
         "album": null,
@@ -403,7 +403,7 @@
       },
       {
         "id": "t7",
-        "path": "/Music/The Glitter Club/Summer of Strobe.flac",
+        "path": "/Music/The Glitter Club/Summer of Strobe.mp4",
         "title": "Summer of Strobe",
         "artist": "The Glitter Club",
         "album": null,
@@ -896,6 +896,68 @@
           },
           "universe": 0,
           "address": 28
+        },
+        {
+          "name": "Moving head left",
+          "profile": {
+            "name": "Moving head, simple (7 ch)",
+            "channels": [
+              {
+                "type": "pan"
+              },
+              {
+                "type": "tilt"
+              },
+              {
+                "type": "dimmer"
+              },
+              {
+                "type": "red"
+              },
+              {
+                "type": "green"
+              },
+              {
+                "type": "blue"
+              },
+              {
+                "type": "strobe"
+              }
+            ]
+          },
+          "universe": 0,
+          "address": 36
+        },
+        {
+          "name": "Moving head right",
+          "profile": {
+            "name": "Moving head, simple (7 ch)",
+            "channels": [
+              {
+                "type": "pan"
+              },
+              {
+                "type": "tilt"
+              },
+              {
+                "type": "dimmer"
+              },
+              {
+                "type": "red"
+              },
+              {
+                "type": "green"
+              },
+              {
+                "type": "blue"
+              },
+              {
+                "type": "strobe"
+              }
+            ]
+          },
+          "universe": 0,
+          "address": 43
         }
       ],
       "show": {
@@ -1173,6 +1235,28 @@
           "tilt": 0.5,
           "speed": 0.7,
           "zoom": 0.8
+        },
+        {
+          "dimmer": 1.0,
+          "r": 0.2,
+          "g": 0.4,
+          "b": 1.0,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.22,
+          "tilt": 0.72
+        },
+        {
+          "dimmer": 1.0,
+          "r": 1.0,
+          "g": 0.2,
+          "b": 0.7,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.8,
+          "tilt": 0.38
         }
       ],
       "bpm": 122.0,
@@ -1553,7 +1637,9 @@
           "PAR 5",
           "PAR 6",
           "Laser left",
-          "Laser right"
+          "Laser right",
+          "Moving head left",
+          "Moving head right"
         ],
         "status": "draft",
         "origin": "revised",
@@ -1696,6 +1782,28 @@
           "tilt": 0.5,
           "speed": 0.7,
           "zoom": 0.8
+        },
+        {
+          "dimmer": 1.0,
+          "r": 0.2,
+          "g": 0.4,
+          "b": 1.0,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.22,
+          "tilt": 0.72
+        },
+        {
+          "dimmer": 1.0,
+          "r": 1.0,
+          "g": 0.2,
+          "b": 0.7,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.8,
+          "tilt": 0.38
         }
       ],
       "figures": [

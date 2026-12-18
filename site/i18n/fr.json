@@ -72,9 +72,8 @@
     ],
     "releases": {
       "0.1.0": { "title": "Première fête", "summary": "Tout pour une première fête : bibliothèque musicale et lecteur à deux platines, télécommande sur téléphone, une playlist IA par Claude, Gemini ou un modèle Ollama local, vœux des invités, un show lumière DMX avec effets sur les paroles, des vidéos sur chaque écran, l’ambiance via webcam et sept langues." },
-      "0.2.0": { "title": "Ton installation lumière", "summary": "Décris tes appareils DMX, canaux et lasers. Prévisualise le show à l’écran sans matériel DMX, valide les scènes lumière d’une chanson, modifie-les en disant à l’IA ce que tu veux, et laisse l’IA les adapter à une nouvelle installation. Les données des chansons et les scènes lumière sont dans une bibliothèque YAML locale et lisible." },
-      "0.3.0": { "title": "Chanter ensemble", "summary": "Mode karaoké : paroles synchronisées sur grand écran pour que tout le monde chante." },
-      "0.4.0": { "title": "Ton événement, ta marque", "summary": "Affiche les logos et images de l’événement entre et pendant les chansons, avec tags et priorités selon le moment." }
+      "0.2.0": { "title": "Lumières, karaoké et ta marque", "summary": "Décris tes appareils DMX, canaux et lasers, prévisualise le show sans matériel, valide les scènes lumière et modifie-les en disant à l’IA ce que tu veux, et laisse l’IA les adapter à une nouvelle installation ; les données des chansons sont dans une bibliothèque YAML locale et lisible. En plus, les paroles karaoké sur grand écran et les logos et images de ton événement dans le show." },
+      "0.3.0": { "title": "Groupes de lumières et un bureau épuré", "summary": "Regroupe tes projecteurs avec leurs propres effets synchronisés et palettes de couleurs, fais bouger les lyres en parallèle ou en miroir, vois où elles pointent dans l’aperçu, et profite d’une interface repensée qui tient dans la fenêtre avec un seul menu de réglages." }
     },
     "later": { "title": "Plus tard", "summary": "Amazon Music, dès que son API permet le mixage. Idées et souhaits bienvenus sous forme d’issues GitHub." }
   }

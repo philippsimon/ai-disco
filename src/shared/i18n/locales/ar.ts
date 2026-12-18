@@ -145,7 +145,9 @@ const ar: Messages = {
       searchPlaceholder: 'ابحث بالعنوان أو الفنان أو النوع',
       searchLabel: 'البحث في المكتبة',
       addAll: 'إضافة الكل',
-      empty: 'اختر مجلدًا يحتوي على ملفات MP3 أو FLAC أو WAV أو OGG أو M4A.',
+      empty: 'اختر مجلدًا يحتوي على موسيقى (MP3 أو FLAC أو WAV أو OGG أو M4A) أو فيديوهات موسيقية (MP4 أو MOV أو MKV أو WebM).',
+      video: 'فيديو',
+      videoTitle: 'فيديو موسيقي: تظهر صورته على شاشات الفيديو',
       addTrack: 'إضافة {track} إلى قائمة التشغيل',
     },
     playlist: {
@@ -350,6 +352,7 @@ const ar: Messages = {
         noSongs: 'أضف أغاني إلى المكتبة أولًا.',
         analysing: 'جارٍ تحليل الأغنية للمعاينة…',
         previewLabel: 'معاينة إضاءة {song}',
+        direction: '{name}: الدوران الأفقي {pan} %، الميل {tilt} %',
         play: 'تشغيل المعاينة',
         pause: 'إيقاف المعاينة مؤقتًا',
         position: 'الموضع في الأغنية',

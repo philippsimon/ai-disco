@@ -1,0 +1,78 @@
+# Deletes branches once their pull request is merged (owner rule, issue #75).
+# Release branches (release/vX.Y.Z) stay: release.yml deletes them after the
+# release is built. A manual run cleans up old branches: those with a merged
+# PR and no open one, and those without merged PR whose commits are all on
+# main. Branches of closed, unmerged PRs with own commits stay unless they
+# are listed in the run's `branches` input.
+name: Delete merged branches
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      branches:
+        description: Also delete these branches (space separated), e.g. obsolete agent branches whose work landed through another PR
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  delete:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/github-script@v9
+        env:
+          EXTRA: ${{ inputs.branches }}
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const keep = (b) => b === 'main' || /^release\/v\d+\.\d+\.\d+$/.test(b)
+            async function remove(branch, why) {
+              if (keep(branch)) return core.info(`Keeping ${branch}`)
+              try {
+                await github.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` })
+                core.notice(`Deleted ${branch} (${why})`)
+              } catch (e) {
+                if (e.status === 422 || e.status === 404) core.info(`${branch} is already gone`)
+                else throw e
+              }
+            }
+            if (context.eventName === 'pull_request') {
+              const pr = context.payload.pull_request
+              return remove(pr.head.ref, `PR #${pr.number} merged`)
+            }
+            for (const name of (process.env.EXTRA || '').split(/\s+/).filter(Boolean)) {
+              await remove(name, 'listed in the manual run')
+            }
+            const branches = await github.paginate(github.rest.repos.listBranches, { owner, repo, per_page: 100 })
+            for (const { name } of branches) {
+              if (keep(name)) continue
+              const prs = await github.paginate(github.rest.pulls.list, {
+                owner, repo, head: `${owner}:${name}`, state: 'all', per_page: 100,
+              })
+              if (prs.some((p) => p.state === 'open')) continue
+              // The old release-please branch was replaced by release/vX.Y.Z (ADR-0008).
+              if (name.startsWith('release-please--')) {
+                await remove(name, 'replaced by release/vX.Y.Z')
+                continue
+              }
+              const merged = prs.filter((p) => p.merged_at)
+              if (merged.length > 0) {
+                await remove(name, `PR ${merged.map((p) => '#' + p.number).join(', ')} merged`)
+                continue
+              }
+              // No merged PR: delete only if every commit is already on main.
+              const { data: cmp } = await github.rest.repos.compareCommitsWithBasehead({
+                owner, repo, basehead: `main...${name}`,
+              })
+              if (cmp.ahead_by === 0) await remove(name, 'all commits on main')
+            }

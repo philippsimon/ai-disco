@@ -9,6 +9,7 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
+use symphonia::core::units::Duration;
 
 use crate::error::{Error, Result};
 
@@ -28,6 +29,43 @@ impl Pcm {
     pub fn duration_secs(&self) -> f64 {
         self.frames() as f64 / self.rate as f64
     }
+}
+
+/// Length of the file's audio track from its container, without decoding.
+/// `None` when the file cannot be probed or has no playable audio track.
+pub fn probe_duration(path: &Path) -> Option<f64> {
+    let file = File::open(path).ok()?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let mut format = symphonia::default::get_probe()
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .ok()?;
+    let track = format.default_track(TrackType::Audio)?;
+    let (id, time_base) = (track.id, track.time_base?);
+    let duration = match track.duration {
+        Some(d) => d,
+        // Matroska/WebM tracks often state no length: read the packet
+        // headers (no decoding) up to the last packet of the audio track.
+        None => {
+            let mut end = 0i64;
+            while let Ok(Some(p)) = format.next_packet() {
+                if p.track_id == id {
+                    end = end.max(p.pts.get() + p.dur.get() as i64);
+                }
+            }
+            Duration::new(u64::try_from(end).ok()?)
+        }
+    };
+    let secs = time_base.calc_duration(duration)?.as_secs_f64();
+    (secs > 0.0).then_some(secs)
 }
 
 /// Decodes the whole file and resamples it to `target_rate`.
@@ -157,6 +195,16 @@ mod tests {
         let out = resample_stereo(&input, 44_100, 48_000);
         assert_eq!(out.len() / 2, 1000 * 48_000 / 44_100);
         assert!(out.iter().all(|s| (s - 0.25).abs() < 1e-5));
+    }
+
+    #[test]
+    fn probes_duration_without_decoding() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("t.wav");
+        crate::testutil::write_wav(&p, 44_100, 2.0, 120.0);
+        let secs = probe_duration(&p).unwrap();
+        assert!((secs - 2.0).abs() < 0.01);
+        assert_eq!(probe_duration(Path::new("/nope/missing.mkv")), None);
     }
 
     #[test]

@@ -20,3 +20,11 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   copy.splice(to, 0, item as T)
   return copy
 }
+
+/** Music video extensions; keep in sync with VIDEO_EXTENSIONS in crates/engine/src/library.rs. */
+const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'mov', 'mkv', 'webm']
+
+/** True when a library file is a music video (it plays its own picture). */
+export function isVideoFile(path: string): boolean {
+  return VIDEO_EXTENSIONS.includes(path.split('.').pop()?.toLowerCase() ?? '')
+}
