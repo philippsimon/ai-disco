@@ -125,7 +125,9 @@ const en = {
       searchPlaceholder: 'Search title, artist, genre',
       searchLabel: 'Search library',
       addAll: 'Add all',
-      empty: 'Choose a folder with MP3, FLAC, WAV, OGG or M4A files.',
+      empty: 'Choose a folder with music (MP3, FLAC, WAV, OGG, M4A) or music videos (MP4, MOV, MKV, WebM).',
+      video: 'Video',
+      videoTitle: 'Music video: plays its picture on the video screens',
       addTrack: 'Add {track} to playlist',
     },
     playlist: {

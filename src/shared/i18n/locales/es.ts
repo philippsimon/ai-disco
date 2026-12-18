@@ -116,7 +116,9 @@ const es: Messages = {
       searchPlaceholder: 'Buscar título, artista, género',
       searchLabel: 'Buscar en la biblioteca',
       addAll: 'Añadir todo',
-      empty: 'Elige una carpeta con archivos MP3, FLAC, WAV, OGG o M4A.',
+      empty: 'Elige una carpeta con música (MP3, FLAC, WAV, OGG, M4A) o videoclips (MP4, MOV, MKV, WebM).',
+      video: 'Vídeo',
+      videoTitle: 'Videoclip: la imagen se ve en las pantallas de vídeo',
       addTrack: 'Añadir {track} a la playlist',
     },
     playlist: {

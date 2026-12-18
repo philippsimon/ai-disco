@@ -116,7 +116,9 @@ const ptBR: Messages = {
       searchPlaceholder: 'Buscar título, artista, gênero',
       searchLabel: 'Buscar na biblioteca',
       addAll: 'Adicionar todas',
-      empty: 'Escolha uma pasta com arquivos MP3, FLAC, WAV, OGG ou M4A.',
+      empty: 'Escolha uma pasta com músicas (MP3, FLAC, WAV, OGG, M4A) ou videoclipes (MP4, MOV, MKV, WebM).',
+      video: 'Vídeo',
+      videoTitle: 'Videoclipe: a imagem aparece nas telas de vídeo',
       addTrack: 'Adicionar {track} à playlist',
     },
     playlist: {
