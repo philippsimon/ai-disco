@@ -150,16 +150,16 @@ function use(mode: 'replace' | 'append') {
         <textarea
           v-model="occasion"
           rows="3"
-          required
           :placeholder="t('desktop.ai.occasionPlaceholder')"
         />
+        <small>{{ t('desktop.ai.occasionHint') }}</small>
       </label>
       <div class="row">
         <label>
           {{ t('desktop.ai.length') }}
           <input v-model.number="minutes" type="number" min="10" max="720" />
         </label>
-        <button type="submit" :disabled="busy || !ready || !occasion.trim()">{{ busy ? t('desktop.ai.planning') : t('desktop.ai.plan') }}</button>
+        <button type="submit" :disabled="busy || !ready">{{ busy ? t('desktop.ai.planning') : t('desktop.ai.plan') }}</button>
       </div>
     </form>
     <p v-if="error" role="alert" class="warn">{{ error }}</p>

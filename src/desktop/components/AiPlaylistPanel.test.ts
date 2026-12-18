@@ -34,6 +34,18 @@ describe('AiPlaylistPanel', () => {
     expect(w.emitted('use')).toEqual([[['a', 'b'], 'replace']])
   })
 
+  it('plans without an occasion', async () => {
+    const eng = await import('../engine')
+    const w = mount(AiPlaylistPanel)
+    await flushPromises()
+    const plan = w.findAll('button[type=submit]').find((b) => b.text() === 'Plan playlist')!
+    expect(plan.attributes('disabled')).toBeUndefined()
+    await plan.element.closest('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(eng.aiPlanPlaylist).toHaveBeenLastCalledWith(expect.objectContaining({ occasion: '' }))
+    expect(w.text()).toContain('Birthday Bash')
+  })
+
   it('switches to a local Ollama model and lists installed models', async () => {
     const eng = await import('../engine')
     const w = mount(AiPlaylistPanel)
