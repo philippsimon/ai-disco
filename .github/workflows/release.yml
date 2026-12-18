@@ -24,7 +24,7 @@ jobs:
       tag_name: ${{ steps.rp.outputs.tag_name }}
     steps:
       - id: rp
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
         with:
           token: ${{ secrets.PROJECT_TOKEN || github.token }}
           config-file: release-please-config.json
@@ -52,7 +52,7 @@ jobs:
       - if: runner.os == 'macOS'
         shell: bash
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
