@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
+import { playlistTempos } from '../engine'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -13,6 +14,22 @@ const emit = defineEmits<{
 }>()
 
 const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index, u.startsInSecs])))
+
+// Tempo per song; the engine analyses songs it has no tempo for yet, so poll.
+const tempos = ref<Record<string, number>>({})
+let timer: ReturnType<typeof setInterval> | undefined
+async function loadTempos() {
+  try {
+    tempos.value = await playlistTempos()
+  } catch {
+    // Engine not connected (browser preview).
+  }
+}
+onMounted(() => {
+  void loadTempos()
+  timer = setInterval(loadTempos, 4000)
+})
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
@@ -27,6 +44,7 @@ const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index
         :aria-current="state.current === i ? 'true' : undefined"
       >
         <span class="label">{{ trackLabel(track) }}</span>
+        <span v-if="tempos[track.id]" class="bpm">{{ t('common.bpm', { bpm: Math.round(tempos[track.id]!) }) }}</span>
         <span class="meta">
           <template v-if="state.current === i">{{ t('desktop.playlist.now') }}</template>
           <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
@@ -64,4 +82,5 @@ li.past { opacity: 0.5; }
 .meta { color: var(--muted); font-size: 0.85rem; min-width: 4.5rem; text-align: end; }
 li button { padding: 0.2rem 0.5rem; }
 .empty { color: var(--muted); }
+.bpm { font-size: 0.75rem; color: var(--muted); }
 </style>
