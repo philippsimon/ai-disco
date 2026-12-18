@@ -16,6 +16,10 @@ concurrency:
 env:
   OPENSPEC_TELEMETRY: "0"
   CARGO_TERM_COLOR: always
+  # No debug info in CI builds: much less to compile and link, same test
+  # results. Workspace crates are rebuilt every run; dependencies are cached.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   # Required check: web checks + Rust fmt/clippy/tests on Linux.
