@@ -37,6 +37,14 @@
       "screenshot": "desktop-lights"
     },
     {
+      "id": "rig",
+      "icon": "🎛️",
+      "title": "Your rig, described once",
+      "text": "Describe every fixture and channel, name the figures of your lasers and import fixtures from the Open Fixture Library. The AI reads the descriptions and plans which figures each song shows.",
+      "status": "available",
+      "screenshot": "desktop-rig"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",

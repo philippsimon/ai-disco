@@ -316,7 +316,7 @@ pub fn verdict_from(
     }
 }
 
-fn with_effort(params: MessageCreateParams, effort: EffortLevel) -> MessageCreateParams {
+pub(crate) fn with_effort(params: MessageCreateParams, effort: EffortLevel) -> MessageCreateParams {
     use anthropic::types::beta::messages::BetaOutputConfig;
     params.output_config(BetaOutputConfig::new().effort(effort))
 }

@@ -19,23 +19,176 @@ pub enum Channel {
     Tilt,
     /// Always sends this value (e.g. a mode channel).
     Fixed(u8),
+    /// Selects a figure, pattern, gobo or programme by value range
+    /// (lasers, effect lights).
+    Pattern,
+    /// Effect speed; follows the tempo.
+    Speed,
+    /// Size or zoom; follows the energy.
+    Zoom,
+    /// Rotation of a figure or gobo.
+    Rotation,
+    /// Anything else; holds its default value unless a plan picks a range.
+    Other,
+}
+
+impl Channel {
+    /// Channels that the music-driven looks do not set directly.
+    pub fn is_effect(self) -> bool {
+        matches!(
+            self,
+            Channel::Pattern | Channel::Speed | Channel::Zoom | Channel::Rotation | Channel::Other
+        )
+    }
+}
+
+/// A named part of a channel's DMX values, e.g. a laser figure.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ValueRange {
+    pub from: u8,
+    pub to: u8,
+    /// Short name, e.g. "Tunnel".
+    pub name: String,
+    /// What it looks like and when it fits, for the DJ and the AI.
+    pub description: String,
+}
+
+impl ValueRange {
+    pub fn contains(&self, v: u8) -> bool {
+        let (lo, hi) = self.bounds();
+        (lo..=hi).contains(&v)
+    }
+
+    /// `from` and `to` in ascending order.
+    pub fn bounds(&self) -> (u8, u8) {
+        (self.from.min(self.to), self.from.max(self.to))
+    }
+
+    /// Value at `t` (0..1) inside the range.
+    pub fn at(&self, t: f32) -> u8 {
+        let (lo, hi) = self.bounds();
+        (lo as f32 + (hi - lo) as f32 * t.clamp(0.0, 1.0)).round() as u8
+    }
+}
+
+/// One channel of a fixture type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelSpec {
+    /// Flattened so that `{"type": "red"}` from older settings still loads.
+    #[serde(flatten)]
+    pub function: Channel,
+    /// What the channel does, for the DJ and the AI.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// Value sent when the show does not drive the channel.
+    #[serde(default)]
+    pub default: u8,
+    /// Named value ranges (figures, patterns, presets).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranges: Vec<ValueRange>,
+}
+
+impl From<Channel> for ChannelSpec {
+    fn from(function: Channel) -> Self {
+        Self {
+            function,
+            description: String::new(),
+            default: 0,
+            ranges: Vec::new(),
+        }
+    }
+}
+
+impl PartialEq<Channel> for ChannelSpec {
+    fn eq(&self, other: &Channel) -> bool {
+        self.function == *other
+    }
 }
 
 /// A fixture type, e.g. "RGB par (3 ch)".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
     pub name: String,
-    pub channels: Vec<Channel>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    pub channels: Vec<ChannelSpec>,
+}
+
+impl Profile {
+    pub fn new(name: &str, channels: &[Channel]) -> Self {
+        Self {
+            name: name.into(),
+            description: String::new(),
+            channels: channels.iter().map(|c| (*c).into()).collect(),
+        }
+    }
+
+    pub fn has(&self, c: Channel) -> bool {
+        self.channels.iter().any(|s| s.function == c)
+    }
+}
+
+fn range(from: u8, to: u8, name: &str, description: &str) -> ValueRange {
+    ValueRange {
+        from,
+        to,
+        name: name.into(),
+        description: description.into(),
+    }
+}
+
+/// A starting point for a laser: rename and adjust it to the laser's manual.
+fn laser_template() -> Profile {
+    use Channel::*;
+    let ch = |function, description: &str, default, ranges: Vec<ValueRange>| ChannelSpec {
+        function,
+        description: description.into(),
+        default,
+        ranges,
+    };
+    Profile {
+        name: "Laser (template, 8 ch)".into(),
+        description: "Template: change channels and figures to match your laser's manual.".into(),
+        channels: vec![
+            ch(
+                Other,
+                "Mode",
+                255,
+                vec![
+                    range(0, 63, "Off", "Laser off"),
+                    range(64, 127, "Auto", "Built-in programmes"),
+                    range(128, 191, "Sound", "Sound-active"),
+                    range(192, 255, "DMX", "Controlled by DMX"),
+                ],
+            ),
+            ch(
+                Pattern,
+                "Figure",
+                0,
+                vec![
+                    range(0, 15, "Circle", "A single round circle, calm"),
+                    range(16, 31, "Tunnel", "Concentric circles, a tunnel of light"),
+                    range(32, 47, "Wave", "A moving wave line, flowing"),
+                    range(48, 63, "Star", "Star shape, sparkling and energetic"),
+                ],
+            ),
+            ch(Zoom, "Size of the figure", 128, vec![]),
+            ch(Rotation, "Rotation", 0, vec![]),
+            ch(Pan, "Horizontal position", 128, vec![]),
+            ch(Tilt, "Vertical position", 128, vec![]),
+            ch(Other, "Colour", 0, vec![]),
+            ch(Speed, "Drawing speed", 128, vec![]),
+        ],
+    }
 }
 
 /// Common profiles the DJ can pick from; others can be built from channels.
 pub fn builtin_profiles() -> Vec<Profile> {
     use Channel::*;
-    let p = |name: &str, channels: &[Channel]| Profile {
-        name: name.into(),
-        channels: channels.to_vec(),
-    };
+    let p = Profile::new;
     vec![
         p("Dimmer (1 ch)", &[Dimmer]),
         p("RGB par (3 ch)", &[Red, Green, Blue]),
@@ -51,14 +204,19 @@ pub fn builtin_profiles() -> Vec<Profile> {
             "Moving head, simple (7 ch)",
             &[Pan, Tilt, Dimmer, Red, Green, Blue, Strobe],
         ),
+        laser_template(),
     ]
 }
 
 /// One fixture in the rig.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PatchedFixture {
     pub name: String,
+    /// Where it stands and what it is for, e.g. "left of the DJ, aims at
+    /// the ceiling".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     pub profile: Profile,
     /// DMX universe, starting at 0.
     pub universe: u16,
@@ -102,6 +260,7 @@ mod tests {
             profile: builtin_profiles()[profile].clone(),
             universe: 0,
             address,
+            ..Default::default()
         }
     }
 
@@ -112,5 +271,26 @@ mod tests {
         assert!(fx(510, 1).fits());
         assert!(!fx(511, 1).fits());
         assert!(!fx(0, 1).fits());
+    }
+
+    #[test]
+    fn old_settings_still_load() {
+        let old = r#"{"name":"p","profile":{"name":"x","channels":[{"type":"red"},{"type":"fixed","value":7}]},"universe":0,"address":1}"#;
+        let f: PatchedFixture = serde_json::from_str(old).unwrap();
+        assert_eq!(f.profile.channels[0], Channel::Red);
+        assert_eq!(f.profile.channels[1], Channel::Fixed(7));
+        assert!(f.description.is_empty() && f.profile.channels[0].ranges.is_empty());
+    }
+
+    #[test]
+    fn ranges_round_trip() {
+        let p = laser_template();
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(json.contains(r#""type":"pattern""#), "{json}");
+        let back: Profile = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, p);
+        let tunnel = &p.channels[1].ranges[1];
+        assert!(tunnel.contains(20) && !tunnel.contains(32));
+        assert_eq!(tunnel.at(0.5), 24); // 16 + 15 * 0.5 = 23.5
     }
 }

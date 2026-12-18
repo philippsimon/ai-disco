@@ -585,13 +585,346 @@
           },
           "universe": 0,
           "address": 16
+        },
+        {
+          "name": "Laser left",
+          "description": "Left of the DJ booth, aims over the dance floor",
+          "profile": {
+            "name": "Twin RGB laser (8 ch)",
+            "description": "RGB laser with 4 figures, DMX mode at 192-255",
+            "channels": [
+              {
+                "type": "other",
+                "description": "Mode",
+                "default": 255,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 63,
+                    "name": "Off",
+                    "description": "Laser off"
+                  },
+                  {
+                    "from": 192,
+                    "to": 255,
+                    "name": "DMX",
+                    "description": "Controlled by DMX"
+                  }
+                ]
+              },
+              {
+                "type": "pattern",
+                "description": "Figure",
+                "default": 0,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 15,
+                    "name": "Circle",
+                    "description": "A single round circle, calm"
+                  },
+                  {
+                    "from": 16,
+                    "to": 31,
+                    "name": "Tunnel",
+                    "description": "Concentric circles, a tunnel of light"
+                  },
+                  {
+                    "from": 32,
+                    "to": 47,
+                    "name": "Wave",
+                    "description": "A moving wave line, flowing"
+                  },
+                  {
+                    "from": 48,
+                    "to": 63,
+                    "name": "Star",
+                    "description": "Star shape, sparkling and energetic"
+                  }
+                ]
+              },
+              {
+                "type": "zoom",
+                "description": "Size of the figure",
+                "default": 128
+              },
+              {
+                "type": "rotation",
+                "description": "Rotation",
+                "default": 0
+              },
+              {
+                "type": "pan",
+                "description": "Horizontal position",
+                "default": 128
+              },
+              {
+                "type": "tilt",
+                "description": "Vertical position",
+                "default": 128
+              },
+              {
+                "type": "other",
+                "description": "Colour",
+                "default": 0,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 31,
+                    "name": "White",
+                    "description": "All colours"
+                  },
+                  {
+                    "from": 32,
+                    "to": 63,
+                    "name": "Red",
+                    "description": "Red only"
+                  },
+                  {
+                    "from": 64,
+                    "to": 95,
+                    "name": "Green",
+                    "description": "Green only"
+                  }
+                ]
+              },
+              {
+                "type": "speed",
+                "description": "Drawing speed",
+                "default": 128
+              }
+            ]
+          },
+          "universe": 0,
+          "address": 20
+        },
+        {
+          "name": "Laser right",
+          "description": "Right of the DJ booth, mirrors the left laser",
+          "profile": {
+            "name": "Twin RGB laser (8 ch)",
+            "description": "RGB laser with 4 figures, DMX mode at 192-255",
+            "channels": [
+              {
+                "type": "other",
+                "description": "Mode",
+                "default": 255,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 63,
+                    "name": "Off",
+                    "description": "Laser off"
+                  },
+                  {
+                    "from": 192,
+                    "to": 255,
+                    "name": "DMX",
+                    "description": "Controlled by DMX"
+                  }
+                ]
+              },
+              {
+                "type": "pattern",
+                "description": "Figure",
+                "default": 0,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 15,
+                    "name": "Circle",
+                    "description": "A single round circle, calm"
+                  },
+                  {
+                    "from": 16,
+                    "to": 31,
+                    "name": "Tunnel",
+                    "description": "Concentric circles, a tunnel of light"
+                  },
+                  {
+                    "from": 32,
+                    "to": 47,
+                    "name": "Wave",
+                    "description": "A moving wave line, flowing"
+                  },
+                  {
+                    "from": 48,
+                    "to": 63,
+                    "name": "Star",
+                    "description": "Star shape, sparkling and energetic"
+                  }
+                ]
+              },
+              {
+                "type": "zoom",
+                "description": "Size of the figure",
+                "default": 128
+              },
+              {
+                "type": "rotation",
+                "description": "Rotation",
+                "default": 0
+              },
+              {
+                "type": "pan",
+                "description": "Horizontal position",
+                "default": 128
+              },
+              {
+                "type": "tilt",
+                "description": "Vertical position",
+                "default": 128
+              },
+              {
+                "type": "other",
+                "description": "Colour",
+                "default": 0,
+                "ranges": [
+                  {
+                    "from": 0,
+                    "to": 31,
+                    "name": "White",
+                    "description": "All colours"
+                  },
+                  {
+                    "from": 32,
+                    "to": 63,
+                    "name": "Red",
+                    "description": "Red only"
+                  },
+                  {
+                    "from": 64,
+                    "to": 95,
+                    "name": "Green",
+                    "description": "Green only"
+                  }
+                ]
+              },
+              {
+                "type": "speed",
+                "description": "Drawing speed",
+                "default": 128
+              }
+            ]
+          },
+          "universe": 0,
+          "address": 28
         }
       ],
       "show": {
         "master": 0.9,
         "strobeAllowed": false,
-        "blackout": false
-      }
+        "blackout": false,
+        "aiPlans": true
+      },
+      "profiles": [
+        {
+          "name": "Twin RGB laser (8 ch)",
+          "description": "RGB laser with 4 figures, DMX mode at 192-255",
+          "channels": [
+            {
+              "type": "other",
+              "description": "Mode",
+              "default": 255,
+              "ranges": [
+                {
+                  "from": 0,
+                  "to": 63,
+                  "name": "Off",
+                  "description": "Laser off"
+                },
+                {
+                  "from": 192,
+                  "to": 255,
+                  "name": "DMX",
+                  "description": "Controlled by DMX"
+                }
+              ]
+            },
+            {
+              "type": "pattern",
+              "description": "Figure",
+              "default": 0,
+              "ranges": [
+                {
+                  "from": 0,
+                  "to": 15,
+                  "name": "Circle",
+                  "description": "A single round circle, calm"
+                },
+                {
+                  "from": 16,
+                  "to": 31,
+                  "name": "Tunnel",
+                  "description": "Concentric circles, a tunnel of light"
+                },
+                {
+                  "from": 32,
+                  "to": 47,
+                  "name": "Wave",
+                  "description": "A moving wave line, flowing"
+                },
+                {
+                  "from": 48,
+                  "to": 63,
+                  "name": "Star",
+                  "description": "Star shape, sparkling and energetic"
+                }
+              ]
+            },
+            {
+              "type": "zoom",
+              "description": "Size of the figure",
+              "default": 128
+            },
+            {
+              "type": "rotation",
+              "description": "Rotation",
+              "default": 0
+            },
+            {
+              "type": "pan",
+              "description": "Horizontal position",
+              "default": 128
+            },
+            {
+              "type": "tilt",
+              "description": "Vertical position",
+              "default": 128
+            },
+            {
+              "type": "other",
+              "description": "Colour",
+              "default": 0,
+              "ranges": [
+                {
+                  "from": 0,
+                  "to": 31,
+                  "name": "White",
+                  "description": "All colours"
+                },
+                {
+                  "from": 32,
+                  "to": 63,
+                  "name": "Red",
+                  "description": "Red only"
+                },
+                {
+                  "from": 64,
+                  "to": 95,
+                  "name": "Green",
+                  "description": "Green only"
+                }
+              ]
+            },
+            {
+              "type": "speed",
+              "description": "Drawing speed",
+              "default": 128
+            }
+          ]
+        }
+      ]
     },
     "lights_set_config": null,
     "lights_profiles": [
@@ -698,12 +1031,54 @@
           "strobe": 0,
           "pan": 0.5,
           "tilt": 0.5
+        },
+        {
+          "dimmer": 0.9,
+          "r": 0.6,
+          "g": 0.2,
+          "b": 1,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.5,
+          "tilt": 0.5,
+          "speed": 0.7,
+          "zoom": 0.8
+        },
+        {
+          "dimmer": 0.9,
+          "r": 0.6,
+          "g": 0.2,
+          "b": 1,
+          "w": 0,
+          "uv": 0,
+          "strobe": 0,
+          "pan": 0.5,
+          "tilt": 0.5,
+          "speed": 0.7,
+          "zoom": 0.8
         }
       ],
       "bpm": 122.0,
       "section": "chorus",
       "analyzing": [],
-      "outputError": null
+      "outputError": null,
+      "figures": [
+        {
+          "fixture": "Laser left",
+          "channel": "Figure",
+          "figure": "Tunnel"
+        },
+        {
+          "fixture": "Laser right",
+          "channel": "Figure",
+          "figure": "Tunnel"
+        }
+      ],
+      "idea": "Tunnels build up, stars on the drop",
+      "aiPlan": {
+        "state": "planned"
+      }
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
@@ -713,7 +1088,115 @@
       "autoAccept": true,
       "occasion": "40th birthday, 80s disco and synthwave"
     },
-    "guests_set_settings": null
+    "guests_set_settings": null,
+    "lights_import_ofl": [
+      {
+        "name": "Twin RGB laser (8 ch)",
+        "description": "RGB laser with 4 figures, DMX mode at 192-255",
+        "channels": [
+          {
+            "type": "other",
+            "description": "Mode",
+            "default": 255,
+            "ranges": [
+              {
+                "from": 0,
+                "to": 63,
+                "name": "Off",
+                "description": "Laser off"
+              },
+              {
+                "from": 192,
+                "to": 255,
+                "name": "DMX",
+                "description": "Controlled by DMX"
+              }
+            ]
+          },
+          {
+            "type": "pattern",
+            "description": "Figure",
+            "default": 0,
+            "ranges": [
+              {
+                "from": 0,
+                "to": 15,
+                "name": "Circle",
+                "description": "A single round circle, calm"
+              },
+              {
+                "from": 16,
+                "to": 31,
+                "name": "Tunnel",
+                "description": "Concentric circles, a tunnel of light"
+              },
+              {
+                "from": 32,
+                "to": 47,
+                "name": "Wave",
+                "description": "A moving wave line, flowing"
+              },
+              {
+                "from": 48,
+                "to": 63,
+                "name": "Star",
+                "description": "Star shape, sparkling and energetic"
+              }
+            ]
+          },
+          {
+            "type": "zoom",
+            "description": "Size of the figure",
+            "default": 128
+          },
+          {
+            "type": "rotation",
+            "description": "Rotation",
+            "default": 0
+          },
+          {
+            "type": "pan",
+            "description": "Horizontal position",
+            "default": 128
+          },
+          {
+            "type": "tilt",
+            "description": "Vertical position",
+            "default": 128
+          },
+          {
+            "type": "other",
+            "description": "Colour",
+            "default": 0,
+            "ranges": [
+              {
+                "from": 0,
+                "to": 31,
+                "name": "White",
+                "description": "All colours"
+              },
+              {
+                "from": 32,
+                "to": 63,
+                "name": "Red",
+                "description": "Red only"
+              },
+              {
+                "from": 64,
+                "to": 95,
+                "name": "Green",
+                "description": "Green only"
+              }
+            ]
+          },
+          {
+            "type": "speed",
+            "description": "Drawing speed",
+            "default": 128
+          }
+        ]
+      }
+    ]
   },
   "http": {
     "GET /api/info": {

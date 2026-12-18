@@ -69,6 +69,14 @@ export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 
+/** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
+export async function pickFixtureFile(): Promise<string | null> {
+  const file = await open({ multiple: false, filters: [{ name: 'Open Fixture Library', extensions: ['json'] }] })
+  return typeof file === 'string' ? file : null
+}
+/** Reads an Open Fixture Library file: one fixture type per mode. */
+export const importOfl = (path: string) => invoke<Profile[]>('lights_import_ofl', { path })
+
 export const aiKeySet = () => invoke<boolean>('ai_key_set')
 export const aiSetKey = (key: string) => invoke<void>('ai_set_key', { key })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
