@@ -72,11 +72,12 @@ onUnmounted(() => {
 
 <template>
   <div class="crowd">
-    <button type="button" :aria-expanded="open" @click="open = !open">
+    <button type="button" class="chip" :class="{ live: cameraOn }" :aria-expanded="open" @click="open = !open" @keydown.esc="open = false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zm8 10a4 4 0 100-8 4 4 0 000 8z" /></svg>
       <span v-if="cameraOn" class="rec" :title="t('desktop.crowd.cameraOn')" :aria-label="t('desktop.crowd.cameraOn')">●</span>
       {{ mood ? t('desktop.crowd.crowdWith', { level: label(mood.level) }) : t('desktop.crowd.crowd') }}
     </button>
-    <div v-if="open && settings" class="pop" role="dialog" :aria-label="t('desktop.crowd.dialog')">
+    <div v-if="open && settings" class="pop" role="dialog" @keydown.esc="open = false" :aria-label="t('desktop.crowd.dialog')">
       <label class="check">
         <input v-model="settings.enabled" type="checkbox" @change="toggleEnabled" />
         {{ t('desktop.crowd.enable') }}
@@ -106,11 +107,16 @@ onUnmounted(() => {
 
 <style scoped>
 .crowd { position: relative; }
-.rec { color: #ff4d6d; margin-inline-end: 0.25rem; }
-.pop { position: absolute; inset-inline-end: 0; top: 2.6rem; z-index: 10; width: 300px; background: var(--surface); border: 1px solid #3a3352; border-radius: 12px; padding: 1rem; display: grid; gap: 0.5rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; padding: 0.4rem 0.9rem; }
+.chip svg { width: 1.05rem; height: 1.05rem; fill: currentColor; color: var(--muted); }
+.chip.live { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.rec { color: var(--danger); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .rec { animation: none; } }
+.pop { position: absolute; inset-inline-end: 0; top: 2.9rem; z-index: 10; width: min(320px, 90vw); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem; display: grid; gap: 0.5rem; }
 .check { display: flex; gap: 0.4rem; align-items: center; }
 .muted { color: var(--muted); font-size: 0.8rem; margin: 0; }
-.meter { height: 8px; background: #2a2540; border-radius: 4px; overflow: hidden; }
+.meter { height: 8px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
 .meter div { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 p { margin: 0; }
 </style>

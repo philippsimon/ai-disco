@@ -10,25 +10,52 @@ const emit = defineEmits<{ togglePause: []; next: []; crossfade: [secs: number] 
 const current = computed(() =>
   props.state.current !== null ? props.state.playlist[props.state.current] : undefined,
 )
+const upNext = computed(() => {
+  const i = props.state.current === null ? 0 : props.state.current + 1
+  return props.state.playlist[i]
+})
 const progress = computed(() =>
   props.state.durationSecs > 0 ? (props.state.positionSecs / props.state.durationSecs) * 100 : 0,
 )
+const playing = computed(() => !!current.value && !props.state.paused)
 </script>
 
 <template>
-  <footer class="transport">
+  <footer class="transport" :aria-label="t('desktop.transport.label')">
+    <div class="art" :class="{ playing }" aria-hidden="true"><i /><i /><i /><i /></div>
     <div class="now">
-      <strong data-testid="now-playing">{{ current ? trackLabel(current) : t('common.nothingPlaying') }}</strong>
-      <span v-if="state.fading" class="badge">{{ t('desktop.transport.crossfading') }}</span>
-      <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
-        <div :style="{ width: `${progress}%` }" />
+      <div class="titles">
+        <strong data-testid="now-playing" :title="current ? trackLabel(current) : undefined">
+          {{ current ? current.title : t('common.nothingPlaying') }}
+        </strong>
+        <span v-if="current?.artist" class="artist">{{ current.artist }}</span>
+        <span v-if="state.fading" class="badge">{{ t('desktop.transport.crossfading') }}</span>
       </div>
-      <span class="time">{{ formatTime(state.positionSecs) }} / {{ formatTime(state.durationSecs) }}</span>
+      <div class="progress">
+        <span class="time">{{ formatTime(state.positionSecs) }}</span>
+        <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
+          <div :style="{ width: `${progress}%` }" />
+        </div>
+        <span class="time">{{ formatTime(state.durationSecs) }}</span>
+      </div>
+      <p v-if="upNext" class="next">{{ t('desktop.transport.upNext', { track: trackLabel(upNext) }) }}</p>
     </div>
     <div class="controls">
-      <button type="button" :disabled="!current" @click="emit('togglePause')">{{ state.paused ? t('common.resume') : t('common.pause') }}</button>
-      <button type="button" :disabled="state.playlist.length === 0" @click="emit('next')">{{ t('common.fadeToNext') }}</button>
-      <label>
+      <button
+        type="button"
+        class="play primary"
+        :disabled="!current"
+        :aria-label="state.paused ? t('common.resume') : t('common.pause')"
+        :title="state.paused ? t('common.resume') : t('common.pause')"
+        @click="emit('togglePause')"
+      >
+        <svg v-if="state.paused || !current" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+      </button>
+      <button type="button" class="next-btn" :disabled="state.playlist.length === 0" @click="emit('next')">
+        {{ t('common.fadeToNext') }}
+      </button>
+      <label class="xfade">
         {{ t('desktop.transport.crossfade', { secs: state.crossfadeSecs.toFixed(0) }) }}
         <input
           type="range"
@@ -44,12 +71,37 @@ const progress = computed(() =>
 </template>
 
 <style scoped>
-.transport { display: flex; gap: 1rem; align-items: center; justify-content: space-between; background: var(--surface); border-radius: 12px; padding: 0.75rem 1rem; }
-.now { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; align-items: center; }
-.bar { grid-column: 1 / -1; height: 6px; background: #2a2540; border-radius: 3px; overflow: hidden; }
-.bar div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-.time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.badge { color: var(--accent-2); font-size: 0.85rem; }
-.controls { display: flex; gap: 0.5rem; align-items: center; }
-label { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); }
+.transport {
+  display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+  padding: 0.85rem 1.1rem; border-radius: var(--radius);
+  background:
+    radial-gradient(120% 180% at 0% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+    radial-gradient(120% 180% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 60%),
+    var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.art { flex: none; width: 3.25rem; height: 3.25rem; border-radius: 12px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0.7rem 0.6rem; }
+.art i { width: 5px; height: 30%; background: rgb(255 255 255 / 0.85); border-radius: 2px; }
+.art.playing i { animation: eq 0.9s ease-in-out infinite alternate; }
+.art.playing i:nth-child(2) { animation-delay: -0.3s; }
+.art.playing i:nth-child(3) { animation-delay: -0.6s; }
+.art.playing i:nth-child(4) { animation-delay: -0.15s; }
+@keyframes eq { from { height: 20%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .art.playing i { animation: none; height: 70%; } }
+.now { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.titles { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
+.titles strong { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 2; }
+.badge { flex: none; color: var(--accent-2); font-size: 0.8rem; }
+.progress { display: flex; align-items: center; gap: 0.6rem; }
+.bar { flex: 1; height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.bar div { height: 100%; background: var(--gradient); }
+.time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.next { margin: 0; color: var(--muted); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.play { width: 3rem; height: 3rem; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+.play svg { width: 1.4rem; height: 1.4rem; fill: #12091f; }
+.xfade { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
+.xfade input { width: 8rem; }
 </style>

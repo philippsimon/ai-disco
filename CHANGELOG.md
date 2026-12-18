@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0](https://github.com/philippsimon/ai-disco/compare/v0.1.0...v0.2.0) (2026-12-18)
+
+### Features
+
+* preview, approve and refine light scenes per song in a YAML song database ([#48](https://github.com/philippsimon/ai-disco/pull/48))
+* add event logos and images with tags and priority to the show ([#50](https://github.com/philippsimon/ai-disco/pull/50))
+* show karaoke lyrics on screens with song colour palettes ([#49](https://github.com/philippsimon/ai-disco/pull/49))
+* describe the DMX rig, channels and laser figures for the AI light show ([#39](https://github.com/philippsimon/ai-disco/pull/39))
+
+### Bug fixes
+
+* show where moving heads point in the light preview; pars no longer sway ([#59](https://github.com/philippsimon/ai-disco/pull/59))
+* show music video files in the library ([#61](https://github.com/philippsimon/ai-disco/pull/61))
+* keep the title field in the schema sent to Gemini ([#56](https://github.com/philippsimon/ai-disco/pull/56))
+* give the release train the permissions of its called workflows ([#55](https://github.com/philippsimon/ai-disco/pull/55))
+
+### Documentation
+
+* update the roadmap for v0.2.0 and v0.3.0 ([#63](https://github.com/philippsimon/ai-disco/pull/63))
+
 ## 0.1.0 (2026-12-18)
 
 

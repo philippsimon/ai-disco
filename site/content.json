@@ -29,6 +29,14 @@
       "screenshot": "desktop-playlist"
     },
     {
+      "id": "desktop",
+      "icon": "🎛️",
+      "title": "Everything at a glance",
+      "text": "The main screen shows only what matters during the party: the song playing now, the playlist and guest wishes. AI keys, phone remote, lights, video and images wait in one settings menu. The window fits any screen size.",
+      "status": "in-progress",
+      "screenshot": "desktop-playlist"
+    },
+    {
       "id": "remote",
       "icon": "📱",
       "title": "Phone remote",
