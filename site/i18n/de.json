@@ -32,7 +32,7 @@
       "playlist": { "title": "Eine Playlist für den Anlass", "text": "Beschreibe die Feier in deinen eigenen Worten, etwa „40. Geburtstag, 80er und 90er, ruhige Songs zum Schluss“, und die KI wählt und sortiert die Songs aus deiner Bibliothek." },
       "mixing": { "title": "Mixt wie ein DJ", "text": "Zwei Decks mit weichen Überblendungen. Blende in jeden Song über oder schneide sofort um, und sieh, wann jeder kommende Song startet." },
       "remote": { "title": "Handy-Fernbedienung", "text": "Öffne die Fernbedienung über WLAN auf deinem Handy. Sieh, was läuft und was als Nächstes kommt, und blende oder wechsle Songs direkt von der Tanzfläche. Mit Passwort geschützt." },
-      "lights": { "title": "Lichtshow, die zuhört", "text": "Eine DMX-Lichtshow, die aus jedem Song erzeugt wird: Beats steuern die Blitze, der Refrain bekommt die großen Momente, Songtexte können Farben auslösen." },
+      "lights": { "title": "Lichtshow, die zuhört", "text": "Eine DMX-Lichtshow, die aus jedem Song erzeugt wird: Beats steuern die Blitze, der Refrain bekommt die großen Momente. Art-Net, sACN und USB-DMX-Interfaces." },
       "requests": { "title": "Gästewünsche", "text": "Gäste wünschen sich Songs, Genres oder einfach eine Stimmung vom Handy und sehen, wann ihr Song kommt. Du gibst frei, was nicht passt, und die Playlist passt sich an." },
       "mood": { "title": "Liest die Stimmung", "text": "Optionale Stimmungserkennung per Webcam, nur auf deinem Computer verarbeitet, schiebt die Playlist an, wenn die Tanzfläche Energie braucht." },
       "videos": { "title": "Videos auf jedem Bildschirm", "text": "Musikvideos und visuelle Effekte auf einem oder vielen Bildschirmen, synchron über mehrere Computer, sogar über mehrere Monitore hinweg." },

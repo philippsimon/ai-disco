@@ -32,7 +32,7 @@
       "playlist": { "title": "Una playlist para la ocasión", "text": "Describe el evento con tus propias palabras, como «40 cumpleaños, años 80 y 90, lentas al final», y la IA elige y ordena las canciones de tu biblioteca." },
       "mixing": { "title": "Mezcla como un DJ", "text": "Dos platos con fundidos suaves. Pasa a cualquier canción con un fundido o córtala al instante, y mira cuándo empieza cada canción siguiente." },
       "remote": { "title": "Control desde el móvil", "text": "Abre el control remoto en tu móvil por wifi. Mira qué suena y qué viene después, y haz fundidos o cambia de canción desde la pista de baile. Protegido con contraseña." },
-      "lights": { "title": "Un show de luces que escucha", "text": "Un show de luces DMX generado a partir de cada canción: los beats marcan los destellos, el estribillo se lleva los grandes momentos y la letra puede activar colores." },
+      "lights": { "title": "Un show de luces que escucha", "text": "Un show de luces DMX generado a partir de cada canción: los beats marcan los destellos y el estribillo se lleva los grandes momentos. Interfaces Art-Net, sACN y DMX por USB." },
       "requests": { "title": "Peticiones de los invitados", "text": "Los invitados piden canciones, géneros o simplemente un ambiente desde el móvil y ven cuándo sonará su canción. Tú apruebas lo que no encaja y la playlist se adapta." },
       "mood": { "title": "Lee el ambiente", "text": "Detección opcional del ambiente por webcam, procesada solo en tu ordenador, que anima la playlist cuando la pista necesita energía." },
       "videos": { "title": "Vídeos en cada pantalla", "text": "Videoclips y efectos visuales en una o varias pantallas, sincronizados entre ordenadores, incluso repartidos en varios monitores." },

@@ -5,6 +5,7 @@
 //! (`src-tauri`) only forwards commands and events between the UI and the
 //! engine, so the engine can be tested without a window (ADR-0004).
 
+pub mod ai;
 pub mod analysis;
 pub mod decode;
 pub mod engine;
@@ -16,6 +17,7 @@ pub mod mixer;
 pub mod output;
 pub mod player;
 pub mod remote;
+pub mod secrets;
 pub mod settings;
 #[cfg(test)]
 pub(crate) mod testutil;

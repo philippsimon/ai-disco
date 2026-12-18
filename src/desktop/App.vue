@@ -8,6 +8,7 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import RemotePanel from './components/RemotePanel.vue'
 import LightsPanel from './components/LightsPanel.vue'
+import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
@@ -61,6 +62,12 @@ const ids = () => state.value.playlist.map((t) => t.id)
 const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
 const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
+const useAi = (newIds: string[], mode: 'replace' | 'append') => {
+  const current = state.value.current !== null ? state.value.playlist[state.value.current]?.id : undefined
+  // Keep the playing song first when replacing, so music does not stop.
+  const base = mode === 'append' ? ids() : current ? [current] : []
+  return updatePlaylist([...base, ...newIds.filter((id) => !base.includes(id))])
+}
 </script>
 
 <template>
@@ -83,7 +90,10 @@ const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, 
       <LightsPanel />
     </main>
     <main v-else>
-      <LibraryPanel :tracks="library" :scanning="scanning" :in-playlist="inPlaylist" @choose-folder="chooseFolder" @add="add" />
+      <div class="col">
+        <AiPlaylistPanel v-if="info" @use="useAi" />
+        <LibraryPanel :tracks="library" :scanning="scanning" :in-playlist="inPlaylist" @choose-folder="chooseFolder" @add="add" />
+      </div>
       <PlaylistPanel
         :state="state"
         @fade-to="(i) => engine.switchTo(i, 'fade')"
@@ -108,6 +118,8 @@ h1 { margin: 0; color: var(--accent); font-size: 1.5rem; }
 .top p { margin: 0; color: var(--muted); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 main.single { grid-template-columns: 1fr; }
+.col { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
+.col > :last-child { flex: 1; }
 nav { display: flex; gap: 0.25rem; }
 nav button[aria-pressed='true'] { border-color: var(--accent); }
 .warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }

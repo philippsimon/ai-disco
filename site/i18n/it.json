@@ -32,7 +32,7 @@
       "playlist": { "title": "Una playlist per l’occasione", "text": "Descrivi l’evento con parole tue, ad esempio «40° compleanno, anni ’80 e ’90, lenti alla fine», e l’IA sceglie e ordina i brani della tua libreria." },
       "mixing": { "title": "Mixa come un DJ", "text": "Due deck con dissolvenze morbide. Passa a qualsiasi brano in dissolvenza o con uno stacco netto, e vedi quando inizia ogni brano successivo." },
       "remote": { "title": "Telecomando dal telefono", "text": "Apri il telecomando sul telefono tramite Wi-Fi. Vedi cosa suona e cosa viene dopo, e cambia brano dalla pista da ballo. Protetto da password." },
-      "lights": { "title": "Un light show che ascolta", "text": "Un light show DMX generato da ogni brano: i beat guidano i flash, il ritornello si prende i momenti clou, il testo può attivare i colori." },
+      "lights": { "title": "Un light show che ascolta", "text": "Un light show DMX generato da ogni brano: i beat guidano i flash, il ritornello si prende i momenti clou. Interfacce Art-Net, sACN e DMX USB." },
       "requests": { "title": "Richieste degli ospiti", "text": "Gli ospiti richiedono brani, generi o semplicemente un’atmosfera dal telefono e vedono quando arriva il loro brano. Tu approvi ciò che non si adatta e la playlist si aggiorna." },
       "mood": { "title": "Legge l’atmosfera", "text": "Rilevamento facoltativo dell’atmosfera tramite webcam, elaborato solo sul tuo computer, che dà una spinta alla playlist quando la pista ha bisogno di energia." },
       "videos": { "title": "Video su ogni schermo", "text": "Videoclip ed effetti visivi su uno o più schermi, sincronizzati tra computer, anche distribuiti su più monitor." },

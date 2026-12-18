@@ -32,7 +32,7 @@
       "playlist": { "title": "Uma playlist para a ocasião", "text": "Descreva o evento com suas palavras, como “aniversário de 40 anos, anos 80 e 90, músicas lentas no final”, e a IA escolhe e ordena as músicas da sua biblioteca." },
       "mixing": { "title": "Mixa como um DJ", "text": "Dois decks com transições suaves. Faça a transição para qualquer música ou corte na hora, e veja quando cada próxima música começa." },
       "remote": { "title": "Controle pelo celular", "text": "Abra o controle remoto no celular pelo Wi-Fi. Veja o que está tocando e o que vem a seguir, e faça transições ou troque de música direto da pista. Protegido por senha." },
-      "lights": { "title": "Show de luzes que escuta", "text": "Um show de luzes DMX gerado a partir de cada música: as batidas comandam os flashes, o refrão ganha os grandes momentos e a letra pode acionar cores." },
+      "lights": { "title": "Show de luzes que escuta", "text": "Um show de luzes DMX gerado a partir de cada música: as batidas comandam os flashes e o refrão ganha os grandes momentos. Interfaces Art-Net, sACN e DMX USB." },
       "requests": { "title": "Pedidos dos convidados", "text": "Os convidados pedem músicas, gêneros ou só uma vibe pelo celular e veem quando a música deles vai tocar. Você aprova o que não combina e a playlist se ajusta." },
       "mood": { "title": "Sente o clima", "text": "Detecção opcional do clima pela webcam, processada só no seu computador, que dá um empurrão na playlist quando a pista precisa de energia." },
       "videos": { "title": "Vídeos em todas as telas", "text": "Clipes e efeitos visuais em uma ou várias telas, sincronizados entre computadores, até mesmo distribuídos por vários monitores." },
