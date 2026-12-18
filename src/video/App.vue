@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../shared/i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
@@ -144,8 +145,8 @@ onUnmounted(() => {
         }"
       />
     </div>
-    <p v-if="!key" class="note">Screen key missing. Open this screen from the AI Disco app.</p>
-    <p v-else-if="!connected" class="note">Waiting for AI Disco…</p>
+    <p v-if="!key" class="note">{{ t('video.keyMissing') }}</p>
+    <p v-else-if="!connected" class="note">{{ t('video.waiting') }}</p>
   </div>
 </template>
 

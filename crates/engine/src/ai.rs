@@ -24,6 +24,10 @@ pub struct PlaylistRequest {
     pub occasion: String,
     /// Wanted length in minutes.
     pub minutes: u32,
+    /// UI language (BCP 47, e.g. "de"); title, summary and reasons are
+    /// written in it. Missing means English.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// Claude's answer (structured output schema).
@@ -154,9 +158,11 @@ pub async fn plan_playlist(
     ];
     let prompt = format!(
         "Occasion: {}\nWanted length: about {} minutes.\n\
-         Plan the playlist in play order. Use each song at most once.",
+         Plan the playlist in play order. Use each song at most once.\n\
+         Write the title, summary and reasons in the language with the tag \"{}\".",
         req.occasion.trim(),
-        req.minutes
+        req.minutes,
+        req.language.as_deref().unwrap_or("en")
     );
     let params = MessageCreateParams::new(
         Model::ClaudeOpus5_5,

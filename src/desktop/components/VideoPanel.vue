@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { Screen, VideoSettings } from '../../shared/types'
 import { column, cropLabel, nextScreenId, screenUrl, videoWall } from '../../shared/screens'
 import * as engine from '../engine'
+import { t } from '../../shared/i18n'
 
 const settings = ref<VideoSettings | null>(null)
 const monitors = ref<engine.MonitorInfo[]>([])
@@ -52,7 +53,7 @@ async function run(fn: () => Promise<unknown>) {
 function addScreen() {
   if (!settings.value) return
   const id = nextScreenId(settings.value.screens)
-  settings.value.screens.push({ id, name: `Screen ${id}`, crop: { x: 0, y: 0, w: 1, h: 1 }, content: 'videoOrVisuals' })
+  settings.value.screens.push({ id, name: t('desktop.video.screenDefault', { id }), crop: { x: 0, y: 0, w: 1, h: 1 }, content: 'videoOrVisuals' })
   void save()
 }
 
@@ -76,7 +77,7 @@ function setColumn(sc: Screen, value: string) {
 
 const openHere = (sc: Screen) =>
   run(async () => {
-    if (!settings.value || !localBase.value) throw new Error('The screen server is not running.')
+    if (!settings.value || !localBase.value) throw new Error(t('desktop.video.serverDown'))
     await engine.videoOpen(screenUrl(localBase.value, sc, settings.value.key), chosenMonitor.value[sc.id] ?? 0)
   })
 
@@ -98,109 +99,102 @@ async function newKey() {
   if (!settings.value) return
   settings.value.key = await engine.videoNewKey()
   shared.value = null
-  message.value = 'New screen key. Open screens again; old screen links stop working.'
+  message.value = t('desktop.video.newKeyDone')
 }
 </script>
 
 <template>
   <section v-if="settings" class="video" aria-labelledby="video-heading">
-    <h2 id="video-heading">Videos and visuals</h2>
-    <p class="muted">
-      Music videos are files named like the song (<code>Song.mp4</code> or <code>.webm</code>) next to it or in the
-      video folder. Without a video, screens show beat-synced visuals in the colours of the light show.
-    </p>
+    <h2 id="video-heading">{{ t('desktop.video.title') }}</h2>
+    <p class="muted">{{ t('desktop.video.intro') }}</p>
     <div class="row">
-      <button type="button" @click="chooseFolder">Video folder…</button>
-      <span class="muted">{{ settings.videoDir ?? 'Only next to the songs' }}</span>
-      <label class="check"><input v-model="settings.effects" type="checkbox" @change="save" /> Beat flashes</label>
+      <button type="button" @click="chooseFolder">{{ t('desktop.video.chooseFolder') }}</button>
+      <span class="muted">{{ settings.videoDir ?? t('desktop.video.onlyNextToSongs') }}</span>
+      <label class="check"><input v-model="settings.effects" type="checkbox" @change="save" /> {{ t('desktop.video.beatFlashes') }}</label>
     </div>
 
     <fieldset>
-      <legend>Screens</legend>
+      <legend>{{ t('desktop.video.screens') }}</legend>
       <table>
         <thead>
-          <tr><th>Name</th><th>Part of the picture</th><th>Shows</th><th>This computer</th><th /></tr>
+          <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>
         </thead>
         <tbody>
           <tr v-for="(sc, i) in settings.screens" :key="sc.id">
-            <td><input v-model="sc.name" :aria-label="`Name of screen ${sc.id}`" @change="save" /></td>
+            <td><input v-model="sc.name" :aria-label="t('desktop.video.screenName', { id: sc.id })" @change="save" /></td>
             <td>
               <select
-                :aria-label="`Part of the picture on ${sc.name}`"
+                :aria-label="t('desktop.video.partOf', { name: sc.name })"
                 :value="sc.crop.w === 1 ? 'full' : `${Math.round(sc.crop.x / sc.crop.w)}/${Math.round(1 / sc.crop.w)}`"
                 @change="setColumn(sc, ($event.target as HTMLSelectElement).value)"
               >
-                <option value="full">Full picture</option>
+                <option value="full">{{ t('desktop.video.fullPicture') }}</option>
                 <template v-for="n in [2, 3, 4, 5, 6]" :key="n">
-                  <option v-for="k in n" :key="`${k}/${n}`" :value="`${k - 1}/${n}`">Part {{ k }} of {{ n }}</option>
+                  <option v-for="k in n" :key="`${k}/${n}`" :value="`${k - 1}/${n}`">{{ t('desktop.video.partOption', { k, n }) }}</option>
                 </template>
               </select>
               <small class="muted">{{ cropLabel(sc.crop) }}</small>
             </td>
             <td>
-              <select v-model="sc.content" :aria-label="`Content of ${sc.name}`" @change="save">
-                <option value="videoOrVisuals">Video, else visuals</option>
-                <option value="visuals">Visuals only</option>
+              <select v-model="sc.content" :aria-label="t('desktop.video.contentOf', { name: sc.name })" @change="save">
+                <option value="videoOrVisuals">{{ t('desktop.video.videoOrVisuals') }}</option>
+                <option value="visuals">{{ t('desktop.video.visualsOnly') }}</option>
               </select>
             </td>
             <td class="here">
-              <select v-model.number="chosenMonitor[sc.id]" :aria-label="`Monitor for ${sc.name}`">
+              <select v-model.number="chosenMonitor[sc.id]" :aria-label="t('desktop.video.monitorFor', { name: sc.name })">
                 <option v-for="m in monitors" :key="m.index" :value="m.index">
-                  {{ m.name }} ({{ m.width }}×{{ m.height }}){{ m.primary ? ' · main' : '' }}
+                  {{ m.name }} ({{ m.width }}×{{ m.height }}){{ m.primary ? ` · ${t('desktop.video.mainMonitor')}` : '' }}
                 </option>
               </select>
-              <button type="button" :disabled="!monitors.length" @click="openHere(sc)">Show</button>
+              <button type="button" :disabled="!monitors.length" @click="openHere(sc)">{{ t('desktop.video.show') }}</button>
             </td>
             <td>
-              <button type="button" @click="share(sc)">Other computer…</button>
-              <button type="button" :aria-label="`Remove ${sc.name}`" @click="removeScreen(i)">×</button>
+              <button type="button" @click="share(sc)">{{ t('desktop.video.otherComputer') }}</button>
+              <button type="button" :aria-label="t('desktop.video.remove', { name: sc.name })" @click="removeScreen(i)">×</button>
             </td>
           </tr>
         </tbody>
       </table>
       <div class="row">
-        <button type="button" @click="addScreen">Add screen</button>
+        <button type="button" @click="addScreen">{{ t('desktop.video.addScreen') }}</button>
         <label class="inline">
-          Video wall of
-          <input v-model.number="wallSize" type="number" min="2" max="12" aria-label="Number of wall screens" />
-          screens side by side
+          {{ t('desktop.video.wallBefore') }}
+          <input v-model.number="wallSize" type="number" min="2" max="12" :aria-label="t('desktop.video.wallCount')" />
+          {{ t('desktop.video.wallAfter') }}
         </label>
-        <button type="button" @click="makeWall">Make wall</button>
+        <button type="button" @click="makeWall">{{ t('desktop.video.makeWall') }}</button>
         <button type="button" :disabled="!openOn.length" @click="run(engine.videoCloseAll)">
-          Close screens ({{ openOn.length }})
+          {{ t('desktop.video.closeScreens', { count: openOn.length }) }}
         </button>
       </div>
     </fieldset>
 
     <fieldset v-if="shared">
-      <legend>Screen {{ shared.id }} on another computer</legend>
-      <p class="muted">
-        Too many screens for one computer? Open this link on another computer in the same network, in AI Disco
-        (below, "Show a screen of another AI Disco") or in a browser in fullscreen (F11). It follows this computer's
-        music.
-      </p>
+      <legend>{{ t('desktop.video.sharedTitle', { id: shared.id }) }}</legend>
+      <p class="muted">{{ t('desktop.video.sharedHelp') }}</p>
       <!-- eslint-disable-next-line vue/no-v-html -- SVG generated by the engine -->
       <div class="qr" v-html="shared.qr" />
       <code data-testid="screen-url">{{ shared.url }}</code>
     </fieldset>
 
     <fieldset>
-      <legend>Show a screen of another AI Disco</legend>
+      <legend>{{ t('desktop.video.follow') }}</legend>
       <label class="grow">
-        Screen link
+        {{ t('desktop.video.screenLink') }}
         <input v-model="followUrl" placeholder="http://192.168.1.20:8787/video.html?screen=2&key=…" />
       </label>
-      <select v-model.number="followMonitor" aria-label="Monitor for the other screen">
+      <select v-model.number="followMonitor" :aria-label="t('desktop.video.followMonitor')">
         <option v-for="m in monitors" :key="m.index" :value="m.index">{{ m.name }}</option>
       </select>
       <button type="button" :disabled="!followUrl" @click="run(() => engine.videoOpen(followUrl, followMonitor))">
-        Show
+        {{ t('desktop.video.show') }}
       </button>
     </fieldset>
 
     <div class="row">
-      <button type="button" @click="newKey">New screen key</button>
-      <span class="muted">Screen links contain a key; a new key locks out old links.</span>
+      <button type="button" @click="newKey">{{ t('desktop.video.newKey') }}</button>
+      <span class="muted">{{ t('desktop.video.keyHelp') }}</span>
     </div>
     <p v-if="message" role="status">{{ message }}</p>
   </section>

@@ -49,20 +49,28 @@
       "icon": "🎥",
       "title": "Reads the room",
       "text": "Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy.",
-      "status": "planned"
+      "status": "available"
     },
     {
       "id": "videos",
       "icon": "🖥️",
       "title": "Videos on every screen",
       "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors.",
-      "status": "planned"
+      "status": "available",
+      "screenshot": "desktop-video"
     },
     {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
       "text": "One app for every desktop. Your music stays local; nothing is uploaded.",
+      "status": "available"
+    },
+    {
+      "id": "languages",
+      "icon": "🌍",
+      "title": "Speaks your language",
+      "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
     }
   ],

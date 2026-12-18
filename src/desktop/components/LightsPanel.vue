@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { LightConfig, LightStatus, OutputConfig, Profile } from '../../shared/types'
 import { addFixtures, hexToHue, hueToHex, lookColor } from '../../shared/lights'
 import * as engine from '../engine'
+import { t, tn } from '../../shared/i18n'
 
 const config = ref<LightConfig | null>(null)
 const profiles = ref<Profile[]>([])
@@ -57,17 +58,17 @@ function remove(i: number) {
 
 <template>
   <section v-if="config" class="lights" aria-labelledby="lights-heading">
-    <h2 id="lights-heading">Lights</h2>
+    <h2 id="lights-heading">{{ t('desktop.lights.title') }}</h2>
 
     <div class="row status">
-      <span>BPM: <strong data-testid="bpm">{{ status?.bpm?.toFixed(1) ?? '–' }}</strong></span>
-      <span>Section: <strong>{{ status?.section ?? '–' }}</strong></span>
-      <span v-if="status?.analyzing.length">Analysing {{ status.analyzing.length }} song(s)…</span>
-      <span v-if="status?.outputError" role="alert" class="warn">DMX: {{ status.outputError }}</span>
+      <span>{{ t('desktop.lights.bpm') }}: <strong data-testid="bpm">{{ status?.bpm?.toFixed(1) ?? '–' }}</strong></span>
+      <span>{{ t('desktop.lights.section') }}: <strong>{{ status?.section ? t(`common.sections.${status.section}`) : '–' }}</strong></span>
+      <span v-if="status?.analyzing.length">{{ tn('desktop.lights.analysing', status.analyzing.length) }}</span>
+      <span v-if="status?.outputError" role="alert" class="warn">{{ t('desktop.lights.dmxError', { error: status.outputError }) }}</span>
       <span v-if="status?.lyric" class="lyric" data-testid="lyric">♪ {{ status.lyric }}</span>
     </div>
 
-    <div class="preview" aria-label="Light preview">
+    <div class="preview" :aria-label="t('desktop.lights.preview')">
       <div
         v-for="(f, i) in config.patch"
         :key="i"
@@ -75,63 +76,63 @@ function remove(i: number) {
         :title="f.name"
         :style="{ background: status?.looks[i] ? lookColor(status.looks[i]!) : '#000' }"
       />
-      <p v-if="config.patch.length === 0" class="muted">Add fixtures below to see the show.</p>
+      <p v-if="config.patch.length === 0" class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
     </div>
 
     <fieldset>
-      <legend>Show</legend>
+      <legend>{{ t('desktop.lights.show') }}</legend>
       <label>
-        Master {{ Math.round(config.show.master * 100) }} %
+        {{ t('desktop.lights.master', { percent: Math.round(config.show.master * 100) }) }}
         <input v-model.number="config.show.master" type="range" min="0" max="1" step="0.05" @change="save" />
       </label>
       <label class="check">
         <input v-model="config.show.strobeAllowed" type="checkbox" @change="save" />
-        Allow strobe effects (warn guests: can trigger photosensitive seizures)
+        {{ t('desktop.lights.strobe') }}
       </label>
       <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
-        {{ config.show.blackout ? 'End blackout' : 'Blackout' }}
+        {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
       </button>
     </fieldset>
 
     <fieldset>
-      <legend>Lyric cues</legend>
+      <legend>{{ t('desktop.lights.lyricCues') }}</legend>
       <label class="check">
         <input v-model="config.lyrics.enabled" type="checkbox" @change="save" />
-        Flash on words in the lyrics (looks up synced lyrics on lrclib.net: sends artist, title and length)
+        {{ t('desktop.lights.lyricsEnabled') }}
       </label>
       <div v-if="config.lyrics.enabled" class="cues">
         <span v-for="(c, i) in config.lyrics.cues" :key="i" class="cue">
           <input
             type="color"
             :value="hueToHex(c.hue)"
-            :aria-label="`Colour for ${c.word}`"
+            :aria-label="t('desktop.lights.cueColour', { word: c.word })"
             @change="c.hue = hexToHue(($event.target as HTMLInputElement).value); save()"
           />
-          <input v-model="c.word" class="word" :aria-label="`Keyword ${i + 1}`" @change="save" />
-          <button type="button" :aria-label="`Remove ${c.word}`" @click="config.lyrics.cues.splice(i, 1); save()">×</button>
+          <input v-model="c.word" class="word" :aria-label="t('desktop.lights.cueKeyword', { n: i + 1 })" @change="save" />
+          <button type="button" :aria-label="t('desktop.lights.removeCue', { word: c.word })" @click="config.lyrics.cues.splice(i, 1); save()">×</button>
         </span>
-        <button type="button" @click="config.lyrics.cues.push({ word: '', hue: 0.8 })">Add word</button>
+        <button type="button" @click="config.lyrics.cues.push({ word: '', hue: 0.8 })">{{ t('desktop.lights.addWord') }}</button>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend>DMX output</legend>
+      <legend>{{ t('desktop.lights.output') }}</legend>
       <label>
-        Interface
+        {{ t('desktop.lights.interface') }}
         <select v-model="outputKind">
-          <option value="off">Off (preview only)</option>
-          <option value="artNet">Art-Net (network)</option>
-          <option value="sacn">sACN / E1.31 (network)</option>
+          <option value="off">{{ t('desktop.lights.outputOff') }}</option>
+          <option value="artNet">{{ t('desktop.lights.outputArtNet') }}</option>
+          <option value="sacn">{{ t('desktop.lights.outputSacn') }}</option>
           <option value="enttecPro">ENTTEC DMX USB Pro</option>
           <option value="openDmx">Open DMX USB (FTDI)</option>
         </select>
       </label>
       <label v-if="config.output.kind === 'artNet' || config.output.kind === 'sacn'">
-        {{ config.output.kind === 'sacn' ? 'Node IP (empty = multicast)' : 'Node IP or broadcast' }}
+        {{ config.output.kind === 'sacn' ? t('desktop.lights.sacnTarget') : t('desktop.lights.artNetTarget') }}
         <input v-model="config.output.target" @change="save" />
       </label>
       <label v-if="config.output.kind === 'enttecPro' || config.output.kind === 'openDmx'">
-        Port
+        {{ t('desktop.lights.port') }}
         <select v-model="config.output.port" @change="save">
           <option v-for="p in ports" :key="p" :value="p">{{ p }}</option>
         </select>
@@ -139,25 +140,31 @@ function remove(i: number) {
     </fieldset>
 
     <fieldset>
-      <legend>Fixtures</legend>
+      <legend>{{ t('desktop.lights.fixtures') }}</legend>
       <div class="row">
-        <select v-model.number="newProfile" aria-label="Fixture type">
+        <select v-model.number="newProfile" :aria-label="t('desktop.lights.fixtureType')">
           <option v-for="(p, i) in profiles" :key="p.name" :value="i">{{ p.name }}</option>
         </select>
-        <input v-model.number="newCount" type="number" min="1" max="64" aria-label="Number of fixtures" />
-        <button type="button" @click="add">Add</button>
+        <input v-model.number="newCount" type="number" min="1" max="64" :aria-label="t('desktop.lights.fixtureCount')" />
+        <button type="button" @click="add">{{ t('desktop.lights.add') }}</button>
       </div>
       <table v-if="config.patch.length">
         <thead>
-          <tr><th>Name</th><th>Type</th><th>Universe</th><th>Address</th><th /></tr>
+          <tr>
+            <th>{{ t('desktop.lights.name') }}</th>
+            <th>{{ t('desktop.lights.type') }}</th>
+            <th>{{ t('desktop.lights.universe') }}</th>
+            <th>{{ t('desktop.lights.address') }}</th>
+            <th />
+          </tr>
         </thead>
         <tbody>
           <tr v-for="(f, i) in config.patch" :key="i">
-            <td><input v-model="f.name" :aria-label="`Name of fixture ${i + 1}`" @change="save" /></td>
+            <td><input v-model="f.name" :aria-label="t('desktop.lights.fixtureName', { n: i + 1 })" @change="save" /></td>
             <td>{{ f.profile.name }}</td>
-            <td><input v-model.number="f.universe" type="number" min="0" :aria-label="`Universe of ${f.name}`" @change="save" /></td>
-            <td><input v-model.number="f.address" type="number" min="1" max="512" :aria-label="`Address of ${f.name}`" @change="save" /></td>
-            <td><button type="button" :aria-label="`Remove ${f.name}`" @click="remove(i)">✕</button></td>
+            <td><input v-model.number="f.universe" type="number" min="0" :aria-label="t('desktop.lights.fixtureUniverse', { name: f.name })" @change="save" /></td>
+            <td><input v-model.number="f.address" type="number" min="1" max="512" :aria-label="t('desktop.lights.fixtureAddress', { name: f.name })" @change="save" /></td>
+            <td><button type="button" :aria-label="t('desktop.lights.removeFixture', { name: f.name })" @click="remove(i)">✕</button></td>
           </tr>
         </tbody>
       </table>
@@ -180,7 +187,7 @@ label.check { flex-direction: row; align-items: center; }
 input, select { font: inherit; padding: 0.3rem; border-radius: 6px; border: 1px solid #3a3352; background: var(--bg); color: var(--text); }
 input[type='number'] { width: 5rem; }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; color: var(--muted); font-weight: normal; }
+th { text-align: start; color: var(--muted); font-weight: normal; }
 td { padding: 0.15rem 0.3rem; }
 .lyric { color: var(--accent-2); font-style: italic; }
 .cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }

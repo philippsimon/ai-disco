@@ -102,6 +102,19 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-video",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "button:has-text('Video')"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }
