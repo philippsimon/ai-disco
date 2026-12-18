@@ -12,7 +12,7 @@ runs:
     # own npm and Cargo caches, and uploading them is slow and pointless.
     - uses: actions/setup-node@v7
       with:
-        node-version: 22
+        node-version: 26
         cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
         package-manager-cache: ${{ runner.environment == 'github-hosted' }}
     - uses: dtolnay/rust-toolchain@stable

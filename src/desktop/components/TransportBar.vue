@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
+import { t } from '../../shared/i18n'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{ togglePause: []; next: []; crossfade: [secs: number] }>()
@@ -17,18 +18,18 @@ const progress = computed(() =>
 <template>
   <footer class="transport">
     <div class="now">
-      <strong data-testid="now-playing">{{ current ? trackLabel(current) : 'Nothing playing' }}</strong>
-      <span v-if="state.fading" class="badge">crossfading</span>
+      <strong data-testid="now-playing">{{ current ? trackLabel(current) : t('common.nothingPlaying') }}</strong>
+      <span v-if="state.fading" class="badge">{{ t('desktop.transport.crossfading') }}</span>
       <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
         <div :style="{ width: `${progress}%` }" />
       </div>
       <span class="time">{{ formatTime(state.positionSecs) }} / {{ formatTime(state.durationSecs) }}</span>
     </div>
     <div class="controls">
-      <button type="button" :disabled="!current" @click="emit('togglePause')">{{ state.paused ? 'Resume' : 'Pause' }}</button>
-      <button type="button" :disabled="state.playlist.length === 0" @click="emit('next')">Fade to next</button>
+      <button type="button" :disabled="!current" @click="emit('togglePause')">{{ state.paused ? t('common.resume') : t('common.pause') }}</button>
+      <button type="button" :disabled="state.playlist.length === 0" @click="emit('next')">{{ t('common.fadeToNext') }}</button>
       <label>
-        Crossfade {{ state.crossfadeSecs.toFixed(0) }} s
+        {{ t('desktop.transport.crossfade', { secs: state.crossfadeSecs.toFixed(0) }) }}
         <input
           type="range"
           min="0"

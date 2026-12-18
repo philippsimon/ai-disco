@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { GeneratedPlaylist } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import * as engine from '../engine'
+import { locale, t, tn } from '../../shared/i18n'
 
 const emit = defineEmits<{ use: [ids: string[], mode: 'replace' | 'append'] }>()
 
@@ -34,7 +35,7 @@ async function generate() {
   error.value = ''
   result.value = null
   try {
-    result.value = await engine.aiPlanPlaylist({ occasion: occasion.value, minutes: minutes.value })
+    result.value = await engine.aiPlanPlaylist({ occasion: occasion.value, minutes: minutes.value, language: locale.value })
   } catch (e) {
     error.value = String(e)
   } finally {
@@ -44,52 +45,52 @@ async function generate() {
 
 function use(mode: 'replace' | 'append') {
   if (!result.value) return
-  emit('use', result.value.tracks.map((t) => t.id), mode)
+  emit('use', result.value.tracks.map((x) => x.id), mode)
   result.value = null
 }
 </script>
 
 <template>
   <section class="panel" aria-labelledby="ai-heading">
-    <h2 id="ai-heading">AI playlist</h2>
+    <h2 id="ai-heading">{{ t('desktop.ai.title') }}</h2>
     <form v-if="!keySet" class="key" @submit.prevent="saveKey">
       <label>
-        Claude API key (stored in your system keychain)
+        {{ t('desktop.ai.keyLabel') }}
         <input v-model="key" type="password" autocomplete="off" placeholder="sk-ant-…" required />
       </label>
-      <button type="submit">Save key</button>
+      <button type="submit">{{ t('desktop.ai.saveKey') }}</button>
     </form>
     <form v-else @submit.prevent="generate">
       <label>
-        Occasion
+        {{ t('desktop.ai.occasion') }}
         <textarea
           v-model="occasion"
           rows="3"
           required
-          placeholder="e.g. 40th birthday, 80s and 90s hits, dance floor from 10 pm, slow songs at the end"
+          :placeholder="t('desktop.ai.occasionPlaceholder')"
         />
       </label>
       <div class="row">
         <label>
-          Length (minutes)
+          {{ t('desktop.ai.length') }}
           <input v-model.number="minutes" type="number" min="10" max="720" />
         </label>
-        <button type="submit" :disabled="busy || !occasion.trim()">{{ busy ? 'Planning…' : 'Plan playlist' }}</button>
+        <button type="submit" :disabled="busy || !occasion.trim()">{{ busy ? t('desktop.ai.planning') : t('desktop.ai.plan') }}</button>
       </div>
     </form>
     <p v-if="error" role="alert" class="warn">{{ error }}</p>
     <div v-if="result" class="result">
       <h3>{{ result.title }}</h3>
-      <p class="muted">{{ result.summary }} · {{ result.tracks.length }} songs · {{ formatTime(result.minutes * 60) }}</p>
+      <p class="muted">{{ result.summary }} · {{ tn('desktop.ai.songs', result.tracks.length) }} · {{ formatTime(result.minutes * 60) }}</p>
       <ol>
-        <li v-for="(t, i) in result.tracks" :key="t.id">
-          <span>{{ trackLabel(t) }}</span>
+        <li v-for="(track, i) in result.tracks" :key="track.id">
+          <span>{{ trackLabel(track) }}</span>
           <small>{{ result.reasons[i] }}</small>
         </li>
       </ol>
       <div class="row">
-        <button type="button" @click="use('replace')">Replace playlist</button>
-        <button type="button" @click="use('append')">Add to playlist</button>
+        <button type="button" @click="use('replace')">{{ t('desktop.ai.replace') }}</button>
+        <button type="button" @click="use('append')">{{ t('desktop.ai.append') }}</button>
       </div>
     </div>
   </section>
@@ -105,7 +106,7 @@ input, textarea { font: inherit; padding: 0.4rem; border-radius: 8px; border: 1p
 .key { display: flex; gap: 0.5rem; align-items: end; }
 .muted { color: var(--muted); margin: 0; }
 .warn { color: #ff8a9a; }
-ol { margin: 0; padding-left: 1.4rem; max-height: 40vh; overflow: auto; }
+ol { margin: 0; padding-inline-start: 1.4rem; max-height: 40vh; overflow: auto; }
 li { display: flex; flex-direction: column; padding: 0.15rem 0; }
 li small { color: var(--muted); }
 </style>

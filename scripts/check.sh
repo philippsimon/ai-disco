@@ -14,6 +14,7 @@ if [ "$mode" != "--rust-only" ]; then
   npm run build
   npm run site:build:web
   node scripts/site/readme.mjs --check
+  node scripts/site/i18n.mjs
 fi
 
 if [ "$mode" != "--web-only" ]; then

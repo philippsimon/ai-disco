@@ -1,5 +1,6 @@
 // Typed wrappers around the Tauri commands of src-tauri/src/lib.rs.
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
@@ -32,7 +33,7 @@ export const audioError = () => invoke<string | null>('audio_error')
 
 /** Lets the user pick a music folder; null if cancelled. */
 export async function pickFolder(): Promise<string | null> {
-  const dir = await open({ directory: true, multiple: false, title: 'Choose your music folder' })
+  const dir = await open({ directory: true, multiple: false, title: t('desktop.library.chooseFolder') })
   return typeof dir === 'string' ? dir : null
 }
 
