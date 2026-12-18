@@ -22,4 +22,24 @@ pub struct LightConfig {
     pub show: ShowSettings,
     /// The DJ's own fixture types (edited or imported).
     pub profiles: Vec<Profile>,
+    pub lyrics: LyricsSettings,
+}
+
+/// Lyric keyword cues.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LyricsSettings {
+    /// Look up synced lyrics on LRCLIB (sends artist, title, album and
+    /// length of playing songs) and flash on keywords.
+    pub enabled: bool,
+    pub cues: Vec<crate::lyrics::LyricCue>,
+}
+
+impl Default for LyricsSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            cues: crate::lyrics::default_cues(),
+        }
+    }
 }

@@ -221,6 +221,12 @@ const es: Messages = {
         toAdapt: { one: '{count} canción tiene una escena aprobada para un equipo anterior:', other: '{count} canciones tienen escenas aprobadas para un equipo anterior:' },
         file: 'Guardado en {file}',
       },
+      lyricCues: 'Efectos con la letra',
+      lyricsEnabled: 'Destellos con palabras de la letra (busca letras sincronizadas en lrclib.net: envía artista, título y duración)',
+      cueColour: 'Color para {word}',
+      cueKeyword: 'Palabra clave {n}',
+      removeCue: 'Quitar {word}',
+      addWord: 'Añadir palabra',
     },
   },
   remote: {

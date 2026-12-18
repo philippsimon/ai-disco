@@ -221,6 +221,12 @@ const ptBR: Messages = {
         toAdapt: { one: '{count} música tem uma cena aprovada para um equipamento anterior:', other: '{count} músicas têm cenas aprovadas para um equipamento anterior:' },
         file: 'Salvo em {file}',
       },
+      lyricCues: 'Efeitos com a letra',
+      lyricsEnabled: 'Piscar em palavras da letra (busca letras sincronizadas no lrclib.net: envia artista, título e duração)',
+      cueColour: 'Cor para {word}',
+      cueKeyword: 'Palavra-chave {n}',
+      removeCue: 'Remover {word}',
+      addWord: 'Adicionar palavra',
     },
   },
   remote: {

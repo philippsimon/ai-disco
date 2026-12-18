@@ -221,6 +221,12 @@ const fr: Messages = {
         toAdapt: { one: '{count} morceau a une scène validée pour une installation précédente :', other: '{count} morceaux ont des scènes validées pour une installation précédente :' },
         file: 'Enregistré dans {file}',
       },
+      lyricCues: 'Effets sur les paroles',
+      lyricsEnabled: 'Flash sur des mots des paroles (cherche les paroles synchronisées sur lrclib.net : envoie artiste, titre et durée)',
+      cueColour: 'Couleur pour {word}',
+      cueKeyword: 'Mot-clé {n}',
+      removeCue: 'Supprimer {word}',
+      addWord: 'Ajouter un mot',
     },
   },
   remote: {

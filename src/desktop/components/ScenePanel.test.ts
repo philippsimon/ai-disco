@@ -36,6 +36,7 @@ const config: LightConfig = {
   output: { kind: 'off' },
   show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
   profiles: [],
+  lyrics: { enabled: false, cues: [] },
   patch: [{ name: 'Laser', universe: 0, address: 1, profile: { name: 'L', channels: [{ type: 'pattern', ranges: [{ from: 0, to: 15, name: 'Tunnel', description: '' }] }] } }],
 }
 

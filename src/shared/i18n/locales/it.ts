@@ -221,6 +221,12 @@ const it: Messages = {
         toAdapt: { one: '{count} brano ha una scena approvata per un impianto precedente:', other: '{count} brani hanno scene approvate per un impianto precedente:' },
         file: 'Salvato in {file}',
       },
+      lyricCues: 'Effetti sul testo',
+      lyricsEnabled: 'Lampeggia sulle parole del testo (cerca testi sincronizzati su lrclib.net: invia artista, titolo e durata)',
+      cueColour: 'Colore per {word}',
+      cueKeyword: 'Parola chiave {n}',
+      removeCue: 'Rimuovi {word}',
+      addWord: 'Aggiungi parola',
     },
   },
   remote: {

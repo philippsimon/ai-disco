@@ -38,7 +38,8 @@ same audio and no music licence is involved).
 
 ## Deployment
 
-- `pages.yml` (push to `main`, `workflow_dispatch`): Node only, no Rust or
+- `pages.yml` (each release, started by `release.yml`; `workflow_dispatch`
+  for the latest release or a given tag; builds from the tag): Node only, no Rust or
   Tauri toolchain needed. Steps: `npm ci`, install Chromium,
   `npm run site:build` (app build, capture, video, site build), upload
   `dist-site/`, deploy with `actions/deploy-pages`.

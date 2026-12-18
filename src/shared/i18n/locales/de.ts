@@ -221,6 +221,12 @@ const de: Messages = {
         toAdapt: { one: '{count} Lied hat eine freigegebene Szene für ein früheres Setup:', other: '{count} Lieder haben freigegebene Szenen für ein früheres Setup:' },
         file: 'Gespeichert in {file}',
       },
+      lyricCues: 'Lyrics-Effekte',
+      lyricsEnabled: 'Bei Wörtern im Liedtext aufblitzen (sucht synchronisierte Lyrics auf lrclib.net: sendet Interpret, Titel und Länge)',
+      cueColour: 'Farbe für {word}',
+      cueKeyword: 'Stichwort {n}',
+      removeCue: '{word} entfernen',
+      addWord: 'Wort hinzufügen',
     },
   },
   remote: {

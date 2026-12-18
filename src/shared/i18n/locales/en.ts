@@ -233,6 +233,12 @@ const en = {
         toAdapt: { one: '{count} song has an approved scene for an earlier rig:', other: '{count} songs have approved scenes for an earlier rig:' },
         file: 'Saved in {file}',
       },
+      lyricCues: 'Lyric cues',
+      lyricsEnabled: 'Flash on words in the lyrics (looks up synced lyrics on lrclib.net: sends artist, title and length)',
+      cueColour: 'Colour for {word}',
+      cueKeyword: 'Keyword {n}',
+      removeCue: 'Remove {word}',
+      addWord: 'Add word',
     },
   },
   remote: {

@@ -1,4 +1,4 @@
-import { addFixtures, figureShape, FIGURE_SHAPES, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
+import { addFixtures, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, nextAddress, nextRange, rangeProblems, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -22,6 +22,7 @@ describe('lights helpers', () => {
       output: { kind: 'off' },
       show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
       profiles: [],
+      lyrics: { enabled: false, cues: [] },
       patch: addFixtures([], rgb, 2),
     }
     const laser: Profile = {
@@ -56,5 +57,15 @@ describe('lights helpers', () => {
     const unknown = figureShape('Figure 17')
     expect(FIGURE_SHAPES).toContain(unknown)
     expect(figureShape('Figure 17')).toBe(unknown)
+  })
+})
+
+describe('hue colours', () => {
+  it('converts both ways', () => {
+    expect(hueToHex(0)).toBe('#ff0000')
+    expect(hueToHex(1 / 3)).toBe('#00ff00')
+    expect(hexToHue('#0000ff')).toBeCloseTo(2 / 3)
+    expect(hexToHue(hueToHex(0.93))).toBeCloseTo(0.93, 2)
+    expect(hexToHue('#808080')).toBe(0)
   })
 })

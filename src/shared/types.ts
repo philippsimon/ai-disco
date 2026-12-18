@@ -84,12 +84,24 @@ export interface ShowSettings {
   aiPlans: boolean
 }
 
+export interface LyricCue {
+  word: string
+  /** Colour hue 0..1. */
+  hue: number
+}
+
+export interface LyricsSettings {
+  enabled: boolean
+  cues: LyricCue[]
+}
+
 export interface LightConfig {
   output: OutputConfig
   patch: PatchedFixture[]
   show: ShowSettings
   /** The DJ's own fixture types. */
   profiles: Profile[]
+  lyrics: LyricsSettings
 }
 
 export interface Look {
@@ -121,6 +133,7 @@ export interface LightStatus {
   aiPlan?: AiPlanState
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
+  lyric: string | null
 }
 
 export interface ActiveFigure {
