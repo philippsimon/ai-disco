@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
+use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -65,6 +67,53 @@ fn player_pause(engine: Eng, paused: bool) {
 #[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
+}
+
+#[tauri::command]
+fn lights_config(engine: Eng) -> LightConfig {
+    engine.lights.config()
+}
+
+#[tauri::command]
+fn lights_set_config(engine: Eng, config: LightConfig) {
+    engine.set_light_config(config);
+}
+
+#[tauri::command]
+fn lights_profiles() -> Vec<Profile> {
+    builtin_profiles()
+}
+
+#[tauri::command]
+fn lights_serial_ports() -> Vec<String> {
+    ai_disco_engine::lights::dmx::serial_ports()
+}
+
+#[tauri::command]
+fn lights_status(engine: Eng) -> LightStatus {
+    engine.lights.status()
+}
+
+#[tauri::command]
+fn ai_key_set() -> bool {
+    ai_disco_engine::secrets::anthropic_api_key().is_some()
+}
+
+#[tauri::command]
+fn ai_set_key(key: String) -> Result<(), String> {
+    ai_disco_engine::secrets::set_anthropic_api_key(&key)
+}
+
+#[tauri::command]
+async fn ai_plan_playlist(
+    engine: Eng<'_>,
+    request: ai_disco_engine::ai::PlaylistRequest,
+) -> Result<ai_disco_engine::ai::GeneratedPlaylist, String> {
+    let engine = engine.inner().clone();
+    engine
+        .plan_playlist(&request)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -164,6 +213,14 @@ pub fn run() {
             player_state,
             remote_info,
             remote_set_password,
+            lights_config,
+            lights_set_config,
+            lights_profiles,
+            lights_serial_ports,
+            lights_status,
+            ai_key_set,
+            ai_set_key,
+            ai_plan_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");

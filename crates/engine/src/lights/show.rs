@@ -1,0 +1,390 @@
+//! Turns music (beat grid, sections, energy) into fixture looks. Pure
+//! functions of time, so a show is reproducible and testable.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use super::fixture::{Channel, PatchedFixture};
+use crate::analysis::{Analysis, SectionKind};
+
+/// Colour and movement of one fixture, all values 0..1.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Look {
+    pub dimmer: f32,
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub w: f32,
+    pub uv: f32,
+    pub strobe: f32,
+    pub pan: f32,
+    pub tilt: f32,
+}
+
+impl Look {
+    fn scaled(self, k: f32) -> Look {
+        Look {
+            dimmer: self.dimmer * k,
+            r: self.r * k,
+            g: self.g * k,
+            b: self.b * k,
+            w: self.w * k,
+            uv: self.uv * k,
+            strobe: self.strobe * k,
+            pan: self.pan * k,
+            tilt: self.tilt * k,
+        }
+    }
+
+    fn add(self, o: Look) -> Look {
+        Look {
+            dimmer: self.dimmer + o.dimmer,
+            r: self.r + o.r,
+            g: self.g + o.g,
+            b: self.b + o.b,
+            w: self.w + o.w,
+            uv: self.uv + o.uv,
+            strobe: self.strobe + o.strobe,
+            pan: self.pan + o.pan,
+            tilt: self.tilt + o.tilt,
+        }
+    }
+}
+
+/// DJ controls for the show.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShowSettings {
+    /// Overall brightness 0..1.
+    pub master: f32,
+    /// Strobe effects are off unless the DJ allows them (photosensitivity).
+    pub strobe_allowed: bool,
+    pub blackout: bool,
+}
+
+impl Default for ShowSettings {
+    fn default() -> Self {
+        Self {
+            master: 1.0,
+            strobe_allowed: false,
+            blackout: false,
+        }
+    }
+}
+
+/// One playing deck as seen by the light show.
+pub struct DeckInput<'a> {
+    pub analysis: Option<&'a Analysis>,
+    /// Position in the song in seconds.
+    pub time: f64,
+    /// Mix gain 0..1 (crossfades blend shows).
+    pub gain: f32,
+    /// Varies colours per song (e.g. a hash of the track id).
+    pub seed: u64,
+}
+
+/// A short colour flash triggered by a cue (e.g. a lyric keyword).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flash {
+    pub hue: f32,
+    /// 0..1, fades out.
+    pub strength: f32,
+}
+
+fn hsv(h: f32, s: f32, v: f32) -> (f32, f32, f32) {
+    let h = h.rem_euclid(1.0) * 6.0;
+    let i = h.floor();
+    let f = h - i;
+    let (p, q, t) = (v * (1.0 - s), v * (1.0 - s * f), v * (1.0 - s * (1.0 - f)));
+    match i as i32 {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    }
+}
+
+fn colour(hue: f32, sat: f32, v: f32) -> Look {
+    let (r, g, b) = hsv(hue, sat, v);
+    Look {
+        r,
+        g,
+        b,
+        w: (1.0 - sat) * v,
+        ..Default::default()
+    }
+}
+
+/// Look of fixture `i` of `n` for one deck.
+fn deck_look(i: usize, n: usize, d: &DeckInput, strobe_allowed: bool) -> Look {
+    let base_hue = (d.seed % 360) as f32 / 360.0;
+    let spread = i as f32 / n.max(1) as f32;
+    let Some(a) = d.analysis else {
+        // Not analysed yet: slow ambient wash.
+        let t = d.time as f32;
+        let hue = base_hue + t / 60.0 + spread * 0.2;
+        let mut l = colour(hue, 0.9, 1.0);
+        l.dimmer = 0.35 + 0.1 * (t * 0.5 + spread * 6.0).sin();
+        l.pan = 0.5 + 0.3 * (t * 0.1 + spread).sin();
+        l.tilt = 0.5;
+        return l;
+    };
+    let t = d.time;
+    let energy = a.energy_at(t).clamp(0.0, 1.0);
+    let kind = a
+        .section_at(t)
+        .map(|s| s.kind)
+        .unwrap_or(SectionKind::Verse);
+    let (beat, phase) = a.beat_at(t).unwrap_or((0, 0.0));
+    let phase = phase as f32;
+    let bar = beat / 4;
+    let pulse = (-phase * 5.0).exp(); // sharp attack, quick decay
+    let section_shift = match kind {
+        SectionKind::Intro | SectionKind::Outro => 0.0,
+        SectionKind::Verse => 0.15,
+        SectionKind::Chorus => 0.5,
+        SectionKind::Break => 0.7,
+    };
+    let hue = base_hue + section_shift;
+    let mut l = match kind {
+        SectionKind::Intro | SectionKind::Outro => {
+            let breathe = 0.5 + 0.5 * ((t / (240.0 / a.bpm)) as f32 * std::f32::consts::TAU).sin();
+            let mut l = colour(hue + spread * 0.1, 0.8, 1.0);
+            l.dimmer = 0.25 + 0.25 * breathe;
+            l
+        }
+        SectionKind::Break => {
+            let mut l = colour(hue + t as f32 / 30.0 + spread * 0.3, 1.0, 1.0);
+            l.dimmer = 0.15 + 0.15 * energy;
+            l.uv = 0.6;
+            l
+        }
+        SectionKind::Verse => {
+            // Chase: one fixture per beat is accented.
+            let lead = beat % n.max(1) == i;
+            let mut l = colour(hue + (bar % 2) as f32 * 0.08 + spread * 0.15, 1.0, 1.0);
+            l.dimmer = 0.3 + if lead { 0.7 * pulse } else { 0.25 * pulse };
+            l
+        }
+        SectionKind::Chorus => {
+            // Alternate two colours per bar, everything pulses on the beat.
+            let alt = (bar + i).is_multiple_of(2);
+            let mut l = colour(hue + if alt { 0.0 } else { 0.5 }, 0.95, 1.0);
+            l.dimmer = 0.55 + 0.45 * pulse;
+            // Strobe burst on the last two beats of each 8-bar phrase.
+            if strobe_allowed && bar % 8 == 7 && beat % 4 >= 2 {
+                l.strobe = 0.8;
+                l.w = 1.0;
+            }
+            l
+        }
+    };
+    l.dimmer *= 0.6 + 0.4 * energy;
+    // Moving heads: sweep over two bars, small tilt bounce on the beat.
+    let sweep = ((beat as f32 + phase) / 8.0 + spread) * std::f32::consts::TAU;
+    l.pan = 0.5 + 0.35 * sweep.sin();
+    l.tilt = 0.45 + 0.1 * pulse;
+    l
+}
+
+/// Looks for `n` fixtures from all audible decks, cue flashes and settings.
+pub fn render(n: usize, decks: &[DeckInput], flash: Option<Flash>, s: &ShowSettings) -> Vec<Look> {
+    if s.blackout {
+        return vec![Look::default(); n];
+    }
+    let total: f32 = decks.iter().map(|d| d.gain).sum::<f32>().max(1e-6);
+    (0..n)
+        .map(|i| {
+            let mut l = decks
+                .iter()
+                .filter(|d| d.gain > 0.0)
+                .map(|d| deck_look(i, n, d, s.strobe_allowed).scaled(d.gain / total))
+                .fold(Look::default(), Look::add);
+            if let Some(f) = flash {
+                let c = colour(f.hue, 1.0, 1.0);
+                let k = f.strength.clamp(0.0, 1.0);
+                l.r = l.r * (1.0 - k) + c.r * k;
+                l.g = l.g * (1.0 - k) + c.g * k;
+                l.b = l.b * (1.0 - k) + c.b * k;
+                l.dimmer = l.dimmer.max(k);
+            }
+            if !s.strobe_allowed {
+                l.strobe = 0.0;
+            }
+            l.dimmer = (l.dimmer * s.master).clamp(0.0, 1.0);
+            l
+        })
+        .collect()
+}
+
+fn byte(v: f32) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// Writes looks into DMX universes (512 channels each, index 0 = address 1).
+/// Fixtures without a dimmer channel get the dimmer baked into the colours.
+pub fn to_dmx(patch: &[PatchedFixture], looks: &[Look]) -> BTreeMap<u16, [u8; 512]> {
+    let mut out: BTreeMap<u16, [u8; 512]> = BTreeMap::new();
+    for (f, l) in patch.iter().zip(looks) {
+        if !f.fits() {
+            continue;
+        }
+        let has_dimmer = f.profile.channels.contains(&Channel::Dimmer);
+        let k = if has_dimmer { 1.0 } else { l.dimmer };
+        let uni = out.entry(f.universe).or_insert([0u8; 512]);
+        for (c, ch) in f.profile.channels.iter().enumerate() {
+            let v = match ch {
+                Channel::Dimmer => byte(l.dimmer),
+                Channel::Red => byte(l.r * k),
+                Channel::Green => byte(l.g * k),
+                Channel::Blue => byte(l.b * k),
+                Channel::White => byte(l.w * k),
+                Channel::Amber => byte(((l.r + l.g) * 0.5 - l.b).max(0.0) * k),
+                Channel::Uv => byte(l.uv * k),
+                Channel::Strobe => byte(l.strobe),
+                Channel::Pan => byte(l.pan),
+                Channel::Tilt => byte(l.tilt),
+                Channel::Fixed(v) => *v,
+            };
+            uni[f.address as usize - 1 + c] = v;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::analysis::Section;
+    use crate::lights::fixture::builtin_profiles;
+
+    fn analysis(kind: SectionKind) -> Analysis {
+        let beats: Vec<f64> = (0..400).map(|i| i as f64 * 0.5).collect();
+        Analysis {
+            version: 1,
+            bpm: 120.0,
+            downbeats: beats.iter().step_by(4).copied().collect(),
+            beats,
+            energy: vec![1.0; 2000],
+            sections: vec![Section {
+                start: 0.0,
+                end: 200.0,
+                kind,
+                energy: 1.0,
+            }],
+            duration: 200.0,
+        }
+    }
+
+    fn deck(a: &Analysis, time: f64) -> DeckInput<'_> {
+        DeckInput {
+            analysis: Some(a),
+            time,
+            gain: 1.0,
+            seed: 42,
+        }
+    }
+
+    #[test]
+    fn pulses_on_the_beat() {
+        let a = analysis(SectionKind::Chorus);
+        let s = ShowSettings::default();
+        let on = render(4, &[deck(&a, 10.0)], None, &s)[0].dimmer;
+        let off = render(4, &[deck(&a, 10.4)], None, &s)[0].dimmer;
+        assert!(on > off + 0.2, "on {on} off {off}");
+    }
+
+    #[test]
+    fn strobe_only_when_allowed() {
+        let a = analysis(SectionKind::Chorus);
+        // Bar 7, beat 3 of the bar: 7 * 4 + 2 = beat 30 at 15 s.
+        let t = 15.0;
+        let mut s = ShowSettings::default();
+        assert_eq!(render(2, &[deck(&a, t)], None, &s)[0].strobe, 0.0);
+        s.strobe_allowed = true;
+        assert!(render(2, &[deck(&a, t)], None, &s)[0].strobe > 0.0);
+    }
+
+    #[test]
+    fn blackout_and_master() {
+        let a = analysis(SectionKind::Verse);
+        let mut s = ShowSettings {
+            blackout: true,
+            ..Default::default()
+        };
+        assert!(render(3, &[deck(&a, 1.0)], None, &s)
+            .iter()
+            .all(|l| l.dimmer == 0.0));
+        s.blackout = false;
+        s.master = 0.0;
+        assert!(render(3, &[deck(&a, 1.0)], None, &s)
+            .iter()
+            .all(|l| l.dimmer == 0.0));
+    }
+
+    #[test]
+    fn verse_chases_across_fixtures() {
+        let a = analysis(SectionKind::Verse);
+        let s = ShowSettings::default();
+        let looks = render(4, &[deck(&a, 1.0)], None, &s); // beat 2
+        let brightest = looks
+            .iter()
+            .enumerate()
+            .max_by(|x, y| x.1.dimmer.total_cmp(&y.1.dimmer))
+            .unwrap()
+            .0;
+        assert_eq!(brightest, 2);
+    }
+
+    #[test]
+    fn dmx_mapping() {
+        let profiles = builtin_profiles();
+        let patch = vec![
+            PatchedFixture {
+                name: "rgb".into(),
+                profile: profiles[1].clone(),
+                universe: 0,
+                address: 1,
+            },
+            PatchedFixture {
+                name: "dim+rgb".into(),
+                profile: profiles[2].clone(),
+                universe: 1,
+                address: 10,
+            },
+        ];
+        let l = Look {
+            dimmer: 0.5,
+            r: 1.0,
+            g: 0.0,
+            b: 1.0,
+            ..Default::default()
+        };
+        let dmx = to_dmx(&patch, &[l, l]);
+        // No dimmer channel: dimmer baked into colour.
+        assert_eq!(&dmx[&0][0..3], &[128, 0, 128]);
+        // With dimmer channel: full colour, separate dimmer.
+        assert_eq!(&dmx[&1][9..13], &[128, 255, 0, 255]);
+    }
+
+    #[test]
+    fn flash_overrides_colour() {
+        let a = analysis(SectionKind::Break);
+        let s = ShowSettings::default();
+        let l = render(
+            1,
+            &[deck(&a, 1.0)],
+            Some(Flash {
+                hue: 0.0,
+                strength: 1.0,
+            }),
+            &s,
+        )[0];
+        assert!(l.r > 0.99 && l.g < 0.01 && l.b < 0.01);
+        assert_eq!(l.dimmer, 1.0);
+    }
+}

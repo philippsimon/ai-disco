@@ -2,14 +2,19 @@
   "name": "ai-disco",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && vue-tsc --noEmit -p tsconfig.site.json && tsc --noEmit -p tsconfig.node.json",
     "test:unit": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "site:dev": "vite --config site/vite.config.ts",
+    "site:build": "node scripts/site/build.mjs",
+    "site:build:web": "vite build --config site/vite.config.ts",
+    "site:capture": "node scripts/site/capture.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -23,6 +28,7 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
     "typescript": "~6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
