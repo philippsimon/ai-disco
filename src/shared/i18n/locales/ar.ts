@@ -25,6 +25,24 @@ const ar: Messages = {
     lightsView: 'الإضاءة',
     videoView: 'الفيديو',
     noSound: 'لا يوجد خرج صوتي: {error}',
+    settingsView: "الإعدادات",
+    addMusic: "إضافة موسيقى",
+    settings: {
+      sections: "أقسام الإعدادات",
+      ai: "الذكاء الاصطناعي",
+      remote: "التحكم من الهاتف",
+      guests: "طلبات الضيوف",
+      lights: "الإضاءة وDMX",
+      video: "الفيديو",
+      images: "صور الحفل",
+      general: "عام",
+      aiReady: "جاهز لتخطيط قوائم التشغيل.",
+      hints: {
+        ai: "أي ذكاء اصطناعي يخطط قوائم التشغيل ويقيّم الطلبات ويكتب مشاهد الإضاءة.",
+        remote: "تحكّم في الموسيقى من هاتفك. امسح الرمز عبر شبكة Wi-Fi الخاصة بالحفل.",
+        guests: "يمسح الضيوف هذا الرمز لطلب الأغاني. تظهر الطلبات بجانب قائمة التشغيل.",
+      },
+    },
     images: {
       title: "صور الحفل",
       add: "إضافة شعارات أو صور",
@@ -78,6 +96,8 @@ const ar: Messages = {
         notFound: 'غير موجود',
         played: 'تم تشغيله',
       },
+      setup: "الإعدادات",
+      off: "طلبات الضيوف متوقفة.",
     },
     ai: {
       title: 'قائمة تشغيل بالذكاء الاصطناعي',
@@ -116,6 +136,8 @@ const ar: Messages = {
       ollamaNoModels: 'لا توجد نماذج في Ollama بعد. نزّل واحدًا، مثلًا "ollama pull qwen3.5:9b".',
       localLimit: 'ترى النماذج المحلية حتى {count} أغنية هي الأنسب للمناسبة.',
       plannedBy: 'خطّطها {name}',
+      notReady: "لا يوجد ذكاء اصطناعي جاهز بعد.",
+      openSettings: "إعداد الذكاء الاصطناعي",
     },
     library: {
       title: 'المكتبة',
@@ -138,7 +160,7 @@ const ar: Messages = {
       moveDown: 'نقل {track} لأسفل',
       remove: 'إزالة {track}',
     },
-    transport: { crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث' },
+    transport: { crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث', label: "يُعزف الآن", upNext: "التالي: {track}" },
     remote: {
       button: 'التحكم من الهاتف',
       openOnPhone: 'افتح الرابط على هاتف متصل بشبكة Wi-Fi نفسها:',

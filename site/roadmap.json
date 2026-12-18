@@ -13,7 +13,7 @@
       "title": "Light rig, karaoke and your brand",
       "summary": "Describe your DMX fixtures, channels and lasers, preview the show without hardware, approve light scenes and change them by telling the AI, and let the AI adapt them to a new rig; song data lives in a readable local YAML library. Plus karaoke lyrics on the big screen and your event logos and images in the show.",
       "features": ["rig", "preview", "karaoke", "branding"],
-      "issues": [31, 32, 35, 40, 41, 42, 46, 52, 57, 58]
+      "issues": [31, 32, 35, 40, 41, 42, 46, 52, 57, 58, 70, 72, 75]
     },
     {
       "version": "0.3.0",

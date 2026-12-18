@@ -25,6 +25,24 @@ const de: Messages = {
     lightsView: 'Licht',
     videoView: 'Video',
     noSound: 'Keine Tonausgabe: {error}',
+    settingsView: "Einstellungen",
+    addMusic: "Musik hinzufügen",
+    settings: {
+      sections: "Einstellungsbereiche",
+      ai: "KI",
+      remote: "Handy-Fernbedienung",
+      guests: "Gästewünsche",
+      lights: "Licht & DMX",
+      video: "Video",
+      images: "Event-Bilder",
+      general: "Allgemein",
+      aiReady: "Bereit, Playlists zu planen.",
+      hints: {
+        ai: "Welche KI Playlists plant, Wünsche bewertet und Lichtszenen schreibt.",
+        remote: "Steuere die Musik vom Handy. Scanne den Code im Party-WLAN.",
+        guests: "Gäste scannen diesen Code, um sich Songs zu wünschen. Wünsche erscheinen neben deiner Playlist.",
+      },
+    },
     images: {
       title: "Event-Bilder",
       add: "Logos oder Fotos hinzufügen",
@@ -78,6 +96,8 @@ const de: Messages = {
         notFound: 'Nicht gefunden',
         played: 'Gespielt',
       },
+      setup: "Einstellungen",
+      off: "Gästewünsche sind ausgeschaltet.",
     },
     ai: {
       title: 'KI-Playlist',
@@ -109,6 +129,8 @@ const de: Messages = {
       ollamaNoModels: 'Ollama hat noch keine Modelle. Lade eines, z. B. "ollama pull qwen3.5:9b".',
       localLimit: 'Lokale Modelle sehen bis zu {count} Songs, die am besten zum Anlass passen.',
       plannedBy: 'Geplant von {name}',
+      notReady: "Noch keine KI eingerichtet.",
+      openSettings: "KI einrichten",
     },
     library: {
       title: 'Bibliothek',
@@ -131,7 +153,7 @@ const de: Messages = {
       moveDown: '{track} nach unten',
       remove: '{track} entfernen',
     },
-    transport: { crossfading: 'blendet über', crossfade: 'Überblendung {secs} s' },
+    transport: { crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}" },
     remote: {
       button: 'Handy-Fernbedienung',
       openOnPhone: 'Auf einem Handy im selben WLAN öffnen:',
