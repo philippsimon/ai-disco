@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { Track } from '../../shared/types'
+import { formatTime, trackLabel } from '../../shared/format'
+
+const props = defineProps<{ tracks: Track[]; scanning: boolean; inPlaylist: Set<string> }>()
+const emit = defineEmits<{ chooseFolder: []; add: [ids: string[]] }>()
+
+const query = ref('')
+const filtered = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return props.tracks
+  return props.tracks.filter((t) =>
+    [t.title, t.artist, t.album, t.genre].some((v) => v?.toLowerCase().includes(q)),
+  )
+})
+</script>
+
+<template>
+  <section class="panel" aria-labelledby="library-heading">
+    <header>
+      <h2 id="library-heading">Library <small>({{ tracks.length }})</small></h2>
+      <button type="button" :disabled="scanning" @click="emit('chooseFolder')">
+        {{ scanning ? 'Scanning…' : 'Choose music folder' }}
+      </button>
+    </header>
+    <div class="tools">
+      <input v-model="query" type="search" placeholder="Search title, artist, genre" aria-label="Search library" />
+      <button
+        type="button"
+        :disabled="filtered.length === 0"
+        @click="emit('add', filtered.filter((t) => !inPlaylist.has(t.id)).map((t) => t.id))"
+      >
+        Add all
+      </button>
+    </div>
+    <p v-if="tracks.length === 0" class="empty">Choose a folder with MP3, FLAC, WAV, OGG or M4A files.</p>
+    <ul>
+      <li v-for="t in filtered" :key="t.id">
+        <span class="label">{{ trackLabel(t) }}</span>
+        <span class="meta">{{ t.genre ?? '' }} {{ formatTime(t.durationSecs) }}</span>
+        <button
+          type="button"
+          :disabled="inPlaylist.has(t.id)"
+          :aria-label="`Add ${trackLabel(t)} to playlist`"
+          @click="emit('add', [t.id])"
+        >
+          +
+        </button>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.panel { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-radius: 12px; padding: 1rem; }
+header, .tools { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+h2 { margin: 0; font-size: 1.1rem; }
+small { color: var(--muted); font-weight: normal; }
+input { flex: 1; font: inherit; padding: 0.4rem 0.6rem; border-radius: 8px; border: 1px solid #3a3352; background: var(--bg); color: var(--text); }
+ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
+li { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid #2a2540; }
+.label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--muted); font-size: 0.85rem; }
+li button { padding: 0.2rem 0.6rem; }
+.empty { color: var(--muted); }
+</style>

@@ -5,7 +5,22 @@
 //! (`src-tauri`) only forwards commands and events between the UI and the
 //! engine, so the engine can be tested without a window (ADR-0004).
 
+pub mod decode;
+pub mod engine;
+pub mod error;
+pub mod library;
+pub mod mixer;
+pub mod output;
+pub mod player;
+#[cfg(test)]
+pub(crate) mod testutil;
+
 use serde::Serialize;
+
+pub use engine::Engine;
+pub use error::{Error, Result};
+pub use library::Track;
+pub use player::{Player, PlayerState, Transition};
 
 /// Basic information shown in the UI's about box and the remote's header.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
