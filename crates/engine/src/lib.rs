@@ -18,9 +18,11 @@ pub mod mixer;
 pub mod output;
 pub mod player;
 pub mod remote;
+pub mod scenes;
 pub mod requests;
 pub mod secrets;
 pub mod settings;
+pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 
