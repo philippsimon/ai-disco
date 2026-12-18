@@ -73,7 +73,7 @@
       "icon": "🎥",
       "title": "Reads the room",
       "text": "Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy.",
-      "status": "planned"
+      "status": "available"
     },
     {
       "id": "videos",

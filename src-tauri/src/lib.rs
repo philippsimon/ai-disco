@@ -8,9 +8,10 @@ use std::time::Duration;
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::llm::Provider;
+use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::{AiSettings, GuestSettings};
+use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -371,6 +372,28 @@ fn video_open(app: AppHandle, url: String, monitor: usize) -> Result<(), String>
 }
 
 #[tauri::command]
+fn mood_settings(engine: Eng) -> MoodSettings {
+    engine.mood_settings()
+}
+
+#[tauri::command]
+fn mood_set_settings(engine: Eng, settings: MoodSettings) {
+    engine.set_mood_settings(settings)
+}
+
+/// Movement numbers measured from the webcam in the UI (no images).
+#[tauri::command]
+fn mood_report(engine: Eng, sample: MoodSample) -> Option<Mood> {
+    engine.report_mood(sample)
+}
+
+#[tauri::command]
+async fn mood_steer(engine: Eng<'_>) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    engine.steer_to_mood().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn qr_svg(text: String) -> String {
     remote::qr_svg(&text)
 }
@@ -440,6 +463,19 @@ pub fn run() {
                 .map_err(|e| format!("Phone remote could not start on port {port}: {e}"));
             app.manage(Remote(Mutex::new(server)));
             app.manage(engine.clone());
+            {
+                // Adapts the playlist to the crowd when the DJ allows it.
+                let engine = engine.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(15)).await;
+                        if let Some(reason) = engine.auto_steer_tick().await {
+                            let _ = handle.emit("mood-steered", reason);
+                        }
+                    }
+                });
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 let _ = handle.emit("player-state", engine.player.state());
@@ -494,6 +530,10 @@ pub fn run() {
             video_close_all,
             video_open_monitors,
             qr_svg,
+            mood_settings,
+            mood_set_settings,
+            mood_report,
+            mood_steer,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Disco");
