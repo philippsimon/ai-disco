@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { t } from '../shared/i18n'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
+import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
+import { drawVisuals } from './visuals'
+
+const params = new URLSearchParams(location.search)
+const key = params.get('key') ?? ''
+const screenId = params.get('screen') ?? ''
+
+const frame = ref<ShowFrame | null>(null)
+const screen = ref<Screen | null>(null)
+const connected = ref(false)
+const flash = ref(0)
+const canvas = ref<HTMLCanvasElement | null>(null)
+const videos = new Map<string, HTMLVideoElement>()
+const samples: ClockSample[] = []
+let offset = 0
+let ws: WebSocket | null = null
+let raf = 0
+let pingTimer: ReturnType<typeof setInterval> | undefined
+let retry: ReturnType<typeof setTimeout> | undefined
+let lastCorrection = 0
+let stopped = false
+
+const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
+const box = computed(() => canvasBox(crop.value))
+const videoDecks = computed(() =>
+  screen.value?.content === 'visuals' ? [] : (frame.value?.decks.filter((d) => d.hasVideo) ?? []),
+)
+const videoUrl = (d: ShowDeck) => `/media/video/${encodeURIComponent(d.trackId)}?key=${encodeURIComponent(key)}`
+const serverNow = () => performance.now() + offset
+
+function setVideo(id: string, el: unknown) {
+  if (el instanceof HTMLVideoElement) videos.set(id, el)
+  else videos.delete(id)
+}
+
+function ping() {
+  ws?.send(JSON.stringify({ ping: performance.now() }))
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  ws = new WebSocket(
+    `${proto}://${location.host}/api/show/ws?key=${encodeURIComponent(key)}&screen=${encodeURIComponent(screenId)}`,
+  )
+  ws.onopen = () => {
+    connected.value = true
+    samples.length = 0
+    for (let i = 0; i < 5; i++) setTimeout(ping, i * 150)
+  }
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data as string) as ScreenMessage
+    if (m.type === 'pong') {
+      samples.push({ clientSent: m.clientMs, server: m.serverMs, clientReceived: performance.now() })
+      if (samples.length > 12) samples.shift()
+      offset = clockOffset(samples) ?? offset
+    } else {
+      frame.value = m.frame
+      screen.value = m.screen
+    }
+  }
+  ws.onclose = () => {
+    connected.value = false
+    if (!stopped) retry = setTimeout(connect, 2000)
+  }
+}
+
+/** Keeps videos on the music and draws visuals, every display frame. */
+function loop() {
+  raf = requestAnimationFrame(loop)
+  const f = frame.value
+  if (!f) return
+  const now = serverNow()
+  const lead = f.decks[0]
+  const leadPos = lead ? positionNow(lead, f.atMs, now, f.playing) : 0
+  flash.value = f.effects && lead ? beatPulse(lead, leadPos) * (0.15 + 0.35 * lead.energy) : 0
+
+  const correct = now - lastCorrection > 250
+  if (correct) lastCorrection = now
+  for (const d of f.decks) {
+    const v = videos.get(d.trackId)
+    if (!v) continue
+    v.style.opacity = String(d.gain)
+    if (!f.playing) {
+      if (!v.paused) v.pause()
+      continue
+    }
+    if (v.paused) void v.play().catch(() => {})
+    if (correct && v.readyState >= 1) {
+      const c = correction(v.currentTime, positionNow(d, f.atMs, now, true))
+      if ('seek' in c) v.currentTime = Math.min(c.seek, (v.duration || Infinity) - 0.05)
+      else v.playbackRate = c.rate
+    }
+  }
+
+  const c = canvas.value
+  if (c) {
+    const w = Math.round(Math.min(4096, innerWidth / crop.value.w))
+    const h = Math.round(Math.min(4096, innerHeight / crop.value.h))
+    if (c.width !== w || c.height !== h) {
+      c.width = w
+      c.height = h
+    }
+    const ctx = c.getContext('2d')
+    if (ctx) drawVisuals(ctx, w, h, f, now)
+  }
+}
+
+onMounted(() => {
+  if (!key) return
+  connect()
+  pingTimer = setInterval(ping, 3000)
+  raf = requestAnimationFrame(loop)
+})
+onUnmounted(() => {
+  stopped = true
+  clearTimeout(retry)
+  clearInterval(pingTimer)
+  cancelAnimationFrame(raf)
+  ws?.close()
+})
+</script>
+
+<template>
+  <div class="screen">
+    <div class="canvas" :style="box">
+      <canvas ref="canvas" />
+      <video
+        v-for="d in videoDecks"
+        :key="d.trackId"
+        :ref="(el) => setVideo(d.trackId, el)"
+        :src="videoUrl(d)"
+        muted
+        playsinline
+        preload="auto"
+      />
+      <div
+        class="flash"
+        :style="{
+          opacity: flash,
+          background: frame ? `rgb(${frame.color.map((c) => Math.round(c * 255)).join(',')})` : '#fff',
+        }"
+      />
+    </div>
+    <p v-if="!key" class="note">{{ t('video.keyMissing') }}</p>
+    <p v-else-if="!connected" class="note">{{ t('video.waiting') }}</p>
+  </div>
+</template>
+
+<style scoped>
+.screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
+.canvas { position: absolute; }
+canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
+video { object-fit: cover; transition: opacity 120ms linear; }
+.flash { mix-blend-mode: screen; pointer-events: none; }
+.note { position: absolute; bottom: 1rem; left: 1rem; color: #888; font: 14px system-ui, sans-serif; }
+</style>

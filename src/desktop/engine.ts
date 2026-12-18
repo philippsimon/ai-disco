@@ -16,6 +16,7 @@ import type {
   Profile,
   Track,
   Transition,
+  VideoSettings,
   Wish,
 } from '../shared/types'
 
@@ -84,3 +85,27 @@ export const approveWish = (id: number) => invoke<void>('wishes_approve', { id }
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
+
+export interface MonitorInfo {
+  index: number
+  name: string
+  width: number
+  height: number
+  primary: boolean
+}
+
+export const videoSettings = () => invoke<VideoSettings>('video_settings')
+export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
+export const videoNewKey = () => invoke<string>('video_new_key')
+export const videoLocalPort = () => invoke<number | null>('video_local_port')
+export const videoMonitors = () => invoke<MonitorInfo[]>('video_monitors')
+export const videoOpen = (url: string, monitor: number) => invoke<void>('video_open', { url, monitor })
+export const videoCloseAll = () => invoke<void>('video_close_all')
+export const videoOpenMonitors = () => invoke<number[]>('video_open_monitors')
+export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
+
+/** Lets the user pick the music video folder; null if cancelled. */
+export async function pickVideoFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
+  return typeof dir === 'string' ? dir : null
+}
