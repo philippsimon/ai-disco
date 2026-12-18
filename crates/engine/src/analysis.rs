@@ -88,8 +88,10 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
     let rate = pcm.rate as f64;
     let mono: Vec<f32> = pcm
         .samples
-        .chunks_exact(2)
-        .map(|f| 0.5 * (f[0] + f[1]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[l, r]| 0.5 * (l + r))
         .collect();
     let duration = mono.len() as f64 / rate;
     let (flux, low) = onset_envelopes(&mono);
