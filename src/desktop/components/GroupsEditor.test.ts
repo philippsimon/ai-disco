@@ -22,7 +22,7 @@ describe('GroupsEditor', () => {
     const c = config()
     const w = mount(GroupsEditor, { props: { config: c } })
     await w.findAll('button').find((b) => b.text() === 'Add group')!.trigger('click')
-    expect(c.groups).toEqual([{ name: 'Group 1', motion: 'together', colours: 'song' }])
+    expect(c.groups).toEqual([{ name: 'Group 1', motion: 'auto', colours: 'song' }])
     expect(w.text()).toContain('No lamps yet')
     c.patch.forEach((f) => (f.group = 'Group 1'))
     await w.vm.$nextTick()

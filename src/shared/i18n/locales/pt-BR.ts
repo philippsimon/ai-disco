@@ -310,7 +310,7 @@ const ptBR: Messages = {
       functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
       groups: {
         title: 'Grupos',
-        help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Cada grupo se move no mesmo sentido ou em sentido oposto e colore a música do seu jeito, para contrastar ou combinar.',
+        help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',
         name: 'Nome',
         motion: 'Moving heads',
         colours: 'Cores',
@@ -322,6 +322,7 @@ const ptBR: Messages = {
         fixtureGroup: 'Grupo de {name}',
         none: 'Sem grupo',
         motions: {
+          auto: 'Conforme o clima da música',
           together: 'Juntas (mesmo sentido)',
           opposite: 'Opostas (espelhadas)',
         },

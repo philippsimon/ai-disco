@@ -322,7 +322,7 @@ const en = {
       functions: { dimmer: 'Dimmer', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', amber: 'Amber', uv: 'UV', strobe: 'Strobe', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / pattern', speed: 'Speed', zoom: 'Size / zoom', rotation: 'Rotation', unassigned: 'Other (default value)', fixed: 'Fixed value' },
       groups: {
         title: 'Groups',
-        help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Each group moves together or opposite and colours the song in its own way, so groups can contrast or match.',
+        help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',
         name: 'Name',
         motion: 'Moving heads',
         colours: 'Colours',
@@ -334,6 +334,7 @@ const en = {
         fixtureGroup: 'Group of {name}',
         none: 'No group',
         motions: {
+          auto: 'By the mood of the song',
           together: 'Together (same direction)',
           opposite: 'Opposite (mirrored)',
         },

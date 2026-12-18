@@ -310,7 +310,7 @@ const de: Messages = {
       functions: { dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', strobe: 'Stroboskop', pan: 'Pan', tilt: 'Tilt', pattern: 'Figur / Muster', speed: 'Geschwindigkeit', zoom: 'Größe / Zoom', rotation: 'Rotation', unassigned: 'Sonstiges (Standardwert)', fixed: 'Fester Wert' },
       groups: {
         title: 'Gruppen',
-        help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Jede Gruppe bewegt sich gleich- oder gegenläufig und färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',
+        help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',
         name: 'Name',
         motion: 'Moving Heads',
         colours: 'Farben',
@@ -322,6 +322,7 @@ const de: Messages = {
         fixtureGroup: 'Gruppe von {name}',
         none: 'Keine Gruppe',
         motions: {
+          auto: 'Nach Stimmung im Lied',
           together: 'Gleichläufig',
           opposite: 'Gegenläufig (gespiegelt)',
         },

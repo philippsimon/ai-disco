@@ -1124,7 +1124,7 @@
         },
         {
           "name": "Heads",
-          "motion": "opposite",
+          "motion": "auto",
           "colours": "contrast"
         }
       ]

@@ -310,7 +310,7 @@ const fr: Messages = {
       functions: { dimmer: 'Gradateur', red: 'Rouge', green: 'Vert', blue: 'Bleu', white: 'Blanc', amber: 'Ambre', uv: 'UV', strobe: 'Stroboscope', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / motif', speed: 'Vitesse', zoom: 'Taille / zoom', rotation: 'Rotation', unassigned: 'Autre (valeur par défaut)', fixed: 'Valeur fixe' },
       groups: {
         title: 'Groupes',
-        help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Chaque groupe bouge dans le même sens ou en sens opposé et colore la chanson à sa façon, pour contraster ou s’accorder.',
+        help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',
         name: 'Nom',
         motion: 'Lyres',
         colours: 'Couleurs',
@@ -322,6 +322,7 @@ const fr: Messages = {
         fixtureGroup: 'Groupe de {name}',
         none: 'Aucun groupe',
         motions: {
+          auto: 'Selon l’ambiance du morceau',
           together: 'Ensemble (même sens)',
           opposite: 'Opposé (en miroir)',
         },

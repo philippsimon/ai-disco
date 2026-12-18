@@ -139,7 +139,7 @@ export function addGroup(config: LightConfig, base: (n: number) => string): Fixt
   let n = config.groups.length + 1
   while (config.groups.some((g) => g.name === base(n))) n++
   const cycle: GroupColours[] = ['song', 'cool', 'warm', 'contrast', 'neighbour']
-  const group: FixtureGroup = { name: base(n), motion: 'together', colours: cycle[config.groups.length % cycle.length]! }
+  const group: FixtureGroup = { name: base(n), motion: 'auto', colours: cycle[config.groups.length % cycle.length]! }
   config.groups.push(group)
   return group
 }
