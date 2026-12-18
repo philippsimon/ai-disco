@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { t } from '../shared/i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
+import type { Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
+import { defaultLyrics } from '../shared/screens'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
 import { drawVisuals } from './visuals'
 import { imageUrl, placeImage } from './images'
+import { timeLyrics, type TimedLine } from './karaoke'
+import KaraokeLayer from './KaraokeLayer.vue'
+import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
 const key = params.get('key') ?? ''
@@ -14,7 +18,6 @@ const frame = ref<ShowFrame | null>(null)
 const screen = ref<Screen | null>(null)
 const connected = ref(false)
 const flash = ref(0)
-const pulse = ref(0)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const videos = new Map<string, HTMLVideoElement>()
 const samples: ClockSample[] = []
@@ -26,13 +29,59 @@ let retry: ReturnType<typeof setTimeout> | undefined
 let lastCorrection = 0
 let stopped = false
 
+// Karaoke: lyrics per track, loaded once; the lead song's position and beat.
+const lyrics = ref(new Map<string, TimedLine[] | null>())
+const lyricPos = ref(0)
+const pulse = ref(0)
+// Music video colours: pixels sampled per track, sent once to the engine.
+const sampled = new Map<string, number[]>()
+const sent = new Set<string>()
+let lastSample = 0
+const sampler = document.createElement('canvas')
+sampler.width = 48
+sampler.height = 27
+const SAMPLES = 8
+
 const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
 const box = computed(() => canvasBox(crop.value))
 const cue = computed(() => (frame.value?.playing ? frame.value.image : null))
 const placement = computed(() => (cue.value ? placeImage(cue.value, pulse.value) : null))
 const videoDecks = computed(() =>
-  screen.value?.content === 'visuals' ? [] : (frame.value?.decks.filter((d) => d.hasVideo) ?? []),
+  screen.value?.content !== 'videoOrVisuals' ? [] : (frame.value?.decks.filter((d) => d.hasVideo) ?? []),
 )
+const lyricsDisplay = computed(() => screen.value?.lyrics ?? defaultLyrics())
+const showLyrics = computed(() => screen.value?.content === 'lyrics' || lyricsDisplay.value.overlay)
+const leadDeck = computed(() => frame.value?.decks[0])
+const leadLines = computed(() => (leadDeck.value ? lyrics.value.get(leadDeck.value.trackId) : undefined) ?? null)
+
+async function loadLyrics(trackId: string) {
+  lyrics.value.set(trackId, null)
+  try {
+    const r = await fetch(`/api/show/lyrics/${encodeURIComponent(trackId)}?key=${encodeURIComponent(key)}`)
+    if (r.ok) lyrics.value.set(trackId, timeLyrics((await r.json()) as Lyrics))
+    else if (r.status !== 404) lyrics.value.delete(trackId)
+  } catch {
+    lyrics.value.delete(trackId)
+  }
+}
+
+/** Samples the colours of a playing music video and sends them once. */
+function sampleVideo(d: ShowDeck, v: HTMLVideoElement, now: number) {
+  if (d.paletteSource === 'video' || sent.has(d.trackId) || d.gain < 0.5 || v.readyState < 2) return
+  if (now - lastSample < 1000) return
+  lastSample = now
+  const ctx = sampler.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return
+  ctx.drawImage(v, 0, 0, sampler.width, sampler.height)
+  const px = sampled.get(d.trackId) ?? []
+  px.push(...ctx.getImageData(0, 0, sampler.width, sampler.height).data)
+  sampled.set(d.trackId, px)
+  if (px.length < sampler.width * sampler.height * 4 * SAMPLES) return
+  sent.add(d.trackId)
+  sampled.delete(d.trackId)
+  const colors = paletteFromPixels(px)
+  if (colors.length >= 2) ws?.send(JSON.stringify({ videoPalette: { trackId: d.trackId, colors } }))
+}
 const videoUrl = (d: ShowDeck) => `/media/video/${encodeURIComponent(d.trackId)}?key=${encodeURIComponent(key)}`
 const serverNow = () => performance.now() + offset
 
@@ -64,6 +113,8 @@ function connect() {
     } else {
       frame.value = m.frame
       screen.value = m.screen
+      const first = m.frame.decks[0]
+      if (showLyrics.value && first?.hasLyrics && !lyrics.value.has(first.trackId)) void loadLyrics(first.trackId)
     }
   }
   ws.onclose = () => {
@@ -81,6 +132,7 @@ function loop() {
   const lead = f.decks[0]
   const leadPos = lead ? positionNow(lead, f.atMs, now, f.playing) : 0
   pulse.value = lead ? beatPulse(lead, leadPos) : 0
+  lyricPos.value = leadPos
   flash.value = f.effects && lead ? pulse.value * (0.15 + 0.35 * lead.energy) : 0
 
   const correct = now - lastCorrection > 250
@@ -94,6 +146,7 @@ function loop() {
       continue
     }
     if (v.paused) void v.play().catch(() => {})
+    sampleVideo(d, v, now)
     if (correct && v.readyState >= 1) {
       const c = correction(v.currentTime, positionNow(d, f.atMs, now, true))
       if ('seek' in c) v.currentTime = Math.min(c.seek, (v.duration || Infinity) - 0.05)
@@ -154,6 +207,7 @@ onUnmounted(() => {
         />
       </Transition>
       <img v-if="frame?.watermark" class="event watermark" :src="imageUrl(frame.watermark, key)" alt="" />
+      <div v-if="screen?.content === 'lyrics'" class="dim" />
       <div
         class="flash"
         :style="{
@@ -162,6 +216,14 @@ onUnmounted(() => {
         }"
       />
     </div>
+    <KaraokeLayer
+      v-if="showLyrics && leadDeck && leadLines"
+      :lines="leadLines"
+      :pos="lyricPos"
+      :palette="leadDeck.palette"
+      :pulse="pulse"
+      :display="lyricsDisplay"
+    />
     <p v-if="!key" class="note">{{ t('video.keyMissing') }}</p>
     <p v-else-if="!connected" class="note">{{ t('video.waiting') }}</p>
   </div>
@@ -178,5 +240,6 @@ video { object-fit: cover; transition: opacity 120ms linear; }
 .watermark { inset-block-start: 3%; inset-inline-start: 3%; height: 12%; max-width: 25%; opacity: 0.85; }
 .fade-enter-active, .fade-leave-active { transition: opacity 600ms ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+.dim { position: absolute; inset: 0; background: rgb(0 0 0 / 65%); }
 .note { position: absolute; bottom: 1rem; left: 1rem; color: #888; font: 14px system-ui, sans-serif; }
 </style>

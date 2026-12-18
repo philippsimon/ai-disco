@@ -3,6 +3,7 @@ import type { ShowDeck } from '../shared/types'
 
 const deck: ShowDeck = {
   trackId: 't', title: 'T', position: 10, gain: 1, hasVideo: true, bpm: 120, lastBeat: 9.75, section: null, energy: 0.5,
+  hasLyrics: false, palette: [], paletteSource: 'lights',
 }
 
 describe('screen sync', () => {

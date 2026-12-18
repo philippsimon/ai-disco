@@ -12,12 +12,27 @@ use serde::{Deserialize, Serialize};
 
 use crate::library::Track;
 
+/// One sung word with its start time (enhanced LRC `<mm:ss.xx>` tags).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Word {
+    /// Start in seconds.
+    pub time: f64,
+    /// The word as written, including a trailing space if there is one.
+    pub text: String,
+}
+
 /// One sung line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Line {
     /// Start in seconds.
     pub time: f64,
     pub text: String,
+    /// Word timing; empty for plain LRC (screens then estimate it).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<Word>,
+    /// End of the last word, when the file marks it with a trailing tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<f64>,
 }
 
 /// Synced lyrics of a song (empty when none were found).
@@ -42,7 +57,9 @@ impl Lyrics {
 }
 
 /// Parses LRC text (`[mm:ss.xx]line`, several time tags per line allowed,
-/// metadata tags like `[ar:...]` ignored). Lines come out sorted by time.
+/// metadata tags like `[ar:...]` ignored). Enhanced LRC word tags
+/// (`[00:10.00]<00:10.00>Hello <00:10.50>world`) give word timing. Lines
+/// come out sorted by time.
 pub fn parse_lrc(lrc: &str) -> Lyrics {
     let mut lines = Vec::new();
     for raw in lrc.lines() {
@@ -55,16 +72,109 @@ pub fn parse_lrc(lrc: &str) -> Lyrics {
             }
             rest = &tag[end + 1..];
         }
-        let text = rest.trim();
-        for t in times {
+        let (text, words, end) = parse_words(rest.trim());
+        // Word tags are absolute and belong to the first time tag; a
+        // repeated line moves its words along.
+        let base = times.first().copied();
+        for &t in &times {
+            let shift = base.map_or(0.0, |b| t - b);
             lines.push(Line {
                 time: t,
-                text: text.to_string(),
+                text: text.clone(),
+                words: words
+                    .iter()
+                    .map(|(wt, w)| Word {
+                        time: wt.map_or(t, |wt| wt + shift),
+                        text: w.trim_start().to_string(),
+                    })
+                    .collect(),
+                end: end.map(|e| e + shift),
             });
         }
     }
     lines.sort_by(|a, b| a.time.total_cmp(&b.time));
     Lyrics { lines }
+}
+
+/// A word and its tag time (`None` before the first tag).
+type RawWord = (Option<f64>, String);
+
+/// Splits a line body at `<mm:ss.xx>` word tags. Returns the plain text,
+/// the words (`None` time = before the first tag, i.e. at the line start;
+/// empty without tags) and the end time from a trailing tag.
+fn parse_words(body: &str) -> (String, Vec<RawWord>, Option<f64>) {
+    let mut words: Vec<RawWord> = Vec::new();
+    let mut tagged = false;
+    let mut time: Option<f64> = None;
+    let mut pending_tag = false;
+    let mut rest = body;
+    while !rest.is_empty() {
+        // Next word tag, skipping "<" that do not start one.
+        let mut from = 0;
+        let tag = loop {
+            match rest[from..].find('<') {
+                Some(i) => {
+                    let i = from + i;
+                    let t = rest[i + 1..].find('>').and_then(|j| {
+                        parse_time(&rest[i + 1..i + 1 + j]).map(|t| (i, i + 2 + j, t))
+                    });
+                    if t.is_some() {
+                        break t;
+                    }
+                    from = i + 1;
+                }
+                None => break None,
+            }
+        };
+        let (chunk, after) = match tag {
+            Some((i, j, _)) => (&rest[..i], &rest[j..]),
+            None => (rest, ""),
+        };
+        if !chunk.is_empty() {
+            match words.last_mut() {
+                // Spaces between tags belong to the word before.
+                Some(w) if chunk.trim().is_empty() || !pending_tag => w.1.push_str(chunk),
+                _ if chunk.trim().is_empty() => {}
+                _ => words.push((time, chunk.to_string())),
+            }
+            if !chunk.trim().is_empty() {
+                pending_tag = false;
+            }
+        }
+        if let Some((_, _, t)) = tag {
+            tagged = true;
+            time = Some(t);
+            pending_tag = true;
+        }
+        rest = after;
+    }
+    let text = words
+        .iter()
+        .map(|w| w.1.as_str())
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if !tagged {
+        return (text, Vec::new(), None);
+    }
+    let end = if pending_tag { time } else { None };
+    (text, words, end)
+}
+
+/// The lyrics file of a song: `Song.lrc` next to `Song.mp3`.
+pub fn find_lrc(track: &Track) -> Option<PathBuf> {
+    let p = track.path.with_extension("lrc");
+    (p != track.path && p.is_file()).then_some(p)
+}
+
+/// Reads a song's lyrics file, if it has one with at least one line.
+pub fn read_lrc(track: &Track) -> Option<Lyrics> {
+    let p = find_lrc(track)?;
+    let bytes = std::fs::read(p).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let l = parse_lrc(text.trim_start_matches('\u{feff}'));
+    (!l.lines.is_empty()).then_some(l)
 }
 
 fn parse_time(tag: &str) -> Option<f64> {
@@ -248,6 +358,83 @@ mod tests {
         assert!(l.line_at(1.0).is_none());
         let started: Vec<_> = l.started_between(5.0, 25.25).map(|l| l.time).collect();
         assert_eq!(started, [12.5, 20.0, 25.25]);
+    }
+
+    #[test]
+    fn parses_enhanced_lrc_word_timing() {
+        let l = parse_lrc(
+            "[00:10.00]<00:10.00>Hello <00:10.50>dance <00:11.20>floor <00:12.00>\n\
+             [00:20.00][00:40.00]Oh <00:20.40>sing<00:20.80>ing <00:21.00>along\n\
+             [00:30.00]I <3 plain lines\n",
+        );
+        let first = &l.lines[0];
+        assert_eq!(first.text, "Hello dance floor");
+        let words: Vec<(f64, &str)> = first
+            .words
+            .iter()
+            .map(|w| (w.time, w.text.as_str()))
+            .collect();
+        assert_eq!(
+            words,
+            [(10.0, "Hello "), (10.5, "dance "), (11.2, "floor ")]
+        );
+        assert_eq!(first.end, Some(12.0));
+
+        // Untimed text before the first tag starts with the line; syllables
+        // keep their split; a repeated line shifts its words.
+        let second = &l.lines[1];
+        assert_eq!(second.text, "Oh singing along");
+        let words: Vec<(f64, &str)> = second
+            .words
+            .iter()
+            .map(|w| (w.time, w.text.as_str()))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                (20.0, "Oh "),
+                (20.4, "sing"),
+                (20.8, "ing "),
+                (21.0, "along")
+            ]
+        );
+        assert_eq!(second.end, None);
+        assert!((l.lines[3].words[1].time - 40.4).abs() < 1e-9);
+
+        // "<" that is no time tag stays text; no tags, no words.
+        assert_eq!(l.lines[2].text, "I <3 plain lines");
+        assert!(l.lines[2].words.is_empty());
+    }
+
+    #[test]
+    fn reads_the_lrc_file_next_to_the_song() {
+        let dir = tempfile::tempdir().unwrap();
+        let song = dir.path().join("Song.mp3");
+        std::fs::write(&song, b"").unwrap();
+        let track = Track {
+            id: "s".into(),
+            path: song,
+            title: "Song".into(),
+            artist: None,
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: 10.0,
+        };
+        assert!(read_lrc(&track).is_none());
+        std::fs::write(dir.path().join("Song.lrc"), "\u{feff}[ti:x]\n").unwrap();
+        assert!(
+            read_lrc(&track).is_none(),
+            "a file without lines is no lyrics"
+        );
+        std::fs::write(dir.path().join("Song.lrc"), "\u{feff}[00:01.00]Hi there\n").unwrap();
+        assert_eq!(read_lrc(&track).unwrap().lines[0].text, "Hi there");
+    }
+
+    #[test]
+    fn old_cache_entries_without_words_still_load() {
+        let l: Lyrics = serde_json::from_str(r#"{"lines":[{"time":1.0,"text":"a"}]}"#).unwrap();
+        assert!(l.lines[0].words.is_empty());
     }
 
     #[test]

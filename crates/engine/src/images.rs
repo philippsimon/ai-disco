@@ -55,9 +55,17 @@ impl EventImage {
         self.tags.iter().any(|t| t == WATERMARK)
     }
 
-    /// Hue 0..1 of the dominant colours.
-    pub fn hues(&self) -> Vec<f32> {
-        self.colors.iter().map(|c| hue(*c)).collect()
+    /// The image's colours as a light show palette (none if it has no
+    /// saturated colours).
+    pub fn palette(&self) -> Option<crate::palette::Palette> {
+        (!self.colors.is_empty()).then(|| crate::palette::Palette {
+            colors: self
+                .colors
+                .iter()
+                .map(|c| c.map(|v| f32::from(v) / 255.0))
+                .collect(),
+            source: crate::palette::PaletteSource::Image,
+        })
     }
 }
 
@@ -556,6 +564,16 @@ mod tests {
             img("c", 5, &[]),
         ];
         assert_eq!(watermark(&images).unwrap().id, "b");
+    }
+
+    #[test]
+    fn image_colours_become_a_palette() {
+        let mut i = img("a", 3, &[]);
+        assert_eq!(i.palette(), None);
+        i.colors = vec![[255, 0, 0], [0, 0, 255]];
+        let p = i.palette().unwrap();
+        assert_eq!(p.colors, vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
+        assert_eq!(p.source, crate::palette::PaletteSource::Image);
     }
 
     #[test]

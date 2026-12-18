@@ -69,6 +69,48 @@ pub enum ScreenContent {
     VideoOrVisuals,
     /// Only generated visuals.
     Visuals,
+    /// Karaoke: the song's lyrics over dimmed visuals.
+    Lyrics,
+}
+
+/// Artistic look of lyrics on a screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum LyricsStyle {
+    /// Two lines at the bottom, the sung part wiped in the show colour.
+    #[default]
+    Classic,
+    /// One glowing line that breathes with the beat.
+    Neon,
+    /// The current word big in the centre (kinetic typography).
+    Kinetic,
+    /// A scrolling column of lines, the current one sharp and large.
+    Flow,
+    /// Huge bold capitals, a word per row, each word in its own palette
+    /// colour, words appear as they are sung (concert poster look).
+    Poster,
+}
+
+/// How the word being sung is marked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum WordHighlight {
+    None,
+    #[default]
+    Glow,
+    Underline,
+    /// A ball bouncing from word to word.
+    Ball,
+}
+
+/// Lyrics on a screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LyricsDisplay {
+    pub style: LyricsStyle,
+    pub highlight: WordHighlight,
+    /// Also show lyrics over videos and visuals (other contents).
+    pub overlay: bool,
 }
 
 /// One output screen (a monitor here or on another computer).
@@ -80,6 +122,8 @@ pub struct Screen {
     pub name: String,
     pub crop: Crop,
     pub content: ScreenContent,
+    #[serde(default)]
+    pub lyrics: LyricsDisplay,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -103,6 +147,7 @@ impl Default for VideoSettings {
                 name: "Screen 1".into(),
                 crop: Crop::default(),
                 content: ScreenContent::VideoOrVisuals,
+                lyrics: LyricsDisplay::default(),
             }],
             key: String::new(),
             effects: true,
@@ -144,12 +189,17 @@ pub struct ShowDeck {
     /// Mix gain 0..1; screens blend videos with it.
     pub gain: f32,
     pub has_video: bool,
+    /// Screens load the lyrics from `/api/show/lyrics/{track_id}`.
+    pub has_lyrics: bool,
     pub bpm: Option<f64>,
     /// Time of the beat before `position` (for beat-synced visuals).
     pub last_beat: Option<f64>,
     pub section: Option<SectionKind>,
     /// Loudness 0..1 at `position`.
     pub energy: f32,
+    /// The song's colours, shared with the light show.
+    pub palette: Vec<crate::palette::Rgb>,
+    pub palette_source: crate::palette::PaletteSource,
 }
 
 /// Show clock and state, pushed to screens about ten times a second.
@@ -189,12 +239,15 @@ pub fn show_deck(
         position,
         gain,
         has_video,
+        has_lyrics: false,
         bpm: analysis.map(|a| a.bpm),
         last_beat,
         section: analysis
             .and_then(|a| a.section_at(position))
             .map(|s| s.kind),
         energy: analysis.map(|a| a.energy_at(position)).unwrap_or(0.5),
+        palette: Vec::new(),
+        palette_source: crate::palette::PaletteSource::Lights,
     }
 }
 

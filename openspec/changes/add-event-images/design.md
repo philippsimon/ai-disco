@@ -24,9 +24,11 @@ index) draws from the weights plus a constant "no image" weight of 12.
 Scale = 0.25 + 0.15·(priority−1), +0.1 in a chorus; ≥ 0.6 means "big".
 
 `LightShow::frame` computes the cue per audible deck at 40 Hz (cheap: a few
-images), uses the picked image's hues as `DeckInput.palette` and exposes
-the lead deck's cue in `LightStatus.image`. `show::deck_look` uses the
-palette instead of seed/section hues; colour alternations walk the palette.
+images). While a cue is active and `lightColors` is on, the image's colours
+replace the song palette for that deck (`palette::Palette` with source
+`image`, never cached as the song's palette); `show::deck_look` uses palettes
+as for video/lyrics colours. The lead deck's cue is exposed in
+`LightStatus.image`.
 
 ## Screens
 
