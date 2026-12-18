@@ -399,11 +399,16 @@
         "ollamaModel": "qwen3.5:9b",
         "localMaxSongs": 300
       },
-      "keys": ["claude"],
+      "keys": [
+        "claude"
+      ],
       "ready": true
     },
     "ai_set_settings": null,
-    "ai_ollama_models": ["gemma4:e4b", "qwen3.5:9b"],
+    "ai_ollama_models": [
+      "gemma4:e4b",
+      "qwen3.5:9b"
+    ],
     "ai_plan_playlist": {
       "plannedBy": "Claude · claude-opus-5-5",
       "title": "Synth & Disco Birthday",
@@ -630,6 +635,10 @@
             "hue": 0.8
           }
         ]
+      },
+      "palette": {
+        "fromVideo": true,
+        "fromLyrics": false
       }
     },
     "lights_set_config": null,
@@ -768,7 +777,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s2",
@@ -779,7 +793,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s3",
@@ -790,7 +809,12 @@
             "w": 0.3333333333333333,
             "h": 1
           },
-          "content": "videoOrVisuals"
+          "content": "videoOrVisuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
         },
         {
           "id": "s4",
@@ -801,7 +825,28 @@
             "w": 1,
             "h": 1
           },
-          "content": "visuals"
+          "content": "visuals",
+          "lyrics": {
+            "style": "classic",
+            "highlight": "glow",
+            "overlay": false
+          }
+        },
+        {
+          "id": "s4",
+          "name": "Lyrics",
+          "crop": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          },
+          "content": "lyrics",
+          "lyrics": {
+            "style": "poster",
+            "highlight": "ball",
+            "overlay": false
+          }
         }
       ]
     },

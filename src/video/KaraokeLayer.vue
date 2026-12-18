@@ -213,7 +213,7 @@ onUnmounted(() => observer?.disconnect())
 .hl-underline .w.now::after {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   bottom: -0.08em;
   height: 0.09em;
   width: calc(var(--p) * 100%);
@@ -234,7 +234,7 @@ onUnmounted(() => observer?.disconnect())
 }
 
 /* Classic */
-.classic { position: absolute; left: 6%; right: 6%; bottom: 8%; text-align: center; font-size: 6.5vh; line-height: 1.25; }
+.classic { position: absolute; inset-inline: 6%; bottom: 8%; text-align: center; font-size: 6.5vh; line-height: 1.25; }
 .classic .line { text-shadow: 0 0.06em 0.12em rgb(0 0 0 / 70%); }
 .classic .w.past { color: var(--c0); }
 .classic .w.now {
@@ -269,7 +269,7 @@ onUnmounted(() => observer?.disconnect())
 
 /* Flow */
 .flow { position: absolute; inset: 0; mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
-.flow .column { position: absolute; left: 8%; right: 8%; top: calc(50% - var(--row) / 2); transition: transform 300ms ease-out; }
+.flow .column { position: absolute; inset-inline: 8%; top: calc(50% - var(--row) / 2); transition: transform 300ms ease-out; }
 .flow .line { height: var(--row); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 4vh; opacity: 0.3; filter: blur(2px); transition: font-size 300ms ease, opacity 300ms ease, filter 300ms ease; white-space: nowrap; }
 .flow .line.near { opacity: 0.55; filter: blur(0.5px); }
 .flow .line.active { font-size: 7vh; opacity: 1; filter: none; }

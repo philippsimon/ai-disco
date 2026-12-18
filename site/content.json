@@ -68,6 +68,14 @@
       "screenshot": "desktop-video"
     },
     {
+      "id": "karaoke",
+      "icon": "🎤",
+      "title": "Sing along",
+      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics.",
+      "status": "available",
+      "screenshot": "desktop-video"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
