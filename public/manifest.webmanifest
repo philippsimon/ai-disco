@@ -1,0 +1,9 @@
+{
+  "name": "AI Disco Remote",
+  "short_name": "AI Disco",
+  "start_url": "/remote.html",
+  "display": "standalone",
+  "background_color": "#0d0b14",
+  "theme_color": "#0d0b14",
+  "icons": [{ "src": "/icon.png", "sizes": "1024x1024", "type": "image/png" }]
+}

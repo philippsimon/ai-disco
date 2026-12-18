@@ -1,24 +1,99 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { engineInfo, type EngineInfo } from './engine'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { PlayerState, Track } from '../shared/types'
+import { moveItem } from '../shared/format'
+import * as engine from './engine'
+import LibraryPanel from './components/LibraryPanel.vue'
+import PlaylistPanel from './components/PlaylistPanel.vue'
+import TransportBar from './components/TransportBar.vue'
+import RemotePanel from './components/RemotePanel.vue'
 
-const info = ref<EngineInfo | null>(null)
+const info = ref<engine.EngineInfo | null>(null)
+const library = ref<Track[]>([])
+const scanning = ref(false)
+const audioError = ref<string | null>(null)
+const state = ref<PlayerState>({
+  playlist: [],
+  current: null,
+  paused: false,
+  positionSecs: 0,
+  durationSecs: 0,
+  crossfadeSecs: 8,
+  fading: false,
+  loading: null,
+  upcoming: [],
+  error: null,
+})
+const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
+let unlisten: (() => void) | undefined
 
 onMounted(async () => {
-  info.value = await engineInfo()
+  info.value = await engine.engineInfo()
+  if (!engine.inApp()) return
+  audioError.value = await engine.audioError()
+  library.value = await engine.getLibrary()
+  state.value = await engine.playerState()
+  unlisten = await engine.onPlayerState((s) => (state.value = s))
 })
+onUnmounted(() => unlisten?.())
+
+async function chooseFolder() {
+  const dir = await engine.pickFolder()
+  if (!dir) return
+  scanning.value = true
+  try {
+    library.value = await engine.scanLibrary(dir)
+  } finally {
+    scanning.value = false
+  }
+}
+
+async function updatePlaylist(ids: string[]) {
+  await engine.setPlaylist(ids)
+  state.value = await engine.playerState()
+}
+
+const ids = () => state.value.playlist.map((t) => t.id)
+const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
+const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
+const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
 </script>
 
 <template>
-  <main>
-    <h1>AI Disco</h1>
-    <p data-testid="engine-info">
-      {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
-    </p>
-  </main>
+  <div class="app">
+    <header class="top">
+      <h1>AI Disco</h1>
+      <p data-testid="engine-info">
+        {{ info ? `${info.name} engine ${info.version}` : 'Engine not connected' }}
+      </p>
+      <RemotePanel v-if="info" />
+    </header>
+    <p v-if="audioError" role="alert" class="warn">No sound output: {{ audioError }}</p>
+    <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
+    <main>
+      <LibraryPanel :tracks="library" :scanning="scanning" :in-playlist="inPlaylist" @choose-folder="chooseFolder" @add="add" />
+      <PlaylistPanel
+        :state="state"
+        @fade-to="(i) => engine.switchTo(i, 'fade')"
+        @play-now="(i) => engine.switchTo(i, 'cut')"
+        @remove="remove"
+        @move="move"
+      />
+    </main>
+    <TransportBar
+      :state="state"
+      @toggle-pause="engine.setPaused(!state.paused)"
+      @next="engine.next('fade')"
+      @crossfade="engine.setCrossfade"
+    />
+  </div>
 </template>
 
 <style scoped>
-main { padding: 2rem; }
-h1 { color: var(--accent); }
+.app { display: flex; flex-direction: column; gap: 0.75rem; height: 100vh; box-sizing: border-box; padding: 1rem; }
+.top { display: flex; align-items: baseline; gap: 1rem; }
+h1 { margin: 0; color: var(--accent); font-size: 1.5rem; }
+.top p { margin: 0; color: var(--muted); }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #4a1d2a; }
 </style>

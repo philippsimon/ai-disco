@@ -1,13 +1,50 @@
 // Typed wrappers around the Tauri commands of src-tauri/src/lib.rs.
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { open } from '@tauri-apps/plugin-dialog'
+import type { PlayerState, Track, Transition } from '../shared/types'
 
 export interface EngineInfo {
   name: string
   version: string
 }
 
+export const inApp = () => isTauri()
+
 /** Engine name and version, or null when running in a plain browser (vite dev). */
 export async function engineInfo(): Promise<EngineInfo | null> {
   if (!isTauri()) return null
   return invoke<EngineInfo>('engine_info')
 }
+
+export const audioError = () => invoke<string | null>('audio_error')
+
+/** Lets the user pick a music folder; null if cancelled. */
+export async function pickFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your music folder' })
+  return typeof dir === 'string' ? dir : null
+}
+
+export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
+export const getLibrary = () => invoke<Track[]>('library_get')
+export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
+export const switchTo = (index: number, transition: Transition) =>
+  invoke<void>('player_switch', { index, transition })
+export const next = (transition: Transition) => invoke<void>('player_next', { transition })
+export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
+export const playerState = () => invoke<PlayerState>('player_state')
+
+export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
+  return listen<PlayerState>('player-state', (e) => cb(e.payload))
+}
+
+export interface RemoteInfo {
+  url: string | null
+  qrSvg: string | null
+  passwordSet: boolean
+  error: string | null
+}
+
+export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
+export const setRemotePassword = (password: string) => invoke<void>('remote_set_password', { password })
