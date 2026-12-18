@@ -1,5 +1,5 @@
 {
-  "cadence": "Small releases, one or two features each. A release ships automatically as soon as every issue and pull request in its milestone is closed and CI is green.",
+  "cadence": "Small releases, one or two features each. When every issue and pull request of a milestone is closed and CI is green, a test build vX.Y.Z-test is published; the release follows after a person has tested it.",
   "releases": [
     {
       "version": "0.1.0",
@@ -13,7 +13,7 @@
       "title": "Your light rig",
       "summary": "Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.",
       "features": ["rig", "preview"],
-      "issues": [31, 40, 41, 42]
+      "issues": [31, 40, 41, 42, 45, 46, 52]
     },
     {
       "version": "0.3.0",

@@ -22,6 +22,8 @@ pub enum PaletteSource {
     Lyrics,
     /// Sampled from the music video.
     Video,
+    /// Colours of the event image on screen (see `images`); never cached.
+    Image,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

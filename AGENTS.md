@@ -32,7 +32,7 @@ allows.
 | `npm run tauri dev` | Run the desktop app with hot reload |
 | `npm run dev` | UI only in a browser (engine not connected) |
 | `npm run tauri build` | Build the installer for the current OS |
-| `scripts/check.sh` | Everything that gates a merge (`--web-only` / `--rust-only`) |
+| `scripts/check.sh [site\|pwa\|app\|specs]` | Everything that gates a merge, or only the given parts (CI picks them from the changed files) |
 | `openspec list` / `openspec validate --all` | Inspect / validate specs |
 | `scripts/ticket.sh next\|board\|move\|block` | Backlog and board status (labels) |
 | `scripts/worktree.sh new <issue> <id>` / `pr <id>` | Worktree + branch `feature/<issue>-<id>`, open its PR |
@@ -74,6 +74,10 @@ allows.
   (`margin-inline-start`, not `margin-left`) so Arabic (RTL) works.
 - Every ticket belongs to a release: put it into `site/roadmap.json` and give
   the issue and its PR that milestone (`docs/releasing.md`).
+- Release freeze: while a `vX.Y.Z-test` release exists (test build up to the
+  finished release build), merge nothing into `main` except fixes with that
+  milestone; the PR-title check enforces it. Never run *Release (final)*: the
+  owner releases by hand after testing.
 - Small commits, imperative messages, no unrelated reformatting.
 
 ## Layout

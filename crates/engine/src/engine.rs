@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
+use crate::images::{EventImage, ImageError, ImageSettings, ImageStore, ImageUpdate};
 use crate::library::{self, Track};
 use crate::lights::LightConfig;
 use crate::lightshow::LightShow;
@@ -32,6 +33,7 @@ pub struct Engine {
     wishes: Mutex<Wishes>,
     /// Song files with light scenes (see `scenes.rs`).
     pub(crate) songs: Mutex<crate::songdb::SongDb>,
+    images: Mutex<ImageStore>,
     /// AI light plans being made: (track id, rig hash).
     pub(crate) planning: Mutex<std::collections::HashSet<(String, u64)>>,
     /// Sample rate of the mixer (for decoding songs to preview).
@@ -128,6 +130,13 @@ impl Engine {
                 .map(|d| d.join("songs")),
         );
         let lights = LightShow::new(settings.lights.clone(), cache_dir);
+        let images = ImageStore::open(
+            settings_path
+                .as_deref()
+                .and_then(|p| p.parent())
+                .map(|d| d.join("images")),
+        );
+        lights.set_images(images.list().to_vec(), settings.images.clone());
         {
             let l = lights.clone();
             player.set_on_loaded(Arc::new(move |t, pcm| l.track_loaded(t, pcm)));
@@ -150,6 +159,7 @@ impl Engine {
             sessions: Mutex::new(Sessions::default()),
             wishes: Mutex::new(Wishes::default()),
             songs: Mutex::new(songs),
+            images: Mutex::new(images),
             planning: Mutex::new(Default::default()),
             rate,
             videos: Mutex::new(std::collections::HashMap::new()),
@@ -520,6 +530,55 @@ impl Engine {
         w.for_guest(guest, &state)
     }
 
+    /// Event images (logos, photos) for the show.
+    pub fn images(&self) -> Vec<EventImage> {
+        lock(&self.images).list().to_vec()
+    }
+
+    /// Adds an image file to the event images.
+    pub fn add_image(&self, path: &Path) -> Result<EventImage, ImageError> {
+        let bytes = std::fs::read(path).map_err(|e| ImageError::Io(e.to_string()))?;
+        if bytes.len() > crate::images::MAX_BYTES {
+            return Err(ImageError::TooLarge);
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.change_images(|s| s.add(&name, &bytes))
+    }
+
+    pub fn update_image(&self, id: &str, u: ImageUpdate) -> Result<EventImage, ImageError> {
+        self.change_images(|s| s.update(id, u))
+    }
+
+    pub fn remove_image(&self, id: &str) -> Result<(), ImageError> {
+        self.change_images(|s| s.remove(id))
+    }
+
+    /// The stored image file and its MIME type.
+    pub fn image_file(&self, id: &str) -> Option<(PathBuf, String)> {
+        lock(&self.images).file(id)
+    }
+
+    pub fn image_settings(&self) -> ImageSettings {
+        lock(&self.settings).images.clone()
+    }
+
+    pub fn set_image_settings(&self, settings: ImageSettings) {
+        self.update_settings(|s| s.images = settings);
+        self.lights.set_images(self.images(), self.image_settings());
+    }
+
+    fn change_images<T>(
+        &self,
+        f: impl FnOnce(&mut ImageStore) -> Result<T, ImageError>,
+    ) -> Result<T, ImageError> {
+        let out = f(&mut lock(&self.images));
+        self.lights.set_images(self.images(), self.image_settings());
+        out
+    }
+
     pub fn video_settings(&self) -> VideoSettings {
         lock(&self.settings).video.clone()
     }
@@ -604,6 +663,8 @@ impl Engine {
             color: lights.color,
             effects: self.video_settings().effects,
             strobe_allowed: cfg.show.strobe_allowed,
+            image: lights.image,
+            watermark: crate::images::watermark(lock(&self.images).list()).map(|i| i.id.clone()),
         }
     }
 

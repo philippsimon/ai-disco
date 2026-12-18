@@ -4,10 +4,13 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  EventImage,
   AiProvider,
   AiSettings,
   AiStatus,
   GeneratedPlaylist,
+  ImageSettings,
+  ImageUpdate,
   GuestSettings,
   LightConfig,
   LightStatus,
@@ -107,6 +110,28 @@ export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 
+/** Lets the DJ pick image files; empty if cancelled. */
+export async function pickImages(title: string): Promise<string[]> {
+  const files = await open({
+    multiple: true,
+    title,
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+  })
+  return Array.isArray(files) ? files : typeof files === 'string' ? [files] : []
+}
+
+export const images = () => invoke<EventImage[]>('images_list')
+/** Adds image files; returns the added images and one error per failed file. */
+export const addImages = (paths: string[]) => invoke<[EventImage[], string[]]>('images_add', { paths })
+export const updateImage = (id: string, update: ImageUpdate) => invoke<EventImage>('images_update', { id, update })
+export const removeImage = (id: string) => invoke<void>('images_remove', { id })
+/** Object URL of an image file (revoke it when no longer shown). */
+export async function imageUrl(img: EventImage): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>('images_file', { id: img.id })
+  return URL.createObjectURL(new Blob([bytes], { type: img.mime }))
+}
+export const imageSettings = () => invoke<ImageSettings>('images_settings')
+export const setImageSettings = (settings: ImageSettings) => invoke<void>('images_set_settings', { settings })
 export interface MonitorInfo {
   index: number
   name: string

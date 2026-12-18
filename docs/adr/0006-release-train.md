@@ -1,6 +1,6 @@
 # 0006. Release train: small releases, shipped when their milestone is done
 
-- Status: Accepted
+- Status: Accepted; automatic merge of the release PR superseded by 0007
 - Date: 2026-12-18
 - Deciders: Philipp (owner), Claude
 

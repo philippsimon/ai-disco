@@ -34,19 +34,19 @@ The website SHALL be deployed only for releases, built from the release tag, and
 - **THEN** the website does not change
 
 ### Requirement: Automatic release train
-A release SHALL ship without manual steps once every issue and pull request in the oldest open release milestone is closed, the release PR proposes that milestone's version and its required checks are green.
+A release SHALL be prepared without manual steps once every issue and pull request in the oldest open release milestone is closed, the release PR proposes that milestone's version and its required checks are green. Since add-test-releases (ADR-0007) this publishes a test build, and a person makes the final release.
 
 #### Scenario: Milestone done
 - **WHEN** the last open item of the next milestone closes and the release PR's checks are green
-- **THEN** the release PR is merged, the version is tagged and released with installers and the tour video, and the milestone is closed
+- **THEN** the test build vX.Y.Z-test is published; after the owner's final release the version is tagged and released with installers and the tour video, and the milestone is closed
 
 #### Scenario: Checks not green yet
 - **WHEN** the milestone is done but the release PR's checks are pending or failing
-- **THEN** the release PR stays open and the train tries again on the next event
+- **THEN** nothing is published and the train tries again on the next event
 
 #### Scenario: Version mismatch
 - **WHEN** the release PR proposes a different version than the milestone
-- **THEN** the train does not merge and reports a warning
+- **THEN** the train publishes nothing and reports a warning
 
 #### Scenario: Release PR has no CI
 - **WHEN** release-please pushes a new release PR commit with the default token

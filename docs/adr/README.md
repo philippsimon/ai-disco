@@ -10,7 +10,8 @@ We record significant decisions as ADRs using the format from
 | [0003](0003-versioning-and-releases.md) | Versioning and releases (SemVer, release-please) | Accepted, release PR rule superseded by 0006 |
 | [0004](0004-technology-stack.md) | Technology stack (Tauri 2 + Rust core + Vue 3) | Accepted |
 | [0005](0005-ai-providers-for-playlist-planning.md) | AI providers for playlist planning (local, free, subscriptions) | Accepted |
-| [0006](0006-release-train.md) | Release train: small releases, shipped when their milestone is done | Accepted |
+| [0006](0006-release-train.md) | Release train: small releases, shipped when their milestone is done | Accepted, auto-merge superseded by 0007 |
+| [0007](0007-test-releases-and-freeze.md) | Test releases, manual final release and release freeze | Accepted |
 
 ## Process
 

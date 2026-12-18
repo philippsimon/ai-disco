@@ -3,12 +3,14 @@ name: Release
 # release-please keeps a release PR up to date (version bump + CHANGELOG.md).
 # Merging it tags vX.Y.Z, publishes a GitHub release (ADR-0003) and attaches
 # installers for Windows, macOS and Linux (ADR-0004) and the tour video
-# (add-project-showcase).
+# (add-project-showcase), then deploys the website for it.
 # With PROJECT_TOKEN the release PR also triggers CI. With the default token it
 # does not (GitHub rule), so release-pr-checks starts CI and the PR-title check
-# on the release branch on demand. release-train.yml merges the release PR when
-# its milestone is done; close-milestone then closes the milestone
-# (docs/releasing.md).
+# on the release branch on demand. release-train.yml publishes vX.Y.Z-test when
+# the milestone is done; a person merges the release PR with release-final.yml.
+# Once installers, video and website are done, finish removes the test
+# release, which lifts the release freeze, and closes the milestone
+# (docs/releasing.md, ADR-0007).
 
 on:
   push:
@@ -35,34 +37,25 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  installers:
+  release-id:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            args: ""
-          - os: windows-latest
-            args: ""
-          - os: macos-latest
-            args: "--target universal-apple-darwin"
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.id.outputs.id }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
-      - uses: ./.github/actions/setup
-      - if: runner.os == 'macOS'
-        shell: bash
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: tauri-apps/tauri-action@v1
+      - id: id
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ needs.release-please.outputs.tag_name }}
-          args: ${{ matrix.args }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)" >> "$GITHUB_OUTPUT"
+
+  installers:
+    needs: [release-please, release-id]
+    uses: ./.github/workflows/installers.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
+      release_id: ${{ needs.release-id.outputs.id }}
 
   tour-video:
     needs: release-please
@@ -112,13 +105,19 @@ jobs:
           gh workflow run pr-title.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           echo "::notice::Started CI and the PR-title check for the release PR ($sha)."
 
-  # Closes the milestone of the published version. Issues of later milestones
-  # that were already closed shipped in this release, so they move into it.
-  close-milestone:
-    needs: release-please
+  # After the release is complete: removes the vX.Y.Z-test pre-release and tag
+  # (ends the release freeze) and closes the milestone. Issues of later
+  # milestones that were already closed shipped in this release, so they move
+  # into it.
+  finish:
+    needs: [release-please, installers, tour-video, website]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release delete "$TAG-test" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No $TAG-test release."
       - uses: actions/github-script@v9
         env:
           TAG: ${{ needs.release-please.outputs.tag_name }}
@@ -142,19 +141,18 @@ jobs:
             await github.rest.issues.updateMilestone({ owner, repo, milestone_number: done.number, state: 'closed' })
             core.notice(`Closed milestone ${tag}.`)
 
-  # The website shows the latest release (pages.yml). A release published with
-  # the default token sends no `release` event, so start it here.
+  # The website shows the latest release (pages.yml).
   website:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-          HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
-        run: |
-          if [ "$HAS_PROJECT_TOKEN" = "true" ]; then
-            echo "PROJECT_TOKEN set: the release event starts the website build."; exit 0
-          fi
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+
+  unfreeze:
+    needs: finish
+    uses: ./.github/workflows/recheck-freeze.yml
