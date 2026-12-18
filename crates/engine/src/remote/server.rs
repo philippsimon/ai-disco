@@ -100,6 +100,7 @@ fn router(state: AppState) -> Router {
     let screens = Router::new()
         .route("/api/show/ws", get(show_ws))
         .route("/api/show/screens", get(show_screens))
+        .route("/api/show/lyrics/{id}", get(show_lyrics))
         .route("/media/video/{id}", get(video_file))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
     Router::new()
@@ -318,6 +319,14 @@ async fn show_screens(State(s): State<AppState>) -> Response {
     Json(s.engine.video_settings().screens).into_response()
 }
 
+/// A song's synced lyrics for karaoke screens (404 when it has none).
+async fn show_lyrics(State(s): State<AppState>, Path(id): Path<String>) -> Response {
+    match s.engine.lights.lyrics(&id) {
+        Some(l) if !l.lines.is_empty() => Json(l.as_ref().clone()).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 async fn video_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
     use tower::ServiceExt;
     let Some(path) = s.engine.video_path(&id) else {
@@ -353,6 +362,20 @@ struct Ping {
     ping: f64,
 }
 
+/// Colours a screen sampled from a song's music video.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VideoPalette {
+    track_id: String,
+    colors: Vec<crate::palette::Rgb>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PaletteMessage {
+    video_palette: VideoPalette,
+}
+
 async fn show_ws(
     State(s): State<AppState>,
     Query(q): Query<ScreenQuery>,
@@ -379,7 +402,12 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
             }
             msg = socket.recv() => match msg {
                 Some(Ok(Message::Text(t))) => {
-                    if let Ok(p) = serde_json::from_str::<Ping>(&t) {
+                    if let Ok(m) = serde_json::from_str::<PaletteMessage>(&t) {
+                        let p = m.video_palette;
+                        if let Some(pal) = crate::palette::sanitize(&p.colors, crate::palette::PaletteSource::Video) {
+                            engine.lights.offer_palette(&p.track_id, pal);
+                        }
+                    } else if let Ok(p) = serde_json::from_str::<Ping>(&t) {
                         let pong = ScreenMessage::Pong { client_ms: p.ping, server_ms: engine.clock_ms() };
                         let json = serde_json::to_string(&pong).unwrap_or_default();
                         if socket.send(Message::Text(json.into())).await.is_err() {
@@ -748,6 +776,33 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(screens[0]["id"], "1");
+
+        // Lyrics need the key; songs without lyrics answer 404.
+        let r = c
+            .get(format!("{base}/api/show/lyrics/s"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/api/show/lyrics/s?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NOT_FOUND);
+        engine.lights.set_lyrics(
+            "s",
+            crate::lyrics::parse_lrc("[00:01.00]<00:01.00>Made <00:01.50>up\n"),
+        );
+        let lyrics: serde_json::Value = c
+            .get(format!("{base}/api/show/lyrics/s?key={key}"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(lyrics["lines"][0]["words"][1]["text"], "up");
 
         // A new key locks out the old one.
         engine.new_video_key();

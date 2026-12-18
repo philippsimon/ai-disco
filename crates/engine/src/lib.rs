@@ -18,6 +18,7 @@ pub mod lyrics;
 pub mod mixer;
 pub mod mood;
 pub mod output;
+pub mod palette;
 pub mod player;
 pub mod remote;
 pub mod requests;
