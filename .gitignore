@@ -13,3 +13,4 @@ coverage
 *.m4a
 *.wav
 !tests/fixtures/**/*.wav
+src-tauri/target

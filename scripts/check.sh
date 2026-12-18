@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
 # Everything that gates a merge. CI runs this script; run it before a PR.
-# Extend it with the stack's type check, tests and build once ADR-0004 is accepted.
+# Usage: scripts/check.sh [--rust-only|--web-only]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 export OPENSPEC_TELEMETRY=0
-npx --yes @fission-ai/openspec@2 validate --all --strict
+mode="${1:-all}"
+
+if [ "$mode" != "--rust-only" ]; then
+  [ -d node_modules ] || npm ci
+  npx openspec validate --all --strict
+  npm run typecheck
+  npm run test:unit
+  npm run build
+fi
+
+if [ "$mode" != "--web-only" ]; then
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo test --workspace
+fi

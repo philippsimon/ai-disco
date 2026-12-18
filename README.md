@@ -18,7 +18,13 @@ Status: project setup. Stack: Tauri 2 (Rust core) + Vue 3 / TypeScript
 Start with [AGENTS.md](AGENTS.md), the [ADR index](docs/adr/README.md),
 [docs/workflow.md](docs/workflow.md) and [docs/scrum.md](docs/scrum.md).
 
+Prerequisites: Node 22, Rust (stable) and the
+[Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) for
+your OS (on Linux also `libasound2-dev` and `libudev-dev`).
+
 ```
+npm ci
+npm run tauri dev    # desktop app with hot reload
 scripts/check.sh     # everything that gates a merge
 ```
 
