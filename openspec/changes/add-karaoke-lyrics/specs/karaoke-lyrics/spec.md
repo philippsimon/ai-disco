@@ -26,7 +26,7 @@ A screen SHALL be able to show lyrics as its content (lyrics over dimmed visuals
 - **THEN** the second monitor shows the lyrics in sync while screen 1 keeps the video
 
 ### Requirement: Styles and word highlight
-Each screen SHALL have a lyrics style (Classic, Neon, Kinetic, Flow) and a word highlight (none, glow, underline, bouncing ball) that the DJ can change while the screen is open.
+Each screen SHALL have a lyrics style (Classic, Neon, Kinetic, Flow, Poster) and a word highlight (none, glow, underline, bouncing ball) that the DJ can change while the screen is open.
 
 #### Scenario: Change style live
 - **WHEN** the DJ switches a screen from Classic to Neon
