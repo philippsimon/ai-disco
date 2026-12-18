@@ -50,14 +50,18 @@ jobs:
           elif [ -z "$GH_TOKEN" ]; then
             echo "::notice::RUNNER_STATUS_TOKEN not set: GitHub-hosted runner."
           else
-            idle=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100" \
-              --jq "[.runners[] | select(.status == \"online\" and .busy == false and any(.labels[]; .name == \"$LABEL\"))] | length" \
-              2>/dev/null || true)
-            if [[ "$idle" =~ ^[1-9][0-9]*$ ]]; then
-              target="[\"self-hosted\",\"$LABEL\"]"
-              echo "::notice::Self-hosted Mac is online: using it."
+            if runners=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100" 2>&1); then
+              echo "Registered runners:"
+              jq -r '.runners[] | "  \(.name): \(.status), busy=\(.busy), labels=\([.labels[].name] | join(","))"' <<<"$runners"
+              idle=$(jq --arg l "$LABEL" '[.runners[] | select(.status == "online" and .busy == false and any(.labels[]; .name == $l))] | length' <<<"$runners")
+              if [ "$idle" -gt 0 ]; then
+                target="[\"self-hosted\",\"$LABEL\"]"
+                echo "::notice::Self-hosted Mac is online: using it."
+              else
+                echo "::notice::Self-hosted Mac offline or busy: GitHub-hosted runner."
+              fi
             else
-              echo "::notice::Self-hosted Mac offline or busy: GitHub-hosted runner."
+              echo "::warning::Cannot list runners (check RUNNER_STATUS_TOKEN: Administration read on this repo): $runners"
             fi
           fi
           echo "macos=$target" >> "$GITHUB_OUTPUT"
