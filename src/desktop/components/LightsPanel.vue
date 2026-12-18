@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { LightConfig, LightStatus, OutputConfig, Profile } from '../../shared/types'
-import { addFixtures, lookColor } from '../../shared/lights'
+import { addFixtures, hexToHue, hueToHex, lookColor } from '../../shared/lights'
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 
@@ -65,6 +65,7 @@ function remove(i: number) {
       <span>{{ t('desktop.lights.section') }}: <strong>{{ status?.section ? t(`common.sections.${status.section}`) : '–' }}</strong></span>
       <span v-if="status?.analyzing.length">{{ tn('desktop.lights.analysing', status.analyzing.length) }}</span>
       <span v-if="status?.outputError" role="alert" class="warn">{{ t('desktop.lights.dmxError', { error: status.outputError }) }}</span>
+      <span v-if="status?.lyric" class="lyric" data-testid="lyric">♪ {{ status.lyric }}</span>
     </div>
 
     <div class="preview" :aria-label="t('desktop.lights.preview')">
@@ -91,6 +92,27 @@ function remove(i: number) {
       <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
         {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
       </button>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t('desktop.lights.lyricCues') }}</legend>
+      <label class="check">
+        <input v-model="config.lyrics.enabled" type="checkbox" @change="save" />
+        {{ t('desktop.lights.lyricsEnabled') }}
+      </label>
+      <div v-if="config.lyrics.enabled" class="cues">
+        <span v-for="(c, i) in config.lyrics.cues" :key="i" class="cue">
+          <input
+            type="color"
+            :value="hueToHex(c.hue)"
+            :aria-label="t('desktop.lights.cueColour', { word: c.word })"
+            @change="c.hue = hexToHue(($event.target as HTMLInputElement).value); save()"
+          />
+          <input v-model="c.word" class="word" :aria-label="t('desktop.lights.cueKeyword', { n: i + 1 })" @change="save" />
+          <button type="button" :aria-label="t('desktop.lights.removeCue', { word: c.word })" @click="config.lyrics.cues.splice(i, 1); save()">×</button>
+        </span>
+        <button type="button" @click="config.lyrics.cues.push({ word: '', hue: 0.8 })">{{ t('desktop.lights.addWord') }}</button>
+      </div>
     </fieldset>
 
     <fieldset>
@@ -167,4 +189,9 @@ input[type='number'] { width: 5rem; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: start; color: var(--muted); font-weight: normal; }
 td { padding: 0.15rem 0.3rem; }
+.lyric { color: var(--accent-2); font-style: italic; }
+.cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cue { display: inline-flex; gap: 0.2rem; align-items: center; }
+.cue .word { width: 6rem; }
+.cue input[type='color'] { width: 2rem; height: 1.9rem; padding: 0.1rem; }
 </style>

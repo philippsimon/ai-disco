@@ -46,7 +46,7 @@ control from yours.
 | 🧠 | **Your choice of AI.** Plan with Claude, with a free Gemini key, or with a local model through Ollama that runs offline on your computer. Guest wishes use the same AI. | Available |
 | 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | Available |
 | 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | Available |
-| 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments. Art-Net, sACN and USB DMX interfaces. | Available |
+| 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. | Available |
 | 🙋 | **Guest wishes.** Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. | Available |
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Coming soon |
 | 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. | Coming soon |

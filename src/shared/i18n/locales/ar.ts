@@ -152,6 +152,12 @@ const ar: Messages = {
       fixtureUniverse: 'الكون (Universe) لـ {name}',
       fixtureAddress: 'عنوان {name}',
       removeFixture: 'إزالة {name}',
+      lyricCues: 'مؤثرات كلمات الأغنية',
+      lyricsEnabled: 'وميض عند كلمات معينة في الأغنية (يبحث عن كلمات متزامنة في lrclib.net: يرسل الفنان والعنوان والمدة)',
+      cueColour: 'لون {word}',
+      cueKeyword: 'كلمة مفتاحية {n}',
+      removeCue: 'إزالة {word}',
+      addWord: 'إضافة كلمة',
     },
   },
   remote: {

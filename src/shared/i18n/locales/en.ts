@@ -150,6 +150,12 @@ const en = {
       fixtureUniverse: 'Universe of {name}',
       fixtureAddress: 'Address of {name}',
       removeFixture: 'Remove {name}',
+      lyricCues: 'Lyric cues',
+      lyricsEnabled: 'Flash on words in the lyrics (looks up synced lyrics on lrclib.net: sends artist, title and length)',
+      cueColour: 'Colour for {word}',
+      cueKeyword: 'Keyword {n}',
+      removeCue: 'Remove {word}',
+      addWord: 'Add word',
     },
   },
   remote: {

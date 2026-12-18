@@ -138,6 +138,12 @@ const es: Messages = {
       fixtureUniverse: 'Universo de {name}',
       fixtureAddress: 'Dirección de {name}',
       removeFixture: 'Quitar {name}',
+      lyricCues: 'Efectos con la letra',
+      lyricsEnabled: 'Destellos con palabras de la letra (busca letras sincronizadas en lrclib.net: envía artista, título y duración)',
+      cueColour: 'Color para {word}',
+      cueKeyword: 'Palabra clave {n}',
+      removeCue: 'Quitar {word}',
+      addWord: 'Añadir palabra',
     },
   },
   remote: {

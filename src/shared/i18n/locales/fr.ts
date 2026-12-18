@@ -138,6 +138,12 @@ const fr: Messages = {
       fixtureUniverse: 'Univers de {name}',
       fixtureAddress: 'Adresse de {name}',
       removeFixture: 'Retirer {name}',
+      lyricCues: 'Effets sur les paroles',
+      lyricsEnabled: 'Flash sur des mots des paroles (cherche les paroles synchronisées sur lrclib.net : envoie artiste, titre et durée)',
+      cueColour: 'Couleur pour {word}',
+      cueKeyword: 'Mot-clé {n}',
+      removeCue: 'Supprimer {word}',
+      addWord: 'Ajouter un mot',
     },
   },
   remote: {

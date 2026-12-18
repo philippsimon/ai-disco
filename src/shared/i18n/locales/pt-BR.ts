@@ -138,6 +138,12 @@ const ptBR: Messages = {
       fixtureUniverse: 'Universo de {name}',
       fixtureAddress: 'Endereço de {name}',
       removeFixture: 'Remover {name}',
+      lyricCues: 'Efeitos com a letra',
+      lyricsEnabled: 'Piscar em palavras da letra (busca letras sincronizadas no lrclib.net: envia artista, título e duração)',
+      cueColour: 'Cor para {word}',
+      cueKeyword: 'Palavra-chave {n}',
+      removeCue: 'Remover {word}',
+      addWord: 'Adicionar palavra',
     },
   },
   remote: {

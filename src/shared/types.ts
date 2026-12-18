@@ -60,10 +60,22 @@ export interface ShowSettings {
   blackout: boolean
 }
 
+export interface LyricCue {
+  word: string
+  /** Colour hue 0..1. */
+  hue: number
+}
+
+export interface LyricsSettings {
+  enabled: boolean
+  cues: LyricCue[]
+}
+
 export interface LightConfig {
   output: OutputConfig
   patch: PatchedFixture[]
   show: ShowSettings
+  lyrics: LyricsSettings
 }
 
 export interface Look {
@@ -86,6 +98,7 @@ export interface LightStatus {
   section: SectionKind | null
   analyzing: string[]
   outputError: string | null
+  lyric: string | null
 }
 
 export interface PlaylistRequest {
