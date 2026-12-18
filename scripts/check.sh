@@ -12,6 +12,8 @@ if [ "$mode" != "--rust-only" ]; then
   npm run typecheck
   npm run test:unit
   npm run build
+  npm run site:build:web
+  node scripts/site/readme.mjs --check
 fi
 
 if [ "$mode" != "--web-only" ]; then

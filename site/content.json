@@ -1,0 +1,127 @@
+{
+  "name": "AI Disco",
+  "tagline": "Your AI DJ. Playlist, mix and light show for any party.",
+  "pitch": "Tell AI Disco what you are celebrating. It builds the playlist, mixes the songs like a DJ and turns your lights into a show that follows the beat, the chorus and the lyrics. Guests send wishes from their phones, you keep control from yours.",
+  "repo": "https://github.com/philippsimon/ai-disco",
+  "features": [
+    {
+      "id": "playlist",
+      "icon": "✨",
+      "title": "A playlist for the occasion",
+      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library.",
+      "status": "available",
+      "screenshot": "desktop-ai-plan"
+    },
+    {
+      "id": "mixing",
+      "icon": "🎚️",
+      "title": "Mixes like a DJ",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
+      "status": "available",
+      "screenshot": "desktop-playlist"
+    },
+    {
+      "id": "remote",
+      "icon": "📱",
+      "title": "Phone remote",
+      "text": "Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password.",
+      "status": "available",
+      "screenshot": "remote-now-playing"
+    },
+    {
+      "id": "lights",
+      "icon": "💡",
+      "title": "Light show that listens",
+      "text": "A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces.",
+      "status": "available",
+      "screenshot": "desktop-lights"
+    },
+    {
+      "id": "requests",
+      "icon": "🙋",
+      "title": "Guest wishes",
+      "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts.",
+      "status": "available",
+      "screenshot": "guest-wishes"
+    },
+    {
+      "id": "mood",
+      "icon": "🎥",
+      "title": "Reads the room",
+      "text": "Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy.",
+      "status": "planned"
+    },
+    {
+      "id": "videos",
+      "icon": "🖥️",
+      "title": "Videos on every screen",
+      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors.",
+      "status": "planned"
+    },
+    {
+      "id": "platforms",
+      "icon": "💻",
+      "title": "Windows, macOS and Linux",
+      "text": "One app for every desktop. Your music stays local; nothing is uploaded.",
+      "status": "available"
+    }
+  ],
+  "useCases": [
+    {
+      "icon": "🎂",
+      "title": "Birthday party",
+      "text": "\"40th birthday, 80s and 90s hits, slow songs after midnight.\" Set it up in a minute and enjoy your own party."
+    },
+    {
+      "icon": "💍",
+      "title": "Wedding",
+      "text": "Dinner music, the opening dance on cue, then a full dance floor. Guests send their wishes, you approve them from your phone."
+    },
+    {
+      "icon": "🏢",
+      "title": "Company event",
+      "text": "Background music during talks, a smooth switch to party mode afterwards, and a light show that makes any room look like a club."
+    },
+    {
+      "icon": "🏠",
+      "title": "Home disco",
+      "text": "A few DMX lights, a laptop and your music library: the living room becomes a dance floor, with videos on the TV."
+    }
+  ],
+  "steps": [
+    {
+      "title": "Install",
+      "text": "Download the installer for Windows, macOS or Linux from the latest release and start AI Disco.",
+      "screenshot": "desktop-start"
+    },
+    {
+      "title": "Add your music",
+      "text": "Choose your music folder. AI Disco reads titles, artists and lengths; your files never leave your computer.",
+      "screenshot": "desktop-playlist"
+    },
+    {
+      "title": "Build the playlist",
+      "text": "Add songs or describe the occasion and let the AI build it. Reorder by drag and drop.",
+      "screenshot": "desktop-playlist"
+    },
+    {
+      "title": "Connect your phone",
+      "text": "Set a password, scan the QR code with your phone and log in. The remote works in any phone browser.",
+      "screenshot": "desktop-remote"
+    },
+    {
+      "title": "Log in on your phone",
+      "text": "Enter the DJ password once. The remote remembers you and reconnects by itself if the Wi-Fi drops.",
+      "screenshot": "remote-login"
+    },
+    {
+      "title": "Party",
+      "text": "Fade or switch songs from your phone while AI Disco mixes and runs the lights.",
+      "screenshot": "remote-now-playing"
+    }
+  ],
+  "video": {
+    "intro": "Your AI DJ for every party",
+    "outro": "Free and open source. Get it on GitHub."
+  }
+}
