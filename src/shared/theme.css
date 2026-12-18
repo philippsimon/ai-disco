@@ -19,8 +19,18 @@
   background: var(--bg);
   color: var(--text);
 }
+/* A soft stage glow behind the cards. */
+body {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+    radial-gradient(50rem 30rem at 110% 110%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; -webkit-font-smoothing: antialiased; }
+::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 button {
   font: inherit;
   color: var(--text);

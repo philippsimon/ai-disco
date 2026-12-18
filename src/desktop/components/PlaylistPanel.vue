@@ -22,7 +22,10 @@ const totalSecs = computed(() => props.state.playlist.reduce((s, x) => s + x.dur
       <h2 id="playlist-heading">{{ t('desktop.playlist.title') }}</h2>
       <span class="sum">{{ tn('desktop.ai.songs', state.playlist.length) }} · {{ formatTime(totalSecs) }}</span>
     </div>
-    <p v-if="state.playlist.length === 0" class="empty">{{ t('desktop.playlist.empty') }}</p>
+    <div v-if="state.playlist.length === 0" class="empty">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm12-2a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+      <p>{{ t('desktop.playlist.empty') }}</p>
+    </div>
     <ol>
       <li
         v-for="(track, i) in state.playlist"
@@ -92,6 +95,8 @@ li:hover .actions, li:focus-within .actions, li.current .actions { opacity: 1; }
 .actions button { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 .icon { width: 1.9rem; height: 1.9rem; padding: 0 !important; display: grid; place-items: center; background: transparent; border-color: transparent; }
 .icon svg { width: 1rem; height: 1rem; fill: currentColor; }
-.empty { color: var(--muted); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; color: var(--muted); text-align: center; padding: 2rem 1rem; }
+.empty svg { width: 3rem; height: 3rem; fill: none; stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.empty p { margin: 0; }
 @media (hover: none) { .actions { opacity: 1; } }
 </style>
