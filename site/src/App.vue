@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
 import { shot } from './content'
-import { locale, localContent as content, setLocale, t } from './i18n'
+import { computed, onMounted, ref } from 'vue'
+import { locale, localContent as content, localRoadmap as roadmap, setLocale, t } from './i18n'
+import { releaseStates } from './roadmap'
+import { releaseNotes } from './changelog'
 import LanguageSelect from '../../src/shared/LanguageSelect.vue'
 
 const version = __APP_VERSION__
@@ -9,6 +11,27 @@ const release = `${content.value.repo}/releases/latest`
 const videoSrc = 'video/ai-disco-tour.mp4'
 const hasVideo = ref(false)
 const isPhone = (id?: string) => !!id && id.startsWith('remote-')
+// CHANGELOG.md exists once release-please made the first release.
+const changelog = Object.values(import.meta.glob<string>('../../CHANGELOG.md', { query: '?raw', import: 'default', eager: true }))[0] ?? ''
+const notes = releaseNotes(changelog, version)
+const notesUrl = `${content.value.repo}/releases/tag/v${version}`
+const sectionKey = { Features: 'features', 'Bug fixes': 'fixes', Performance: 'performance' } as const
+const sectionTitle = (title: string) =>
+  title in sectionKey ? t(`changeType.${sectionKey[title as keyof typeof sectionKey]}`) : title
+const releaseDate = computed(() =>
+  notes?.date ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(new Date(`${notes.date}T12:00:00Z`)) : '',
+)
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const milestones = `${content.value.repo}/milestones?direction=asc&sort=title&state=all`
+const releases = computed(() => {
+  const states = releaseStates(roadmap.value.releases, version)
+  const features = new Map(content.value.features.map((f) => [f.id, f]))
+  return roadmap.value.releases.map((r, i) => ({
+    ...r,
+    state: states[i] ?? 'planned',
+    cards: r.features.flatMap((id) => features.get(id) ?? []),
+  }))
+})
 
 onMounted(async () => {
   try {
@@ -26,6 +49,8 @@ onMounted(async () => {
       <a href="#features">{{ t('navFeatures') }}</a>
       <a href="#use-cases">{{ t('navUseCases') }}</a>
       <a href="#how-to">{{ t('navHowTo') }}</a>
+      <a v-if="notes" href="#release">{{ t('navRelease') }}</a>
+      <a href="#roadmap">{{ t('navRoadmap') }}</a>
       <a :href="content.repo">GitHub</a>
       <LanguageSelect :model-value="locale" :label="t('language')" @update:model-value="setLocale" />
     </nav>
@@ -90,6 +115,49 @@ onMounted(async () => {
           </figure>
         </li>
       </ol>
+    </section>
+
+    <section v-if="notes" id="release" aria-labelledby="release-title">
+      <h2 id="release-title">{{ t('releaseTitle', { version }) }}</h2>
+      <p class="intro">
+        <template v-if="releaseDate">{{ t('releasedOn', { date: releaseDate }) }} · </template>
+        <a :href="notesUrl">{{ t('releaseNotesLink') }}</a>
+      </p>
+      <div class="card changes">
+        <template v-for="sec in notes.sections" :key="sec.title">
+          <h3>{{ sectionTitle(sec.title) }}</h3>
+          <ul :lang="locale === 'en' ? undefined : 'en'">
+            <li v-for="c in sec.changes" :key="c.text">
+              {{ sentence(c.text) }}
+              <a v-if="c.pr" :href="`${content.repo}/pull/${c.pr}`">#{{ c.pr }}</a>
+            </li>
+          </ul>
+        </template>
+        <p v-if="locale !== 'en'" class="small">{{ t('changesInEnglish') }}</p>
+      </div>
+    </section>
+
+    <section id="roadmap" aria-labelledby="roadmap-title">
+      <h2 id="roadmap-title">{{ t('roadmapTitle') }}</h2>
+      <p class="intro">{{ t('roadmapIntro') }}</p>
+      <ol class="releases">
+        <li v-for="r in releases" :key="r.version" class="card release" :class="r.state">
+          <p class="release-head">
+            <span class="tag">v{{ r.version }}</span>
+            <span class="badge" :class="r.state">{{ t(`releaseState.${r.state}`) }}</span>
+          </p>
+          <h3>{{ r.title }}</h3>
+          <p>{{ r.summary }}</p>
+          <ul v-if="r.cards.length" class="chips">
+            <li v-for="f in r.cards" :key="f.id"><span aria-hidden="true">{{ f.icon }}</span> {{ f.title }}</li>
+          </ul>
+        </li>
+        <li class="card release later">
+          <h3>{{ roadmap.later.title }}</h3>
+          <p>{{ roadmap.later.summary }}</p>
+        </li>
+      </ol>
+      <p class="intro"><a :href="milestones">{{ t('roadmapLink') }}</a></p>
     </section>
 
     <section class="final">
@@ -158,6 +226,21 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); text-align: center; margin-bottom: 2
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0d0b14; font-weight: 800; margin-bottom: 0.8rem;
 }
 .step p { color: var(--muted); font-size: 1.05rem; }
+
+.intro { text-align: center; color: var(--muted); max-width: 46rem; margin: -1rem auto 2rem; }
+.releases { list-style: none; padding: 0; margin: 0 auto 2rem; display: grid; gap: 1rem; max-width: 52rem; }
+.release { border-inline-start: 4px solid #2a2540; }
+.release.released { border-inline-start-color: #6dfca8; }
+.release.next { border-inline-start-color: var(--accent); box-shadow: 0 0 30px rgb(200 107 255 / 20%); }
+.release p { margin-bottom: 0.6rem; }
+.release-head { display: flex; gap: 0.8rem; align-items: center; }
+.tag { font-weight: 800; font-variant-numeric: tabular-nums; }
+.chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips li { font-size: 0.85rem; padding: 0.15rem 0.7rem; border-radius: 999px; background: #221d33; }
+
+.changes { max-width: 52rem; margin: 0 auto; }
+.changes ul { margin: 0 0 1.2rem; padding-inline-start: 1.2rem; color: var(--muted); }
+.changes li { margin-bottom: 0.3rem; }
 
 .final { text-align: center; }
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 2rem 1rem 3rem; border-top: 1px solid #221d33; }

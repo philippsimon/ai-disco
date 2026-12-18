@@ -125,9 +125,11 @@ these:
 | [`site/tour.json`](site/tour.json) | A screenshot scene: page, viewport, optional clicks. |
 | [`site/demo/fixtures.json`](site/demo/fixtures.json) | Demo answers for new engine commands or remote API calls. |
 
-The `Website` workflow deploys to GitHub Pages on every push to `main`; the
-`Release` workflow attaches the tour video to every release. Demo data uses
-made-up songs only.
+The `Website` workflow deploys to GitHub Pages for every release, built from
+the release tag, with its change list and the roadmap; the `Release`
+workflow attaches the tour video to every release. Demo data uses made-up
+songs only. Release plan: [docs/ROADMAP.md](docs/ROADMAP.md), process:
+[docs/releasing.md](docs/releasing.md).
 
 ## License
 

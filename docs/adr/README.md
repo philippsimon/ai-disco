@@ -7,9 +7,10 @@ We record significant decisions as ADRs using the format from
 | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-scrum-workflow.md) | Scrum workflow with worktrees, PR gates and GitHub Projects | Accepted |
-| [0003](0003-versioning-and-releases.md) | Versioning and releases (SemVer, release-please) | Accepted |
+| [0003](0003-versioning-and-releases.md) | Versioning and releases (SemVer, release-please) | Accepted, release PR rule superseded by 0006 |
 | [0004](0004-technology-stack.md) | Technology stack (Tauri 2 + Rust core + Vue 3) | Accepted |
 | [0005](0005-ai-providers-for-playlist-planning.md) | AI providers for playlist planning (local, free, subscriptions) | Accepted |
+| [0006](0006-release-train.md) | Release train: small releases, shipped when their milestone is done | Accepted |
 
 ## Process
 

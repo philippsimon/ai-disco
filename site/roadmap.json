@@ -1,0 +1,37 @@
+{
+  "cadence": "Small releases, one or two features each. A release ships automatically as soon as every issue and pull request in its milestone is closed and CI is green.",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "title": "First party",
+      "summary": "Everything for a first party: music library and two-deck player, phone remote, an AI playlist from Claude, Gemini or a local Ollama model, guest wishes, a DMX light show with lyric cues, videos on every screen, webcam mood and seven languages.",
+      "features": ["playlist", "providers", "mixing", "remote", "lights", "requests", "videos", "mood", "languages", "platforms"],
+      "issues": [2, 3, 4, 5, 6, 7, 9, 10, 12, 29, 33]
+    },
+    {
+      "version": "0.2.0",
+      "title": "Your light rig",
+      "summary": "Describe your DMX fixtures, channels and lasers. Preview the show on screen without DMX hardware, approve the light scenes of a song, change them by telling the AI what you want, and let the AI adapt them to a new rig. Song data and light scenes live in a readable local YAML library.",
+      "features": ["rig"],
+      "issues": [31]
+    },
+    {
+      "version": "0.3.0",
+      "title": "Sing along",
+      "summary": "Karaoke mode: synced lyrics on the big screen so everybody can sing along.",
+      "features": ["karaoke"],
+      "issues": [35]
+    },
+    {
+      "version": "0.4.0",
+      "title": "Your event, your brand",
+      "summary": "Show event logos and images between and during songs, tagged and prioritised for the moment.",
+      "features": ["branding"],
+      "issues": [32]
+    }
+  ],
+  "later": {
+    "title": "Later",
+    "summary": "Amazon Music, as soon as its API allows mixing. Ideas and wishes are welcome as GitHub issues."
+  }
+}
