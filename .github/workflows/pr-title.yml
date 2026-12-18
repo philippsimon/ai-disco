@@ -1,7 +1,8 @@
 name: PR title
 
 # Squash merges use the PR title as the commit message; release-please derives
-# versions from it (ADR-0003). Enforce Conventional Commits.
+# versions from it (ADR-0003). Enforce Conventional Commits, and branch names
+# <type>/<issue>-<slug> (docs/workflow.md).
 
 on:
   pull_request:
@@ -29,3 +30,18 @@ jobs:
             ci
             chore
             revert
+
+  branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          case "$BRANCH" in dependabot/* | release-please--*) exit 0 ;; esac
+          pattern='^(feature|fix|docs|ci|build|chore|refactor|test|perf)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ "$BRANCH" =~ $pattern ]]; then
+            echo "Branch name OK: $BRANCH"
+          else
+            echo "::error::Branch '$BRANCH' must be named <type>/<issue>-<slug>, e.g. feature/40-dmx-preview (docs/workflow.md)."
+            exit 1
+          fi

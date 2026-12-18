@@ -16,10 +16,10 @@ Each change gets its own branch and worktree so several agents can work at
 the same time without stepping on each other.
 
 ```
-scripts/worktree.sh new add-foo     # branch feature/add-foo in ../ai-disco-worktrees/add-foo
-cd ../ai-disco-worktrees/add-foo 
+scripts/worktree.sh new 12 add-foo  # branch feature/12-add-foo in ../ai-disco-worktrees/add-foo
+cd ../ai-disco-worktrees/add-foo
 # ... work, commit ...
-scripts/worktree.sh pr add-foo 12   # push, open PR "Closes #12", move ticket to In review
+scripts/worktree.sh pr add-foo      # push, open PR "Closes #12", move ticket to In review
 scripts/worktree.sh list
 ```
 
@@ -30,7 +30,13 @@ fallback and only works while `main` is unprotected.
 ## Branches
 
 - `main` – integration; releases are tagged from it.
-- `feature/<change-id>` – one per OpenSpec change and ticket, deleted after merge.
+- `<type>/<issue>-<change-id>` – one per ticket, deleted after merge, e.g.
+  `feature/40-dmx-preview` or `fix/51-crossfade-click`. Type is a Conventional
+  Commit type (feature, fix, docs, ci, build, chore, refactor, test, perf); the
+  slug is lowercase words joined by `-`. The issue number comes first so the
+  ticket is visible in the branch name and URL. The `branch-name` check in
+  `pr-title.yml` enforces this; only Dependabot and release-please branches are
+  exempt.
 
 ## Versions
 
