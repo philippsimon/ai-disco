@@ -824,12 +824,6 @@ impl LightShow {
                         };
                         *lock(&SAFE_OUTPUT) = Some(cfg.output.clone());
                     }
-                    let looks = {
-                        let m = lock(&mixer);
-                        me.identify_looks(me.frame(&m))
-                    };
-                    me.hue_frame();
-                    if let Some(s) = sink.as_mut() {
                     if me.stop.load(Ordering::SeqCst) {
                         if let Some(s) = sink.as_mut() {
                             let _ = s.send(&dark);
@@ -848,6 +842,7 @@ impl LightShow {
                         let sel = lock(&me.selection).clone();
                         show::to_dmx_with(&patch, &looks, &sel)
                     }));
+                    me.hue_frame();
                     let universes = match frame {
                         Ok(u) => {
                             dark = blackout_like(&u);
@@ -1002,6 +997,9 @@ mod tests {
         let (par, room) = (looks[0], st.hue_looks[1]);
         assert_eq!((par.r, par.g, par.b), (room.r, room.g, room.b));
         assert!(!st.hue_streaming);
+    }
+
+    #[test]
     fn shutdown_stops_the_loop_after_a_blackout() {
         let show = LightShow::new(LightConfig::default(), None);
         show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
