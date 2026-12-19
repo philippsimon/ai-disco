@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// New-version notice (`updates.rs`).
+    pub updates: crate::updates::UpdateSettings,
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
@@ -164,6 +166,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            updates: crate::updates::UpdateSettings::default(),
             audio: AudioSettings::default(),
             mc: crate::announce::McSettings::default(),
             mic: crate::mic::MicSettings::default(),
