@@ -4,6 +4,7 @@
 
 ### Features
 
+* **lights:** blackout watchdog, flash limit and beam zones ([#138](https://github.com/philippsimon/ai-disco/pull/138))
 * do-not-play list and content filters for the event ([#139](https://github.com/philippsimon/ai-disco/pull/139))
 * phone pages survive party Wi-Fi and the app answers as ai-disco.local ([#136](https://github.com/philippsimon/ai-disco/pull/136))
 * **lights:** time fog and haze machines for lasers and beams ([#127](https://github.com/philippsimon/ai-disco/pull/127))
