@@ -71,6 +71,8 @@ export interface PatchedFixture {
   address: number
   /** Calibrated positions of a moving head for named targets. */
   positions?: AimPosition[]
+  /** Where a laser or moving head may point; missing = anywhere. */
+  zone?: Zone
 }
 
 /** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
@@ -85,8 +87,6 @@ export interface Focus {
   fixture: number
   pan: number
   tilt: number
-  /** Where a laser or moving head may point; missing = anywhere. */
-  zone?: Zone
 }
 
 /** Pan and tilt limits 0..1 (crates/engine/src/lights/safety.rs). */
