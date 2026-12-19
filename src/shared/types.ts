@@ -77,6 +77,50 @@ export interface Profile {
   channels: ChannelSpec[]
   /** Pixels per row of an LED matrix; missing = one line. */
   columns?: number
+  /** The RDM model this type is for (auto-patch matches by it). */
+  rdm?: RdmModel
+}
+
+export interface RdmModel {
+  manufacturer?: number
+  model: number
+  personality?: number
+}
+
+/** A fixture found by RDM (crates/engine/src/lights/rdm.rs). */
+export interface RdmDevice {
+  /** "MMMM:DDDDDDDD" */
+  uid: string
+  manufacturer: string
+  model: string
+  label: string
+  modelId: number
+  category: number
+  footprint: number
+  personality: number
+  personalities: { index: number; footprint: number; description: string }[]
+  /** 0 = none */
+  address: number
+  universe: number
+}
+
+export interface RdmProposal {
+  device: RdmDevice
+  profile: Profile
+  matched: 'patched' | 'model' | 'name' | 'generic'
+  /** 0 = no free space */
+  address: number
+  existing: number | null
+}
+
+export interface RdmState {
+  busy: boolean
+  scanned: boolean
+  devices: RdmDevice[]
+  proposals: RdmProposal[]
+  identifying: string | null
+  unsupported: boolean
+  error: string | null
 }
 
 export interface PatchedFixture {

@@ -62,6 +62,7 @@ import type {
   PrepareReport,
   SceneInfo,
   Profile,
+  RdmState,
   Track,
   Transition,
   UpdateInfo,
@@ -188,6 +189,15 @@ export const identifyFixture = (index: number | null) => invoke<void>('lights_id
 /** Channel test: one channel of fixture `index` at a DMX value; null ends it. */
 export const testChannel = (index: number | null, channel = 0, value = 0) =>
   invoke<void>('lights_test_channel', { index, channel, value })
+/** RDM: found fixtures and the auto-patch plan. */
+export const rdmStatus = () => invoke<RdmState>('lights_rdm_status')
+/** RDM: search the DMX line for fixtures. */
+export const rdmScan = () => invoke<void>('lights_rdm_scan')
+/** RDM: flash a found fixture (or stop). */
+export const rdmIdentify = (universe: number, uid: string, on: boolean) =>
+  invoke<void>('lights_rdm_identify', { universe, uid, on })
+/** RDM auto-patch: free addresses for clashing fixtures, add all found ones. */
+export const rdmApply = () => invoke<void>('lights_rdm_apply')
 export const songsDir = () => invoke<string | null>('songs_dir')
 
 /** Reads an Open Fixture Library file: one fixture type per mode. */

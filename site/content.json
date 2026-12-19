@@ -151,6 +151,13 @@
       "status": "available"
     },
     {
+      "id": "rdm",
+      "icon": "🔎",
+      "title": "Find and patch fixtures by RDM",
+      "text": "Search the DMX line for RDM fixtures over Art-Net or an ENTTEC DMX USB Pro: each reports its model and address, flashes on request, and auto-patch moves clashing fixtures to free addresses and adds them all with a matching fixture type.",
+      "status": "available"
+    },
+    {
       "id": "fog",
       "icon": "🌫️",
       "title": "Fog timed for lasers",

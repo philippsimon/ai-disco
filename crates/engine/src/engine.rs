@@ -425,6 +425,25 @@ impl Engine {
         self.update_settings(|s| s.ai = ai);
     }
 
+    /// Auto-patch: moves found RDM devices to free addresses (over RDM) and
+    /// adds them to the patch with the matched fixture types; saves.
+    pub fn rdm_apply(self: &Arc<Self>) {
+        use crate::lights::rdm;
+        let st = self.lights.rdm_status();
+        let moves: Vec<_> = st
+            .proposals
+            .iter()
+            .filter(|p| p.existing.is_none() && p.address > 0 && p.address != p.device.address)
+            .map(|p| (p.device.universe, p.device.uid, p.address))
+            .collect();
+        if !moves.is_empty() {
+            self.lights.rdm_queue(rdm::Job::SetAddresses(moves));
+        }
+        let mut c = self.lights.config();
+        rdm::apply(&st.proposals, &mut c.patch, &mut c.profiles);
+        self.set_light_config(c);
+    }
+
     /// Changes the light configuration and saves it. The playing and the
     /// next song get new AI light plans if the rig changed.
     pub fn set_light_config(self: &Arc<Self>, c: LightConfig) {
