@@ -12,12 +12,21 @@ export function trackLabel(t: { title: string; artist: string | null }): string 
   return t.artist ? `${t.artist} – ${t.title}` : t.title
 }
 
-/** Inserts an item at `index` (clamped) in a copy of the list, unless it is already there. */
+/** Inserts an item at `index` (clamped) in a copy of the list; it may already be there (#228). */
 export function insertItem<T>(list: readonly T[], item: T, index: number): T[] {
-  if (list.includes(item)) return [...list]
   const copy = [...list]
   copy.splice(Math.max(0, Math.min(index, copy.length)), 0, item)
   return copy
+}
+
+/** Unique keys for list rows whose ids can repeat: `id#n`, n = earlier copies (#228). */
+export function entryKeys(ids: readonly string[]): string[] {
+  const seen = new Map<string, number>()
+  return ids.map((id) => {
+    const n = seen.get(id) ?? 0
+    seen.set(id, n + 1)
+    return `${id}#${n}`
+  })
 }
 
 /** Moves an item in a copy of the list. */
