@@ -77,6 +77,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "fog",
+      "icon": "🌫️",
+      "title": "Fog timed for lasers",
+      "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",
@@ -137,6 +144,13 @@
       "text": "A short first-run guide walks through your music folder, the AI, the phone remote and the lights. No music or lights yet? The demo adds generated songs with lyrics and a virtual rig, so you can try everything right away.",
       "status": "in-progress",
       "screenshot": "desktop-setup"
+    },
+    {
+      "id": "joining",
+      "icon": "📶",
+      "title": "Made for party Wi-Fi",
+      "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
     },
     {
       "id": "library",

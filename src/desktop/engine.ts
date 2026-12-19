@@ -82,6 +82,8 @@ export interface RemoteInfo {
   error: string | null
   guestUrl: string | null
   guestQrSvg: string | null
+  /** mDNS address (`http://ai-disco.local:port/`), when it is announced. */
+  localUrl: string | null
 }
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
