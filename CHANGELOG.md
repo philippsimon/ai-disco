@@ -41,6 +41,7 @@
 
 ### Documentation
 
+* list remote, library and update features in 0.3.0 ([#173](https://github.com/philippsimon/ai-disco/pull/173))
 * put the AI playlist and event features on the 0.3.0 roadmap ([#172](https://github.com/philippsimon/ai-disco/pull/172))
 * plan app, library and remote ideas for 0.3.0 ([#152](https://github.com/philippsimon/ai-disco/pull/152))
 * ADR-0009 streaming sources besides Amazon Music ([#144](https://github.com/philippsimon/ai-disco/pull/144))
