@@ -27,6 +27,7 @@ pub mod player;
 pub mod prepare;
 pub mod recorder;
 pub mod remote;
+pub mod replan;
 pub mod requests;
 pub mod rules;
 pub mod scenes;
