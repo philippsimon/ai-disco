@@ -80,7 +80,7 @@
       "id": "lights",
       "icon": "💡",
       "title": "Light show that listens",
-      "text": "A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces.",
+      "text": "A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. The Lights tab shows the stage live, with every DMX fixture and Hue lamp, next to styles, presets and live buttons; a new style blends in over two bars so moving heads glide instead of jumping. Cap the brightness of each lamp.",
       "status": "available",
       "screenshot": "desktop-lights"
     },
@@ -96,7 +96,7 @@
       "id": "preview",
       "icon": "🔦",
       "title": "Preview, approve, refine",
-      "text": "See each song's light show on a virtual stage, no DMX hardware needed. Approve it, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click.",
+      "text": "See each song's light show on a virtual stage, no DMX hardware needed. Switch the Lights tab between Live and Preview to try styles on any song and moment while the lamps keep playing, then take a style live. Approve a scene, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click.",
       "status": "available",
       "screenshot": "desktop-scene"
     },
@@ -127,7 +127,7 @@
       "id": "hue",
       "icon": "💡",
       "title": "Philips Hue joins the party",
-      "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once, pick an entertainment area, and the lamps follow beats, sections and lyrics in real time through the Hue Entertainment API, alone or together with DMX lights and in your groups.",
+      "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once and tick the rooms, zones or single lamps to use; the app sets up its own entertainment area. Colour lamps follow beats, sections and lyrics in real time and ease instead of blinking; white-ambiance and white lamps join with soft white tones or brightness, alone or together with DMX lights and in your groups.",
       "status": "available"
     },
     {
@@ -190,7 +190,7 @@
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",
-      "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song.",
+      "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; pick one from the style list in the Lights tab, or let the AI light plan pick a look for each part of a song.",
       "status": "available"
     },
     {

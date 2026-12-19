@@ -36,4 +36,19 @@ describe('StagePreview', () => {
     expect(left).toBeLessThan(0)
     expect(right).toBeGreaterThan(0)
   })
+
+  it('shows every Hue lamp in the room row, slow ones with a dashed ring', () => {
+    const hue = ['Sofa', 'Spot', 'Hall'].map((name, i) => ({
+      name,
+      kind: (['color', 'ambiance', 'white'] as const)[i]!,
+      fast: i === 0,
+      look: look(0),
+    }))
+    const w = mount(StagePreview, { props: { patch: [], looks: [], figures: [], dark: [], time: 0, label: 'Stage', hue } })
+    const lamps = w.findAll('[data-testid=hue-lamp]')
+    expect(lamps).toHaveLength(3)
+    expect(lamps.map((l) => l.find('text').text())).toEqual(['Sofa', 'Spot', 'Hall'])
+    expect(lamps[1]!.findAll('circle')[1]!.attributes('stroke-dasharray')).toBe('2 2')
+    expect(w.find('svg').attributes('viewBox')).toBe('0 0 800 366')
+  })
 })
