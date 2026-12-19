@@ -42,7 +42,7 @@ describe('remote App', () => {
     const w = mount(App)
     await flushPromises()
     expect(w.text()).toContain('Last Song')
-    sockets[0].onclose?.()
+    sockets[0]?.onclose?.()
     await flushPromises()
     expect(w.get('[data-testid=offline]').text()).toContain('last one seen')
     w.unmount()
