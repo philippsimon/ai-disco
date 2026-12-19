@@ -1,4 +1,4 @@
-import type { FixtureGroup, FogSettings, GroupColours, LightConfig, LightPreset, Look, PatchedFixture, Profile, ValueRange } from './types'
+import type { FixtureGroup, FogSettings, GroupColours, HueLamp, LightConfig, LightPreset, Look, PatchedFixture, Profile, ValueRange } from './types'
 
 /** CSS colour of a fixture look for the preview. */
 export function lookColor(l: Look): string {
@@ -170,6 +170,39 @@ export function linkTargets(config: LightConfig, name: string): FixtureGroup[] {
     !seen.includes(g.name) &&
     (g.linkedTo === name || belongsTo(config.groups.find((x) => x.name === g.linkedTo) ?? ({} as FixtureGroup), [...seen, g.name]))
   return config.groups.filter((g) => g.name !== name && !belongsTo(g))
+}
+
+/** Default feel (0 in time .. 1 ambience) as the engine uses it (lights/feel.rs). */
+export const FEEL = { dmx: 0, hue: 0.5, hueSharp: 0.15, hueSlow: 0.8 }
+
+const isLamp = (x: PatchedFixture | HueLamp): x is HueLamp => !('profile' in x)
+
+/** How a DMX fixture or Hue lamp follows the music: 0 in time .. 1 ambience. */
+export function feelOf(config: LightConfig, x: PatchedFixture | HueLamp): number {
+  if (x.feel !== undefined) return x.feel
+  if (!isLamp(x)) return FEEL.dmx
+  const streams = (config.hue?.channels ?? []).some((c) => c.lamp === x.id)
+  if (!streams) return FEEL.hueSlow
+  return config.hue?.sharp ? FEEL.hueSharp : FEEL.hue
+}
+
+/** Word for a feel: like a spot, soft, or like a wash. */
+export const feelKind = (f: number): 'spot' | 'soft' | 'wash' => (f < 0.25 ? 'spot' : f > 0.75 ? 'wash' : 'soft')
+
+/** Average feel of a group's devices; undefined without members. */
+export function groupFeel(config: LightConfig, name: string): number | undefined {
+  const m = groupDevices(config, name)
+  if (!m.length) return undefined
+  return m.reduce((sum, x) => sum + feelOf(config, x), 0) / m.length
+}
+
+/** Sets the feel of every device in a group. */
+export function setGroupFeel(config: LightConfig, name: string, feel: number) {
+  for (const x of groupDevices(config, name)) x.feel = feel
+}
+
+function groupDevices(config: LightConfig, name: string): (PatchedFixture | HueLamp)[] {
+  return [...config.patch.filter((f) => f.group === name), ...(config.hue?.lamps ?? []).filter((l) => l.group === name)]
 }
 
 /** Everything that can join a group: DMX fixtures, picked Hue lamps and their streaming channels. */

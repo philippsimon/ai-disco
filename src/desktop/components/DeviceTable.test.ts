@@ -44,20 +44,35 @@ describe('DeviceTable', () => {
     expect(rows[3]!.text()).toContain('Hue · slow')
     expect(rows[3]!.text()).toContain('Hue · white tones')
     // Limit the par to 40 % and the spots to 30 %.
-    await rows[0]!.get('input[type=range]').setValue('40')
-    await rows[0]!.get('input[type=range]').trigger('change')
+    await rows[0]!.get('.level input').setValue('40')
+    await rows[0]!.get('.level input').trigger('change')
     expect(c.patch[0]!.maxLevel).toBe(0.4)
-    await rows[3]!.get('input[type=range]').setValue('30')
-    await rows[3]!.get('input[type=range]').trigger('change')
+    await rows[3]!.get('.level input').setValue('30')
+    await rows[3]!.get('.level input').trigger('change')
     expect(c.hue!.lamps![1]!.maxLevel).toBe(0.3)
     // Back to full removes the limit.
-    await rows[0]!.get('input[type=range]').setValue('100')
-    await rows[0]!.get('input[type=range]').trigger('change')
+    await rows[0]!.get('.level input').setValue('100')
+    await rows[0]!.get('.level input').trigger('change')
     expect(c.patch[0]!.maxLevel).toBeUndefined()
     // A group for a Hue lamp reaches its channel too.
     await rows[2]!.get('select').setValue('Room')
     expect(c.hue!.channels[0]!.group).toBe('Room')
     expect(w.emitted('save')!.length).toBeGreaterThan(3)
+  })
+
+  it('sets in time or ambience per device, with defaults by kind', async () => {
+    const c = config()
+    const w = mount(DeviceTable, { props: { config: c, status: null } })
+    const rows = w.findAll('tbody tr')
+    const feel = (i: number) => rows[i]!.get('.feel input').element as HTMLInputElement
+    // DMX in time, streaming Hue lamps soft, slow Hue lamps like a wash.
+    expect([feel(0).value, feel(2).value, feel(3).value]).toEqual(['0', '50', '80'])
+    expect(rows[0]!.get('.feel').text()).toContain('Spot')
+    expect(rows[3]!.get('.feel').text()).toContain('Wash')
+    await rows[0]!.get('.feel input').setValue('100')
+    await rows[0]!.get('.feel input').trigger('change')
+    expect(c.patch[0]!.feel).toBe(1)
+    expect(rows[0]!.get('.feel').text()).toContain('Wash')
   })
 
   it('filters by kind and removes a Hue lamp from the show', async () => {
