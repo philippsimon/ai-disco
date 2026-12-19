@@ -11,6 +11,8 @@ pub mod decode;
 pub mod demo;
 pub mod engine;
 pub mod error;
+pub mod floor;
+pub mod history;
 pub mod images;
 pub mod library;
 pub mod lightplan;
@@ -24,6 +26,7 @@ pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod playlists;
 pub mod prepare;
 pub mod recorder;
 pub mod remote;
@@ -43,6 +46,7 @@ pub mod updates;
 pub mod video;
 pub mod vj;
 pub mod volume;
+pub mod votes;
 
 use serde::Serialize;
 

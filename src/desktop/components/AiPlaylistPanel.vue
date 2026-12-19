@@ -21,6 +21,9 @@ onMounted(async () => {
   const s = await engine.aiStatus()
   provider.value = s.settings.provider
   ready.value = s.ready
+  // An applied event template brings its occasion along.
+  const g = await engine.guestSettings()
+  if (!occasion.value) occasion.value = g.occasion
 })
 
 async function generate() {

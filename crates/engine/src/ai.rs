@@ -26,6 +26,9 @@ pub struct PlaylistRequest {
     /// written in it. Missing means English.
     #[serde(default)]
     pub language: Option<String>,
+    /// Lessons from earlier events as prompt lines (set by the engine).
+    #[serde(skip)]
+    pub history: String,
     /// The host's content rules as a prompt line (set by the engine).
     #[serde(skip)]
     pub rules: String,
@@ -193,9 +196,10 @@ pub fn planning_prompt(req: &PlaylistRequest) -> String {
         format!("{}\n", req.rules)
     };
     format!(
-        "{what}\n{rules}Wanted length: about {} minutes.\n\
+        "{what}\n{rules}{}Wanted length: about {} minutes.\n\
          Plan the playlist in play order. Use each song at most once.\n\
          Write the title, summary and reasons in the language with the tag \"{}\".",
+        req.history,
         req.minutes,
         req.language.as_deref().unwrap_or("en")
     )
@@ -634,6 +638,7 @@ mod tests {
             occasion: "disco".into(),
             minutes: 10,
             language: None,
+            history: String::new(),
             rules: String::new(),
         };
         let p = plan_playlist(&llm, &lib, &HashMap::new(), &req, Some(10))
@@ -650,10 +655,11 @@ mod tests {
             occasion: "  80s party ".into(),
             minutes: 60,
             language: Some("de".into()),
+            history: "Floor fillers at earlier events (the crowd danced): [3]\n".into(),
             rules: String::new(),
         };
         let p = planning_prompt(&req);
-        assert!(p.starts_with("Occasion: 80s party\n"), "{p}");
+        assert!(p.starts_with("Occasion: 80s party\nFloor fillers"), "{p}");
         assert!(
             p.contains("about 60 minutes") && p.contains("tag \"de\""),
             "{p}"
