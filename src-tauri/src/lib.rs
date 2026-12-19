@@ -230,6 +230,15 @@ fn lights_identify(engine: Eng, index: Option<usize>) {
     engine.identify_fixture(index);
 }
 
+/// Channel test: one channel of a fixture at a DMX value for a few seconds
+/// (sliders call it on every move); `None` ends it.
+#[tauri::command]
+fn lights_test_channel(engine: Eng, index: Option<usize>, channel: usize, value: u8) {
+    engine
+        .lights
+        .test_channel(index.map(|i| (i, channel, value)), Duration::from_secs(10));
+}
+
 #[tauri::command]
 fn songs_dir(engine: Eng) -> Option<String> {
     engine.songs_dir()
@@ -848,6 +857,7 @@ pub fn run() {
             prepare_event,
             prepare_report,
             lights_identify,
+            lights_test_channel,
             songs_dir,
             lights_status,
             ai_key_set,

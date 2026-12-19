@@ -1252,6 +1252,7 @@
       ]
     },
     "lights_set_config": null,
+    "lights_test_channel": null,
     "lights_focus": null,
     "lights_live": null,
     "lights_profiles": [

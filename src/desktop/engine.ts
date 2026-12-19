@@ -131,6 +131,9 @@ export const prepareEvent = () => invoke<boolean>('prepare_event')
 export const prepareReport = () => invoke<PrepareReport>('prepare_report')
 /** Rig test: light only this fixture for a few seconds; null ends it. */
 export const identifyFixture = (index: number | null) => invoke<void>('lights_identify', { index })
+/** Channel test: one channel of fixture `index` at a DMX value; null ends it. */
+export const testChannel = (index: number | null, channel = 0, value = 0) =>
+  invoke<void>('lights_test_channel', { index, channel, value })
 export const songsDir = () => invoke<string | null>('songs_dir')
 
 /** Reads an Open Fixture Library file: one fixture type per mode. */

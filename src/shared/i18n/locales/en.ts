@@ -644,6 +644,14 @@ const en = {
         cancel: 'Cancel',
         done: 'Done',
       },
+      channelTest: {
+        title: 'Channel test',
+        help: 'Pick a fixture and move one channel at a time to see what it does; the fixture lights up while you test.',
+        fixture: 'Fixture',
+        none: 'No test',
+        stop: 'End test',
+        lasers: 'Lasers and strobes react to their channels directly: keep the laser away from faces.',
+      },
       groups: {
         title: 'Groups',
         help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',
