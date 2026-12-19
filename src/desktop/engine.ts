@@ -4,6 +4,8 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  YouTubeSettings,
+  YouTubeStatus,
   WaveDecks,
   WaveSettings,
   WaveView,
@@ -13,6 +15,7 @@ import type {
   CueSettings,
   CueStatus,
   DemoInfo,
+  FindLinks,
   KeyInfo,
   EventImage,
   HueArea,
@@ -285,6 +288,13 @@ export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
 export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
 export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
+/** Find and buy links for a song wish that is not in the library (ADR-0009). */
+export const findLinks = (text: string, lang: string, videoId: string | null = null) =>
+  invoke<FindLinks>('wish_find_links', { text, lang, videoId })
+/** Optional YouTube Data API key for guest song search (OS keychain). */
+export const youtubeKeyStatus = () => invoke<boolean>('youtube_key_status')
+export const setYoutubeKey = (key: string) => invoke<void>('youtube_key_set', { key })
+export const openSongLink = (url: string) => invoke<void>('wish_open_link', { url })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 
@@ -330,6 +340,10 @@ export const waveDecks = () => invoke<WaveDecks>('wave_decks')
 export const waveform = (trackId: string, from: number) => invoke<WaveView | null>('waveform', { trackId, from })
 export const waveSettings = () => invoke<WaveSettings>('wave_settings')
 export const setWaveSettings = (settings: WaveSettings) => invoke<void>('wave_set_settings', { settings })
+export const youtubeSettings = () => invoke<YouTubeSettings>('youtube_settings')
+export const setYoutubeSettings = (settings: YouTubeSettings) => invoke<void>('youtube_set_settings', { settings })
+export const youtubeStatus = () => invoke<YouTubeStatus>('youtube_status')
+export const youtubeAdd = (link: string, next: boolean) => invoke<Track>('youtube_add', { link, next })
 export const cueDevices = () => invoke<string[]>('cue_devices')
 export const cueSettings = () => invoke<CueSettings>('cue_settings')
 export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_settings', { settings })

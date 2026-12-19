@@ -67,6 +67,8 @@ pub struct Engine {
     pub(crate) floor: Mutex<crate::floor::Floor>,
     /// Background waveform and beat analysis (`analyzer.rs`, #180).
     pub(crate) waves: Arc<crate::analyzer::Analyzer>,
+    /// YouTube links as a source (`youtube.rs`, #183).
+    pub(crate) youtube: crate::youtube::YouTube,
     audio_status: Mutex<AudioStatus>,
     /// MIDI controllers for live control (`control.rs`).
     pub(crate) midi: Arc<crate::control::Midi>,
@@ -263,6 +265,7 @@ impl Engine {
             prepare: Mutex::new(Default::default()),
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
+            youtube: Default::default(),
             waves: Arc::new(crate::analyzer::Analyzer::new(
                 settings_dir
                     .as_ref()
@@ -305,6 +308,7 @@ impl Engine {
         if !cfg!(test) {
             crate::analyzer::spawn_worker(Arc::downgrade(&engine));
         }
+        engine.youtube_init();
         crate::history::start_recording(&engine);
         crate::playlists::start_session(&engine);
         engine
@@ -655,8 +659,14 @@ impl Engine {
         let level = {
             let mut m = lock(&self.mic);
             if !voice_mode || !self.audio_enabled {
-                m.input = None;
+                // Not listening: reset the gate once when the microphone stops,
+                // and leave it alone otherwise (levels may come from elsewhere,
+                // e.g. tests feeding the gate directly).
+                let was_listening = m.input.take().is_some();
                 m.level_db = None;
+                if !was_listening {
+                    return;
+                }
                 None
             } else {
                 if m.input.is_none() {
@@ -789,10 +799,19 @@ impl Engine {
             .get(track_id)
             .map(|r| (r.cue_in, r.cue_out))
             .unwrap_or_default();
+        let cue_out = dj_out.or(a.as_ref().and_then(|a| a.cue_out));
+        // A YouTube song's silent deck may be longer than the video (its
+        // length was unknown when it was loaded): end with the video.
+        let video_end =
+            crate::youtube::video_of_track(track_id).and_then(|v| self.youtube_duration(v));
+        let cue_out = match (cue_out, video_end) {
+            (Some(o), Some(e)) => Some(o.min(e)),
+            (o, e) => o.or(e),
+        };
         crate::player::TrackHints {
             gain: self.track_gain(track_id),
             cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
-            cue_out: dj_out.or(a.as_ref().and_then(|a| a.cue_out)),
+            cue_out,
             analysis: a,
         }
     }
@@ -920,11 +939,34 @@ impl Engine {
     }
 
     /// Stores a guest wish; judge it next with [`Engine::judge_wish`].
-    pub fn add_wish(&self, w: NewWish) -> Result<Wish, WishError> {
+    pub fn add_wish(&self, mut w: NewWish) -> Result<Wish, WishError> {
         if !self.guest_settings().enabled {
             return Err(WishError::Closed);
         }
+        // A picked song names the wish exactly; drop picks that do not check out.
+        w.pick = w
+            .pick
+            .take()
+            .filter(|_| w.kind == requests::WishKind::Song)
+            .and_then(|p| p.sanitize(&self.library()));
         lock(&self.wishes).add(w, std::time::Instant::now())
+    }
+
+    /// Stores a kiosk guest's cart of song wishes; judge each next.
+    pub fn add_wish_cart(&self, items: Vec<NewWish>) -> Result<Vec<Wish>, WishError> {
+        if !self.guest_settings().enabled {
+            return Err(WishError::Closed);
+        }
+        let library = self.library();
+        let items = items
+            .into_iter()
+            .map(|mut w| {
+                w.kind = requests::WishKind::Song;
+                w.pick = w.pick.take().and_then(|p| p.sanitize(&library));
+                w
+            })
+            .collect();
+        lock(&self.wishes).add_cart(items, std::time::Instant::now())
     }
 
     /// Finds and judges a wish (the selected AI provider if it is set up,
@@ -968,8 +1010,38 @@ impl Engine {
                 Err(e) => tracing::warn!("wish judge failed, using local match: {e}"),
             }
         }
-        let verdict = verdict
+        let mut verdict = verdict
             .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
+        // The guest picked a library song: that is the song, whatever matched.
+        let picked = wish
+            .pick
+            .as_ref()
+            .and_then(|p| p.track_id.as_deref())
+            .and_then(|id| library.iter().find(|t| t.id == id));
+        if let Some(t) = picked {
+            verdict.tracks = vec![t.clone()];
+        }
+        // The guest picked a YouTube video and no library song matched: play
+        // the video through the YouTube source (#183).
+        if verdict.tracks.is_empty() && wish.kind == requests::WishKind::Song {
+            if let Some(p) = wish
+                .pick
+                .as_ref()
+                .filter(|p| p.source == crate::songsearch::PickSource::Youtube)
+            {
+                if let Some(id) = p.video_id.as_deref() {
+                    verdict.tracks = vec![crate::youtube::track(
+                        id,
+                        Some(p.title.clone()),
+                        p.artist.clone(),
+                        p.duration_secs.unwrap_or(0.0),
+                    )];
+                    if verdict.reason.is_empty() || verdict.reason == "Not in the music library." {
+                        verdict.reason = "YouTube video picked by the guest.".into();
+                    }
+                }
+            }
+        }
         match self.screen_verdict(verdict) {
             Ok(v) => self.apply_verdict(id, v),
             Err((tracks, reason)) => {
@@ -1207,6 +1279,10 @@ impl Engine {
         if let Some(p) = lock(&self.videos).get(track_id) {
             return p.clone();
         }
+        // A YouTube song has no file: screens embed the video (#183).
+        if crate::youtube::video_of_track(track_id).is_some() {
+            return None;
+        }
         let track = self.tracks_by_id(&[track_id.to_string()]).pop()?;
         let dir = self.video_settings().video_dir;
         let p = crate::video::find_video(&track, dir.as_deref());
@@ -1255,6 +1331,10 @@ impl Engine {
                     analysis.as_deref(),
                     self.video_path(id).is_some(),
                 );
+                if let Some(v) = crate::youtube::video_of_track(id) {
+                    d.youtube_id = Some(v.to_string());
+                    d.has_video = true;
+                }
                 d.has_lyrics = self.lights.lyrics(id).is_some_and(|l| !l.lines.is_empty());
                 let p = self.lights.palette(id);
                 d.palette = p.colors.clone();

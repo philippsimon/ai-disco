@@ -3,7 +3,8 @@
 // own script so people find theirs whatever is currently selected.
 import { LOCALES, isLocale, type Locale } from './i18n/core'
 
-defineProps<{ modelValue: Locale; label: string }>()
+const props = defineProps<{ modelValue: Locale; label: string; only?: readonly Locale[] }>()
+const shown = () => (props.only?.length ? LOCALES.filter((l) => props.only!.includes(l.code)) : LOCALES)
 const emit = defineEmits<{ 'update:modelValue': [locale: Locale] }>()
 
 function change(e: Event) {
@@ -16,7 +17,7 @@ function change(e: Event) {
   <span class="lang">
     <span aria-hidden="true">🌐</span>
     <select :value="modelValue" :aria-label="label" data-testid="language" @change="change">
-      <option v-for="l in LOCALES" :key="l.code" :value="l.code" :lang="l.code" :dir="l.dir">{{ l.name }}</option>
+      <option v-for="l in shown()" :key="l.code" :value="l.code" :lang="l.code" :dir="l.dir">{{ l.name }}</option>
     </select>
   </span>
 </template>

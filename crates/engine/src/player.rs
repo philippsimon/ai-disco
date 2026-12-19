@@ -203,7 +203,13 @@ pub struct Player {
 
 impl Player {
     pub fn new(mixer: Arc<Mutex<Mixer>>) -> Self {
-        Self::with_decoder(mixer, |t, rate| decode_file(&t.path, rate))
+        Self::with_decoder(mixer, |t, rate| {
+            // A YouTube song plays in its own window; its deck is silence.
+            if crate::youtube::is_youtube(t) {
+                return Ok(crate::youtube::silence(t, rate));
+            }
+            decode_file(&t.path, rate)
+        })
     }
 
     /// Player with a custom decoder (tests).
@@ -357,6 +363,14 @@ impl Player {
         inner.playlist = tracks;
         inner.loading = None;
         inner.generation += 1;
+    }
+
+    /// Changes the details of a playlist entry (title, length) in place.
+    pub fn update_track(&self, track_id: &str, f: impl Fn(&mut Track)) {
+        let mut inner = self.inner();
+        for t in inner.playlist.iter_mut().filter(|t| t.id == track_id) {
+            f(t);
+        }
     }
 
     /// Inserts `tracks` at playlist index `at` (clamped to the end) without

@@ -457,6 +457,8 @@ export interface Wish {
   /** Optional dedication for the screens, shown after DJ approval. */
   dedication: string
   dedicationStatus: DedicationStatus
+  /** The song the guest picked from the search suggestions, if any. */
+  pick?: SongPick | null
   ageSecs: number
 }
 
@@ -713,6 +715,8 @@ export interface ShowDeck {
   position: number
   gain: number
   hasVideo: boolean
+  /** YouTube song (#183): screens embed this video. */
+  youtubeId?: string | null
   hasLyrics: boolean
   bpm: number | null
   lastBeat: number | null
@@ -870,6 +874,15 @@ export interface UpdateInfo {
   version: string
   url: string
   test: boolean
+}
+
+/** Where the DJ can find a wished song that is not in the library (crates/engine/src/findsong.rs). */
+export interface FindLinks {
+  youtube: string
+  amazon: string
+  portal: string | null
+  store: string | null
+  found: string | null
 }
 
 /** Watched folders, metadata lookups, duplicates (crates/engine/src/catalog.rs). */
@@ -1116,6 +1129,28 @@ export interface DjFeedback {
   voted: VoteSong[]
 }
 
+// YouTube links as a source (#183, crates/engine/src/youtube.rs)
+export interface YouTubeSettings {
+  /** Analyse upcoming YouTube songs ahead of time in a hidden window. */
+  prefetch: boolean
+  /** Playback speed of that analysis (1..4). */
+  prefetchSpeed: number
+  /** Listen to the system's sound output when the tap delivers nothing. */
+  loopback: boolean
+  /** Show the playing video in a window. */
+  showVideo: boolean
+}
+
+export interface YouTubeStatus {
+  prefetching: string | null
+  progress: number | null
+  tapping: boolean
+  loopback: boolean
+  /** consent, blocked or error */
+  notice: string | null
+  detail: string | null
+}
+
 // Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)
 export interface WaveSettings {
   /** Show the waveforms of both decks above the music view. */
@@ -1160,4 +1195,22 @@ export interface WaveView {
   bpm: number | null
   beats: number[]
   downbeats: number[]
+}
+
+/** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */
+export type PickSource = 'library' | 'youtube' | 'catalog'
+
+/** A song a guest can pick for a wish. */
+export interface SongPick {
+  source: PickSource
+  title: string
+  artist: string | null
+  trackId: string | null
+  videoId: string | null
+  thumbnail: string | null
+  album: string | null
+  year: number | null
+  durationSecs: number | null
+  previewUrl: string | null
+  description: string | null
 }
