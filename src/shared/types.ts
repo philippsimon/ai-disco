@@ -103,7 +103,18 @@ export interface ShowSettings {
   blackout: boolean
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+  /** Look from the library the DJ triggered; empty or missing = automatic. */
+  look?: string
 }
+
+/** The look library by kind (crates/engine/src/lights/looks.rs). */
+export const LOOKS = {
+  movement: ['ballyhoo', 'fan', 'crossing-beams', 'circles', 'floor-sweep', 'ceiling-bounce', 'drop-beams', 'ballad-drift', 'build-up'],
+  colour: ['colour-chase', 'rainbow-wave', 'two-colour', 'cool-uv', 'sunset', 'white-hit'],
+  intensity: ['blackout-drop', 'outro-fade'],
+  moments: ['reception', 'first-dance', 'entrance', 'party-peak', 'last-song', 'speech'],
+} as const
+export type LookId = (typeof LOOKS)[keyof typeof LOOKS][number]
 
 export interface LyricCue {
   word: string
@@ -321,6 +332,8 @@ export interface SceneSection {
   changeEveryBars: number
   dark: string[]
   cues: SceneCue[]
+  /** Look from the look library, if the scene uses one. */
+  look?: string
 }
 
 export interface LightScene {
@@ -547,6 +560,14 @@ export interface PrepareReport {
   songs: SongCheck[]
   checks: SetupCheck[]
   identifying: number | null
+}
+
+
+/** What starting the demo did (crates/engine/src/demo.rs). */
+export interface DemoInfo {
+  tracks: Track[]
+  rigAdded: boolean
+  folder: string
 }
 
 // Saved playlists and event templates (crates/engine/src/playlists.rs)
