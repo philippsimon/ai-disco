@@ -421,4 +421,179 @@ mod tests {
         assert_eq!(s.tempo_range_pct, DEFAULT_TEMPO_RANGE_PCT);
         assert_eq!(DeckSettings::default().tempo_range_pct, 8.0);
     }
+
+    fn tone(dir: &std::path::Path, id: &str, secs: f64) -> crate::library::Track {
+        let path = dir.join(format!("{id}.wav"));
+        let rate = 8_000u32;
+        let frames = (secs * rate as f64) as u32;
+        let mut b = Vec::new();
+        b.extend_from_slice(b"RIFF");
+        b.extend_from_slice(&(36 + frames * 4).to_le_bytes());
+        b.extend_from_slice(b"WAVEfmt ");
+        b.extend_from_slice(&16u32.to_le_bytes());
+        b.extend_from_slice(&1u16.to_le_bytes());
+        b.extend_from_slice(&2u16.to_le_bytes());
+        b.extend_from_slice(&rate.to_le_bytes());
+        b.extend_from_slice(&(rate * 4).to_le_bytes());
+        b.extend_from_slice(&4u16.to_le_bytes());
+        b.extend_from_slice(&16u16.to_le_bytes());
+        b.extend_from_slice(b"data");
+        b.extend_from_slice(&(frames * 4).to_le_bytes());
+        for i in 0..frames {
+            let v = ((i as f64 * 0.3).sin() * 2000.0) as i16;
+            b.extend_from_slice(&v.to_le_bytes());
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        std::fs::write(&path, b).unwrap();
+        crate::library::Track {
+            id: id.into(),
+            path,
+            title: id.to_uppercase(),
+            artist: None,
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: secs,
+        }
+    }
+
+    fn wait_for(cond: impl Fn() -> bool) {
+        let start = std::time::Instant::now();
+        while !cond() {
+            assert!(start.elapsed().as_secs() < 10, "timeout");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    fn render(e: &Engine, secs: f64) {
+        let mut mix = lock(e.player.mixer());
+        let mut buf = vec![0.0; 2 * (mix.rate as f64 * secs) as usize];
+        mix.render(&mut buf);
+    }
+
+    #[test]
+    fn early_start_cue_and_crossfader_on_the_engine() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let (a, b) = (tone(dir.path(), "a", 20.0), tone(dir.path(), "b", 20.0));
+        e.player.set_playlist(vec![a, b]);
+        // Nothing plays yet: no early start.
+        assert_eq!(e.deck_play("b", true), Err(DeckError::NothingPlays));
+        e.player
+            .switch_to(0, crate::player::Transition::Cut)
+            .unwrap();
+        wait_for(|| {
+            e.player.state().current == Some(0) && !lock(e.player.mixer()).running().is_empty()
+        });
+
+        e.deck_play("b", true).unwrap();
+        let early = || {
+            lock(e.player.mixer())
+                .running()
+                .into_iter()
+                .find(|d| d.track_id == "b")
+        };
+        wait_for(|| early().is_some());
+        render(&e, 1.0);
+        let d = early().unwrap();
+        assert!(d.early && !d.on_air && d.position > 0.9);
+        let lanes = e.wave_decks();
+        let next = lanes.next.unwrap();
+        assert!(next.early && next.track_id == "b");
+        assert_eq!(lanes.tempo_range_pct, 8.0);
+
+        // Tempo within the range, gain, flags on the lane.
+        e.deck_tempo("b", 12.0).unwrap();
+        e.deck_trim("b", -30.0);
+        let c = lock(e.player.mixer()).controls("b");
+        assert!((c.tempo - 1.08).abs() < 1e-9);
+        assert_eq!(c.trim_db, -TRIM_RANGE_DB);
+
+        // Headphones follow the early deck.
+        assert!(matches!(
+            e.deck_cue("b", true),
+            Err(DeckError::Cue(CueError::NoDevice))
+        ));
+        e.set_cue_settings(crate::cue::CueSettings {
+            device: Some("Headphones".into()),
+            volume_db: 0.0,
+        });
+        e.deck_cue("b", true).unwrap();
+        assert_eq!(e.deck_flags("b"), (false, true));
+        render(&e, 1.0);
+        e.decks_tick();
+        let pos = early().unwrap().position;
+        assert!((e.cue.status().position_secs - pos).abs() < 0.05);
+
+        // Pause the early deck, then mix it in by hand.
+        e.deck_play("b", false).unwrap();
+        assert!(early().unwrap().held);
+        e.deck_play("b", true).unwrap();
+        e.deck_crossfade("b", 0.5).unwrap();
+        assert!(lock(e.player.mixer()).is_fading());
+        assert_eq!(e.player.state().current, Some(1));
+        e.deck_crossfade("b", 1.0).unwrap();
+        assert!(!lock(e.player.mixer()).is_fading());
+        assert_eq!(e.player.state().current, Some(1));
+        // Nothing runs early any more.
+        assert_eq!(e.deck_crossfade("a", 0.5), Err(DeckError::NotRunning));
+    }
+
+    #[test]
+    fn youtube_decks_have_no_tempo_sync_or_cue() {
+        let e = Arc::new(Engine::headless(None));
+        let id = crate::youtube::track("aaaaaaaaaaa", Some("A".into()), None, 100.0).id;
+        assert_eq!(e.deck_tempo(&id, 2.0), Err(DeckError::YouTube));
+        assert_eq!(e.deck_sync(&id, true), Err(DeckError::YouTube));
+        assert_eq!(e.deck_cue(&id, true), Err(DeckError::YouTube));
+        // Gain works (the video follows the deck's volume).
+        e.deck_trim(&id, -6.0);
+        assert_eq!(lock(e.player.mixer()).controls(&id).trim_db, -6.0);
+    }
+
+    #[test]
+    fn sync_locks_tempo_and_phase_of_the_early_deck() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let (a, b) = (tone(dir.path(), "a", 30.0), tone(dir.path(), "b", 30.0));
+        e.lights.store_analysis(&a, grid(124.0, 0.0, 30.0), true);
+        e.lights.store_analysis(&b, grid(122.0, 0.13, 30.0), true);
+        e.player.set_playlist(vec![a, b]);
+        e.player
+            .switch_to(0, crate::player::Transition::Cut)
+            .unwrap();
+        wait_for(|| !lock(e.player.mixer()).running().is_empty());
+        e.deck_play("b", true).unwrap();
+        wait_for(|| lock(e.player.mixer()).running().len() == 2);
+        render(&e, 2.0);
+        e.deck_sync("b", true).unwrap();
+        assert_eq!(e.deck_flags("b"), (true, false));
+        let tempo = lock(e.player.mixer()).controls("b").tempo;
+        assert!((tempo - 124.0 / 122.0).abs() < 1e-6, "{tempo}");
+        // In phase: the beats of b fall on the beats of a.
+        for _ in 0..20 {
+            render(&e, 0.1);
+            e.decks_tick();
+        }
+        let run = lock(e.player.mixer()).running();
+        let (da, db) = (&run[0], &run[1]);
+        let off = phase_offset(
+            &e.deck_beats("b").unwrap(),
+            db.position,
+            &e.deck_beats("a").unwrap(),
+            da.position,
+        )
+        .unwrap();
+        assert!(off.abs() < 0.01, "{off}");
+        // Moving the tempo by hand ends the sync.
+        e.deck_tempo("b", 0.0).unwrap();
+        assert_eq!(e.deck_flags("b"), (false, false));
+    }
+
+    #[test]
+    fn sync_needs_a_partner_with_beats() {
+        let e = Engine::headless(None);
+        assert_eq!(e.deck_sync("x", true), Err(DeckError::NoPartner));
+        assert_eq!(e.deck_flags("x"), (false, false));
+    }
 }

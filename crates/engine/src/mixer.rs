@@ -321,7 +321,7 @@ impl Mixer {
         for d in decks {
             if d.track_id.as_deref() == Some(track_id) {
                 d.tempo = c.tempo;
-                d.trim = crate::loudness::db_to_gain(c.trim_db as f64) as f32;
+                d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
             }
         }
     }
@@ -340,7 +340,7 @@ impl Mixer {
         let c = self.controls(&track_id);
         let mut d = Deck::new(track_id, pcm, position);
         d.tempo = c.tempo;
-        d.trim = crate::loudness::db_to_gain(c.trim_db as f64) as f32;
+        d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
         d.applied_gain = d.gain * d.trim;
         d
     }
