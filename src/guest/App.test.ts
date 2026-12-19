@@ -53,4 +53,40 @@ describe('guest App', () => {
     await flushPromises()
     expect(w.get('[role="alert"]').text()).toBe('Please wait a moment before the next wish.')
   })
+
+  it('votes for an upcoming song and reacts to the playing one', async () => {
+    const sent: { url: string; body: Record<string, unknown> }[] = []
+    let mine = false
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/guest/queue') return new Response(JSON.stringify(queue))
+      if (url.startsWith('/api/guest/wishes')) return new Response('[]')
+      if (init?.method === 'POST') {
+        const body = JSON.parse(init.body as string)
+        sent.push({ url, body })
+        if (url === '/api/guest/votes') mine = body.up
+        return new Response(url === '/api/guest/react' ? null : '{"votes":1}', { status: url === '/api/guest/react' ? 204 : 200 })
+      }
+      if (url.startsWith('/api/guest/votes')) {
+        return new Response(JSON.stringify({
+          open: true,
+          upcoming: [{ id: 't2', title: 'Golden Hour', artist: 'Band', votes: mine ? 3 : 2, mine }],
+          reactions: { fire: 4, love: 0, tooLoud: 0 },
+        }))
+      }
+      return new Response('', { status: 404 })
+    }))
+    const w = mount(App)
+    await flushPromises()
+    const vote = w.get('[data-testid="vote"]')
+    expect(vote.text()).toBe('👍 2')
+    await vote.trigger('click')
+    await flushPromises()
+    expect(sent[0]).toMatchObject({ url: '/api/guest/votes', body: { trackId: 't2', up: true } })
+    expect(w.get('[data-testid="vote"]').text()).toBe('👍 3')
+    expect(w.get('[data-testid="vote"]').attributes('aria-pressed')).toBe('true')
+    expect(w.get('[data-testid="react-fire"]').text()).toContain('4')
+    await w.get('[data-testid="react-tooLoud"]').trigger('click')
+    await flushPromises()
+    expect(sent[1]).toMatchObject({ url: '/api/guest/react', body: { kind: 'tooLoud' } })
+  })
 })

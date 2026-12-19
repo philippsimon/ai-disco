@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { Mood, MoodLevel, MoodSettings } from '../../shared/types'
+import type { FloorRescue, FloorView, Mood, MoodLevel, MoodSettings } from '../../shared/types'
 import * as engine from '../engine'
 import { CrowdCamera } from '../mood'
-import { t } from '../../shared/i18n'
+import { t, tn } from '../../shared/i18n'
 
 const settings = ref<MoodSettings | null>(null)
 const mood = ref<Mood | null>(null)
@@ -12,6 +12,27 @@ const open = ref(false)
 const message = ref('')
 const steering = ref(false)
 let unlisten: (() => void) | undefined
+const floor = ref<FloorView | null>(null)
+const RESCUES: FloorRescue[] = ['off', 'next', 'now']
+const RESCUE_KEYS = { off: 'desktop.floor.rescueOff', next: 'desktop.floor.rescueNext', now: 'desktop.floor.rescueNow' } as const
+const rescueLabel = (r: FloorRescue) => t(RESCUE_KEYS[r])
+const pct = (v: number) => Math.round(v * 100)
+let floorTimer: ReturnType<typeof setInterval> | undefined
+let lastRescue = ''
+
+async function refreshFloor() {
+  floor.value = await engine.floorView()
+  const f = floor.value
+  if (f.rescue && f.rescueSecsAgo !== null && f.rescueSecsAgo < 10 && f.rescue !== lastRescue) {
+    lastRescue = f.rescue
+    message.value = t('desktop.floor.rescued', { title: f.rescue })
+  }
+}
+
+async function resetFloor() {
+  await engine.floorReset()
+  await refreshFloor()
+}
 
 const label = (level: MoodLevel) => t(`desktop.crowd.levels.${level}`)
 
@@ -63,8 +84,13 @@ onMounted(async () => {
   settings.value = await engine.moodSettings()
   if (settings.value.enabled) await setCamera(true)
   unlisten = await engine.onMoodSteered((r) => (message.value = t('desktop.crowd.autoAdapted', { reason: r })))
+  await refreshFloor()
+  floorTimer = setInterval(() => {
+    if (cameraOn.value) void refreshFloor()
+  }, 3000)
 })
 onUnmounted(() => {
+  clearInterval(floorTimer)
   camera.stop()
   unlisten?.()
 })
@@ -99,6 +125,27 @@ onUnmounted(() => {
         <button type="button" :disabled="steering" @click="steerNow">
           {{ steering ? t('desktop.crowd.adapting') : t('desktop.crowd.adaptNow') }}
         </button>
+        <section v-if="floor" class="floor" data-testid="floor" :aria-label="t('desktop.floor.title')">
+          <h3>{{ t('desktop.floor.title') }}</h3>
+          <p>{{ floor.fill !== null ? t('desktop.floor.fill', { percent: pct(floor.fill) }) : t('desktop.floor.noFill') }}</p>
+          <label class="field">
+            {{ t('desktop.floor.rescue') }}
+            <select v-model="settings.rescue" data-testid="floor-rescue" @change="save">
+              <option v-for="r in RESCUES" :key="r" :value="r">{{ rescueLabel(r) }}</option>
+            </select>
+          </label>
+          <p class="muted">{{ tn('desktop.floor.fillers', floor.fillers) }}</p>
+          <h4>{{ t('desktop.floor.reactions') }}</h4>
+          <ul v-if="floor.reactions.length" class="reactions">
+            <li v-for="(r, i) in floor.reactions" :key="`${r.trackId}-${i}`" :class="r.verdict">
+              <span class="song">{{ r.artist ? `${r.artist} – ${r.title}` : r.title }}</span>
+              <span class="verdict">{{ t(`desktop.floor.verdict.${r.verdict}`) }}</span>
+              <span class="muted">{{ t('desktop.floor.change', { before: pct(r.before), after: pct(r.after) }) }}</span>
+            </li>
+          </ul>
+          <p v-else class="muted">{{ t('desktop.floor.none') }}</p>
+          <button type="button" class="link" @click="resetFloor">{{ t('desktop.floor.reset') }}</button>
+        </section>
       </template>
       <p v-if="message" role="status">{{ message }}</p>
     </div>
@@ -119,4 +166,14 @@ onUnmounted(() => {
 .meter { height: 8px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
 .meter div { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 p { margin: 0; }
+.floor { display: grid; gap: 0.4rem; border-block-start: 1px solid var(--border); padding-block-start: 0.5rem; }
+.floor h3, .floor h4 { margin: 0; font-size: 0.9rem; }
+.field { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+.reactions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; max-block-size: 10rem; overflow-y: auto; font-size: 0.8rem; }
+.reactions li { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+.song { flex: 1 1 100%; min-inline-size: 0; overflow-wrap: anywhere; }
+.verdict { font-weight: 600; }
+.filled .verdict { color: var(--accent); }
+.emptied .verdict { color: var(--danger); }
+.link { justify-self: start; background: none; border: none; padding: 0; color: var(--muted); text-decoration: underline; }
 </style>

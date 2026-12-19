@@ -11,6 +11,7 @@ import LightsPanel from './LightsPanel.vue'
 import VideoPanel from './VideoPanel.vue'
 import ImagesPanel from './ImagesPanel.vue'
 import LibrarySettingsPanel from './LibrarySettingsPanel.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import UpdateSettings from './UpdateSettings.vue'
 import PreparePanel from './PreparePanel.vue'
 import LanguageSelect from '../../shared/LanguageSelect.vue'
@@ -29,6 +30,7 @@ const SECTIONS: { id: SettingsSection; icon: string }[] = [
   { id: 'lights', icon: 'M9 21h6v-1H9zm3-19a7 7 0 00-4 12.7V18h8v-3.3A7 7 0 0012 2z' },
   { id: 'video', icon: 'M3 5h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v1H7v-1h3v-2H3a1 1 0 01-1-1V6a1 1 0 011-1zm7 3v6l5-3z' },
   { id: 'images', icon: 'M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zm0 13h16l-5-6-4 5-3-3zm4-7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z' },
+  { id: 'history', icon: 'M13 3a9 9 0 00-9 9H1l3.9 3.9L9 12H6a7 7 0 117 7 7 7 0 01-4.9-2l-1.4 1.4A9 9 0 1013 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z' },
   { id: 'prepare', icon: 'M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z' },
   { id: 'general', icon: 'M19.4 13a7.5 7.5 0 000-2l2.1-1.6-2-3.5-2.5 1a7 7 0 00-1.7-1L15 3h-4l-.4 2.9a7 7 0 00-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 000 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 001.7 1L11 21h4l.4-2.9a7 7 0 001.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z' },
 ]
@@ -63,6 +65,7 @@ const current = computed(() => props.section)
       <LightsPanel v-else-if="current === 'lights'" />
       <VideoPanel v-else-if="current === 'video'" />
       <ImagesPanel v-else-if="current === 'images'" />
+      <HistoryPanel v-else-if="current === 'history'" />
       <PreparePanel v-else-if="current === 'prepare'" />
       <section v-else class="card" aria-labelledby="general-heading">
         <h2 id="general-heading">{{ t('desktop.settings.general') }}</h2>

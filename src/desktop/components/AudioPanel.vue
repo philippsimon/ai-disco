@@ -24,6 +24,11 @@ function addRule() {
   void save()
 }
 
+async function toggleRecording() {
+  await engine.audioRecord(!status.value?.recording)
+  await refreshStatus()
+}
+
 function removeRule(i: number) {
   settings.value?.rules.splice(i, 1)
   void save()
@@ -70,6 +75,43 @@ async function save() {
         @change="save"
       />
     </label>
+    <h3>{{ t('desktop.sound.transitions') }}</h3>
+    <label class="check">
+      <input v-model="settings.beatMatch" type="checkbox" data-testid="beat-match" @change="save" />
+      {{ t('desktop.sound.beatMatch') }}
+    </label>
+    <label class="field">
+      {{ t('desktop.sound.maxTempo', { pct: settings.maxTempoChangePct.toFixed(0) }) }}
+      <input
+        v-model.number="settings.maxTempoChangePct"
+        type="range"
+        min="0"
+        max="16"
+        step="1"
+        :disabled="!settings.beatMatch"
+        @change="save"
+      />
+    </label>
+    <h3>{{ t('desktop.sound.safety') }}</h3>
+    <label class="check">
+      <input v-model="settings.keepPlaying" type="checkbox" data-testid="keep-playing" @change="save" />
+      {{ t('desktop.sound.keepPlaying') }}
+    </label>
+    <p v-if="status?.outputDown" class="warn" role="alert" data-testid="output-down">{{ t('desktop.sound.outputDown') }}</p>
+    <p v-else-if="status && status.outputRestarts > 0" class="muted">
+      {{ t('desktop.sound.outputRestarted', { n: status.outputRestarts }) }}
+    </p>
+    <p v-if="status && status.emergencySongs > 0" class="muted">
+      {{ t('desktop.sound.emergencySongs', { n: status.emergencySongs }) }}
+    </p>
+    <div class="record">
+      <button type="button" data-testid="record" :aria-pressed="!!status?.recording" @click="toggleRecording">
+        {{ status?.recording ? t('desktop.sound.stopRecording') : t('desktop.sound.record') }}
+      </button>
+      <span v-if="status?.recording" class="muted" data-testid="recording-file">
+        {{ t('desktop.sound.recordingTo', { file: status.recording }) }}
+      </span>
+    </div>
     <h3>{{ t('desktop.sound.venue') }}</h3>
     <label class="field">
       {{ t('desktop.sound.volume', { db: settings.volumeDb.toFixed(0) }) }}
@@ -110,6 +152,8 @@ h2 { margin: 0; font-size: 1.15rem; }
 .rules .name { inline-size: 10rem; }
 .level { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); }
 .add { align-self: flex-start; }
+.record { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.record span { word-break: break-all; }
 h3 { margin: 0.5rem 0 0; font-size: 1rem; }
 .warn { margin: 0; color: var(--warning, #ffb020); font-weight: 600; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.85rem; max-inline-size: 24rem; }

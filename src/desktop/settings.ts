@@ -1,2 +1,2 @@
 /** Sections of the desktop settings view. */
-export type SettingsSection = 'ai' | 'library' | 'remote' | 'guests' | 'audio' | 'lights' | 'video' | 'images' | 'prepare' | 'general'
+export type SettingsSection = 'ai' | 'library' | 'remote' | 'guests' | 'audio' | 'lights' | 'video' | 'images' | 'prepare' | 'history' | 'general'

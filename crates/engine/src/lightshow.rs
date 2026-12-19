@@ -117,6 +117,8 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Head being aimed by hand while the DJ calibrates a target.
+    focus: Mutex<Option<crate::lights::targets::Focus>>,
     /// Live effects, the lead song's tempo and beat phase for snapping, and
     /// the show clock.
     live: Mutex<crate::lights::live::Live>,
@@ -149,6 +151,7 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            focus: Mutex::new(None),
             live: Mutex::new(Default::default()),
             beat: Mutex::new((None, 0.0)),
             clock: Instant::now(),
@@ -263,6 +266,11 @@ impl LightShow {
             Flash { hue, strength: 1.0 },
             Instant::now() + Duration::from_secs_f64(secs),
         ));
+    }
+
+    /// Aims one head by hand while the DJ calibrates a target (`None` ends it).
+    pub fn set_focus(&self, focus: Option<crate::lights::targets::Focus>) {
+        *lock(&self.focus) = focus;
     }
 
     /// Triggers a live effect, snapped to the beat of the lead song.
@@ -604,6 +612,24 @@ impl LightShow {
                 l.dimmer *= k;
             }
         }
+        // Targets: the DJ's, else the one the lead song's plan names.
+        let target = if cfg.show.target.trim().is_empty() {
+            audible
+                .iter()
+                .zip(&plans)
+                .filter(|((_, _, g), _)| *g > 0.0)
+                .max_by(|a, b| a.0 .2.total_cmp(&b.0 .2))
+                .and_then(|((id, t, _), plan)| {
+                    let kind = analyses.get(id)?.section_at(*t)?.kind;
+                    Some(plan.as_ref()?.section(kind)?.target.clone())
+                })
+                .unwrap_or_default()
+        } else {
+            cfg.show.target.clone()
+        };
+        let now = audible.first().map(|(_, t, _)| *t).unwrap_or(0.0);
+        crate::lights::targets::aim(&cfg.patch, &mut looks, &target, now, 1.0);
+        crate::lights::targets::apply_focus(&mut looks, *lock(&self.focus));
         // Live effects from the DJ, on top of everything.
         let now = self.clock.elapsed().as_secs_f64();
         let live_now = {
@@ -901,6 +927,36 @@ mod tests {
     use crate::lights::{builtin_profiles, PatchedFixture};
 
     #[test]
+    fn dj_target_and_focus_aim_the_heads() {
+        let mut head = PatchedFixture {
+            name: "Head".into(),
+            profile: builtin_profiles()
+                .into_iter()
+                .find(|p| p.name.starts_with("Moving head"))
+                .unwrap(),
+            address: 1,
+            ..Default::default()
+        };
+        crate::lights::targets::calibrate(&mut head, "Couple", 0.2, 0.3);
+        let mut cfg = LightConfig {
+            patch: vec![head.clone(), head],
+            ..Default::default()
+        };
+        cfg.show.target = "Couple".into();
+        let show = LightShow::new(cfg, None);
+        let mixer = Mixer::new(44_100);
+        let l = show.frame(&mixer);
+        assert!((l[0].pan - 0.2).abs() < 0.05 && l[0].tilt == 0.3, "{l:?}");
+        show.set_focus(Some(crate::lights::targets::Focus {
+            fixture: 1,
+            pan: 0.9,
+            tilt: 0.1,
+        }));
+        let l = show.frame(&mixer);
+        assert_eq!((l[1].pan, l[1].tilt, l[1].dimmer), (0.9, 0.1, 1.0));
+    }
+
+    #[test]
     fn live_blinder_lights_every_fixture() {
         let par = PatchedFixture {
             name: "Par".into(),
@@ -1070,6 +1126,7 @@ mod tests {
                 .into_iter()
                 .map(|kind| SectionPlan {
                     look: String::new(),
+                    target: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,
