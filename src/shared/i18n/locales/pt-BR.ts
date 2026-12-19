@@ -163,6 +163,9 @@ const ptBR: Messages = {
       saved: 'Senha salva. Celulares conectados precisam entrar novamente.',
     },
     video: {
+      previewWindow: 'Janela de prévia',
+      closePreview: 'Fechar prévia',
+      previewHelp: 'Mostra todas as telas em escala numa janela, para testar as visualizações antes da apresentação (também com um só monitor).',
       title: 'Vídeos e visuais',
       intro: 'Videoclipes são arquivos com o mesmo nome da música (Song.mp4 ou .webm), ao lado dela ou na pasta de vídeos. Sem vídeo, as telas mostram visuais sincronizados com a batida nas cores do show de luzes.',
       chooseFolder: 'Pasta de vídeos…',
@@ -421,6 +424,10 @@ const ptBR: Messages = {
     },
   },
   video: {
+    preview: {
+      title: 'Prévia de todas as telas',
+      noScreens: 'Nenhuma tela configurada ainda.',
+    },
     keyMissing: 'Chave de tela ausente. Abra esta tela pelo app AI Disco.',
     nowPlaying: "Tocando agora",
     wishSong: "Peça uma música",
