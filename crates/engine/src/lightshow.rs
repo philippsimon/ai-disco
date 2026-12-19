@@ -213,6 +213,17 @@ impl LightShow {
         lock(&self.analyses).get(track_id).cloned()
     }
 
+    /// The song's analysis from memory or the analysis cache, without
+    /// decoding. `None` if the song was never analysed.
+    pub fn cached_analysis(&self, track: &Track) -> Option<Arc<Analysis>> {
+        if let Some(a) = self.analysis(&track.id) {
+            return Some(a);
+        }
+        let a = Arc::new(self.cache.as_ref()?.get(&track.id, &track.path)?);
+        lock(&self.analyses).insert(track.id.clone(), a.clone());
+        Some(a)
+    }
+
     /// Sets the event images the show picks from.
     pub fn set_images(&self, list: Vec<EventImage>, settings: ImageSettings) {
         *lock(&self.images) = (list, settings);

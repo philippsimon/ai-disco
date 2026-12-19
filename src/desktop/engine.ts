@@ -58,6 +58,8 @@ export const next = (transition: Transition) => invoke<void>('player_next', { tr
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
+/** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
+export const playlistTempos = () => invoke<Record<string, number>>('playlist_tempos')
 
 export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
   return listen<PlayerState>('player-state', (e) => cb(e.payload))

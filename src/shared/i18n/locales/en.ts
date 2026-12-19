@@ -14,6 +14,7 @@ const en = {
     cut: 'Cut',
     loading: 'loading…',
     startsIn: 'in {time}',
+    bpm: '{bpm} BPM',
     from: 'from {name}',
     fadeToTrack: 'Fade to {track}',
     sections: {
