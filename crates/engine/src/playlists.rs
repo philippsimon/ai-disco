@@ -4,12 +4,14 @@
 //! (`playlists/`, `templates/`), one file per name. Songs are stored by file
 //! path plus artist and title, so a playlist still loads after the library
 //! was rescanned or moved. M3U files can be imported and exported for other
-//! players. The playing playlist is written to `session.json` every few
-//! seconds and loaded again on the next start (after a crash or restart).
+//! players. The playing playlist, the playing song and its position are
+//! written to `session.json` right away when a song or the playlist changes,
+//! every few seconds while a song plays and when the app closes, and loaded
+//! again on the next start (after a crash or restart, #238).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -109,6 +111,15 @@ pub struct Session {
     pub tracks: Vec<SavedTrack>,
     /// Index of the song that was playing.
     pub current: Option<usize>,
+    /// Where in that song it was (seconds).
+    pub position_secs: f64,
+}
+
+impl Session {
+    /// Same songs and same current song (the position may differ).
+    fn same_list(&self, other: &Session) -> bool {
+        self.tracks == other.tracks && self.current == other.current
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -203,6 +214,37 @@ pub fn resolve(name: &str, saved: &[SavedTrack], library: &[Track]) -> LoadedPla
         tracks,
         missing,
     }
+}
+
+/// Maps a saved session to playable songs, keeping repeated songs and the
+/// order. Songs that are not in the library but whose file still exists
+/// (e.g. a library folder that is still being scanned) are read from the
+/// file. Returns the songs and the new index of the current song.
+pub fn resolve_session(s: &Session, library: &[Track]) -> (Vec<Track>, Option<usize>) {
+    let mut tracks = Vec::new();
+    let mut current = None;
+    for (i, saved) in s.tracks.iter().enumerate() {
+        let track = if let Some(v) = crate::youtube::video_id(&saved.path) {
+            Some(crate::youtube::track(
+                v,
+                Some(saved.title.clone()).filter(|t| !t.is_empty()),
+                saved.artist.clone(),
+                saved.duration_secs,
+            ))
+        } else {
+            find_track(saved, library).cloned().or_else(|| {
+                (saved.path.is_file() && crate::library::is_audio_file(&saved.path))
+                    .then(|| crate::library::read_track(&saved.path))
+            })
+        };
+        if let Some(t) = track {
+            if s.current == Some(i) {
+                current = Some(tracks.len());
+            }
+            tracks.push(t);
+        }
+    }
+    (tracks, current)
 }
 
 /// An extended M3U playlist with absolute paths.
@@ -338,8 +380,10 @@ impl Store {
     }
 }
 
-/// How often the playing playlist is written to `session.json`.
-const SESSION_EVERY: Duration = Duration::from_secs(3);
+/// How often the session is compared with `session.json`.
+const SESSION_CHECK: Duration = Duration::from_millis(250);
+/// How often a moving position alone is written to `session.json`.
+const POSITION_EVERY: Duration = Duration::from_secs(5);
 
 impl Engine {
     fn playlist_store(&self) -> Store {
@@ -484,11 +528,17 @@ impl Engine {
         Session {
             tracks: state.playlist.iter().map(SavedTrack::from).collect(),
             current: state.current,
+            position_secs: if state.current.is_some() {
+                state.position_secs
+            } else {
+                0.0
+            },
         }
     }
 
-    /// Loads the last session's playlist (not playing) if the playlist is
-    /// still empty. Returns the number of restored songs.
+    /// Loads the last session if the playlist is still empty: its songs,
+    /// and the song that was playing, paused at its position (Play
+    /// continues). Returns the number of restored songs.
     pub fn restore_session(&self) -> usize {
         let Some(p) = self.session_path() else {
             return 0;
@@ -502,27 +552,38 @@ impl Engine {
         if !self.player.state().playlist.is_empty() {
             return 0;
         }
-        let loaded = resolve("", &s.tracks, &self.library());
-        let n = loaded.tracks.len();
+        let (tracks, current) = resolve_session(&s, &self.library());
+        let n = tracks.len();
         if n > 0 {
-            self.player.set_playlist(loaded.tracks);
+            self.player.set_playlist(tracks);
+            if let Some(c) = current {
+                let _ = self.player.resume_at(c, s.position_secs);
+            }
         }
         n
     }
 
-    fn save_session(&self, s: &Session) {
-        if let Some(p) = self.session_path() {
-            let json = serde_json::to_string(s).unwrap_or_default();
-            if let Err(e) = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")))
-                .and_then(|_| std::fs::write(&p, json))
-            {
-                tracing::warn!("cannot save session: {e}");
-            }
+    /// Writes the session now (also on close). The file is replaced in one
+    /// step, so a crash while writing keeps the previous one.
+    pub fn save_session(&self, s: &Session) {
+        let Some(p) = self.session_path() else { return };
+        // The saver thread and the close handler never write at once.
+        static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let tmp = p.with_extension("json.tmp");
+        let json = serde_json::to_string(s).unwrap_or_default();
+        let r = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")))
+            .and_then(|_| std::fs::write(&tmp, json))
+            .and_then(|_| std::fs::rename(&tmp, &p));
+        if let Err(e) = r {
+            tracing::warn!("cannot save session: {e}");
         }
     }
 }
 
-/// Restores the last session and keeps `session.json` up to date.
+/// Restores the last session and keeps `session.json` up to date: right
+/// away when the songs or the playing song change, else every few seconds
+/// while the position moves.
 pub(crate) fn start_session(engine: &Arc<Engine>) {
     if engine.data_dir().is_none() {
         return;
@@ -535,17 +596,28 @@ pub(crate) fn start_session(engine: &Arc<Engine>) {
     let _ = std::thread::Builder::new()
         .name("session-saver".into())
         .spawn(move || {
-            let mut last: Option<Session> = None;
+            let mut last: Option<(Session, Instant)> = None;
             loop {
-                std::thread::sleep(SESSION_EVERY);
+                std::thread::sleep(SESSION_CHECK);
                 let Some(e) = weak.upgrade() else { break };
                 let s = e.session();
-                if last.as_ref() != Some(&s) {
+                if session_due(last.as_ref(), &s, Instant::now()) {
                     e.save_session(&s);
-                    last = Some(s);
+                    last = Some((s, Instant::now()));
                 }
             }
         });
+}
+
+/// Whether the session must be written: on any change of songs or current
+/// song, and for a new position at most every `POSITION_EVERY`.
+fn session_due(last: Option<&(Session, Instant)>, now_s: &Session, now: Instant) -> bool {
+    let Some((saved, at)) = last else { return true };
+    if !saved.same_list(now_s) {
+        return true;
+    }
+    (saved.position_secs - now_s.position_secs).abs() > 0.5
+        && now.duration_since(*at) >= POSITION_EVERY
 }
 
 #[cfg(test)]
@@ -714,8 +786,153 @@ mod tests {
         e2.player.set_playlist(vec![]);
         assert_eq!(e2.restore_session(), 3);
         assert_eq!(e2.player.state().playlist, lib);
+        assert_eq!(e2.player.state().current, None, "nothing was playing");
         assert_eq!(e2.restore_session(), 0, "never replaces a playlist");
         e2.delete_playlist("anna-s-wedding").unwrap();
         assert!(e2.saved_playlists().is_empty());
+    }
+
+    fn saved(t: &Track) -> SavedTrack {
+        SavedTrack::from(t)
+    }
+
+    #[test]
+    fn session_keeps_repeats_and_maps_the_current_song() {
+        let lib = vec![track(1, "One"), track(2, "Two")];
+        let dir = tempfile::tempdir().unwrap();
+        // Not in the library yet (folder still scanning), but on disk.
+        let extra = dir.path().join("extra.mp3");
+        std::fs::write(&extra, b"").unwrap();
+        let s = Session {
+            tracks: vec![
+                saved(&lib[0]),
+                SavedTrack {
+                    path: "/gone/missing.mp3".into(),
+                    title: "Gone".into(),
+                    artist: None,
+                    duration_secs: 1.0,
+                },
+                saved(&lib[1]),
+                SavedTrack {
+                    path: extra.clone(),
+                    title: "Extra".into(),
+                    artist: None,
+                    duration_secs: 1.0,
+                },
+                saved(&lib[0]),
+            ],
+            current: Some(4),
+            position_secs: 42.0,
+        };
+        let (tracks, current) = resolve_session(&s, &lib);
+        let paths: Vec<_> = tracks.iter().map(|t| t.path.clone()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                lib[0].path.clone(),
+                lib[1].path.clone(),
+                extra,
+                lib[0].path.clone()
+            ]
+        );
+        assert_eq!(current, Some(3), "the second copy, after the missing song");
+        let gone = Session {
+            current: Some(1),
+            ..s
+        };
+        assert_eq!(resolve_session(&gone, &lib).1, None);
+    }
+
+    #[test]
+    fn session_is_written_at_once_on_changes_and_every_few_seconds_for_the_position() {
+        let lib = [track(1, "One"), track(2, "Two")];
+        let base = Session {
+            tracks: lib.iter().map(saved).collect(),
+            current: Some(0),
+            position_secs: 10.0,
+        };
+        let t0 = Instant::now();
+        assert!(session_due(None, &base, t0));
+        let last = (base.clone(), t0);
+        let soon = t0 + Duration::from_millis(300);
+        let later = t0 + POSITION_EVERY;
+        let moved = Session {
+            position_secs: 10.3,
+            ..base.clone()
+        };
+        assert!(!session_due(Some(&last), &moved, later), "too small a step");
+        let moved = Session {
+            position_secs: 12.0,
+            ..base.clone()
+        };
+        assert!(!session_due(Some(&last), &moved, soon));
+        assert!(session_due(Some(&last), &moved, later));
+        let next_song = Session {
+            current: Some(1),
+            ..base.clone()
+        };
+        assert!(
+            session_due(Some(&last), &next_song, soon),
+            "song change: at once"
+        );
+        let shorter = Session {
+            tracks: vec![saved(&lib[0])],
+            ..base
+        };
+        assert!(
+            session_due(Some(&last), &shorter, soon),
+            "playlist change: at once"
+        );
+    }
+
+    #[test]
+    fn playing_song_and_position_survive_a_close() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = dir.path().join("settings.json");
+        // Real (generated) files, so the restored song can be decoded.
+        let lib: Vec<Track> = (1..=3)
+            .map(|i| {
+                let path = dir.path().join(format!("{i}.wav"));
+                crate::testutil::write_wav(&path, 44_100, 70.0, 120.0);
+                crate::library::read_track(&path)
+            })
+            .collect();
+        let e = Engine::headless(Some(settings.clone()));
+        e.set_library_for_tests(lib.clone());
+        e.player.set_playlist(lib.clone());
+        e.player.resume_at(1, 61.5).unwrap();
+        let loaded = |e: &Engine| {
+            e.player
+                .mixer()
+                .lock()
+                .unwrap()
+                .active_deck()
+                .track_id
+                .clone()
+        };
+        while loaded(&e).is_none() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Closing the app writes the session.
+        e.shutdown();
+        let text = std::fs::read_to_string(dir.path().join("session.json")).unwrap();
+        let s: Session = serde_json::from_str(&text).unwrap();
+        assert_eq!((s.current, s.tracks.len()), (Some(1), 3));
+        assert!((s.position_secs - 61.5).abs() < 0.01);
+        assert!(!dir.path().join("session.json.tmp").exists());
+        drop(e);
+
+        let e2 = Engine::headless(Some(settings));
+        e2.set_library_for_tests(lib.clone());
+        e2.player.set_playlist(vec![]);
+        assert_eq!(e2.restore_session(), 3);
+        let st = e2.player.state();
+        assert_eq!((st.current, st.paused), (Some(1), true));
+        assert!((st.position_secs - 61.5).abs() < 0.01);
+        while loaded(&e2).as_deref() != Some(lib[1].id.as_str()) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let st = e2.player.state();
+        assert!((st.position_secs - 61.5).abs() < 0.01, "{st:?}");
     }
 }

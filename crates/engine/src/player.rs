@@ -189,6 +189,9 @@ struct Inner {
     holds: HashMap<String, Hold>,
     /// The playing song whose loop the DJ released, with its new mix-out point.
     released: Option<(String, f64)>,
+    /// A song restored from the last session that is still being decoded:
+    /// its track id and the position it continues from.
+    resume: Option<(String, f64)>,
 }
 
 /// Thread-safe player handle; clone freely.
@@ -234,6 +237,7 @@ impl Player {
                 broken: Default::default(),
                 holds: HashMap::new(),
                 released: None,
+                resume: None,
             })),
             decoder: Arc::new(decoder),
             on_loaded: Arc::new(Mutex::new(None)),
@@ -355,8 +359,10 @@ impl Player {
     /// Replaces the playlist. The playing song keeps playing if it is in the
     /// new list.
     pub fn set_playlist(&self, tracks: Vec<Track>) {
-        let playing = self.mix().active_deck().track_id.clone();
+        let deck = self.mix().active_deck().track_id.clone();
         let mut inner = self.inner();
+        // A restored song that is still loading counts as playing.
+        let playing = deck.or_else(|| inner.resume.as_ref().map(|(id, _)| id.clone()));
         // A song can be in the playlist more than once: keep the copy
         // nearest to where the playing entry was.
         let was = inner.current.unwrap_or(0);
@@ -368,6 +374,9 @@ impl Player {
                 .min_by_key(|(i, _)| i.abs_diff(was))
                 .map(|(i, _)| i)
         });
+        if inner.current.is_none() {
+            inner.resume = None;
+        }
         inner.playlist = tracks;
         inner.loading = None;
         inner.generation += 1;
@@ -453,6 +462,7 @@ impl Player {
             inner.generation += 1;
             inner.loading = Some(index);
             inner.released = None;
+            inner.resume = None;
             (track, inner.generation)
         };
         let me = self.clone();
@@ -484,6 +494,51 @@ impl Player {
                     mix.set_track_gain(&track.id, hints.gain, false);
                 }
                 Err(e) => inner.error = Some(e.to_string()),
+            }
+        });
+        Ok(())
+    }
+
+    /// Loads playlist entry `index` paused at `secs`, as the song that was
+    /// playing in the last session. Play (unpause) continues from there.
+    /// Until the song is decoded, the state already shows it as the current
+    /// song at that position.
+    pub fn resume_at(&self, index: usize, secs: f64) -> Result<()> {
+        let track = {
+            let mut inner = self.inner();
+            let track = inner
+                .playlist
+                .get(index)
+                .cloned()
+                .ok_or(Error::NoTrack(index))?;
+            let secs = secs.clamp(0.0, (track.duration_secs - 1.0).max(0.0));
+            inner.current = Some(index);
+            inner.resume = Some((track.id.clone(), secs));
+            track
+        };
+        self.mix().paused = true;
+        let me = self.clone();
+        std::thread::spawn(move || {
+            let pcm = me.load(&track);
+            let mut inner = me.inner();
+            // Cancelled by a switch, or the song left the playlist.
+            let Some((id, secs)) = inner.resume.clone().filter(|(id, _)| *id == track.id) else {
+                return;
+            };
+            inner.resume = None;
+            match pcm {
+                Ok(pcm) => {
+                    drop(inner);
+                    let gain = me.hints_for(&id).gain;
+                    let mut mix = me.mix();
+                    mix.play_now(id.clone(), pcm);
+                    mix.seek(secs);
+                    mix.set_track_gain(&id, gain, false);
+                }
+                Err(e) => {
+                    inner.current = None;
+                    inner.error = Some(e.to_string());
+                }
             }
         });
         Ok(())
@@ -699,6 +754,17 @@ impl Player {
             }
         }
         let inner = self.inner();
+        // A restored song that is still loading: show where it continues.
+        let (position, duration) = match (&inner.resume, current) {
+            (Some((id, secs)), Some(c)) => {
+                let d = playlist
+                    .get(c)
+                    .filter(|t| &t.id == id)
+                    .map(|t| t.duration_secs);
+                d.map_or((position, duration), |d| (*secs, d))
+            }
+            _ => (position, duration),
+        };
         PlayerState {
             playlist: inner.playlist.clone(),
             current: inner.current,
@@ -774,6 +840,44 @@ mod tests {
         let s = wait_until(&p, |s| s.current == Some(1));
         assert_eq!(s.loading, None);
         assert!((s.duration_secs - 30.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn resume_at_loads_the_song_paused_at_its_position() {
+        let p = player();
+        p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
+        p.resume_at(1, 12.0).unwrap();
+        // Shown right away, before the song is decoded.
+        let s = p.state();
+        assert_eq!((s.current, s.paused), (Some(1), true));
+        assert!((s.position_secs - 12.0).abs() < 0.01);
+        wait_until(&p, |_| {
+            p.mix().active_deck().track_id.as_deref() == Some("b")
+        });
+        let s = p.state();
+        assert!((s.position_secs - 12.0).abs() < 0.01, "{s:?}");
+        assert!((s.duration_secs - 30.0).abs() < 0.01);
+        render_secs(&p, 1.0);
+        assert!(
+            (p.state().position_secs - 12.0).abs() < 0.01,
+            "stays paused"
+        );
+        p.set_paused(false);
+        render_secs(&p, 1.0);
+        assert!((p.state().position_secs - 13.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn resume_keeps_its_song_when_the_playlist_changes_and_stops_on_a_switch() {
+        let p = player();
+        p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
+        p.resume_at(1, 5.0).unwrap();
+        p.set_playlist(vec![track("b", 30.0), track("c", 30.0), track("a", 30.0)]);
+        assert_eq!(p.state().current, Some(0));
+        p.switch_to(1, Transition::Cut).unwrap();
+        let s = wait_until(&p, |s| s.current == Some(1));
+        assert_eq!(p.mix().active_deck().track_id.as_deref(), Some("c"));
+        assert!(s.position_secs < 1.0);
     }
 
     #[test]
