@@ -56,6 +56,7 @@ control from yours.
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Available |
 | 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. | Available |
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
+| ✅ | **Ready before the doors open.** One click prepares the whole playlist ahead of the party: beats and song parts analysed, lyrics fetched, light scenes planned. A checklist shows what is still missing, sound, lights, AI, remote and screens are checked, and a rig test lights one fixture at a time, so the evening runs without internet. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
 <!-- features:end -->
