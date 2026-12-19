@@ -6,6 +6,7 @@ import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
+import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
@@ -145,7 +146,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @toggle-pause="engine.setPaused(!state.paused)"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
-    />
+    >
+      <template #controls><PresetBar v-if="info" /></template>
+    </TransportBar>
   </div>
 </template>
 
