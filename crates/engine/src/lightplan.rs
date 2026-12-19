@@ -50,6 +50,10 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
         if !f.group.is_empty() {
             let _ = write!(out, ". Group: {} (plays in sync with its group)", f.group);
         }
+        if !f.positions.is_empty() {
+            let names: Vec<&str> = f.positions.iter().map(|p| p.target.as_str()).collect();
+            let _ = write!(out, ". Can point at targets: {}", names.join(", "));
+        }
         out.push('\n');
         for (ci, c) in f.profile.channels.iter().enumerate() {
             let _ = write!(out, "  Channel {}: {}", ci + 1, function_name(c.function));
@@ -82,6 +86,7 @@ pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
         .iter()
         .map(|f| PatchedFixture {
             group: String::new(),
+            positions: Vec::new(),
             zone: None,
             ..f.clone()
         })
@@ -111,6 +116,8 @@ pub struct PlannedSection {
     pub dark_fixtures: Vec<u32>,
     /// Look id from the look library, or empty for the generated show.
     pub look: String,
+    /// Target name the moving heads point at, or empty.
+    pub target: String,
     pub cues: Vec<PlannedCue>,
 }
 
@@ -151,6 +158,10 @@ pub fn to_plan(p: PlannedLights, patch: &[PatchedFixture]) -> LightPlan {
                     idea: s.idea,
                     look: crate::lights::looks::find(&s.look)
                         .map(|l| l.id.to_string())
+                        .unwrap_or_default(),
+                    target: crate::lights::targets::names(patch)
+                        .into_iter()
+                        .find(|n| n.eq_ignore_ascii_case(s.target.trim()))
                         .unwrap_or_default(),
                     cues: s
                         .cues
@@ -206,6 +217,10 @@ pub fn plan_description(plan: &LightPlan) -> String {
                 String::new()
             } else {
                 format!("; look: {}", s.look)
+            } + &if s.target.is_empty() {
+                String::new()
+            } else {
+                format!("; target: {}", s.target)
             }
         );
         for c in &s.cues {
@@ -239,7 +254,9 @@ without a dimmer, pick its off range if it has one. For each section you may als
 look from the look library (proven looks of lighting technicians: movement, colour and \
 intensity together) by its id, or leave it empty for the generated show. Pick looks whose \
 energy fits the section, calm looks for intros, outros and breaks, and strobe looks only \
-for the biggest moments.";
+for the biggest moments. Moving heads that know targets (places in the room such as the \
+dance floor or the couple) can point at one target per section: name it, or leave it empty \
+for moving beams.";
 
 /// What to ask the AI for.
 pub enum PlanTask<'a> {
@@ -399,6 +416,7 @@ mod tests {
             sections: vec![
                 PlannedSection {
                     look: " ballyhoo".into(),
+                    target: String::new(),
                     section: "Chorus".into(),
                     idea: "Tunnel, then stars".into(),
                     change_every_bars: 4,
@@ -418,6 +436,7 @@ mod tests {
                 },
                 PlannedSection {
                     look: String::new(),
+                    target: String::new(),
                     section: "drop".into(),
                     idea: String::new(),
                     change_every_bars: 1,
@@ -442,6 +461,31 @@ mod tests {
                 ranges: vec![1, 3]
             }]
         );
+    }
+
+    #[test]
+    fn plans_can_point_heads_at_known_targets() {
+        let mut patch = rig();
+        crate::lights::targets::calibrate(&mut patch[0], "Dance floor", 0.5, 0.2);
+        assert!(rig_description(&patch).contains("Can point at targets: Dance floor"));
+        let answer = |target: &str| PlannedLights {
+            sections: vec![PlannedSection {
+                look: String::new(),
+                target: target.into(),
+                section: "chorus".into(),
+                idea: String::new(),
+                change_every_bars: 4,
+                dark_fixtures: vec![],
+                cues: vec![],
+            }],
+        };
+        let plan = to_plan(answer(" dance FLOOR"), &patch);
+        assert_eq!(plan.sections[0].target, "Dance floor");
+        assert!(plan_description(&plan).contains("target: Dance floor"));
+        assert_eq!(to_plan(answer("Stage"), &patch).sections[0].target, "");
+        // Calibrating does not invalidate approved scenes.
+        let before = rig_hash(&rig());
+        assert_eq!(rig_hash(&patch), before);
     }
 
     #[test]
@@ -481,6 +525,7 @@ mod tests {
         let plan = LightPlan {
             sections: vec![SectionPlan {
                 look: String::new(),
+                target: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,

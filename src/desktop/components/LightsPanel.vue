@@ -11,6 +11,7 @@ import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
 import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
+import TargetsPanel from './TargetsPanel.vue'
 import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
@@ -320,6 +321,7 @@ async function importOfl() {
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
 
+    <TargetsPanel :config="config" @save="save" />
     <SafetyPanel :config="config" @save="save" />
   </section>
 </template>
