@@ -24,9 +24,17 @@
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",
-      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play.",
       "status": "available",
       "screenshot": "desktop-playlist"
+    },
+    {
+      "id": "sound",
+      "icon": "🔊",
+      "title": "Even loudness, safe peaks",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached. Never silent: a lost audio device is restarted, unreadable songs are skipped, the library fills in when the playlist runs out, and you can record the whole set.",
+      "status": "in-progress",
+      "screenshot": "desktop-sound"
     },
     {
       "id": "desktop",
@@ -77,10 +85,38 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "live",
+      "icon": "🎹",
+      "title": "Live buttons for accents",
+      "text": "Add your own accents to the automatic show from the desktop or your phone: a blinder hit on the drop, a strobe burst, a colour hit, blackout while you hold the button, and a colour fader. Hits land on the next beat.",
+      "status": "available"
+    },
+    {
+      "id": "safety",
+      "icon": "🛡️",
+      "title": "Safe by default",
+      "text": "When the app closes or crashes, every DMX channel goes dark, so no laser or strobe stays on. Photosensitivity protection keeps flashes to three per second, and zones keep lasers and moving heads away from the audience, whatever the AI plans.",
+      "status": "available"
+    },
+    {
+      "id": "fog",
+      "icon": "🌫️",
+      "title": "Fog timed for lasers",
+      "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",
       "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song.",
+      "status": "available"
+    },
+    {
+      "id": "targets",
+      "icon": "🎯",
+      "title": "Beams that hit their mark",
+      "text": "Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus.",
       "status": "available"
     },
     {
@@ -139,6 +175,20 @@
       "screenshot": "desktop-setup"
     },
     {
+      "id": "joining",
+      "icon": "📶",
+      "title": "Made for party Wi-Fi",
+      "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
+      "id": "updates",
+      "icon": "🔔",
+      "title": "Know when there is something new",
+      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
@@ -159,6 +209,38 @@
       "text": "Every event keeps its set list: when each song played, which ones you skipped, how the crowd moved and what guests wished. The AI favours your floor fillers next time, avoids what you always skip, and can skip repeats for the same guests. Export the set list as CSV or M3U.",
       "status": "in-progress",
       "screenshot": "desktop-history"
+    },
+    {
+      "id": "saved",
+      "icon": "💾",
+      "title": "Save playlists and events",
+      "text": "Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back.",
+      "status": "in-progress",
+      "screenshot": "desktop-saved"
+    },
+    {
+      "id": "timeline",
+      "icon": "🗓️",
+      "title": "The evening in phases",
+      "text": "Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time.",
+      "status": "in-progress",
+      "screenshot": "desktop-timeline"
+    },
+    {
+      "id": "replan",
+      "icon": "🔄",
+      "title": "Live replanning",
+      "text": "Every few songs, or when you ask, the AI looks at the next songs again: for the crowd's mood, guest wishes and what has been played. You see what would change and apply it with one click. Lock songs you want to keep; guest wishes stay in place.",
+      "status": "in-progress",
+      "screenshot": "desktop-replan"
+    },
+    {
+      "id": "rules",
+      "icon": "🚫",
+      "title": "Do-not-play list",
+      "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
+      "status": "in-progress",
+      "screenshot": "desktop-rules"
     }
   ],
   "useCases": [

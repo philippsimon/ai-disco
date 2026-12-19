@@ -18,15 +18,20 @@ pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
 pub mod llm;
+pub mod loudness;
 pub mod lyrics;
 pub mod mixer;
 pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod playlists;
 pub mod prepare;
+pub mod recorder;
 pub mod remote;
+pub mod replan;
 pub mod requests;
+pub mod rules;
 pub mod scenes;
 pub mod secrets;
 pub mod settings;
@@ -34,8 +39,12 @@ pub mod shortlist;
 pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod timeline;
+pub mod transition;
+pub mod updates;
 pub mod video;
 pub mod vj;
+pub mod volume;
 
 use serde::Serialize;
 

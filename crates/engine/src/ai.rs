@@ -29,6 +29,9 @@ pub struct PlaylistRequest {
     /// Lessons from earlier events as prompt lines (set by the engine).
     #[serde(skip)]
     pub history: String,
+    /// The host's content rules as a prompt line (set by the engine).
+    #[serde(skip)]
+    pub rules: String,
 }
 
 /// The model's answer (structured output schema).
@@ -120,7 +123,8 @@ pub fn resolve(plan: PlannedPlaylist, library: &[Track]) -> GeneratedPlaylist {
     }
 }
 
-const SYSTEM: &str = "You are an experienced party DJ. You plan playlists only from the \
+pub(crate) const SYSTEM: &str =
+    "You are an experienced party DJ. You plan playlists only from the \
 music catalogue you are given and refer to songs by their catalogue number. Shape the \
 energy of the set: warm up, build to peaks, give the crowd short breathers, and land the \
 ending the occasion needs. Respect what the host asks for (eras, genres, languages, songs \
@@ -186,8 +190,13 @@ pub fn planning_prompt(req: &PlaylistRequest) -> String {
     } else {
         format!("Occasion: {occasion}")
     };
+    let rules = if req.rules.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", req.rules)
+    };
     format!(
-        "{what}\n{}Wanted length: about {} minutes.\n\
+        "{what}\n{rules}{}Wanted length: about {} minutes.\n\
          Plan the playlist in play order. Use each song at most once.\n\
          Write the title, summary and reasons in the language with the tag \"{}\".",
         req.history,
@@ -483,6 +492,7 @@ mod tests {
                 energy: vec![],
                 sections: vec![],
                 duration: 200.0,
+                ..Default::default()
             }),
         );
         let c = catalogue(&lib, &a);
@@ -629,6 +639,7 @@ mod tests {
             minutes: 10,
             language: None,
             history: String::new(),
+            rules: String::new(),
         };
         let p = plan_playlist(&llm, &lib, &HashMap::new(), &req, Some(10))
             .await
@@ -645,6 +656,7 @@ mod tests {
             minutes: 60,
             language: Some("de".into()),
             history: "Floor fillers at earlier events (the crowd danced): [3]\n".into(),
+            rules: String::new(),
         };
         let p = planning_prompt(&req);
         assert!(p.starts_with("Occasion: 80s party\nFloor fillers"), "{p}");

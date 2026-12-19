@@ -11,9 +11,13 @@ use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
+use ai_disco_engine::playlists::{EventTemplate, LoadedPlaylist, PlaylistSummary, TemplateSummary};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
+use ai_disco_engine::replan::{Proposal, ReplanSettings, ReplanView};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::rules::ContentRules;
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::timeline::{PlannedEvening, Timeline, TimelineView};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -61,6 +65,38 @@ async fn demo_start(
 }
 
 #[tauri::command]
+fn updates_settings(engine: Eng) -> ai_disco_engine::updates::UpdateSettings {
+    engine.update_settings_get()
+}
+
+#[tauri::command]
+fn updates_set_settings(engine: Eng, settings: ai_disco_engine::updates::UpdateSettings) {
+    engine.set_update_settings(settings);
+}
+
+#[tauri::command]
+async fn updates_check(
+    engine: Eng<'_>,
+) -> Result<Option<ai_disco_engine::updates::UpdateInfo>, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.check_for_update())
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a release page of this project in the browser (no other URLs).
+#[tauri::command]
+fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://github.com/philippsimon/ai-disco/releases/") {
+        return Err("not a release page".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
@@ -90,6 +126,11 @@ fn player_pause(engine: Eng, paused: bool) {
 }
 
 #[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -102,6 +143,18 @@ fn lights_config(engine: Eng) -> LightConfig {
 #[tauri::command]
 fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
+}
+
+/// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
+#[tauri::command]
+fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
+    engine.lights.set_focus(focus);
+}
+
+/// Triggers a live light effect, snapped to the beat.
+#[tauri::command]
+fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
+    engine.lights.live(fx);
 }
 
 #[tauri::command]
@@ -276,6 +329,131 @@ fn history_export(engine: Eng, id: String, path: PathBuf) -> Result<(), String> 
 }
 
 #[tauri::command]
+fn playlists_list(engine: Eng) -> Vec<PlaylistSummary> {
+    engine.saved_playlists()
+}
+
+#[tauri::command]
+fn playlists_save(engine: Eng, name: String, ids: Vec<String>) -> Result<PlaylistSummary, String> {
+    engine.save_playlist(&name, &ids).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_load(engine: Eng, id: String) -> Result<LoadedPlaylist, String> {
+    engine.load_playlist(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_delete(engine: Eng, id: String) -> Result<(), String> {
+    engine.delete_playlist(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_export_m3u(engine: Eng, ids: Vec<String>, path: PathBuf) -> Result<(), String> {
+    engine.export_m3u(&ids, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_import_m3u(engine: Eng, path: PathBuf) -> Result<LoadedPlaylist, String> {
+    engine.import_m3u(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_list(engine: Eng) -> Vec<TemplateSummary> {
+    engine.event_templates()
+}
+
+#[tauri::command]
+fn templates_save(engine: Eng, name: String) -> Result<TemplateSummary, String> {
+    engine.save_template(&name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_apply(engine: Eng, id: String) -> Result<EventTemplate, String> {
+    engine.apply_template(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_delete(engine: Eng, id: String) -> Result<(), String> {
+    engine.delete_template(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn timeline_get(engine: Eng) -> TimelineView {
+    engine.timeline()
+}
+
+#[tauri::command]
+fn timeline_set(engine: Eng, timeline: Timeline) {
+    engine.set_timeline(timeline);
+}
+
+#[tauri::command]
+async fn timeline_plan(engine: Eng<'_>, language: String) -> Result<PlannedEvening, String> {
+    let engine = engine.inner().clone();
+    engine
+        .plan_evening(&language)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn timeline_use(engine: Eng, phases: Vec<Vec<String>>) {
+    engine.use_evening(phases);
+}
+
+#[tauri::command]
+fn timeline_start_phase(engine: Eng, phase: usize) -> Result<(), String> {
+    engine.start_phase(phase)
+}
+
+#[tauri::command]
+fn timeline_tick(engine: Eng, minutes: u32) -> Option<usize> {
+    engine.timeline_tick(minutes)
+}
+
+#[tauri::command]
+fn replan_view(engine: Eng) -> ReplanView {
+    engine.replan_view()
+}
+
+#[tauri::command]
+fn replan_set_settings(engine: Eng, settings: ReplanSettings) {
+    engine.set_replan_settings(settings);
+}
+
+#[tauri::command]
+fn replan_lock(engine: Eng, track_id: String, locked: bool) {
+    engine.set_locked(&track_id, locked);
+}
+
+#[tauri::command]
+async fn replan_now(engine: Eng<'_>) -> Result<Proposal, String> {
+    let engine = engine.inner().clone();
+    engine.replan(false).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn replan_apply(engine: Eng) -> Result<(), String> {
+    engine.apply_replan()
+}
+
+#[tauri::command]
+fn replan_dismiss(engine: Eng) {
+    engine.dismiss_replan();
+}
+
+#[tauri::command]
+fn rules_get(engine: Eng) -> ContentRules {
+    engine.rules()
+}
+
+#[tauri::command]
+fn rules_set(engine: Eng, rules: ContentRules) {
+    engine.set_rules(rules);
+}
+
+#[tauri::command]
 async fn ai_plan_playlist(
     engine: Eng<'_>,
     request: ai_disco_engine::ai::PlaylistRequest,
@@ -297,6 +475,8 @@ struct RemoteInfo {
     /// Guest wishes page.
     guest_url: Option<String>,
     guest_qr_svg: Option<String>,
+    /// mDNS address, e.g. `http://ai-disco.local:8787/`.
+    local_url: Option<String>,
 }
 
 #[tauri::command]
@@ -313,6 +493,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
                 error: None,
                 guest_qr_svg: Some(remote::qr_svg(&guest_url)),
                 guest_url: Some(guest_url),
+                local_url: h.mdns.as_ref().map(|_| remote::mdns_url(h.addr.port())),
             }
         }
         Err(e) => RemoteInfo {
@@ -322,6 +503,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
             error: Some(e.clone()),
             guest_url: None,
             guest_qr_svg: None,
+            local_url: None,
         },
     }
 }
@@ -419,6 +601,28 @@ fn images_settings(engine: Eng) -> ImageSettings {
 #[tauri::command]
 fn images_set_settings(engine: Eng, settings: ImageSettings) {
     engine.set_image_settings(settings)
+}
+
+#[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
+fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
+    engine
+        .set_recording(on)
+        .map(|p| p.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
 }
 
 #[tauri::command]
@@ -638,6 +842,7 @@ fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let settings = app
                 .path()
@@ -663,6 +868,19 @@ pub fn run() {
                     }
                 });
             }
+            {
+                // Replans the next songs every few songs when the DJ allows it.
+                let engine = engine.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        if let Some(p) = engine.auto_replan_tick().await {
+                            let _ = handle.emit("replan-proposed", p);
+                        }
+                    }
+                });
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 let _ = handle.emit("player-state", engine.player.state());
@@ -675,9 +893,14 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            updates_settings,
+            updates_set_settings,
+            updates_check,
+            updates_open,
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
@@ -687,6 +910,8 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_focus,
+            lights_live,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,
@@ -713,6 +938,30 @@ pub fn run() {
             history_events,
             history_event,
             history_export,
+            playlists_list,
+            playlists_save,
+            playlists_load,
+            playlists_delete,
+            playlists_export_m3u,
+            playlists_import_m3u,
+            templates_list,
+            templates_save,
+            templates_apply,
+            templates_delete,
+            timeline_get,
+            timeline_set,
+            timeline_plan,
+            timeline_use,
+            timeline_start_phase,
+            timeline_tick,
+            replan_view,
+            replan_set_settings,
+            replan_lock,
+            replan_now,
+            replan_apply,
+            replan_dismiss,
+            rules_get,
+            rules_set,
             wishes_list,
             wishes_approve,
             wishes_reject,
@@ -727,6 +976,10 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
+            audio_status,
+            audio_record,
             video_settings,
             video_set_settings,
             video_new_key,
@@ -744,6 +997,14 @@ pub fn run() {
             mood_report,
             mood_steer,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running AI Disco");
+        .build(tauri::generate_context!())
+        .expect("error while building AI Disco")
+        .run(|app, event| {
+            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.lights.shutdown();
+                }
+            }
+        });
 }
