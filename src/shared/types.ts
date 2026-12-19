@@ -69,6 +69,22 @@ export interface PatchedFixture {
   group?: string
   universe: number
   address: number
+  /** Calibrated positions of a moving head for named targets. */
+  positions?: AimPosition[]
+}
+
+/** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
+export interface AimPosition {
+  target: string
+  pan: number
+  tilt: number
+}
+
+/** A head aimed by hand while calibrating. */
+export interface Focus {
+  fixture: number
+  pan: number
+  tilt: number
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
@@ -105,6 +121,8 @@ export interface ShowSettings {
   aiPlans: boolean
   /** Look from the library the DJ triggered; empty or missing = automatic. */
   look?: string
+  /** Target the DJ sends the moving heads to; empty or missing = none. */
+  target?: string
 }
 
 /** The look library by kind (crates/engine/src/lights/looks.rs). */
@@ -321,6 +339,8 @@ export interface SceneSection {
   cues: SceneCue[]
   /** Look from the look library, if the scene uses one. */
   look?: string
+  /** Target the moving heads point at in this section. */
+  target?: string
 }
 
 export interface LightScene {

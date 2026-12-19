@@ -55,6 +55,9 @@ pub struct SceneSection {
     /// Look from the look library, if the scene uses one.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub look: String,
+    /// Target the moving heads point at in this section, if any.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub target: String,
     pub change_every_bars: u32,
     pub dark: Vec<String>,
     pub cues: Vec<SceneCue>,
@@ -146,6 +149,7 @@ pub fn scene_sections(plan: &LightPlan, patch: &[PatchedFixture]) -> Vec<SceneSe
             section: Some(s.kind),
             idea: s.idea.clone(),
             look: s.look.clone(),
+            target: s.target.clone(),
             change_every_bars: s.change_every_bars,
             dark: s.dark.iter().map(|f| name(*f)).collect(),
             cues: s
@@ -185,6 +189,7 @@ pub fn scene_plan(sections: &[SceneSection], patch: &[PatchedFixture]) -> LightP
                     kind: s.section?,
                     idea: s.idea.clone(),
                     look: s.look.clone(),
+                    target: s.target.clone(),
                     change_every_bars: s.change_every_bars,
                     dark: s.dark.iter().filter_map(|n| fixture(n)).collect(),
                     cues: s
@@ -493,6 +498,7 @@ mod tests {
         LightPlan {
             sections: vec![SectionPlan {
                 look: String::new(),
+                target: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,

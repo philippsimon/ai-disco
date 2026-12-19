@@ -8,6 +8,7 @@ import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
+import TargetsPanel from './TargetsPanel.vue'
 import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
@@ -308,6 +309,8 @@ async function importOfl() {
     </fieldset>
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
+
+    <TargetsPanel :config="config" @save="save" />
   </section>
 </template>
 

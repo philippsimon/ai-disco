@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  Focus,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -81,6 +82,8 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Aims a moving head by hand while calibrating a target; null ends it. */
+export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {

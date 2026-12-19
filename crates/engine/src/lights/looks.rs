@@ -671,7 +671,11 @@ mod tests {
     fn desktop_lists_every_look() {
         let ts = include_str!("../../../../src/shared/types.ts");
         for l in library() {
-            assert!(ts.contains(&format!("'{}'", l.id)), "{} missing in LOOKS", l.id);
+            assert!(
+                ts.contains(&format!("'{}'", l.id)),
+                "{} missing in LOOKS",
+                l.id
+            );
         }
     }
 

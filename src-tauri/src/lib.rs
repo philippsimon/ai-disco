@@ -85,6 +85,12 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
+#[tauri::command]
+fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
+    engine.lights.set_focus(focus);
+}
+
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
@@ -616,6 +622,7 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_focus,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,

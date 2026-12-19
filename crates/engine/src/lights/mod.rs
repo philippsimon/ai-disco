@@ -7,6 +7,7 @@ pub mod groups;
 pub mod looks;
 pub mod ofl;
 pub mod show;
+pub mod targets;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
