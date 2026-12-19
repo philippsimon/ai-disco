@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0](https://github.com/philippsimon/ai-disco/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+### Features
+
+* **lights:** find fixtures by RDM and patch them automatically ([#179](https://github.com/philippsimon/ai-disco/pull/179))
+
+### Documentation
+
+* defer pro video output and stem separation ([#176](https://github.com/philippsimon/ai-disco/pull/176))
+
 ## [0.3.0](https://github.com/philippsimon/ai-disco/compare/v0.2.0...v0.3.0) (2026-12-19)
 
 ### Features
