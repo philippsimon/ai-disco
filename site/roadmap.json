@@ -34,7 +34,7 @@
       "title": "Plug in your DJ controller",
       "summary": "The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run.",
       "features": ["inpulse"],
-      "issues": [235]
+      "issues": [235, 238]
     },
     {
       "version": "0.6.0",

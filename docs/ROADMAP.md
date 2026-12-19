@@ -38,7 +38,7 @@ Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus f
 
 The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run.
 
-- Issues: [#235](https://github.com/philippsimon/ai-disco/issues/235)
+- Issues: [#235](https://github.com/philippsimon/ai-disco/issues/235), [#238](https://github.com/philippsimon/ai-disco/issues/238)
 - Milestone: [v0.5.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.5.0)
 
 ## v0.6.0: Real DJ decks
