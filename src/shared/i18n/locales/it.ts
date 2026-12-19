@@ -516,8 +516,7 @@ const it: Messages = {
       empty: 'Aggiungi brani dalla libreria.',
       now: 'ora',
       playNow: 'Riproduci {track} ora',
-      moveUp: 'Sposta {track} su',
-      moveDown: 'Sposta {track} giù',
+      dragHandle: 'Sposta {track} (trascina o tasti freccia)',
       remove: 'Rimuovi {track}',
     },
     youtube: {

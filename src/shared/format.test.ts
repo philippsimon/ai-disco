@@ -1,4 +1,4 @@
-import { formatTime, isVideoFile, moveItem, trackLabel } from './format'
+import { formatTime, insertItem, isVideoFile, moveItem, trackLabel } from './format'
 
 describe('formatTime', () => {
   it('formats minutes and hours', () => {
@@ -31,5 +31,13 @@ describe('isVideoFile', () => {
     expect(isVideoFile('C:\\Videos\\Live.mkv')).toBe(true)
     expect(isVideoFile('/music/Song.mp3')).toBe(false)
     expect(isVideoFile('/music/noext')).toBe(false)
+  })
+})
+
+describe('insertItem', () => {
+  it('inserts at the index, clamps it and skips items already in the list', () => {
+    expect(insertItem(['a', 'b'], 'x', 1)).toEqual(['a', 'x', 'b'])
+    expect(insertItem(['a', 'b'], 'x', 9)).toEqual(['a', 'b', 'x'])
+    expect(insertItem(['a', 'b'], 'a', 0)).toEqual(['a', 'b'])
   })
 })

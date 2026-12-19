@@ -523,8 +523,7 @@ const ar: Messages = {
       empty: 'أضف أغاني من المكتبة.',
       now: 'الآن',
       playNow: 'تشغيل {track} الآن',
-      moveUp: 'نقل {track} لأعلى',
-      moveDown: 'نقل {track} لأسفل',
+      dragHandle: 'نقل {track} (اسحب أو استخدم مفاتيح الأسهم)',
       remove: 'إزالة {track}',
     },
     youtube: {

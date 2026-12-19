@@ -516,8 +516,7 @@ const de: Messages = {
       empty: 'Füge Songs aus der Bibliothek hinzu.',
       now: 'jetzt',
       playNow: '{track} sofort spielen',
-      moveUp: '{track} nach oben',
-      moveDown: '{track} nach unten',
+      dragHandle: '{track} verschieben (ziehen oder Pfeiltasten)',
       remove: '{track} entfernen',
     },
     youtube: {
