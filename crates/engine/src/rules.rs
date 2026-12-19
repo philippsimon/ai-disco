@@ -300,6 +300,7 @@ mod tests {
                 name: String::new(),
                 kind: WishKind::Song,
                 text: "Sunny Hills".into(),
+                dedication: String::new(),
             })
             .unwrap();
         tokio::runtime::Builder::new_current_thread()
