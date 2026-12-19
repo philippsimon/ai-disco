@@ -1126,6 +1126,7 @@ mod tests {
                 .into_iter()
                 .map(|kind| SectionPlan {
                     look: String::new(),
+                    target: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,
