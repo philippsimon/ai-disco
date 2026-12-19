@@ -64,6 +64,7 @@ control from yours.
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
 | 🚫 | **Do-not-play list.** "No Schlager" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer. | In development |
+| 🕺 | **Reads the dance floor.** With the optional webcam, the app sees how full the floor is and how it reacts to every song change: filled, held or emptied. An emptying floor can be rescued with a song that filled this crowd's floor before, and the AI learns which songs work. Only movement numbers, no pictures are stored. | In development |
 <!-- features:end -->
 
 ## Made for your occasion

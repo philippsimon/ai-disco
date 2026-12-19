@@ -40,6 +40,7 @@
     "tagline": "Tu DJ con IA. Playlist, mezcla y show de luces para cualquier fiesta.",
     "pitch": "Dile a AI Disco qué celebras. Crea la playlist, mezcla las canciones como un DJ y convierte tus luces en un show que sigue el ritmo, el estribillo y la letra. Los invitados envían sus peticiones desde el móvil y tú mantienes el control desde el tuyo.",
     "features": {
+      "floor": { "title": "Lee la pista de baile", "text": "Con la webcam opcional, la app ve lo llena que está la pista y cómo reacciona a cada cambio de canción: se llena, se mantiene o se vacía. Si la pista se vacía, la rescata una canción que ya llenó la pista con este público, y la IA aprende qué funciona. Solo se guardan números de movimiento, ninguna imagen." },
       "rules": { "title": "Lista de no reproducir", "text": "¿«Nada de Schlager» o una fiesta infantil? Bloquea canciones, artistas y géneros y desactiva las letras explícitas. La playlist de IA y los deseos de los invitados lo respetan, y los invitados reciben una respuesta amable." },
       "playlist": { "title": "Una playlist para la ocasión", "text": "Describe el evento con tus propias palabras, como «40 cumpleaños, años 80 y 90, lentas al final», y la IA elige y ordena las canciones de tu biblioteca. ¿Aún sin idea? Déjalo vacío y obtén la mejor mezcla de tu biblioteca." },
       "providers": { "title": "Tú eliges la IA", "text": "Planifica con Claude, con una clave gratuita de Gemini o con un modelo local mediante Ollama que funciona sin conexión en tu ordenador. Los deseos de los invitados usan la misma IA." },

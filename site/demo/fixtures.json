@@ -248,6 +248,8 @@
     }
   },
   "ipc": {
+    "floor_view": {"fill": 0.64, "fillers": 3, "rescue": null, "rescueSecsAgo": null, "reactions": [{"trackId": "t3", "title": "Midnight Groove", "artist": "Demo Collective", "before": 0.42, "after": 0.71, "verdict": "filled"}, {"trackId": "t2", "title": "Slow Lights", "artist": "Demo Collective", "before": 0.55, "after": 0.48, "verdict": "held"}]},
+    "floor_reset": null,
     "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
     "rules_set": null,
     "demo_start": {
@@ -1592,7 +1594,8 @@
     "mood_settings": {
       "enabled": false,
       "lights": true,
-      "steer": false
+      "steer": false,
+      "rescue": "next"
     },
     "mood_set_settings": null,
     "mood_report": {

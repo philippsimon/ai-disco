@@ -51,6 +51,8 @@ pub struct Engine {
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
     /// Pre-event check running in the background (`prepare.rs`).
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
+    /// Dance-floor reading and what it learned per song (`floor.rs`).
+    pub(crate) floor: Mutex<crate::floor::Floor>,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -135,6 +137,12 @@ impl Engine {
                 .and_then(|p| p.parent())
                 .map(|d| d.join("songs")),
         );
+        let floor = crate::floor::Floor::open(
+            settings_path
+                .as_deref()
+                .and_then(|p| p.parent())
+                .map(|d| d.join("floor.json")),
+        );
         let lights = LightShow::new(settings.lights.clone(), cache_dir);
         let images = ImageStore::open(
             settings_path
@@ -175,6 +183,7 @@ impl Engine {
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
             prepare: Mutex::new(Default::default()),
+            floor: Mutex::new(floor),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -809,6 +818,7 @@ impl Engine {
             t.add(sample, now);
             t.mood(now)
         };
+        self.observe_floor(sample);
         if cfg.lights {
             self.lights.set_crowd(mood.map(|m| m.energy));
         }
@@ -842,7 +852,7 @@ impl Engine {
             .take(6)
             .cloned()
             .collect();
-        let occasion = self.with_rules(&self.guest_settings().occasion);
+        let occasion = self.with_floor(&self.with_rules(&self.guest_settings().occasion));
         let ctx = crate::ai::WishContext {
             occasion: &occasion,
             recent: &recent,
