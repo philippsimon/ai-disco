@@ -8,6 +8,9 @@ vi.mock('../engine', () => ({
   videoMonitors: vi.fn(async () => []),
   videoLocalPort: vi.fn(async () => 7333),
   videoOpenMonitors: vi.fn(async () => []),
+  videoPreviewOpen: vi.fn(async () => false),
+  videoPreview: vi.fn(async () => {}),
+  videoPreviewClose: vi.fn(async () => {}),
   remoteInfo: vi.fn(async () => ({ url: 'http://192.168.0.2:7333/' })),
 }))
 
