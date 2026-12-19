@@ -95,6 +95,9 @@ jobs:
     needs: test-release
     if: needs.test-release.outputs.release_id != ''
     uses: ./.github/workflows/installers.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     with:
       ref: ${{ needs.test-release.outputs.sha }}
       release_id: ${{ needs.test-release.outputs.release_id }}
