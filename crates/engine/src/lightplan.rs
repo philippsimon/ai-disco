@@ -80,13 +80,14 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
 
 /// Stable hash of the rig (FNV-1a over its JSON), part of the cache key.
 pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
-    // Groups change how the show plays, not which channels a scene uses:
-    // approved scenes stay valid when the DJ regroups.
+    // Groups and safety zones change how the show plays, not which channels
+    // a scene uses: approved scenes stay valid when the DJ changes them.
     let ungrouped: Vec<PatchedFixture> = patch
         .iter()
         .map(|f| PatchedFixture {
             group: String::new(),
             positions: Vec::new(),
+            zone: None,
             ..f.clone()
         })
         .collect();

@@ -248,6 +248,8 @@
     }
   },
   "ipc": {
+    "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
+    "rules_set": null,
     "demo_start": {
       "tracks": [],
       "rigAdded": true,

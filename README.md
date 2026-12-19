@@ -51,6 +51,7 @@ control from yours.
 | 🎛️ | **Your rig, described once.** Describe every fixture and channel, name the figures of your lasers and import fixtures from the Open Fixture Library. The AI reads the descriptions and plans which figures each song shows. | Available |
 | 🔦 | **Preview, approve, refine.** See each song's light show on a virtual stage, no DMX hardware needed. Approve it, or tell the AI in words what to change. Songs and their scenes are kept in readable YAML files, and approved scenes move to a new rig with one click. | Available |
 | 🎚️ | **Groups that play together.** Put lamps into groups: each group runs its effects in sync while other groups do something else. Moving heads turn together, mirrored or with the mood of the song, and each group colours the song its own way, cool against warm or in harmony. Link the same lamps left and right of the stage, so they play as one and the heads move symmetrically. | Available |
+| 🛡️ | **Safe by default.** When the app closes or crashes, every DMX channel goes dark, so no laser or strobe stays on. Photosensitivity protection keeps flashes to three per second, and zones keep lasers and moving heads away from the audience, whatever the AI plans. | Available |
 | 🌫️ | **Fog timed for lasers.** Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control. | Available |
 | 🎛️ | **Looks the pros use.** A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song. | Available |
 | 🎯 | **Beams that hit their mark.** Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus. | Available |
@@ -64,6 +65,7 @@ control from yours.
 | 📶 | **Made for party Wi-Fi.** Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
+| 🚫 | **Do-not-play list.** "No Schlager" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer. | In development |
 <!-- features:end -->
 
 ## Made for your occasion

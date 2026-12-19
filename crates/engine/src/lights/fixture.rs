@@ -241,6 +241,9 @@ pub struct PatchedFixture {
     /// Calibrated positions of a moving head for named targets (see `targets`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub positions: Vec<super::targets::AimPosition>,
+    /// Where a laser or moving head may point (see `safety`); none = anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<super::safety::Zone>,
 }
 
 impl PatchedFixture {

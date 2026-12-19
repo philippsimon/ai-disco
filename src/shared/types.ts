@@ -85,6 +85,16 @@ export interface Focus {
   fixture: number
   pan: number
   tilt: number
+  /** Where a laser or moving head may point; missing = anywhere. */
+  zone?: Zone
+}
+
+/** Pan and tilt limits 0..1 (crates/engine/src/lights/safety.rs). */
+export interface Zone {
+  panMin: number
+  panMax: number
+  tiltMin: number
+  tiltMax: number
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
@@ -119,6 +129,8 @@ export interface ShowSettings {
   blackout: boolean
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+  /** At most three flashes per second and no strobe; missing = on. */
+  photosensitive?: boolean
   /** Look from the library the DJ triggered; empty or missing = automatic. */
   look?: string
   /** Target the DJ sends the moving heads to; empty or missing = none. */
@@ -290,7 +302,7 @@ export interface AiStatus {
 
 // Guest wishes (crates/engine/src/requests.rs)
 export type WishKind = 'song' | 'style'
-export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played'
+export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played' | 'blocked'
 
 /** A wish as the DJ sees it. */
 export interface Wish {
@@ -570,6 +582,14 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+}
+
+// Do-not-play list and content filters (crates/engine/src/rules.rs)
+export interface ContentRules {
+  songs: string[]
+  artists: string[]
+  genres: string[]
+  noExplicit: boolean
 }
 
 /** State of one preparation step of a song (crates/engine/src/prepare.rs). */
