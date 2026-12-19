@@ -110,6 +110,8 @@ fn router(state: AppState) -> Router {
         .route("/api/crossfade", post(crossfade))
         .route("/api/talk", post(talk))
         .route("/api/continue", post(continue_hold))
+        .route("/api/lights/live", post(lights_live))
+        .route("/api/lights/live", get(lights_live_state))
         .route("/api/ws", get(ws))
         .route("/api/wishes", get(wishes))
         .route("/api/wishes/{id}/approve", post(approve_wish))
@@ -287,6 +289,28 @@ async fn talk(State(s): State<AppState>, Json(b): Json<Talk>) -> StatusCode {
 async fn continue_hold(State(s): State<AppState>) -> StatusCode {
     s.engine.continue_hold();
     StatusCode::NO_CONTENT
+}
+
+async fn lights_live(
+    State(s): State<AppState>,
+    Json(fx): Json<crate::lights::live::LiveFx>,
+) -> StatusCode {
+    s.engine.lights.live(fx);
+    StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveState {
+    active: Vec<&'static str>,
+    strobe_allowed: bool,
+}
+
+async fn lights_live_state(State(s): State<AppState>) -> Json<LiveState> {
+    Json(LiveState {
+        active: s.engine.lights.status().live,
+        strobe_allowed: s.engine.lights.config().show.strobe_allowed,
+    })
 }
 
 async fn guest_queue(State(s): State<AppState>) -> Response {
