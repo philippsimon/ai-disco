@@ -657,6 +657,16 @@ const fr: Messages = {
     wishSong: "Demande une chanson",
     waiting: 'En attente d\'AI Disco…',
   },
+  live: {
+    title: 'Live',
+    blinder: 'Blinder',
+    strobe: 'Strobo',
+    strobeOff: 'Les effets stroboscopiques sont désactivés dans les réglages lumière',
+    colourHit: 'Flash couleur',
+    blackout: 'Blackout',
+    colour: 'Couleur',
+    override: 'Forcer la couleur',
+  },
   remote: {
     title: 'AI Disco · DJ',
     setPasswordFirst: 'Définissez d’abord un mot de passe DJ dans l’application de bureau.',

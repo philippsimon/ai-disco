@@ -19,6 +19,7 @@ import type {
   LightConfig,
   LibrarySettings,
   LibraryStatus,
+  LiveFx,
   LightStatus,
   LoopClip,
   Mood,
@@ -107,6 +108,8 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Triggers a live light effect (snapped to the beat). */
+export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {
