@@ -822,6 +822,14 @@ pub fn run() {
             mood_report,
             mood_steer,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running AI Disco");
+        .build(tauri::generate_context!())
+        .expect("error while building AI Disco")
+        .run(|app, event| {
+            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.lights.shutdown();
+                }
+            }
+        });
 }
