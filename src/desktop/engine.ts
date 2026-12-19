@@ -56,6 +56,9 @@ export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
 export const next = (transition: Transition) => invoke<void>('player_next', { transition })
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+/** Sets the DJ's start and mix-out point of a song; null = detected. */
+export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
+  invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 

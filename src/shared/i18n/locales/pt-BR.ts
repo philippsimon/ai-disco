@@ -161,7 +161,7 @@ const ptBR: Messages = {
       moveDown: 'Mover {track} para baixo',
       remove: 'Remover {track}',
     },
-    transport: { crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}" },
+    transport: { mixOutHere: 'Mixar a partir daqui', autoCues: 'Pontos de cue automáticos', cueOutAt: 'Mixa a partir de {time}', crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}" },
     remote: {
       button: 'Controle pelo celular',
       openOnPhone: 'Abra em um celular na mesma rede Wi-Fi:',

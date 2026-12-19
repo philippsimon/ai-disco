@@ -173,6 +173,15 @@ impl Mixer {
         self.decks[self.active] = Deck::new(track_id, pcm, 0);
     }
 
+    /// Moves the active deck to `secs` (e.g. past leading silence).
+    pub fn seek(&mut self, secs: f64) {
+        let rate = self.rate as f64;
+        let d = &mut self.decks[self.active];
+        if let Some(pcm) = &d.pcm {
+            d.position = ((secs.max(0.0) * rate) as usize).min(pcm.frames());
+        }
+    }
+
     /// Loads a track on the idle deck and crossfades to it over `secs`.
     /// `start_secs` skips the track's intro if wanted.
     pub fn crossfade_to(&mut self, track_id: String, pcm: Arc<Pcm>, secs: f64, start_secs: f64) {

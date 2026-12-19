@@ -29,6 +29,9 @@ export interface PlayerState {
   loading: number | null
   upcoming: Upcoming[]
   error: string | null
+  /** Where the playing song starts and mixes out (detected or set by the DJ). */
+  cueInSecs?: number
+  cueOutSecs?: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)

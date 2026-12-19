@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 2;
+pub const ANALYSIS_VERSION: u32 = 3;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;
@@ -51,6 +51,13 @@ pub struct Analysis {
     /// Integrated loudness (EBU R128) in LUFS; None for silence.
     #[serde(default)]
     pub loudness: Option<f64>,
+    /// Where the music starts (after leading silence), in seconds.
+    #[serde(default)]
+    pub cue_in: f64,
+    /// Where the music is over for a mix: start of a fade-out, trailing
+    /// silence or a hidden track. None = plays to the end of the file.
+    #[serde(default)]
+    pub cue_out: Option<f64>,
 }
 
 impl Analysis {
@@ -113,6 +120,7 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
     let downbeats = choose_downbeats(&beats, &low, hop_secs, offset);
     let energy = energy_curve(&mono, rate);
     let sections = find_sections(&downbeats, &energy, duration);
+    let (cue_in, cue_out) = cue_points(&mono, rate);
     Analysis {
         version: ANALYSIS_VERSION,
         bpm,
@@ -122,7 +130,71 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         sections,
         duration,
         loudness: crate::loudness::integrated_lufs(pcm),
+        cue_in,
+        cue_out,
     }
+}
+
+/// Level below which audio counts as silence, in dBFS RMS.
+const SILENCE_DB: f64 = -48.0;
+/// Silence this long in the second half ends the song (hidden tracks).
+const HIDDEN_GAP_SECS: f64 = 8.0;
+/// A fade-out is this far below the song's typical level.
+const FADE_DB: f64 = 10.0;
+/// Shortest fade-out that moves the cue-out point.
+const MIN_FADE_SECS: f64 = 3.0;
+
+/// Cue-in and cue-out points from leading/trailing silence, hidden tracks
+/// and fade-outs, at 0.1 s resolution.
+pub fn cue_points(mono: &[f32], rate: f64) -> (f64, Option<f64>) {
+    let win = ((rate * 0.1) as usize).max(1);
+    let db: Vec<f64> = mono
+        .chunks(win)
+        .map(|c| {
+            let ms = c.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / c.len() as f64;
+            10.0 * ms.max(1e-12).log10()
+        })
+        .collect();
+    let duration = mono.len() as f64 / rate;
+    let t = |i: usize| ((i as f64 * win as f64 / rate) * 100.0).round() / 100.0;
+    let loud = |d: &f64| *d > SILENCE_DB;
+    let Some(first) = db.iter().position(loud) else {
+        return (0.0, None);
+    };
+    let last = db.iter().rposition(loud).unwrap_or(first);
+    let cue_in = if t(first) < 0.3 { 0.0 } else { t(first) };
+    // End of the music: the first long gap in the second half, else the
+    // last sound.
+    let gap = (HIDDEN_GAP_SECS * rate / win as f64) as usize;
+    let half = db.len() / 2;
+    let mut end = last + 1;
+    let mut run = 0;
+    for (i, d) in db.iter().enumerate().take(last + 1).skip(half) {
+        if loud(d) {
+            run = 0;
+        } else {
+            run += 1;
+            if run >= gap {
+                end = i + 1 - run;
+                break;
+            }
+        }
+    }
+    // Typical level: median of the sounding windows.
+    let mut levels: Vec<f64> = db[first..end].iter().copied().filter(loud).collect();
+    levels.sort_by(f64::total_cmp);
+    let median = levels.get(levels.len() / 2).copied().unwrap_or(SILENCE_DB);
+    let mut fade = end;
+    while fade > first.max(half) && db[fade - 1] < median - FADE_DB {
+        fade -= 1;
+    }
+    let out = if t(end) - t(fade) >= MIN_FADE_SECS {
+        fade
+    } else {
+        end
+    };
+    let cue_out = (duration - t(out) >= 0.5).then(|| t(out));
+    (cue_in, cue_out)
 }
 
 /// Spectral flux (all bands) and low-band (kick) flux per hop.
@@ -524,6 +596,47 @@ mod tests {
         let last = a.section_at(60.0).unwrap();
         assert!(first.energy < last.energy);
         assert_eq!(last.kind, SectionKind::Chorus);
+    }
+
+    fn tone(levels: &[(f64, f32, f32)]) -> Vec<f32> {
+        // (seconds, start amplitude, end amplitude) at 1 kHz sample rate.
+        let mut out = Vec::new();
+        for (secs, a, b) in levels {
+            let n = (secs * 1000.0) as usize;
+            for i in 0..n {
+                let amp = a + (b - a) * i as f32 / n as f32;
+                out.push(amp * (i as f32 * 0.7).sin());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn cue_points_skip_silence_and_fade_out() {
+        let mono = tone(&[
+            (3.0, 0.0, 0.0),
+            (20.0, 0.5, 0.5),
+            (10.0, 0.5, 0.0),
+            (5.0, 0.0, 0.0),
+        ]);
+        let (cue_in, cue_out) = cue_points(&mono, 1000.0);
+        assert!((cue_in - 3.0).abs() < 0.15, "{cue_in}");
+        let out = cue_out.unwrap();
+        assert!((23.0..30.0).contains(&out), "{out}");
+    }
+
+    #[test]
+    fn cue_out_stops_before_a_hidden_track() {
+        let mono = tone(&[(20.0, 0.5, 0.5), (15.0, 0.0, 0.0), (5.0, 0.5, 0.5)]);
+        let (cue_in, cue_out) = cue_points(&mono, 1000.0);
+        assert_eq!(cue_in, 0.0);
+        assert!((cue_out.unwrap() - 20.0).abs() < 0.15, "{cue_out:?}");
+    }
+
+    #[test]
+    fn full_song_has_no_cue_out() {
+        let mono = tone(&[(30.0, 0.5, 0.5)]);
+        assert_eq!(cue_points(&mono, 1000.0), (0.0, None));
     }
 
     #[test]
