@@ -131,6 +131,19 @@ fn style_gains(style: TransitionStyle, t: f32) -> (f32, f32) {
     }
 }
 
+/// A loaded deck as [`Mixer::loaded`] reports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedDeck {
+    pub track_id: String,
+    /// Play position in seconds.
+    pub position: f64,
+    /// Gain of the transition (0..1), without loudness and master gain.
+    pub gain: f32,
+    pub speed: f64,
+    /// Waits for a scheduled crossfade to start.
+    pub waiting: bool,
+}
+
 /// A crossfade that starts when the playing deck reaches `at` (frames),
 /// so it can start exactly on a downbeat.
 #[derive(Debug)]
@@ -291,6 +304,39 @@ impl Mixer {
             if let (Some(id), true) = (&d.track_id, gain > 0.0) {
                 out.push((id.clone(), d.position as f64 / self.rate as f64, gain));
             }
+        }
+        out
+    }
+
+    /// Every loaded deck, also silent ones: the playing deck, the outgoing
+    /// one during a fade and the one waiting for a scheduled fade. Gains
+    /// follow the transition style, so a video player that follows a deck
+    /// (YouTube, #216) sounds like the mix. The waiting deck has gain 0 and
+    /// `waiting` set: it has not started yet.
+    pub fn loaded(&self) -> Vec<LoadedDeck> {
+        let (g_in, g_out) = match self.fade {
+            Some(f) => style_gains(f.style, (f.done as f32 / f.length.max(1) as f32).min(1.0)),
+            None => (1.0, 0.0),
+        };
+        let rate = self.rate.max(1) as f64;
+        let mut out = Vec::new();
+        let mut push = |d: &Deck, gain: f32, waiting: bool| {
+            if let Some(id) = &d.track_id {
+                out.push(LoadedDeck {
+                    track_id: id.clone(),
+                    position: d.position as f64 / rate,
+                    gain,
+                    speed: d.speed,
+                    waiting,
+                });
+            }
+        };
+        push(&self.decks[self.active], g_in, false);
+        if self.fade.is_some() {
+            push(&self.decks[1 - self.active], g_out, false);
+        }
+        if let Some(p) = &self.pending {
+            push(&p.deck, 0.0, true);
         }
         out
     }
@@ -749,6 +795,42 @@ mod tests {
         assert!(m.is_fading(), "fade starts with frame 200");
         assert_eq!(m.active_deck().track_id.as_deref(), Some("b"));
         assert_eq!(m.active_deck().position, 51, "new song from 0.5 s");
+    }
+
+    #[test]
+    fn loaded_lists_waiting_and_silent_decks() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.crossfade_at(
+            "b".into(),
+            constant(1.0, 1000),
+            1.0,
+            0.5,
+            2.0,
+            1.0,
+            TransitionStyle::Brake,
+            0.5,
+        );
+        let ids = |m: &Mixer| {
+            m.loaded()
+                .into_iter()
+                .map(|d| (d.track_id, d.gain, d.waiting))
+                .collect::<Vec<_>>()
+        };
+        // Waiting for its start: listed, silent.
+        assert_eq!(
+            ids(&m),
+            vec![("a".into(), 1.0, false), ("b".into(), 0.0, true)]
+        );
+        let mut out = vec![0.0; 2 * 210];
+        m.render(&mut out);
+        // Brake: the new song stays silent for the first 30 % but is loaded.
+        let l = m.loaded();
+        assert_eq!(l.len(), 2);
+        assert_eq!((l[0].track_id.as_str(), l[0].gain), ("b", 0.0));
+        assert!(!l[0].waiting && (l[0].position - 0.6).abs() < 0.02);
+        assert_eq!((l[1].track_id.as_str(), l[1].gain), ("a", 1.0));
+        assert!(m.audible().iter().any(|(id, _, _)| id == "b"));
     }
 
     fn styled(style: TransitionStyle, inc: f32) -> Mixer {

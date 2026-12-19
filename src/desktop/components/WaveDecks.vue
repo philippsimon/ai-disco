@@ -8,7 +8,7 @@ import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { assignDecks, drawLane, faderPosition, laneState, livePosition, mergeWave, needsMore, zoom, type DeckSlots, type WaveData } from '../wave'
+import { assignDecks, drawLane, faderPosition, laneState, livePosition, mergeWave, needsMore, tempoAt, zoom, type DeckSlots, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -98,6 +98,12 @@ function draw() {
   })
 }
 
+/** Tempo at the play position (beats follow tempo changes), else the song's average. */
+function bpmOf(d: DeckWave): number | null {
+  const w = waves.value.get(d.trackId)
+  return (w && tempoAt(w.beats, d.positionSecs)) ?? w?.bpm ?? d.bpm
+}
+
 function status(d: DeckWave): string {
   if (decks.value.analysing === d.trackId)
     return t('desktop.waves.analysing', { pct: Math.round((decks.value.progress ?? 0) * 100) })
@@ -153,8 +159,8 @@ defineExpose({ settings })
           <span v-if="lane.label" class="tag">{{ lane.label }}</span>
           <template v-if="lane.deck">
             <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
-            <span v-if="waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm" class="bpm" data-testid="wave-bpm">
-              {{ Math.round((waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm)!) }} BPM
+            <span v-if="bpmOf(lane.deck)" class="bpm" data-testid="wave-bpm">
+              {{ Math.round(bpmOf(lane.deck)!) }} BPM
             </span>
             <span class="time">−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</span>
             <span v-if="status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>

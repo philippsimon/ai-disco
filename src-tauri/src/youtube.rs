@@ -1,14 +1,14 @@
 //! YouTube windows (#183): the engine says which videos should be open
 //! (`Engine::youtube_plan`), this module opens, steers and closes their
 //! webview windows. A script injected into each window (`youtube_tap.js`)
-//! taps the video's sound and sends it to the engine through the `ytap`
+//! taps the video's sound (and reads its subtitles) and sends it to the engine through the `ytap`
 //! plugin, the only commands the YouTube pages may call
 //! (`capabilities/youtube.json`).
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use ai_disco_engine::youtube::{TapChunk, TapMode, TapReport, VideoTarget};
+use ai_disco_engine::youtube::{Captions, TapChunk, TapMode, TapReport, VideoTarget};
 use ai_disco_engine::Engine;
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::utils::config::BackgroundThrottlingPolicy;
@@ -33,10 +33,16 @@ fn report(engine: State<'_, Arc<Engine>>, report: TapReport) {
     tauri::async_runtime::spawn_blocking(move || engine.youtube_report(report));
 }
 
+#[tauri::command]
+fn captions(engine: State<'_, Arc<Engine>>, captions: Captions) {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.youtube_captions(captions));
+}
+
 /// The commands the YouTube pages may call.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("ytap")
-        .invoke_handler(tauri::generate_handler![chunk, report])
+        .invoke_handler(tauri::generate_handler![chunk, report, captions])
         .build()
 }
 
@@ -77,6 +83,71 @@ fn open(app: &AppHandle, t: &VideoTarget) -> Result<(), String> {
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .initialization_script(init_script(t));
     builder.build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Label of the sign-in window (not `yt-`: it is no video window and may
+/// call no commands).
+const SIGN_IN: &str = "youtube-sign-in";
+/// Google refuses sign-ins from browsers it does not know; the sign-in
+/// window presents itself as a current desktop Chrome.
+const SIGN_IN_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+    (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+
+/// Opens a window to sign in to YouTube (#223). The video windows share
+/// its cookies, so a YouTube Premium account plays without ads. The window
+/// closes once YouTube's page is reached after the sign-in.
+pub fn sign_in(app: &AppHandle, engine: Arc<Engine>) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(SIGN_IN) {
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let url: tauri::Url = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F"
+        .parse()
+        .map_err(|e| format!("{e}"))?;
+    let handle = app.clone();
+    WebviewWindowBuilder::new(app, SIGN_IN, WebviewUrl::External(url))
+        .title("AI Disco – YouTube")
+        .inner_size(480.0, 680.0)
+        .user_agent(SIGN_IN_AGENT)
+        .on_navigation(move |u| {
+            if u.host_str() == Some("www.youtube.com") {
+                engine.youtube_set_signed_in(true);
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(800));
+                    if let Some(w) = handle.get_webview_window(SIGN_IN) {
+                        let _ = w.close();
+                    }
+                });
+            }
+            true
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Signs out of YouTube in a hidden window that closes again.
+pub fn sign_out(app: &AppHandle, engine: Arc<Engine>) -> Result<(), String> {
+    const LABEL: &str = "youtube-sign-out";
+    let url: tauri::Url = "https://www.youtube.com/logout"
+        .parse()
+        .map_err(|e| format!("{e}"))?;
+    if app.get_webview_window(LABEL).is_none() {
+        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+            .visible(false)
+            .build()
+            .map_err(|e| e.to_string())?;
+    }
+    engine.youtube_set_signed_in(false);
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(6));
+        if let Some(w) = handle.get_webview_window(LABEL) {
+            let _ = w.close();
+        }
+    });
     Ok(())
 }
 

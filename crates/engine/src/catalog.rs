@@ -296,9 +296,9 @@ impl Engine {
     }
 
     /// Applies looked-up metadata and duplicate hiding to the scanned files.
-    fn rebuild_library_view(&self) {
+    pub(crate) fn rebuild_library_view(&self) {
         let settings = self.settings().library;
-        let mut cat = lock(&self.catalog);
+        let cat = lock(&self.catalog);
         let tracks: Vec<Track> = cat
             .scanned
             .values()
@@ -313,6 +313,11 @@ impl Engine {
             (tracks, Vec::new())
         };
         sort_tracks(&mut shown);
+        // Added YouTube songs belong to the library too (#222).
+        drop(cat);
+        let youtube = self.youtube_library();
+        let mut cat = lock(&self.catalog);
+        shown.extend(youtube);
         cat.duplicates = dups;
         cat.version += 1;
         drop(cat);
