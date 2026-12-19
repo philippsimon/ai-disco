@@ -12,6 +12,14 @@ export function trackLabel(t: { title: string; artist: string | null }): string 
   return t.artist ? `${t.artist} – ${t.title}` : t.title
 }
 
+/** Inserts an item at `index` (clamped) in a copy of the list, unless it is already there. */
+export function insertItem<T>(list: readonly T[], item: T, index: number): T[] {
+  if (list.includes(item)) return [...list]
+  const copy = [...list]
+  copy.splice(Math.max(0, Math.min(index, copy.length)), 0, item)
+  return copy
+}
+
 /** Moves an item in a copy of the list. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   const copy = [...list]
