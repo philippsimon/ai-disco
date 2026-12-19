@@ -45,6 +45,7 @@ control from yours.
 | ✨ | **A playlist for the occasion.** Describe the event in your own words, like "40th birthday, 80s and 90s, slow songs at the end", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library. | Available |
 | 🧠 | **Your choice of AI.** Plan with Claude, with a free Gemini key, or with a local model through Ollama that runs offline on your computer. Guest wishes use the same AI. | Available |
 | 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | Available |
+| 🔊 | **Even loudness, safe peaks.** Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. | In development |
 | 🎛️ | **Everything at a glance.** The main screen shows only what matters during the party: the song playing now, the playlist and guest wishes. AI keys, phone remote, lights, video and images wait in one settings menu. The window fits any screen size. | In development |
 | 📱 | **Phone remote.** Open the remote on your phone over Wi-Fi. See what is playing and what comes next, and fade or switch songs from the dance floor. Protected by a password. | Available |
 | 💡 | **Light show that listens.** A DMX light show generated from each song: beats drive the flashes, the chorus gets the big moments, and words in the synced lyrics trigger colour cues. Art-Net, sACN and USB DMX interfaces. | Available |

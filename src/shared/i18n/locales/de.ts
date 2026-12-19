@@ -35,6 +35,7 @@ const de: Messages = {
       guests: "Gästewünsche",
       lights: "Licht & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event-Bilder",
       prepare: "Event-Check",
       general: "Allgemein",
@@ -45,6 +46,13 @@ const de: Messages = {
         guests: "Gäste scannen diesen Code, um sich Songs zu wünschen. Wünsche erscheinen neben deiner Playlist.",
         prepare: "Vor der Party: alle Songs analysieren, Liedtexte und Lichtszenen holen und Ton, Licht und Bildschirme testen, damit der Abend ohne Internet läuft.",
       },
+    },
+    sound: {
+      hint: "Jeder Song spielt gleich laut, und der Limiter schützt die Boxen.",
+      normalize: "Gleiche Lautheit für jeden Song",
+      target: "Lautheit: {lufs} LUFS",
+      limiter: "Limiter (keine Übersteuerung)",
+      ceiling: "Höchster Pegel: {db} dBFS",
     },
     prepare: {
       title: "Event vorbereiten",

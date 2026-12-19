@@ -35,6 +35,7 @@ const it: Messages = {
       guests: "Richieste degli ospiti",
       lights: "Luci e DMX",
       video: "Video",
+      audio: "Audio",
       images: "Immagini dell’evento",
       prepare: "Controllo pre-evento",
       general: "Generale",
@@ -45,6 +46,13 @@ const it: Messages = {
         guests: "Gli ospiti scansionano questo codice per richiedere canzoni. Le richieste compaiono accanto alla tua playlist.",
         prepare: "Prima della festa: analizza tutte le canzoni, recupera testi e scene luci e prova audio, luci e schermi, così la serata funziona senza internet.",
       },
+    },
+    sound: {
+      hint: "Ogni brano suona allo stesso volume e il limiter protegge le casse.",
+      normalize: "Stesso volume per ogni brano",
+      target: "Volume: {lufs} LUFS",
+      limiter: "Limiter (niente distorsione)",
+      ceiling: "Picco massimo: {db} dBFS",
     },
     prepare: {
       title: "Prepara l’evento",
