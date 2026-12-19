@@ -20,7 +20,7 @@
       "title": "Light groups, a cleaner desktop and a DJ that sounds real",
       "summary": "Group your lamps with synced effects, see where moving heads point, and a redesigned desktop. Plus mixing like a real DJ: even loudness, smart cut points, beat-aligned transitions, volume rules and no dead air; saved playlists, live replanning, spoken announcements and a do-not-play list; fog timed with lasers, a library of proven light looks, rig templates, output safety and Philips Hue; overlays, dedications, a pre-event check and a sturdier phone remote.",
       "features": ["groups", "desktop", "saved"],
-      "issues": [60, 62, 77, 79, 80, 82, 84, 87, 88, 90, 92, 94, 96, 97, 103, 104, 107, 110, 118, 119, 120, 121, 125]
+      "issues": [60, 62, 66, 77, 79, 80, 82, 84, 87, 88, 90, 92, 94, 96, 97, 103, 104, 107, 110, 118, 119, 120, 121, 125]
     },
     {
       "version": "0.4.0",

@@ -11,6 +11,7 @@ const de: Messages = {
     cut: 'Schnitt',
     loading: 'lädt…',
     startsIn: 'in {time}',
+    bpm: '{bpm} BPM',
     from: 'von {name}',
     fadeToTrack: 'Zu {track} blenden',
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', break: 'Break', outro: 'Outro' },
