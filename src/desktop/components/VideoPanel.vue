@@ -21,6 +21,7 @@ const wallSize = ref(3)
 const followUrl = ref('')
 const followMonitor = ref(0)
 const message = ref('')
+const loopCount = ref(0)
 
 async function refreshWindows() {
   const [monitors, preview] = await Promise.all([engine.videoOpenMonitors(), engine.videoPreviewOpen()])
@@ -36,8 +37,11 @@ onMounted(async () => {
     engine.remoteInfo(),
   ])
   s.overlays ??= { nowPlaying: false, wishQr: false, wifi: '', info: '', countdownTo: '', countdownLabel: '' }
+  s.loopsDir ??= null
+  s.clipMix ??= false
   settings.value = s
   monitors.value = m
+  void countLoops()
   localBase.value = port ? `http://127.0.0.1:${port}/` : null
   lanBase.value = remote.url
   s.screens.forEach((sc, i) => {
@@ -128,6 +132,19 @@ async function share(sc: Screen) {
   if (!settings.value || !lanBase.value) return
   const url = screenUrl(lanBase.value, sc, settings.value.key)
   shared.value = { id: sc.id, url, qr: await engine.qrSvg(url) }
+}
+
+async function countLoops() {
+  loopCount.value = settings.value?.loopsDir ? (await engine.videoLoops()).length : 0
+}
+
+async function chooseLoopsFolder() {
+  const dir = await engine.pickLoopsFolder()
+  if (dir && settings.value) {
+    settings.value.loopsDir = dir
+    await save()
+    await countLoops()
+  }
 }
 
 async function chooseFolder() {
@@ -236,6 +253,18 @@ async function newKey() {
         </button>
         <span class="muted">{{ t('desktop.video.previewHelp') }}</span>
       </div>
+    </fieldset>
+
+    <fieldset class="vj" data-testid="vj">
+      <legend>{{ t('desktop.video.vjTitle') }}</legend>
+      <p class="muted">{{ t('desktop.video.vjIntro') }}</p>
+      <button type="button" @click="chooseLoopsFolder">{{ t('desktop.video.vjFolder') }}</button>
+      <span class="muted" data-testid="vj-folder">
+        {{ settings.loopsDir ? t('desktop.video.vjLoops', { count: loopCount, dir: settings.loopsDir }) : t('desktop.video.vjNoFolder') }}
+      </span>
+      <label class="check">
+        <input v-model="settings.clipMix" type="checkbox" :disabled="!settings.loopsDir" @change="save" /> {{ t('desktop.video.vjOn') }}
+      </label>
     </fieldset>
 
     <fieldset class="overlays" data-testid="overlays">

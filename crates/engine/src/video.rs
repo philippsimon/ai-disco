@@ -139,6 +139,11 @@ pub struct VideoSettings {
     pub effects: bool,
     /// Now-playing, wish and info overlays on every screen.
     pub overlays: Overlays,
+    /// Folder of royalty-free VJ loops for the clip mix (#115).
+    pub loops_dir: Option<PathBuf>,
+    /// AI VJ: screens without a music video cut loops on the beat instead
+    /// of drawing generated visuals.
+    pub clip_mix: bool,
 }
 
 /// Overlays on the screens: a lower third with the song at its start, a QR
@@ -192,6 +197,8 @@ impl Default for VideoSettings {
             key: String::new(),
             effects: true,
             overlays: Overlays::default(),
+            loops_dir: None,
+            clip_mix: false,
         }
     }
 }
@@ -264,6 +271,9 @@ pub struct ShowFrame {
     pub overlays: Overlays,
     /// A guest's approved dedication for the song that just started.
     pub dedication: Option<crate::requests::Dedication>,
+    /// Clip mix for the lead song's section, when the AI VJ is on and the
+    /// song has no music video.
+    pub vj: Option<crate::vj::VjFrame>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.
