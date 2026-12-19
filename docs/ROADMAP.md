@@ -31,7 +31,7 @@ Group your lamps with synced effects, see where moving heads point, switch to na
 
 Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM and waveforms of both decks with their beats.
 
-- Issues: [#113](https://github.com/philippsimon/ai-disco/issues/113), [#180](https://github.com/philippsimon/ai-disco/issues/180), [#187](https://github.com/philippsimon/ai-disco/issues/187), [#188](https://github.com/philippsimon/ai-disco/issues/188), [#189](https://github.com/philippsimon/ai-disco/issues/189)
+- Issues: [#113](https://github.com/philippsimon/ai-disco/issues/113), [#180](https://github.com/philippsimon/ai-disco/issues/180), [#187](https://github.com/philippsimon/ai-disco/issues/187), [#188](https://github.com/philippsimon/ai-disco/issues/188), [#189](https://github.com/philippsimon/ai-disco/issues/189), [#195](https://github.com/philippsimon/ai-disco/issues/195), [#196](https://github.com/philippsimon/ai-disco/issues/196)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later

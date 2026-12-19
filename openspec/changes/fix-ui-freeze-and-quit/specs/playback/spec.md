@@ -17,3 +17,12 @@ SHALL start the first song.
 #### Scenario: Fresh start
 - **WHEN** the app starts with songs in the playlist and the DJ presses play
 - **THEN** the first song starts playing
+
+### Requirement: Hold works at any time
+A song set to loop until "continue" SHALL loop even when the hold is set
+after its best part has played: then the next part ahead loops (next
+chorus or the last 8 bars before the mix-out), else the 8 bars just played.
+
+#### Scenario: Hold after the chorus
+- **WHEN** the DJ sets "loop until continue" on the playing song after its chorus
+- **THEN** the song loops before it would mix out and waits for "continue"

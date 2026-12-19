@@ -17,6 +17,10 @@ playlist has songs (#189).
   too, the audio output stops and the rig goes dark.
 - The main window opens maximised. A top bar button and F11 switch to real
   full screen (no title or task bar) and back.
+- The video preview window closes again (it hung after being created from
+  a sync command, #196).
+- *Loop until continue* also holds the music when set after the chorus
+  (#195).
 - Play (desktop and phone remote) is enabled as soon as the playlist has
   songs; before anything played it starts the first song.
 
