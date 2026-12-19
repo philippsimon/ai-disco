@@ -113,6 +113,8 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Rig test: only this fixture is lit until the instant.
+    identify: Mutex<Option<(usize, Instant)>>,
 }
 
 /// How long a lyric keyword flash lasts.
@@ -129,6 +131,7 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            identify: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -368,6 +371,67 @@ impl LightShow {
                         lock(&me.lyrics).remove(&track.id);
                     }
                 });
+    }
+
+    /// Prepares a song without decoding it: loads its lyrics and, if its
+    /// analysis is known or cached, requests its light plan. False if the
+    /// song still has to be decoded and analysed (`track_loaded`).
+    pub fn prepare_track(self: &Arc<Self>, track: &Track) -> bool {
+        self.load_lyrics(track);
+        if let Some(a) = self.analysis(&track.id) {
+            self.request_plan(track, a);
+            return true;
+        }
+        let Some(a) = self
+            .cache
+            .as_ref()
+            .and_then(|c| c.get(&track.id, &track.path))
+        else {
+            return false;
+        };
+        let a = Arc::new(a);
+        lock(&self.analyses).insert(track.id.clone(), a.clone());
+        self.request_plan(track, a);
+        true
+    }
+
+    /// Rig test: lights only fixture `index` for `secs`; `None` ends it.
+    pub fn identify(&self, index: Option<usize>, secs: Duration) {
+        *lock(&self.identify) = index.map(|i| (i, Instant::now() + secs));
+    }
+
+    /// The fixture the rig test lights now.
+    pub fn identifying(&self) -> Option<usize> {
+        match *lock(&self.identify) {
+            Some((i, until)) if Instant::now() < until => Some(i),
+            _ => None,
+        }
+    }
+
+    /// Replaces the show with the rig test while it runs.
+    fn identify_looks(&self, looks: Vec<Look>) -> Vec<Look> {
+        let Some(index) = self.identifying() else {
+            return looks;
+        };
+        let n = lock(&self.config).patch.len().max(looks.len());
+        (0..n)
+            .map(|i| {
+                if i == index {
+                    Look {
+                        dimmer: 1.0,
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        w: 1.0,
+                        pan: 0.5,
+                        tilt: 0.5,
+                        ..Look::default()
+                    }
+                } else {
+                    Look::default()
+                }
+            })
+            .collect()
     }
 
     /// Analyses a decoded track in the background (or loads it from cache)
@@ -617,7 +681,7 @@ impl LightShow {
                     }
                     let looks = {
                         let m = lock(&mixer);
-                        me.frame(&m)
+                        me.identify_looks(me.frame(&m))
                     };
                     if let Some(s) = sink.as_mut() {
                         let patch = me.config().patch;

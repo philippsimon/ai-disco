@@ -269,6 +269,22 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-prepare",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=prepare]"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }
