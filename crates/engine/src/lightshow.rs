@@ -1188,6 +1188,7 @@ mod tests {
         assert!(u.is_empty() && show.identifying().is_none());
     }
 
+    #[test]
     fn hue_lamps_play_with_their_group() {
         use crate::lights::hue::{HueChannel, HueSettings};
         let par = PatchedFixture {
