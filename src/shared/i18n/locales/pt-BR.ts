@@ -35,6 +35,7 @@ const ptBR: Messages = {
       guests: "Pedidos dos convidados",
       lights: "Luzes e DMX",
       video: "Vídeo",
+      audio: "Som",
       images: "Imagens do evento",
       prepare: "Checagem do evento",
       library: "Biblioteca de músicas",
@@ -47,6 +48,13 @@ const ptBR: Messages = {
         library: "Pastas que o app observa, gênero e ano que faltam e músicas que você tem repetidas.",
         prepare: "Antes da festa: analise todas as músicas, busque letras e cenas de luz e teste som, luzes e telas, para que a noite funcione sem internet.",
       },
+    },
+    sound: {
+      hint: "Cada música toca com o mesmo volume, e o limitador protege as caixas de som.",
+      normalize: "Mesmo volume para cada música",
+      target: "Volume: {lufs} LUFS",
+      limiter: "Limitador (sem distorção)",
+      ceiling: "Pico máximo: {db} dBFS",
     },
     prepare: {
       title: "Preparar o evento",

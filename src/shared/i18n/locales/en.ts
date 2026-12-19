@@ -44,6 +44,7 @@ const en = {
       guests: "Guest wishes",
       lights: "Lights & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event images",
       prepare: "Event check",
       library: "Music library",
@@ -56,6 +57,13 @@ const en = {
         library: "Folders the app watches for songs, missing genre and year, and songs you have more than once.",
         prepare: "Before the party: analyse all songs, fetch lyrics and light scenes, and test sound, lights and screens, so the evening runs without internet.",
       },
+    },
+    sound: {
+      hint: "Every song plays at the same loudness, and the limiter protects the speakers.",
+      normalize: "Same loudness for every song",
+      target: "Loudness: {lufs} LUFS",
+      limiter: "Limiter (no clipping)",
+      ceiling: "Highest peak: {db} dBFS",
     },
     prepare: {
       title: "Prepare the event",

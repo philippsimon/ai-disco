@@ -13,7 +13,7 @@ use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::rules::ContentRules;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -427,6 +427,16 @@ fn images_set_settings(engine: Eng, settings: ImageSettings) {
 }
 
 #[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
+}
+
+#[tauri::command]
 fn video_settings(engine: Eng) -> VideoSettings {
     engine.video_settings()
 }
@@ -739,6 +749,8 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
             video_settings,
             video_set_settings,
             video_new_key,

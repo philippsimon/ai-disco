@@ -35,6 +35,7 @@ const es: Messages = {
       guests: "Peticiones de invitados",
       lights: "Luces y DMX",
       video: "Vídeo",
+      audio: "Sonido",
       images: "Imágenes del evento",
       prepare: "Revisión previa",
       library: "Biblioteca musical",
@@ -47,6 +48,13 @@ const es: Messages = {
         library: "Carpetas que la app vigila, género y año que faltan, y canciones que tienes repetidas.",
         prepare: "Antes de la fiesta: analiza todas las canciones, obtén letras y escenas de luz y prueba sonido, luces y pantallas, para que la noche funcione sin internet.",
       },
+    },
+    sound: {
+      hint: "Cada canción suena con el mismo volumen y el limitador protege los altavoces.",
+      normalize: "Mismo volumen para cada canción",
+      target: "Volumen: {lufs} LUFS",
+      limiter: "Limitador (sin saturación)",
+      ceiling: "Pico máximo: {db} dBFS",
     },
     prepare: {
       title: "Preparar el evento",

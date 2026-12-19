@@ -619,6 +619,7 @@ mod tests {
                 energy: 0.8,
             }],
             duration: 32.0,
+            ..Default::default()
         }
     }
 

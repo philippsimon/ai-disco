@@ -35,6 +35,7 @@ const de: Messages = {
       guests: "Gästewünsche",
       lights: "Licht & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event-Bilder",
       prepare: "Event-Check",
       library: "Musikbibliothek",
@@ -47,6 +48,13 @@ const de: Messages = {
         library: "Ordner, die die App nach Songs beobachtet, fehlendes Genre und Jahr und Songs, die du mehrfach hast.",
         prepare: "Vor der Party: alle Songs analysieren, Liedtexte und Lichtszenen holen und Ton, Licht und Bildschirme testen, damit der Abend ohne Internet läuft.",
       },
+    },
+    sound: {
+      hint: "Jeder Song spielt gleich laut, und der Limiter schützt die Boxen.",
+      normalize: "Gleiche Lautheit für jeden Song",
+      target: "Lautheit: {lufs} LUFS",
+      limiter: "Limiter (keine Übersteuerung)",
+      ceiling: "Höchster Pegel: {db} dBFS",
     },
     prepare: {
       title: "Event vorbereiten",
