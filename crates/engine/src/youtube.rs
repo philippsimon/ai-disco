@@ -1,0 +1,1111 @@
+//! YouTube links as a music source (#183, ADR-0009 option D).
+//!
+//! The engine never downloads or stores YouTube audio. The desktop shell
+//! plays a video in its own webview window; a script in that window taps
+//! the sound of the page's `<video>` element with Web Audio and sends short
+//! blocks of samples here, only to be analysed:
+//!
+//! - **Live**: while the song plays, the blocks drive the real-time beat
+//!   detection of the light show (like an unanalysed local song).
+//! - **Ahead of time**: songs further down the playlist play once in a
+//!   hidden, silent window at a higher speed. Their blocks are collected,
+//!   and when the song is complete the waveform and the beat analysis are
+//!   computed and cached under the video ID, then the samples are dropped.
+//!   From then on the song is analysed like a local file (preview waveform,
+//!   beat grid, beat-matched transitions).
+//! - **Fallback**: when no blocks arrive (YouTube changed its page or blocks
+//!   the tap), the light show listens to the system's sound output
+//!   (loopback, see `linein.rs`).
+//!
+//! In the mixer a YouTube song is a deck of silence as long as the video:
+//! playlist, transitions and the light show's timeline work unchanged, and
+//! the shell sets the video's volume from that deck's fade (see
+//! [`YouTubePlan`]).
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use base64::Engine as _;
+use serde::{Deserialize, Serialize};
+
+use crate::decode::{resample_stereo, Pcm};
+use crate::engine::{lock, Engine};
+use crate::library::Track;
+use crate::waveform::WaveBuilder;
+
+/// Path of a YouTube track: `youtube:<video id>`.
+pub const PATH_PREFIX: &str = "youtube:";
+/// Track ids of YouTube songs: `yt-<video id>` (also their cache key).
+pub const ID_PREFIX: &str = "yt-";
+/// Length of the silent deck while the video's length is still unknown.
+const UNKNOWN_DURATION: f64 = 360.0;
+/// Sample rate of the collected audio for the analysis (mono).
+const CAPTURE_RATE: u32 = 22_050;
+/// Coverage is counted in blocks of this many samples (0.1 s).
+const BLOCK: usize = CAPTURE_RATE as usize / 10;
+/// Share of a song that must be heard before it is analysed.
+const COMPLETE: f64 = 0.97;
+/// With the video at its end, this share is enough (ads, short gaps).
+const COMPLETE_AT_END: f64 = 0.85;
+/// Live blocks older than this count as missing.
+const TAP_STALE: Duration = Duration::from_millis(2500);
+/// A song plays this long without live blocks before loopback starts.
+const LOOPBACK_AFTER: Duration = Duration::from_secs(4);
+/// The next song's window opens this long before its transition.
+const WARM_SECS: f64 = 40.0;
+/// Ahead-of-time attempts per video before it is given up.
+const MAX_ATTEMPTS: u32 = 2;
+
+/// What the DJ set for YouTube songs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct YouTubeSettings {
+    /// Analyse upcoming YouTube songs ahead of time in a hidden window.
+    pub prefetch: bool,
+    /// Playback speed of the ahead-of-time analysis (1..=4).
+    pub prefetch_speed: f64,
+    /// Listen to the system's sound output when the tap delivers nothing.
+    pub loopback: bool,
+    /// Show the playing video in a window (else it plays hidden).
+    pub show_video: bool,
+}
+
+impl Default for YouTubeSettings {
+    fn default() -> Self {
+        Self {
+            prefetch: true,
+            prefetch_speed: 2.0,
+            loopback: true,
+            show_video: true,
+        }
+    }
+}
+
+impl YouTubeSettings {
+    pub fn clamped(mut self) -> Self {
+        self.prefetch_speed = if self.prefetch_speed.is_finite() {
+            self.prefetch_speed.clamp(1.0, 4.0)
+        } else {
+            2.0
+        };
+        self
+    }
+}
+
+fn valid_id(s: &str) -> bool {
+    s.len() == 11
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// The video ID in a YouTube link (watch, youtu.be, shorts, embed, live,
+/// music.youtube.com) or a bare 11-character ID.
+pub fn parse_video_id(input: &str) -> Option<String> {
+    let s = input.trim();
+    if valid_id(s) {
+        return Some(s.to_string());
+    }
+    let rest = s
+        .strip_prefix("https://")
+        .or_else(|| s.strip_prefix("http://"))
+        .unwrap_or(s);
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    let host = host.strip_prefix("m.").unwrap_or(host);
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    let path = path.split('#').next().unwrap_or("");
+    let id = match host {
+        "youtu.be" => path.split('/').next().map(str::to_string),
+        "youtube.com" | "music.youtube.com" | "youtube-nocookie.com" => {
+            let mut parts = path.split('/');
+            match parts.next() {
+                Some("watch") => query
+                    .split(['&', '#'])
+                    .find_map(|kv| kv.strip_prefix("v="))
+                    .map(str::to_string),
+                Some("shorts" | "embed" | "live" | "v") => parts.next().map(str::to_string),
+                _ => None,
+            }
+        }
+        _ => None,
+    }?;
+    valid_id(&id).then_some(id)
+}
+
+/// The video ID of a YouTube track's path.
+pub fn video_id(path: &Path) -> Option<&str> {
+    path.to_str()?
+        .strip_prefix(PATH_PREFIX)
+        .filter(|id| valid_id(id))
+}
+
+/// The video ID of a YouTube track's id.
+pub fn video_of_track(track_id: &str) -> Option<&str> {
+    track_id.strip_prefix(ID_PREFIX).filter(|id| valid_id(id))
+}
+
+pub fn is_youtube(track: &Track) -> bool {
+    video_id(&track.path).is_some()
+}
+
+pub fn track_id(video_id: &str) -> String {
+    format!("{ID_PREFIX}{video_id}")
+}
+
+/// The page the shell opens for a video.
+pub fn watch_url(video_id: &str) -> String {
+    format!("https://www.youtube.com/watch?v={video_id}")
+}
+
+/// A playlist entry for a video.
+pub fn track(video_id: &str, title: Option<String>, artist: Option<String>, secs: f64) -> Track {
+    Track {
+        id: track_id(video_id),
+        path: PathBuf::from(format!("{PATH_PREFIX}{video_id}")),
+        title: title.unwrap_or_else(|| format!("YouTube {video_id}")),
+        artist,
+        album: None,
+        genre: None,
+        year: None,
+        duration_secs: secs.max(0.0),
+    }
+}
+
+/// The silent deck of a YouTube song (the video plays in its own window).
+pub fn silence(track: &Track, rate: u32) -> Pcm {
+    let secs = if track.duration_secs > 0.0 {
+        track.duration_secs
+    } else {
+        UNKNOWN_DURATION
+    };
+    Pcm {
+        rate,
+        samples: vec![0.0; (secs * rate as f64) as usize * 2],
+    }
+}
+
+/// Where a block of samples comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TapMode {
+    /// The window that plays the song for the guests.
+    Live,
+    /// The hidden window that analyses a song ahead of time.
+    Prefetch,
+}
+
+/// A block of tapped samples, as the window sends it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TapChunk {
+    pub video_id: String,
+    pub mode: TapMode,
+    /// Video time of the first sample, in seconds.
+    pub t: f64,
+    /// Samples per second of video time.
+    pub rate: f64,
+    /// Playback speed of the video when the block was heard.
+    #[serde(default = "one")]
+    pub speed: f64,
+    /// Mono samples as little-endian i16, base64.
+    pub pcm: String,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+/// What a window reports about its video.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TapReport {
+    pub video_id: String,
+    pub mode: Option<TapMode>,
+    /// playing, paused, ad, ended, consent, blocked, error
+    pub state: String,
+    pub duration: Option<f64>,
+    pub title: Option<String>,
+    pub detail: Option<String>,
+}
+
+/// What one window should do now.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoTarget {
+    pub video_id: String,
+    pub url: String,
+    pub mode: TapMode,
+    pub playing: bool,
+    /// Video time to be at (None = wherever it is).
+    pub at: Option<f64>,
+    /// Volume 0..1 (always 0 ahead of time).
+    pub volume: f32,
+    pub speed: f64,
+    /// The window is shown (else hidden).
+    pub visible: bool,
+}
+
+/// All YouTube windows the shell should have open, and their state.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YouTubePlan {
+    pub windows: Vec<VideoTarget>,
+}
+
+/// For the settings panel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YouTubeStatus {
+    /// Song analysed ahead of time now and how far (0..1).
+    pub prefetching: Option<String>,
+    pub progress: Option<f64>,
+    /// Live samples arrive from the playing video.
+    pub tapping: bool,
+    /// The light show listens to the system's sound output instead.
+    pub loopback: bool,
+    /// Problem to show: consent (YouTube asks for cookie consent once),
+    /// blocked (autoplay blocked), error.
+    pub notice: Option<String>,
+    pub detail: Option<String>,
+}
+
+// ---------------------------------------------------------------- live tap
+
+struct Tap {
+    rate: u32,
+    samples: VecDeque<f32>,
+    last: Option<Instant>,
+    /// When the light show first asked for this song's samples.
+    since: Instant,
+}
+
+fn taps() -> &'static Mutex<HashMap<String, Tap>> {
+    static TAPS: OnceLock<Mutex<HashMap<String, Tap>>> = OnceLock::new();
+    TAPS.get_or_init(Default::default)
+}
+
+static LOOPBACK: AtomicBool = AtomicBool::new(true);
+
+/// True when the light show may listen to the system's sound output.
+pub fn loopback_allowed() -> bool {
+    LOOPBACK.load(Ordering::Relaxed)
+}
+
+pub(crate) fn push_live(track_id: &str, rate: u32, samples: Vec<f32>) {
+    let mut taps = lock(taps());
+    let tap = taps.entry(track_id.to_string()).or_insert_with(|| Tap {
+        rate,
+        samples: VecDeque::new(),
+        last: None,
+        since: Instant::now(),
+    });
+    if tap.rate != rate {
+        tap.rate = rate;
+        tap.samples.clear();
+    }
+    tap.samples.extend(samples);
+    let max = rate as usize * 2;
+    let over = tap.samples.len().saturating_sub(max);
+    tap.samples.drain(..over);
+    tap.last = Some(Instant::now());
+}
+
+/// Live samples of a playing YouTube song heard since the last call, and
+/// their rate; None while none arrive.
+pub fn take_live(track_id: &str) -> Option<(u32, Vec<f32>)> {
+    let mut taps = lock(taps());
+    let tap = taps.entry(track_id.to_string()).or_insert_with(|| Tap {
+        rate: 0,
+        samples: VecDeque::new(),
+        last: None,
+        since: Instant::now(),
+    });
+    let fresh = tap.last.is_some_and(|l| l.elapsed() < TAP_STALE);
+    (fresh && tap.rate > 0).then(|| (tap.rate, tap.samples.drain(..).collect()))
+}
+
+/// True when a song plays but its live samples stay away, so the light
+/// show should listen to the system's sound output.
+pub fn tap_missing(track_id: &str) -> bool {
+    let taps = lock(taps());
+    taps.get(track_id).is_some_and(|t| {
+        t.since.elapsed() >= LOOPBACK_AFTER && t.last.is_none_or(|l| l.elapsed() >= TAP_STALE)
+    })
+}
+
+/// Forgets the live state of songs that no longer play.
+pub fn retain_live(playing: &[&str]) {
+    lock(taps()).retain(|id, _| playing.contains(&id.as_str()));
+}
+
+fn tapping() -> bool {
+    lock(taps())
+        .values()
+        .any(|t| t.last.is_some_and(|l| l.elapsed() < TAP_STALE))
+}
+
+// ----------------------------------------------------- ahead-of-time capture
+
+/// Samples of one video collected for its analysis.
+struct Capture {
+    samples: Vec<f32>,
+    blocks: Vec<bool>,
+    duration: f64,
+}
+
+impl Capture {
+    fn new(duration: f64) -> Self {
+        Self {
+            samples: Vec::new(),
+            blocks: Vec::new(),
+            duration,
+        }
+    }
+
+    /// Writes mono samples heard at video time `t` (resampled to the
+    /// capture rate). Gaps stay silent; repeated parts are overwritten.
+    fn write(&mut self, t: f64, rate: f64, input: &[f32]) {
+        if input.is_empty() || rate.is_nan() || rate <= 0.0 || !t.is_finite() || t < 0.0 {
+            return;
+        }
+        let cap = CAPTURE_RATE as f64;
+        let limit = ((self.duration.max(1.0) + 5.0) * cap) as usize;
+        let first = (t * cap).ceil() as usize;
+        let last = ((t + input.len() as f64 / rate) * cap) as usize;
+        let last = last.min(limit);
+        if first >= last {
+            return;
+        }
+        if self.samples.len() < last {
+            self.samples.resize(last, 0.0);
+            self.blocks.resize(last.div_ceil(BLOCK), false);
+        }
+        for j in first..last {
+            let pos = (j as f64 / cap - t) * rate;
+            let i = pos.floor() as usize;
+            let f = (pos - i as f64) as f32;
+            let a = input.get(i).copied().unwrap_or(0.0);
+            let b = input.get(i + 1).copied().unwrap_or(a);
+            self.samples[j] = a + (b - a) * f;
+            self.blocks[j / BLOCK] = true;
+        }
+    }
+
+    /// Share of the song heard so far (0..1).
+    fn coverage(&self) -> f64 {
+        let total = (self.duration * CAPTURE_RATE as f64 / BLOCK as f64).ceil();
+        if total <= 0.0 {
+            return 0.0;
+        }
+        (self.blocks.iter().filter(|b| **b).count() as f64 / total).min(1.0)
+    }
+
+    fn into_stereo(self) -> Vec<f32> {
+        let len = ((self.duration * CAPTURE_RATE as f64) as usize).min(self.samples.len());
+        self.samples[..len].iter().flat_map(|s| [*s, *s]).collect()
+    }
+}
+
+fn decode_pcm(b64: &str) -> Option<Vec<f32>> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    Some(
+        bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
+            .collect(),
+    )
+}
+
+/// Engine-side state of the YouTube source.
+#[derive(Default)]
+pub struct YouTube {
+    state: Mutex<State>,
+}
+
+#[derive(Default)]
+struct State {
+    captures: HashMap<String, Capture>,
+    /// Known video lengths and titles.
+    durations: HashMap<String, f64>,
+    titles: HashMap<String, String>,
+    /// Videos being analysed now (after capture).
+    finishing: HashSet<String>,
+    /// Failed ahead-of-time attempts per video.
+    attempts: HashMap<String, u32>,
+    /// Last problem a window reported.
+    notice: Option<(String, Option<String>, Instant)>,
+}
+
+#[derive(Deserialize)]
+struct OEmbed {
+    title: Option<String>,
+    author_name: Option<String>,
+}
+
+/// Title and channel of a video from YouTube's public oEmbed endpoint.
+fn oembed(video_id: &str) -> Option<(String, Option<String>)> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .build()
+        .ok()?;
+    let r: OEmbed = client
+        .get("https://www.youtube.com/oembed")
+        .query(&[("url", watch_url(video_id).as_str()), ("format", "json")])
+        .send()
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .ok()?;
+    Some((r.title?, r.author_name))
+}
+
+impl Engine {
+    pub fn youtube_settings(&self) -> YouTubeSettings {
+        self.settings().youtube
+    }
+
+    pub fn set_youtube_settings(&self, s: YouTubeSettings) {
+        let s = s.clamped();
+        LOOPBACK.store(s.loopback, Ordering::Relaxed);
+        self.update_settings(|x| x.youtube = s);
+    }
+
+    /// Adds a YouTube link to the playlist: as the next song or at the
+    /// end. Title and channel come from YouTube's oEmbed (blocking).
+    pub fn youtube_add(&self, link: &str, next: bool) -> Result<Track, String> {
+        let id = parse_video_id(link).ok_or_else(|| "Not a YouTube link.".to_string())?;
+        let tid = track_id(&id);
+        if let Some(t) = self
+            .player
+            .state()
+            .playlist
+            .into_iter()
+            .find(|t| t.id == tid)
+        {
+            return Ok(t);
+        }
+        let meta = oembed(&id);
+        let (duration, known_title) = {
+            let st = lock(&self.youtube.state);
+            (
+                st.durations.get(&id).copied().unwrap_or(0.0),
+                st.titles.get(&id).cloned(),
+            )
+        };
+        let (title, artist) = match meta {
+            Some((t, a)) => (Some(t), a),
+            None => (known_title, None),
+        };
+        let track = track(&id, title, artist, duration);
+        let st = self.player.state();
+        let at = if next {
+            st.current.map_or(0, |c| c + 1)
+        } else {
+            st.playlist.len()
+        };
+        self.player.insert(at, vec![track.clone()]);
+        Ok(track)
+    }
+
+    /// A block of tapped samples from a YouTube window.
+    pub fn youtube_chunk(&self, chunk: TapChunk) {
+        if !valid_id(&chunk.video_id) || chunk.rate.is_nan() || chunk.rate <= 0.0 {
+            return;
+        }
+        let Some(samples) = decode_pcm(&chunk.pcm) else {
+            return;
+        };
+        let tid = track_id(&chunk.video_id);
+        if chunk.mode == TapMode::Live {
+            let wall = (chunk.rate / chunk.speed.clamp(0.25, 4.0)).round() as u32;
+            push_live(&tid, wall, samples.clone());
+        }
+        let track = self.youtube_track(&chunk.video_id);
+        if self.lights.has_analysis(&track) {
+            return;
+        }
+        let ready = {
+            let mut st = lock(&self.youtube.state);
+            if st.finishing.contains(&chunk.video_id) {
+                return;
+            }
+            let duration = st
+                .durations
+                .get(&chunk.video_id)
+                .copied()
+                .unwrap_or(track.duration_secs);
+            if duration <= 0.0 {
+                return;
+            }
+            let cap = st
+                .captures
+                .entry(chunk.video_id.clone())
+                .or_insert_with(|| Capture::new(duration));
+            cap.write(chunk.t, chunk.rate, &samples);
+            cap.coverage() >= COMPLETE
+        };
+        if ready {
+            self.youtube_finish(&chunk.video_id);
+        }
+    }
+
+    /// A state report from a YouTube window.
+    pub fn youtube_report(&self, r: TapReport) {
+        if !valid_id(&r.video_id) {
+            return;
+        }
+        let id = r.video_id.clone();
+        let mut changed = false;
+        {
+            let mut st = lock(&self.youtube.state);
+            if let Some(d) = r.duration.filter(|d| d.is_finite() && *d > 0.0) {
+                if st.durations.insert(id.clone(), d) != Some(d) {
+                    changed = true;
+                    if let Some(c) = st.captures.get_mut(&id) {
+                        c.duration = d;
+                    }
+                }
+            }
+            if let Some(t) = r.title.as_ref().filter(|t| !t.trim().is_empty()) {
+                if st.titles.insert(id.clone(), t.clone()).as_ref() != Some(t) {
+                    changed = true;
+                }
+            }
+            match r.state.as_str() {
+                "consent" | "blocked" | "error" => {
+                    st.notice = Some((r.state.clone(), r.detail.clone(), Instant::now()));
+                }
+                "playing" if st.notice.as_ref().is_some_and(|n| n.0 != "error") => {
+                    st.notice = None;
+                }
+                _ => {}
+            }
+        }
+        if changed {
+            self.youtube_update_tracks(&id);
+        }
+        if r.state == "ended" && r.mode == Some(TapMode::Prefetch) {
+            let (done, coverage) = {
+                let st = lock(&self.youtube.state);
+                (
+                    st.finishing.contains(&id),
+                    st.captures.get(&id).map_or(0.0, Capture::coverage),
+                )
+            };
+            if done {
+                return;
+            }
+            if coverage >= COMPLETE_AT_END {
+                self.youtube_finish(&id);
+            } else {
+                let mut st = lock(&self.youtube.state);
+                st.captures.remove(&id);
+                *st.attempts.entry(id).or_default() += 1;
+            }
+        }
+    }
+
+    /// Brings the playlist entries of a video up to its known length and
+    /// title (the window reports them once the page loaded).
+    fn youtube_update_tracks(&self, video_id: &str) {
+        let (duration, title) = {
+            let st = lock(&self.youtube.state);
+            (
+                st.durations.get(video_id).copied(),
+                st.titles.get(video_id).cloned(),
+            )
+        };
+        let tid = track_id(video_id);
+        let placeholder = format!("YouTube {video_id}");
+        self.player.update_track(&tid, |t| {
+            if let Some(d) = duration {
+                t.duration_secs = d;
+            }
+            if let Some(title) = &title {
+                if t.title == placeholder {
+                    t.title = title.clone();
+                }
+            }
+        });
+    }
+
+    /// The playlist entry of a video (or a fresh one).
+    fn youtube_track(&self, video_id: &str) -> Track {
+        let tid = track_id(video_id);
+        self.player
+            .state()
+            .playlist
+            .into_iter()
+            .find(|t| t.id == tid)
+            .unwrap_or_else(|| {
+                let st = lock(&self.youtube.state);
+                track(
+                    video_id,
+                    st.titles.get(video_id).cloned(),
+                    None,
+                    st.durations.get(video_id).copied().unwrap_or(0.0),
+                )
+            })
+    }
+
+    /// The collected samples are complete: waveform and beat analysis are
+    /// computed in the background and cached under the video ID; the
+    /// samples are dropped.
+    fn youtube_finish(&self, video_id: &str) {
+        let cap = {
+            let mut st = lock(&self.youtube.state);
+            if !st.finishing.insert(video_id.to_string()) {
+                return;
+            }
+            st.captures.remove(video_id)
+        };
+        let Some(cap) = cap else {
+            lock(&self.youtube.state).finishing.remove(video_id);
+            return;
+        };
+        let track = self.youtube_track(video_id);
+        let stereo = cap.into_stereo();
+        let mut wave = WaveBuilder::new();
+        wave.push(&stereo, CAPTURE_RATE);
+        let wave = wave.finish();
+        if let Some(hash) = crate::waveform::content_hash(&track.path) {
+            self.waves.store(&hash, wave);
+        }
+        let pcm = Pcm {
+            rate: self.rate,
+            samples: resample_stereo(&stereo, CAPTURE_RATE, self.rate),
+        };
+        drop(stereo);
+        let a = crate::analysis::analyze(&pcm);
+        self.lights.store_analysis(&track, a, true);
+        lock(&self.youtube.state).finishing.remove(video_id);
+        tracing::info!("analysed YouTube song {}", track.title);
+    }
+
+    /// The YouTube windows the shell should have open now: the songs
+    /// playing (volume = their fade), the next song shortly before its
+    /// transition (paused at its start, so ads run out first), and one
+    /// upcoming song analysed ahead of time.
+    pub fn youtube_plan(&self) -> YouTubePlan {
+        let s = self.settings().youtube;
+        let st = self.player.state();
+        let mut windows: Vec<VideoTarget> = Vec::new();
+        let (audible, master, speeds) = {
+            let mix = lock(self.player.mixer());
+            let audible = mix.audible();
+            let speeds: Vec<f64> = audible
+                .iter()
+                .map(|(id, _, _)| mix.deck_speed(id).unwrap_or(1.0))
+                .collect();
+            (audible, mix.master_gain * mix.duck_gain(), speeds)
+        };
+        let mut playing_ids: Vec<&str> = Vec::new();
+        for ((id, pos, gain), speed) in audible.iter().zip(speeds) {
+            let Some(v) = video_of_track(id) else {
+                continue;
+            };
+            playing_ids.push(id);
+            windows.push(VideoTarget {
+                video_id: v.to_string(),
+                url: watch_url(v),
+                mode: TapMode::Live,
+                playing: !st.paused,
+                at: Some(*pos),
+                volume: (gain * master).clamp(0.0, 1.0),
+                speed,
+                visible: s.show_video,
+            });
+        }
+        retain_live(&playing_ids);
+        let after = st.current.map_or(0, |c| c + 1);
+        if let Some(next) = st.playlist.get(after) {
+            let soon = st.current.is_none()
+                || (st.duration_secs - st.position_secs) < WARM_SECS + st.crossfade_secs;
+            if let (Some(v), true) = (video_id(&next.path), soon) {
+                if windows.iter().all(|w| w.video_id != v) {
+                    windows.push(VideoTarget {
+                        video_id: v.to_string(),
+                        url: watch_url(v),
+                        mode: TapMode::Live,
+                        playing: false,
+                        at: Some(self.track_hints(&next.id).cue_in),
+                        volume: 0.0,
+                        speed: 1.0,
+                        visible: s.show_video,
+                    });
+                }
+            }
+        }
+        if s.prefetch {
+            if let Some(v) = self.youtube_prefetch_target(&windows) {
+                windows.push(VideoTarget {
+                    url: watch_url(&v),
+                    video_id: v,
+                    mode: TapMode::Prefetch,
+                    playing: true,
+                    at: None,
+                    volume: 0.0,
+                    speed: s.prefetch_speed,
+                    visible: false,
+                });
+            }
+        }
+        YouTubePlan { windows }
+    }
+
+    /// The first YouTube song after the playing one that still needs its
+    /// analysis and is not open in another window.
+    fn youtube_prefetch_target(&self, open: &[VideoTarget]) -> Option<String> {
+        let st = self.player.state();
+        let start = st.current.map_or(0, |c| c + 1);
+        for t in st.playlist.iter().skip(start).filter(|t| is_youtube(t)) {
+            let v = video_id(&t.path)?.to_string();
+            let skip = {
+                let ys = lock(&self.youtube.state);
+                ys.finishing.contains(&v)
+                    || ys.attempts.get(&v).copied().unwrap_or(0) >= MAX_ATTEMPTS
+            };
+            if skip || open.iter().any(|w| w.video_id == v) || self.lights.has_analysis(t) {
+                continue;
+            }
+            return Some(v);
+        }
+        None
+    }
+
+    pub fn youtube_status(&self) -> YouTubeStatus {
+        let st = lock(&self.youtube.state);
+        let prefetching = st
+            .captures
+            .iter()
+            .max_by(|a, b| a.1.coverage().total_cmp(&b.1.coverage()));
+        let notice = st
+            .notice
+            .as_ref()
+            .filter(|n| n.2.elapsed() < Duration::from_secs(120));
+        YouTubeStatus {
+            prefetching: prefetching.map(|(id, _)| {
+                st.titles
+                    .get(id)
+                    .cloned()
+                    .unwrap_or_else(|| format!("YouTube {id}"))
+            }),
+            progress: prefetching.map(|(_, c)| c.coverage()),
+            tapping: tapping(),
+            loopback: self.lights.loopback_active(),
+            notice: notice.map(|n| n.0.clone()),
+            detail: notice.and_then(|n| n.1.clone()),
+        }
+    }
+
+    /// The video's length, once a window reported it.
+    pub(crate) fn youtube_duration(&self, video_id: &str) -> Option<f64> {
+        lock(&self.youtube.state).durations.get(video_id).copied()
+    }
+
+    /// Applies the saved settings at start.
+    pub(crate) fn youtube_init(&self) {
+        LOOPBACK.store(self.settings().youtube.loopback, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_links() {
+        let id = "dQw4w9WgXcQ";
+        for link in [
+            "dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42",
+            "http://m.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtu.be/dQw4w9WgXcQ?si=abc",
+            "youtu.be/dQw4w9WgXcQ",
+            "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+            "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD",
+            "  https://www.youtube.com/live/dQw4w9WgXcQ  ",
+        ] {
+            assert_eq!(parse_video_id(link).as_deref(), Some(id), "{link}");
+        }
+        for bad in [
+            "",
+            "https://vimeo.com/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=short",
+            "https://www.youtube.com/channel/UCabc",
+            "not a link at all",
+        ] {
+            assert_eq!(parse_video_id(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn track_paths_and_ids_round_trip() {
+        let t = track("dQw4w9WgXcQ", None, None, 0.0);
+        assert_eq!(t.id, "yt-dQw4w9WgXcQ");
+        assert_eq!(video_id(&t.path), Some("dQw4w9WgXcQ"));
+        assert_eq!(video_of_track(&t.id), Some("dQw4w9WgXcQ"));
+        assert!(is_youtube(&t));
+        assert_eq!(t.title, "YouTube dQw4w9WgXcQ");
+        assert_eq!(video_id(Path::new("/music/song.mp3")), None);
+        assert_eq!(
+            crate::waveform::content_hash(&t.path).as_deref(),
+            Some("yt-dQw4w9WgXcQ")
+        );
+    }
+
+    #[test]
+    fn silence_has_the_video_length() {
+        let t = track("dQw4w9WgXcQ", None, None, 2.0);
+        let p = silence(&t, 1000);
+        assert_eq!(p.samples.len(), 4000);
+        assert!(p.samples.iter().all(|s| *s == 0.0));
+        let unknown = track("dQw4w9WgXcQ", None, None, 0.0);
+        assert_eq!(silence(&unknown, 10).duration_secs(), UNKNOWN_DURATION);
+    }
+
+    #[test]
+    fn capture_places_blocks_by_video_time_and_counts_coverage() {
+        let mut c = Capture::new(2.0);
+        // One second at 2x speed: 48 000 samples per video second.
+        let block = vec![0.5f32; 48_000];
+        c.write(0.0, 48_000.0, &block);
+        assert!((c.coverage() - 0.5).abs() < 0.06, "{}", c.coverage());
+        // The same part again (a seek back) does not count twice.
+        c.write(0.0, 48_000.0, &block);
+        assert!((c.coverage() - 0.5).abs() < 0.06);
+        c.write(1.0, 48_000.0, &block);
+        assert!(c.coverage() > 0.97);
+        let stereo = c.into_stereo();
+        assert_eq!(stereo.len(), 2 * 2 * CAPTURE_RATE as usize);
+        assert!(stereo.iter().all(|s| (*s - 0.5).abs() < 1e-6));
+    }
+
+    #[test]
+    fn capture_ignores_bad_blocks() {
+        let mut c = Capture::new(1.0);
+        c.write(f64::NAN, 48_000.0, &[0.1; 100]);
+        c.write(0.0, 0.0, &[0.1; 100]);
+        c.write(-1.0, 48_000.0, &[0.1; 100]);
+        assert_eq!(c.coverage(), 0.0);
+        // Never longer than the video plus a margin.
+        c.write(100.0, 48_000.0, &[0.1; 100]);
+        assert!(c.samples.len() <= 6 * CAPTURE_RATE as usize);
+    }
+
+    #[test]
+    fn decodes_i16_samples() {
+        let raw: Vec<u8> = [0i16, 16384, -32768]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let b64 = base64::engine::general_purpose::STANDARD.encode(raw);
+        assert_eq!(decode_pcm(&b64), Some(vec![0.0, 0.5, -1.0]));
+        assert_eq!(decode_pcm("%%%"), None);
+    }
+
+    #[test]
+    fn live_tap_delivers_fresh_samples_once() {
+        let id = "yt-test-live-tap";
+        assert!(take_live(id).is_none());
+        push_live(id, 24_000, vec![0.25; 100]);
+        let (rate, s) = take_live(id).unwrap();
+        assert_eq!(rate, 24_000);
+        assert_eq!(s.len(), 100);
+        assert_eq!(take_live(id).unwrap().1.len(), 0);
+        assert!(!tap_missing(id));
+        retain_live(&[]);
+        assert!(take_live(id).is_none());
+        retain_live(&[]);
+    }
+
+    /// Mono clicks on every beat, as i16 base64 blocks of `block` seconds.
+    fn click_blocks(rate: f64, secs: f64, bpm: f64, block: f64) -> Vec<(f64, String)> {
+        let frames = (secs * rate) as usize;
+        let beat = (60.0 / bpm * rate) as usize;
+        let samples: Vec<i16> = (0..frames)
+            .map(|i| {
+                let k = i % beat;
+                let len = rate as usize / 50;
+                if k < len {
+                    let env = 1.0 - k as f64 / len as f64;
+                    (env * (i as f64 * 2.0 * std::f64::consts::PI * 880.0 / rate).sin()
+                        * 0.8
+                        * i16::MAX as f64) as i16
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let per = (block * rate) as usize;
+        samples
+            .chunks(per)
+            .enumerate()
+            .map(|(n, c)| {
+                let raw: Vec<u8> = c.iter().flat_map(|v| v.to_le_bytes()).collect();
+                (
+                    n as f64 * block,
+                    base64::engine::general_purpose::STANDARD.encode(raw),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn upcoming_song_is_analysed_ahead_of_time_and_cached_by_video_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::headless(Some(dir.path().join("config/settings.json")));
+        let mut c = engine.lights.config();
+        c.lyrics.enabled = false;
+        engine.lights.set_config(c);
+        let a = track("aaaaaaaaaaa", Some("First".into()), None, 0.0);
+        let b = track("bbbbbbbbbbb", None, None, 0.0);
+        engine.player.set_playlist(vec![a.clone(), b.clone()]);
+
+        // Nothing plays: the first song waits in a window, the second is
+        // analysed ahead of time, hidden and silent at double speed.
+        let plan = engine.youtube_plan();
+        let first = plan
+            .windows
+            .iter()
+            .find(|w| w.video_id == "aaaaaaaaaaa")
+            .unwrap();
+        assert_eq!(first.mode, TapMode::Live);
+        assert!(!first.playing);
+        let pre = plan
+            .windows
+            .iter()
+            .find(|w| w.video_id == "bbbbbbbbbbb")
+            .unwrap();
+        assert_eq!(pre.mode, TapMode::Prefetch);
+        assert!(pre.playing && !pre.visible);
+        assert_eq!(pre.volume, 0.0);
+        assert_eq!(pre.speed, 2.0);
+
+        // The window reports length and title once the page loaded.
+        engine.youtube_report(TapReport {
+            video_id: "bbbbbbbbbbb".into(),
+            mode: Some(TapMode::Prefetch),
+            state: "playing".into(),
+            duration: Some(8.0),
+            title: Some("Second".into()),
+            detail: None,
+        });
+        let st = engine.player.state();
+        assert_eq!(st.playlist[1].title, "Second");
+        assert_eq!(st.playlist[1].duration_secs, 8.0);
+        // A deck loaded before the length was known still ends with the video.
+        assert_eq!(engine.track_hints(&st.playlist[1].id).cue_out, Some(8.0));
+
+        // At 2x a 48 kHz context hears 48 000 samples per video second
+        // (after halving); the blocks arrive in video time.
+        for (t, pcm) in click_blocks(48_000.0, 8.0, 120.0, 0.25) {
+            engine.youtube_chunk(TapChunk {
+                video_id: "bbbbbbbbbbb".into(),
+                mode: TapMode::Prefetch,
+                t,
+                rate: 48_000.0,
+                speed: 2.0,
+                pcm,
+            });
+        }
+        let b = engine.player.state().playlist[1].clone();
+        let analysis = engine.lights.cached_analysis(&b).expect("analysed");
+        assert!((analysis.bpm - 120.0).abs() < 2.0, "bpm {}", analysis.bpm);
+        assert!(dir
+            .path()
+            .join("config/waveforms")
+            .read_dir()
+            .unwrap()
+            .any(|e| {
+                e.unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("yt-bbbbbbbbbbb")
+            }));
+        let wave = engine.waveform(&b.id, 0).expect("waveform");
+        assert!(wave.complete && wave.length > 0);
+        assert!(!wave.beats.is_empty());
+        assert!(engine
+            .youtube_plan()
+            .windows
+            .iter()
+            .all(|w| w.mode != TapMode::Prefetch));
+        // Only the analysis is kept, never the samples.
+        assert!(lock(&engine.youtube.state).captures.is_empty());
+    }
+
+    #[test]
+    fn incomplete_prefetch_is_retried_then_given_up() {
+        let engine = Engine::headless(None);
+        let a = track("aaaaaaaaaaa", None, None, 0.0);
+        let b = track("ccccccccccc", None, None, 10.0);
+        engine.player.set_playlist(vec![a, b]);
+        let ended = || TapReport {
+            video_id: "ccccccccccc".into(),
+            mode: Some(TapMode::Prefetch),
+            state: "ended".into(),
+            ..Default::default()
+        };
+        for _ in 0..MAX_ATTEMPTS {
+            assert!(engine
+                .youtube_plan()
+                .windows
+                .iter()
+                .any(|w| w.mode == TapMode::Prefetch));
+            engine.youtube_report(ended());
+        }
+        assert!(engine
+            .youtube_plan()
+            .windows
+            .iter()
+            .all(|w| w.mode != TapMode::Prefetch));
+    }
+
+    #[test]
+    fn consent_notice_shows_until_the_video_plays() {
+        let engine = Engine::headless(None);
+        let report = |state: &str| TapReport {
+            video_id: "aaaaaaaaaaa".into(),
+            mode: Some(TapMode::Live),
+            state: state.into(),
+            ..Default::default()
+        };
+        engine.youtube_report(report("consent"));
+        assert_eq!(engine.youtube_status().notice.as_deref(), Some("consent"));
+        engine.youtube_report(report("playing"));
+        assert_eq!(engine.youtube_status().notice, None);
+    }
+
+    #[test]
+    fn rejects_links_that_are_not_youtube() {
+        let engine = Engine::headless(None);
+        assert!(engine
+            .youtube_add("https://example.com/song", false)
+            .is_err());
+        assert!(engine.player.state().playlist.is_empty());
+    }
+
+    #[test]
+    fn screens_embed_the_youtube_video() {
+        let engine = Engine::headless(None);
+        let yt = track("eeeeeeeeeee", None, None, 30.0);
+        engine.player.set_playlist(vec![yt.clone()]);
+        lock(engine.player.mixer())
+            .play_now(yt.id.clone(), std::sync::Arc::new(silence(&yt, 1000)));
+        let f = engine.show_frame();
+        let d = f.decks.iter().find(|d| d.track_id == yt.id).unwrap();
+        assert!(d.has_video);
+        assert_eq!(d.youtube_id.as_deref(), Some("eeeeeeeeeee"));
+        assert_eq!(engine.video_path(&yt.id), None);
+    }
+}

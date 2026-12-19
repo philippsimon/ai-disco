@@ -223,7 +223,11 @@ fn memo() -> &'static Mutex<HashMemo> {
 /// A fast hash of the file's content: SHA-256 of its size and of 256 KiB
 /// from its start, middle and end (the whole file when it is smaller).
 /// Renaming or moving a song keeps its hash; re-encoding changes it.
+/// YouTube songs (#183) use their video ID instead.
 pub fn content_hash(path: &Path) -> Option<String> {
+    if let Some(id) = crate::youtube::video_id(path) {
+        return Some(format!("{}{id}", crate::youtube::ID_PREFIX));
+    }
     let meta = std::fs::metadata(path).ok()?;
     let size = meta.len();
     let mtime = meta

@@ -151,6 +151,19 @@ pub fn loop_range(
     })
 }
 
+/// The 8 bars (16 s without a beat grid) that end at the next downbeat
+/// after `position`: the loop for a hold set when no better part is ahead.
+pub fn loop_here(a: Option<&crate::analysis::Analysis>, position: f64) -> Option<(f64, f64)> {
+    let now = position + 0.2;
+    let Some(a) = a.filter(|a| a.downbeats.len() >= 5) else {
+        return (now > 16.0).then_some((now - 16.0, now));
+    };
+    let i = a.downbeats.iter().position(|d| *d >= now)?;
+    let from = a.downbeats[i.saturating_sub(8)];
+    let to = a.downbeats[i];
+    (to - from > 1.0).then_some((from, to))
+}
+
 /// Hints for a track id.
 pub type HintSource = Arc<dyn Fn(&str) -> TrackHints + Send + Sync>;
 
@@ -190,7 +203,13 @@ pub struct Player {
 
 impl Player {
     pub fn new(mixer: Arc<Mutex<Mixer>>) -> Self {
-        Self::with_decoder(mixer, |t, rate| decode_file(&t.path, rate))
+        Self::with_decoder(mixer, |t, rate| {
+            // A YouTube song plays in its own window; its deck is silence.
+            if crate::youtube::is_youtube(t) {
+                return Ok(crate::youtube::silence(t, rate));
+            }
+            decode_file(&t.path, rate)
+        })
     }
 
     /// Player with a custom decoder (tests).
@@ -344,6 +363,14 @@ impl Player {
         inner.playlist = tracks;
         inner.loading = None;
         inner.generation += 1;
+    }
+
+    /// Changes the details of a playlist entry (title, length) in place.
+    pub fn update_track(&self, track_id: &str, f: impl Fn(&mut Track)) {
+        let mut inner = self.inner();
+        for t in inner.playlist.iter_mut().filter(|t| t.id == track_id) {
+            f(t);
+        }
     }
 
     /// Inserts `tracks` at playlist index `at` (clamped to the end) without
@@ -525,12 +552,16 @@ impl Player {
                 if !mix.is_looping() {
                     let end = out_hints.cue_out.unwrap_or(position + remaining);
                     let xf = self.inner().crossfade_secs;
-                    let range = loop_range(
-                        out_hints.analysis.as_deref(),
-                        out_hints.cue_in,
-                        end - xf - 1.0,
-                    )
-                    .filter(|(_, to)| *to > position);
+                    let a = out_hints.analysis.as_deref();
+                    let last = end - xf - 1.0;
+                    // The best part if it is still ahead, else the next
+                    // part ahead, else the bars just played (#195): a hold
+                    // set late must still hold the music.
+                    let range = loop_range(a, out_hints.cue_in, last)
+                        .filter(|(_, to)| *to > position)
+                        .or_else(|| loop_range(a, position, last))
+                        .filter(|(_, to)| *to > position)
+                        .or_else(|| loop_here(a, position));
                     mix.set_loop(range);
                 }
                 if mix.is_looping() {
@@ -927,6 +958,46 @@ mod tests {
         // Mixes out at the next downbeat (+ crossfade) instead of the end.
         let out = s.cue_out_secs.unwrap();
         assert!(out < 50.0, "{out}");
+    }
+
+    #[test]
+    fn hold_set_after_the_chorus_still_loops() {
+        let p = player();
+        let a = Arc::new(grid(120.0, 120.0));
+        p.set_hint_source(Arc::new(move |_| TrackHints {
+            analysis: Some(a.clone()),
+            ..Default::default()
+        }));
+        p.set_crossfade(4.0);
+        p.set_playlist(vec![track("a", 120.0), track("b", 60.0)]);
+        p.switch_to(0, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(0));
+        // Past the chorus (32-64 s): the last 8 bars ahead loop.
+        render_secs(&p, 70.0);
+        let hold = Hold {
+            loop_until_continue: true,
+            ..Default::default()
+        };
+        p.set_hold("a", Some(hold));
+        p.tick();
+        assert!(p.state().looping);
+        render_secs(&p, 60.0);
+        p.tick();
+        let s = p.state();
+        assert!(s.looping && s.current == Some(0));
+        assert!(
+            (98.0..114.0).contains(&s.position_secs),
+            "{}",
+            s.position_secs
+        );
+    }
+
+    #[test]
+    fn hold_near_the_end_loops_the_bars_just_played() {
+        let a = grid(120.0, 120.0);
+        assert_eq!(loop_here(Some(&a), 110.0), Some((96.0, 112.0)));
+        assert_eq!(loop_here(None, 50.0), Some((34.2, 50.2)));
+        assert_eq!(loop_here(None, 5.0), None);
     }
 
     #[test]

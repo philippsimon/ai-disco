@@ -372,6 +372,19 @@
       ]
     },
     {
+      "id": "desktop-youtube",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=youtube-tab]"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
       "id": "desktop-saved",
       "page": "index.html",
       "viewport": "desktop",

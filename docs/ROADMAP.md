@@ -29,11 +29,11 @@ Group your lamps with synced effects, see where moving heads point, switch to na
 
 ## v0.4.0: The complete DJ crew
 
-Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM and waveforms of both decks with their beats.
+Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM, waveforms of both decks with their beats and YouTube links as songs.
 
-- Issues: [#113](https://github.com/philippsimon/ai-disco/issues/113), [#180](https://github.com/philippsimon/ai-disco/issues/180), [#187](https://github.com/philippsimon/ai-disco/issues/187), [#188](https://github.com/philippsimon/ai-disco/issues/188), [#189](https://github.com/philippsimon/ai-disco/issues/189), [#190](https://github.com/philippsimon/ai-disco/issues/190), [#193](https://github.com/philippsimon/ai-disco/issues/193), [#198](https://github.com/philippsimon/ai-disco/issues/198)
+- Issues: [#113](https://github.com/philippsimon/ai-disco/issues/113), [#177](https://github.com/philippsimon/ai-disco/issues/177), [#180](https://github.com/philippsimon/ai-disco/issues/180), [#183](https://github.com/philippsimon/ai-disco/issues/183), [#184](https://github.com/philippsimon/ai-disco/issues/184), [#187](https://github.com/philippsimon/ai-disco/issues/187), [#188](https://github.com/philippsimon/ai-disco/issues/188), [#189](https://github.com/philippsimon/ai-disco/issues/189), [#190](https://github.com/philippsimon/ai-disco/issues/190), [#193](https://github.com/philippsimon/ai-disco/issues/193), [#195](https://github.com/philippsimon/ai-disco/issues/195), [#196](https://github.com/philippsimon/ai-disco/issues/196), [#198](https://github.com/philippsimon/ai-disco/issues/198)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later
 
-Amazon Music, as soon as its API allows mixing. Ideas and wishes are welcome as GitHub issues.
+Streaming services such as Amazon Music, as soon as one offers an open API that allows mixing. Ideas and wishes are welcome as GitHub issues.

@@ -13,6 +13,11 @@ use cpal::{FromSample, SampleFormat, SizedSample};
 /// Device name that means "the system's default input".
 pub const DEFAULT: &str = "default";
 
+/// Device name that means "what the computer plays" (loopback, #183):
+/// the default output on Windows (WASAPI) and macOS 14.6+ (CoreAudio tap),
+/// a monitor source on Linux (PulseAudio/PipeWire).
+pub const LOOPBACK: &str = "loopback";
+
 /// At most this many seconds wait in the buffer (older samples are dropped).
 const BUFFER_SECS: usize = 2;
 
@@ -111,6 +116,9 @@ fn open(
     buffer: Arc<Mutex<VecDeque<f32>>>,
 ) -> Result<cpal::Stream, String> {
     let host = cpal::default_host();
+    if name == LOOPBACK {
+        return open_loopback(&host, rate, buffer);
+    }
     let device = if name == DEFAULT || name.is_empty() {
         host.default_input_device()
     } else {
@@ -120,6 +128,41 @@ fn open(
     }
     .ok_or_else(|| format!("audio input not found: {name}"))?;
     let config = device.default_input_config().map_err(|e| e.to_string())?;
+    *lock(&rate) = config.sample_rate();
+    match config.sample_format() {
+        SampleFormat::F32 => run::<f32>(&device, config.into(), buffer),
+        SampleFormat::I16 => run::<i16>(&device, config.into(), buffer),
+        SampleFormat::I32 => run::<i32>(&device, config.into(), buffer),
+        SampleFormat::U16 => run::<u16>(&device, config.into(), buffer),
+        other => Err(format!("unsupported sample format {other}")),
+    }
+}
+
+/// Records the system's sound output.
+fn open_loopback(
+    host: &cpal::Host,
+    rate: Arc<Mutex<u32>>,
+    buffer: Arc<Mutex<VecDeque<f32>>>,
+) -> Result<cpal::Stream, String> {
+    let (device, config) = if cfg!(any(target_os = "windows", target_os = "macos")) {
+        // cpal records an output device when an input stream is built on it.
+        let d = host
+            .default_output_device()
+            .ok_or("no audio output to listen to")?;
+        let c = d.default_output_config().map_err(|e| e.to_string())?;
+        (d, c)
+    } else {
+        let d = host
+            .input_devices()
+            .map_err(|e| e.to_string())?
+            .find(|d| {
+                d.description()
+                    .is_ok_and(|desc| desc.name().to_lowercase().contains("monitor"))
+            })
+            .ok_or("no monitor input found (PulseAudio/PipeWire)")?;
+        let c = d.default_input_config().map_err(|e| e.to_string())?;
+        (d, c)
+    };
     *lock(&rate) = config.sample_rate();
     match config.sample_format() {
         SampleFormat::F32 => run::<f32>(&device, config.into(), buffer),
