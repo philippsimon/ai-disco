@@ -34,7 +34,10 @@ impl Default for Zone {
 impl Zone {
     /// Keeps pan and tilt of a look inside the zone.
     pub fn clamp(&self, l: &mut Look) {
-        let (p0, p1) = (self.pan_min.min(self.pan_max), self.pan_min.max(self.pan_max));
+        let (p0, p1) = (
+            self.pan_min.min(self.pan_max),
+            self.pan_min.max(self.pan_max),
+        );
         let (t0, t1) = (
             self.tilt_min.min(self.tilt_max),
             self.tilt_min.max(self.tilt_max),
