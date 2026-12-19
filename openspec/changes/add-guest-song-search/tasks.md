@@ -9,7 +9,12 @@
 - [x] 2.3 Desktop: YouTube key and kiosk link in guest settings, Amazon link and pick source in the wishes panel
 - [x] 2.4 Texts in all locales
 
-## 3. Site
+## 3. Kiosk
+- [x] 3.1 Start screen with the chosen languages, language menu limited to them
+- [x] 3.2 Cart of up to five songs, `POST /api/guest/cart`
+- [x] 3.3 Tablet layouts (upright, sideways), kiosk options kept by an installed app
+
+## 3b. Site
 - [x] 3.1 Website feature `guestsearch`, demo fixtures, roadmap 0.4.0
 
 ## 4. Later

@@ -323,6 +323,9 @@ const en = {
         title: 'Guest computer (kiosk)',
         hint: 'Put a computer with a screen at the party: this page fills it, starts fresh after every wish and remembers nobody’s name.',
         how: 'To lock the browser to it, start Chrome or Edge in kiosk mode:',
+        langs: 'Languages on the start screen',
+        langsHint: 'With two or more, every guest picks a language first.',
+        android: 'On an Android tablet: open the link in Chrome, add it to the home screen, then pin the app (Settings › Security › App pinning). Works upright and sideways.',
       },
       showDedication: "Show on screens",
       hideDedication: "Don't show",
@@ -1031,6 +1034,14 @@ const en = {
     reconnecting: "Connection lost. Reconnecting…",
   },
   guest: {
+    cart: {
+      title: 'My list',
+      add: 'Add to my list',
+      send: 'Send {count} wishes',
+      remove: 'Remove {song}',
+      full: 'Up to {count} songs per list.',
+      thanks: 'Thanks! The DJ is checking your wishes.',
+    },
     search: {
       searching: 'Searching…',
       pickHint: 'Tap the right song to check it, then pick it:',

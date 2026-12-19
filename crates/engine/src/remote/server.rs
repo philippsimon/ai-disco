@@ -138,6 +138,7 @@ fn router(state: AppState) -> Router {
         .route("/api/guest/queue", get(guest_queue))
         .route("/api/guest/wishes", get(guest_wishes).post(add_wish))
         .route("/api/guest/search", get(guest_search))
+        .route("/api/guest/cart", post(add_cart))
         .route("/api/guest/votes", get(guest_votes).post(vote))
         .route("/api/guest/react", post(react))
         .merge(protected)
@@ -397,6 +398,31 @@ async fn add_wish(State(s): State<AppState>, Json(w): Json<NewWish>) -> Response
             let id = w.id;
             tokio::spawn(async move { engine.judge_wish(id).await });
             (StatusCode::CREATED, Json(serde_json::json!({ "id": id }))).into_response()
+        }
+        Err(e) => {
+            let code = match e {
+                WishError::Closed => StatusCode::FORBIDDEN,
+                WishError::Length => StatusCode::BAD_REQUEST,
+                WishError::TooMany | WishError::TooFast => StatusCode::TOO_MANY_REQUESTS,
+            };
+            (code, e.to_string()).into_response()
+        }
+    }
+}
+
+/// A kiosk guest sends several song wishes at once.
+async fn add_cart(State(s): State<AppState>, Json(items): Json<Vec<NewWish>>) -> Response {
+    match s.engine.add_wish_cart(items) {
+        Ok(list) => {
+            let ids: Vec<u64> = list.iter().map(|w| w.id).collect();
+            let engine = s.engine.clone();
+            let judge = ids.clone();
+            tokio::spawn(async move {
+                for id in judge {
+                    engine.judge_wish(id).await;
+                }
+            });
+            (StatusCode::CREATED, Json(serde_json::json!({ "ids": ids }))).into_response()
         }
         Err(e) => {
             let code = match e {

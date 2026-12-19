@@ -19,6 +19,9 @@ is the right song (issue #184).
 - Responsive layout for big screens and a kiosk mode (`?kiosk=1`) that
   resets after each wish and remembers no names; the settings show its link
   and the browser kiosk command.
+- Kiosk: languages chosen when creating the link, start screen to pick one,
+  cart for several songs sent together, layouts for Android tablets upright
+  and sideways (Philipp, 2026-12-19).
 - Wishes that are not in the library also get an Amazon digital music
   (download) link.
 

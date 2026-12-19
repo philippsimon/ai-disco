@@ -903,6 +903,23 @@ impl Engine {
         lock(&self.wishes).add(w, std::time::Instant::now())
     }
 
+    /// Stores a kiosk guest's cart of song wishes; judge each next.
+    pub fn add_wish_cart(&self, items: Vec<NewWish>) -> Result<Vec<Wish>, WishError> {
+        if !self.guest_settings().enabled {
+            return Err(WishError::Closed);
+        }
+        let library = self.library();
+        let items = items
+            .into_iter()
+            .map(|mut w| {
+                w.kind = requests::WishKind::Song;
+                w.pick = w.pick.take().and_then(|p| p.sanitize(&library));
+                w
+            })
+            .collect();
+        lock(&self.wishes).add_cart(items, std::time::Instant::now())
+    }
+
     /// Finds and judges a wish (the selected AI provider if it is set up,
     /// otherwise a local text match) and schedules it or leaves it to the DJ.
     pub async fn judge_wish(&self, id: u64) {

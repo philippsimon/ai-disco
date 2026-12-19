@@ -13,6 +13,8 @@ use crate::player::PlayerState;
 /// Open wishes per guest device.
 pub const MAX_OPEN_PER_GUEST: usize = 3;
 /// Minimum time between two wishes of a guest device.
+/// Songs in one kiosk cart, and open wishes a cart may leave.
+pub const MAX_CART: usize = 5;
 pub const MIN_GAP: Duration = Duration::from_secs(20);
 pub const MIN_TEXT: usize = 2;
 pub const MAX_TEXT: usize = 120;
@@ -160,27 +162,66 @@ pub struct Wishes {
     next_id: u64,
 }
 
+/// The wish's text: the picked song, or what the guest typed.
+fn wish_text(w: &NewWish) -> Result<String, WishError> {
+    let text: String = match &w.pick {
+        Some(p) => p.label().chars().take(MAX_TEXT).collect(),
+        None => w.text.trim().to_string(),
+    };
+    let len = text.chars().count();
+    if !(MIN_TEXT..=MAX_TEXT).contains(&len) || w.guest.is_empty() || w.guest.len() > 64 {
+        return Err(WishError::Length);
+    }
+    Ok(text)
+}
+
 impl Wishes {
     /// Validates and stores a wish in state `Checking`.
     pub fn add(&mut self, w: NewWish, now: Instant) -> Result<Wish, WishError> {
-        let text = match &w.pick {
-            Some(p) => p.label().chars().take(MAX_TEXT).collect(),
-            None => w.text.trim().to_string(),
-        };
-        let len = text.chars().count();
-        if !(MIN_TEXT..=MAX_TEXT).contains(&len) || w.guest.is_empty() || w.guest.len() > 64 {
+        let text = wish_text(&w)?;
+        self.check_guest(&w.guest, 1, MAX_OPEN_PER_GUEST, now)?;
+        Ok(self.push(w, text, now))
+    }
+
+    /// Stores several song wishes of one guest at once (the kiosk's cart):
+    /// one wait between carts, up to [`MAX_CART`] open wishes.
+    pub fn add_cart(&mut self, items: Vec<NewWish>, now: Instant) -> Result<Vec<Wish>, WishError> {
+        let Some(guest) = items.first().map(|w| w.guest.clone()) else {
             return Err(WishError::Length);
+        };
+        if items.len() > MAX_CART || items.iter().any(|w| w.guest != guest) {
+            return Err(WishError::TooMany);
         }
-        let mine = self.list.iter().filter(|x| x.guest == w.guest);
+        let texts = items.iter().map(wish_text).collect::<Result<Vec<_>, _>>()?;
+        self.check_guest(&guest, items.len(), MAX_CART, now)?;
+        Ok(items
+            .into_iter()
+            .zip(texts)
+            .map(|(w, text)| self.push(w, text, now))
+            .collect())
+    }
+
+    fn check_guest(
+        &self,
+        guest: &str,
+        adding: usize,
+        max_open: usize,
+        now: Instant,
+    ) -> Result<(), WishError> {
+        let mine = self.list.iter().filter(|x| x.guest == guest);
         if mine
             .clone()
             .any(|x| now.duration_since(x.created) < MIN_GAP)
         {
             return Err(WishError::TooFast);
         }
-        if mine.filter(|x| is_open(x.status)).count() >= MAX_OPEN_PER_GUEST {
+        if mine.filter(|x| is_open(x.status)).count() + adding > max_open {
             return Err(WishError::TooMany);
         }
+        Ok(())
+    }
+
+    fn push(&mut self, w: NewWish, text: String, now: Instant) -> Wish {
         self.next_id += 1;
         let wish = Wish {
             id: self.next_id,
@@ -205,7 +246,7 @@ impl Wishes {
             created: now,
         };
         self.list.push(wish.clone());
-        Ok(wish)
+        wish
     }
 
     pub fn get_mut(&mut self, id: u64) -> Option<&mut Wish> {
@@ -516,6 +557,42 @@ mod tests {
             dedication: String::new(),
             pick: None,
         }
+    }
+
+    #[test]
+    fn a_cart_adds_several_songs_at_once() {
+        let mut w = Wishes::default();
+        let t0 = Instant::now();
+        let cart: Vec<_> = ["SOS", "Waterloo", "Fernando", "Mamma Mia"]
+            .iter()
+            .map(|t| new("k1", t))
+            .collect();
+        assert_eq!(w.add_cart(cart, t0).unwrap().len(), 4);
+        // Not again right away, and never more than MAX_CART open.
+        assert_eq!(
+            w.add_cart(vec![new("k1", "Chiquitita")], t0),
+            Err(WishError::TooFast)
+        );
+        let later = t0 + MIN_GAP;
+        assert_eq!(
+            w.add_cart(vec![new("k1", "a b"), new("k1", "c d")], later),
+            Err(WishError::TooMany)
+        );
+        assert_eq!(
+            w.add_cart(vec![new("k1", "Chiquitita")], later)
+                .unwrap()
+                .len(),
+            1
+        );
+        let too_big: Vec<_> = (0..=MAX_CART)
+            .map(|i| new("k2", &format!("song {i}")))
+            .collect();
+        assert_eq!(w.add_cart(too_big, t0), Err(WishError::TooMany));
+        assert_eq!(
+            w.add_cart(vec![new("k3", "ok"), new("k3", "x")], t0),
+            Err(WishError::Length)
+        );
+        assert!(w.add_cart(Vec::new(), t0).is_err());
     }
 
     #[test]

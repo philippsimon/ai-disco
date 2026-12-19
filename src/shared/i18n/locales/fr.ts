@@ -314,6 +314,9 @@ const fr: Messages = {
         title: 'Ordinateur invités (kiosque)',
         hint: 'Placez un ordinateur avec écran à la fête : cette page le remplit, repart à zéro après chaque souhait et ne retient aucun nom.',
         how: 'Pour verrouiller le navigateur dessus, lancez Chrome ou Edge en mode kiosque :',
+        langs: 'Langues de l’écran d’accueil',
+        langsHint: 'À partir de deux, chaque invité choisit d’abord une langue.',
+        android: 'Sur une tablette Android : ouvrez le lien dans Chrome, ajoutez-le à l’écran d’accueil, puis épinglez l’app (Paramètres › Sécurité › Épinglage d’application). Fonctionne en portrait et en paysage.',
       },
       showDedication: "Afficher sur les écrans",
       hideDedication: "Ne pas afficher",
@@ -1014,6 +1017,14 @@ const fr: Messages = {
     reconnecting: "Connexion perdue. Reconnexion…",
   },
   guest: {
+    cart: {
+      title: 'Ma liste',
+      add: 'Ajouter à ma liste',
+      send: 'Envoyer {count} souhaits',
+      remove: 'Retirer {song}',
+      full: 'Jusqu’à {count} titres par liste.',
+      thanks: 'Merci ! Le DJ vérifie vos souhaits.',
+    },
     search: {
       searching: 'Recherche…',
       pickHint: 'Touchez le bon titre pour le vérifier, puis choisissez-le :',

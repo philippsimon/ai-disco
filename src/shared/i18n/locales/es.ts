@@ -314,6 +314,9 @@ const es: Messages = {
         title: 'Ordenador para invitados (quiosco)',
         hint: 'Pon un ordenador con pantalla en la fiesta: esta página lo ocupa, se reinicia tras cada deseo y no recuerda ningún nombre.',
         how: 'Para bloquear el navegador en ella, inicia Chrome o Edge en modo quiosco:',
+        langs: 'Idiomas en la pantalla de inicio',
+        langsHint: 'Con dos o más, cada invitado elige primero un idioma.',
+        android: 'En una tableta Android: abre el enlace en Chrome, añádelo a la pantalla de inicio y fija la app (Ajustes › Seguridad › Fijar aplicación). Funciona en vertical y en horizontal.',
       },
       showDedication: "Mostrar en pantallas",
       hideDedication: "No mostrar",
@@ -1014,6 +1017,14 @@ const es: Messages = {
     reconnecting: "Conexión perdida. Reconectando…",
   },
   guest: {
+    cart: {
+      title: 'Mi lista',
+      add: 'Añadir a mi lista',
+      send: 'Enviar {count} deseos',
+      remove: 'Quitar {song}',
+      full: 'Hasta {count} canciones por lista.',
+      thanks: '¡Gracias! El DJ está revisando tus deseos.',
+    },
     search: {
       searching: 'Buscando…',
       pickHint: 'Toca la canción correcta para comprobarla y elígela:',

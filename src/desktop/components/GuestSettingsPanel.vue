@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { GuestSettings, VoteSettings } from '../../shared/types'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
+import { LOCALES, type Locale } from '../../shared/i18n/core'
 
 const settings = ref<GuestSettings | null>(null)
 const remote = ref<engine.RemoteInfo | null>(null)
@@ -30,7 +31,19 @@ async function saveKey(key: string) {
 }
 
 /** Guest page for a shared computer at the party, and how to lock a browser to it. */
-const kioskUrl = () => (remote.value?.guestUrl ? `${remote.value.guestUrl}?kiosk=1` : '')
+const kioskLangs = ref<Locale[]>([])
+const kioskUrl = () => {
+  if (!remote.value?.guestUrl) return ''
+  const langs = kioskLangs.value.length ? `&langs=${kioskLangs.value.join(',')}` : ''
+  return `${remote.value.guestUrl}?kiosk=1${langs}`
+}
+function toggleLang(code: Locale, on: boolean) {
+  // Keep the order of LOCALES, so the start screen looks the same every time.
+  const set = new Set(kioskLangs.value)
+  if (on) set.add(code)
+  else set.delete(code)
+  kioskLangs.value = LOCALES.map((l) => l.code).filter((c) => set.has(c))
+}
 
 async function saveVotes() {
   if (votes.value) await engine.setVoteSettings({ ...votes.value, promoteAt: Math.max(0, Math.round(votes.value.promoteAt || 0)) })
@@ -80,9 +93,18 @@ async function save() {
         <div v-if="remote?.guestUrl" class="sub" data-testid="kiosk">
           <h3>{{ t('desktop.wishes.kiosk.title') }}</h3>
           <p class="muted">{{ t('desktop.wishes.kiosk.hint') }}</p>
+          <fieldset class="langs">
+            <legend>{{ t('desktop.wishes.kiosk.langs') }}</legend>
+            <label v-for="l in LOCALES" :key="l.code" class="check" :lang="l.code">
+              <input type="checkbox" :checked="kioskLangs.includes(l.code)" :data-testid="`kiosk-lang-${l.code}`" @change="toggleLang(l.code, ($event.target as HTMLInputElement).checked)" />
+              {{ l.name }}
+            </label>
+          </fieldset>
+          <p class="muted">{{ t('desktop.wishes.kiosk.langsHint') }}</p>
           <span class="url" data-testid="kiosk-url">{{ kioskUrl() }}</span>
           <p class="muted">{{ t('desktop.wishes.kiosk.how') }}</p>
           <code class="url">chrome --kiosk "{{ kioskUrl() }}"</code>
+          <p class="muted">{{ t('desktop.wishes.kiosk.android') }}</p>
         </div>
       </div>
       <figure v-if="remote?.guestUrl" class="qr-box">
@@ -111,6 +133,8 @@ h2 { margin: 0; font-size: 1.15rem; }
 .ok { margin: 0; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 .warn { color: var(--danger); margin: 0; }
+.langs { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+.langs legend { padding: 0; margin-block-end: 0.3rem; }
 .num { width: 4rem; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.85rem; }
 .qr-box { margin: 0; flex: 0 1 220px; display: flex; flex-direction: column; gap: 0.5rem; }

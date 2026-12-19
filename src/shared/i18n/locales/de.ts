@@ -314,6 +314,9 @@ const de: Messages = {
         title: 'Gäste-Computer (Kiosk)',
         hint: 'Stell einen Computer mit Bildschirm auf die Party: Diese Seite füllt ihn aus, startet nach jedem Wunsch neu und merkt sich keine Namen.',
         how: 'Damit nur diese Seite nutzbar ist, Chrome oder Edge im Kiosk-Modus starten:',
+        langs: 'Sprachen auf dem Startbildschirm',
+        langsHint: 'Bei zwei oder mehr wählt jeder Gast zuerst eine Sprache.',
+        android: 'Auf einem Android-Tablet: Link in Chrome öffnen, zum Startbildschirm hinzufügen und die App anpinnen (Einstellungen › Sicherheit › App anpinnen). Funktioniert im Hoch- und Querformat.',
       },
       showDedication: "Auf Bildschirmen zeigen",
       hideDedication: "Nicht zeigen",
@@ -1014,6 +1017,14 @@ const de: Messages = {
     reconnecting: "Verbindung verloren. Verbinde neu…",
   },
   guest: {
+    cart: {
+      title: 'Meine Liste',
+      add: 'Auf meine Liste',
+      send: '{count} Wünsche absenden',
+      remove: '{song} entfernen',
+      full: 'Bis zu {count} Lieder pro Liste.',
+      thanks: 'Danke! Der DJ prüft deine Wünsche.',
+    },
     search: {
       searching: 'Suche läuft…',
       pickHint: 'Tipp das richtige Lied an, prüf es und wähl es aus:',

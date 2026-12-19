@@ -314,6 +314,9 @@ const it: Messages = {
         title: 'Computer per gli ospiti (chiosco)',
         hint: 'Metti un computer con schermo alla festa: questa pagina lo riempie, riparte dopo ogni richiesta e non ricorda nomi.',
         how: 'Per bloccare il browser su questa pagina, avvia Chrome o Edge in modalità chiosco:',
+        langs: 'Lingue nella schermata iniziale',
+        langsHint: 'Con due o più, ogni ospite sceglie prima una lingua.',
+        android: 'Su un tablet Android: apri il link in Chrome, aggiungilo alla schermata Home e blocca l’app sullo schermo (Impostazioni › Sicurezza › Blocco app). Funziona in verticale e in orizzontale.',
       },
       showDedication: "Mostra sugli schermi",
       hideDedication: "Non mostrare",
@@ -1014,6 +1017,14 @@ const it: Messages = {
     reconnecting: "Connessione persa. Riconnessione…",
   },
   guest: {
+    cart: {
+      title: 'La mia lista',
+      add: 'Aggiungi alla mia lista',
+      send: 'Invia {count} richieste',
+      remove: 'Rimuovi {song}',
+      full: 'Fino a {count} brani per lista.',
+      thanks: 'Grazie! Il DJ sta controllando le tue richieste.',
+    },
     search: {
       searching: 'Ricerca…',
       pickHint: 'Tocca il brano giusto per controllarlo, poi sceglilo:',

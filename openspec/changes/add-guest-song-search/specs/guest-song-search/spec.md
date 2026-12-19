@@ -47,3 +47,30 @@ wish that is not in the library, in the Amazon store of the app language.
 #### Scenario: German app
 - **WHEN** the app language is German
 - **THEN** the link opens a digital music search on amazon.de
+
+### Requirement: Kiosk languages
+The kiosk link SHALL let the DJ choose the languages offered; with two or
+more, every new guest first picks one of them on a start screen, and the
+language menu only lists them.
+
+#### Scenario: Start screen
+- **WHEN** the kiosk link has `langs=de,en`
+- **THEN** the page starts with buttons for English and Deutsch and returns to them for the next guest
+
+### Requirement: Kiosk cart
+In kiosk mode the guest page SHALL collect song wishes in a list of up to
+five and send them only when the guest sends the list; the engine SHALL
+accept such a list at once.
+
+#### Scenario: Two songs
+- **WHEN** a kiosk guest adds two songs and taps "Send 2 wishes"
+- **THEN** both wishes are stored for the same guest in one request
+
+### Requirement: Tablets
+The guest page SHALL be usable on tablets upright and sideways without
+horizontal scrolling, and an app installed from the kiosk link SHALL keep
+its kiosk options.
+
+#### Scenario: Android tablet sideways
+- **WHEN** the kiosk page runs on a 1280×800 screen
+- **THEN** the wish form and the playlist sit side by side without horizontal scrolling

@@ -314,6 +314,9 @@ const ptBR: Messages = {
         title: 'Computador para convidados (quiosque)',
         hint: 'Coloque um computador com tela na festa: esta página ocupa a tela, recomeça após cada pedido e não guarda nomes.',
         how: 'Para travar o navegador nela, abra o Chrome ou o Edge no modo quiosque:',
+        langs: 'Idiomas na tela inicial',
+        langsHint: 'Com dois ou mais, cada convidado escolhe primeiro um idioma.',
+        android: 'Em um tablet Android: abra o link no Chrome, adicione à tela inicial e fixe o app (Configurações › Segurança › Fixar app). Funciona na vertical e na horizontal.',
       },
       showDedication: "Mostrar nas telas",
       hideDedication: "Não mostrar",
@@ -1014,6 +1017,14 @@ const ptBR: Messages = {
     reconnecting: "Conexão perdida. Reconectando…",
   },
   guest: {
+    cart: {
+      title: 'Minha lista',
+      add: 'Adicionar à minha lista',
+      send: 'Enviar {count} pedidos',
+      remove: 'Remover {song}',
+      full: 'Até {count} músicas por lista.',
+      thanks: 'Obrigado! O DJ está conferindo seus pedidos.',
+    },
     search: {
       searching: 'Procurando…',
       pickHint: 'Toque na música certa para conferir e escolha:',
