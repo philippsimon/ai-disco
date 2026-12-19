@@ -28,6 +28,8 @@ pub struct Settings {
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
+    /// MIDI controller and keyboard shortcuts.
+    pub control: crate::control::ControlSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -154,6 +156,7 @@ impl Default for Settings {
             ai: AiSettings::default(),
             audio: AudioSettings::default(),
             rules: crate::rules::ContentRules::default(),
+            control: crate::control::ControlSettings::default(),
         }
     }
 }

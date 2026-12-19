@@ -52,6 +52,8 @@ pub struct Engine {
     /// Pre-event check running in the background (`prepare.rs`).
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
     audio_status: Mutex<AudioStatus>,
+    /// MIDI controllers for live control (`control.rs`).
+    pub(crate) midi: Arc<crate::control::Midi>,
 }
 
 /// Live sound state for the settings view.
@@ -189,6 +191,7 @@ impl Engine {
             last_steer: Mutex::new(None),
             audio_status: Mutex::new(AudioStatus::default()),
             prepare: Mutex::new(Default::default()),
+            midi: crate::control::Midi::new(),
         });
         {
             let weak = Arc::downgrade(&engine);
