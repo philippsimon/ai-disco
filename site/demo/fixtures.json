@@ -248,6 +248,78 @@
     }
   },
   "ipc": {
+    "prepare_event": true,
+    "lights_identify": null,
+    "prepare_report": {
+      "running": true,
+      "done": 3,
+      "identifying": null,
+      "songs": [
+        {
+          "id": "t1",
+          "title": "Neon Skyline",
+          "artist": "The Night Shifts",
+          "analysis": "ready",
+          "lyrics": "ready",
+          "scene": "approved",
+          "video": true
+        },
+        {
+          "id": "t2",
+          "title": "Golden Hour Groove",
+          "artist": "Lena & The Lights",
+          "analysis": "ready",
+          "lyrics": "ready",
+          "scene": "draft",
+          "video": false
+        },
+        {
+          "id": "t3",
+          "title": "Dance Floor Fever",
+          "artist": "Pixel Parade",
+          "analysis": "ready",
+          "lyrics": "missing",
+          "scene": "approved",
+          "video": true
+        },
+        {
+          "id": "t4",
+          "title": "Midnight Roller",
+          "artist": "Velvet Engine",
+          "analysis": "working",
+          "lyrics": "working",
+          "scene": "planning",
+          "video": false
+        }
+      ],
+      "checks": [
+        {
+          "key": "audio",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "dmx",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "ai",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "remote",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "screens",
+          "ok": false,
+          "detail": null
+        }
+      ]
+    },
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"
