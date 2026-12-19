@@ -15,6 +15,7 @@ use ai_disco_engine::replan::{Proposal, ReplanSettings, ReplanView};
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::rules::ContentRules;
 use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::timeline::{PlannedEvening, Timeline, TimelineView};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -298,6 +299,40 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn timeline_get(engine: Eng) -> TimelineView {
+    engine.timeline()
+}
+
+#[tauri::command]
+fn timeline_set(engine: Eng, timeline: Timeline) {
+    engine.set_timeline(timeline);
+}
+
+#[tauri::command]
+async fn timeline_plan(engine: Eng<'_>, language: String) -> Result<PlannedEvening, String> {
+    let engine = engine.inner().clone();
+    engine
+        .plan_evening(&language)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn timeline_use(engine: Eng, phases: Vec<Vec<String>>) {
+    engine.use_evening(phases);
+}
+
+#[tauri::command]
+fn timeline_start_phase(engine: Eng, phase: usize) -> Result<(), String> {
+    engine.start_phase(phase)
+}
+
+#[tauri::command]
+fn timeline_tick(engine: Eng, minutes: u32) -> Option<usize> {
+    engine.timeline_tick(minutes)
 }
 
 #[tauri::command]
@@ -821,6 +856,12 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            timeline_get,
+            timeline_set,
+            timeline_plan,
+            timeline_use,
+            timeline_start_phase,
+            timeline_tick,
             replan_view,
             replan_set_settings,
             replan_lock,
