@@ -8,7 +8,9 @@ import CueBar from './CueBar.vue'
 import { registerDropTarget } from '../songDrag'
 import { camelotCompatible } from '../../shared/camelot'
 
-const props = defineProps<{ state: PlayerState }>()
+// The hold option (#108) is hidden until it has a clearer design (#208);
+// the engine logic stays.
+const props = withDefaults(defineProps<{ state: PlayerState; showHold?: boolean }>(), { showHold: false })
 const emit = defineEmits<{
   fadeTo: [index: number]
   playNow: [index: number]
@@ -298,6 +300,7 @@ watch(
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" fill="none" stroke="currentColor" stroke-width="2" /></svg>
           </button>
           <button
+            v-if="showHold"
             type="button"
             class="icon"
             data-testid="hold"
@@ -313,7 +316,7 @@ watch(
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l10 12M17 6L7 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" /></svg>
           </button>
         </span>
-        <div v-if="holdOpen === track.id" class="hold" data-testid="hold-options">
+        <div v-if="showHold && holdOpen === track.id" class="hold" data-testid="hold-options">
           <label>
             <input type="checkbox" :checked="holdOf(track.id).loopUntilContinue" data-testid="hold-loop" @change="changeHold(track.id, { loopUntilContinue: ($event.target as HTMLInputElement).checked })" />
             {{ t('desktop.playlist.holdLoop') }}
