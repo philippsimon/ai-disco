@@ -720,6 +720,8 @@ export const PIXEL_EFFECTS = ['auto', 'solid', 'chase', 'wave', 'meter', 'sparkl
 export type PixelEffect = (typeof PIXEL_EFFECTS)[number]
 export interface PixelSettings {
   effect: PixelEffect
+}
+
 // Live replanning (crates/engine/src/replan.rs)
 export interface ReplanSettings {
   enabled: boolean
