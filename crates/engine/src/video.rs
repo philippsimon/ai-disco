@@ -144,6 +144,45 @@ pub struct VideoSettings {
     /// AI VJ: screens without a music video cut loops on the beat instead
     /// of drawing generated visuals.
     pub clip_mix: bool,
+    /// Live camera on the screens (#116), off by default.
+    pub camera: Camera,
+}
+
+/// Where the live camera appears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraMode {
+    /// Small picture in a corner.
+    #[default]
+    Pip,
+    /// The whole canvas.
+    Full,
+    /// The whole canvas during choruses, hidden otherwise.
+    Chorus,
+}
+
+/// Beat-synced camera effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraEffect {
+    None,
+    /// Left half mirrored to the right.
+    #[default]
+    Mirror,
+    /// Four mirrored quarters turning with the beat.
+    Kaleidoscope,
+    /// Two-tone picture in the song colours.
+    Palette,
+}
+
+/// Live camera (a webcam of the computer that shows the screen). Screens
+/// show a visible "live" mark while the camera is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Camera {
+    pub enabled: bool,
+    pub mode: CameraMode,
+    pub effect: CameraEffect,
 }
 
 /// Overlays on the screens: a lower third with the song at its start, a QR
@@ -199,6 +238,7 @@ impl Default for VideoSettings {
             overlays: Overlays::default(),
             loops_dir: None,
             clip_mix: false,
+            camera: Camera::default(),
         }
     }
 }
@@ -274,6 +314,8 @@ pub struct ShowFrame {
     /// Clip mix for the lead song's section, when the AI VJ is on and the
     /// song has no music video.
     pub vj: Option<crate::vj::VjFrame>,
+    /// Live camera, when it is on.
+    pub camera: Option<Camera>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.
@@ -426,6 +468,7 @@ mod tests {
         let v: VideoSettings = serde_json::from_str(r#"{"screens":[],"key":"k"}"#).unwrap();
         assert_eq!(v.overlays, Overlays::default());
         assert!(!v.overlays.now_playing);
+        assert!(!v.camera.enabled, "the camera is off by default");
     }
 
     #[test]
