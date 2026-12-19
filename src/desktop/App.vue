@@ -10,6 +10,7 @@ import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
+import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
 import { t } from '../shared/i18n'
 
@@ -31,6 +32,13 @@ const state = ref<PlayerState>({
 })
 const view = ref<'music' | 'settings'>('music')
 const section = ref<SettingsSection>('ai')
+/** First-run setup; shown until finished or skipped once. */
+const SETUP_KEY = 'ai-disco.setupDone'
+const showSetup = ref(false)
+function finishSetup() {
+  localStorage.setItem(SETUP_KEY, '1')
+  showSetup.value = false
+}
 /** Which way of adding music the side card shows. */
 const source = ref<'ai' | 'library'>('ai')
 const openSettings = (s: SettingsSection) => {
@@ -52,6 +60,7 @@ onMounted(async () => {
   if (!engine.inApp()) return
   audioError.value = await engine.audioError()
   library.value = await engine.getLibrary()
+  showSetup.value = !localStorage.getItem(SETUP_KEY)
   state.value = await engine.playerState()
   unlisten = await engine.onPlayerState((s) => (state.value = s))
   unlistenLibrary = await engine.onLibraryChanged(async () => (library.value = await engine.getLibrary()))
@@ -114,8 +123,15 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     </header>
     <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
+    <SetupWizard
+      v-if="showSetup"
+      @done="finishSetup"
+      @library="(tracks) => (library = tracks)"
+      @demo="async () => (library = await engine.getLibrary())"
+      @open-settings="openSettings"
+    />
     <main v-if="view === 'settings'" class="settings-main">
-      <SettingsView v-model:section="section" :info="info" />
+      <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />
     </main>
     <main v-else class="music">
       <div class="add">

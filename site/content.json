@@ -77,6 +77,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "looks",
+      "icon": "🎛️",
+      "title": "Looks the pros use",
+      "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song.",
+      "status": "available"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
@@ -122,6 +129,14 @@
       "text": "One click prepares the whole playlist ahead of the party: beats and song parts analysed, lyrics fetched, light scenes planned. A checklist shows what is still missing, sound, lights, AI, remote and screens are checked, and a rig test lights one fixture at a time, so the evening runs without internet.",
       "status": "in-progress",
       "screenshot": "desktop-prepare"
+    },
+    {
+      "id": "setup",
+      "icon": "🧭",
+      "title": "Set up in two minutes, or just try it",
+      "text": "A short first-run guide walks through your music folder, the AI, the phone remote and the lights. No music or lights yet? The demo adds generated songs with lyrics and a virtual rig, so you can try everything right away.",
+      "status": "in-progress",
+      "screenshot": "desktop-setup"
     },
     {
       "id": "library",
