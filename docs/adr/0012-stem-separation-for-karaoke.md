@@ -1,6 +1,6 @@
 # 0012. Stem separation for karaoke
 
-- Status: Proposed
+- Status: Deferred
 - Date: 2026-12-19
 - Deciders: Philipp (owner)
 
@@ -44,7 +44,8 @@ B, with A as the fallback that ships now.
 
 ## Decision
 
-Open: waiting for the owner.
+Deferred by the owner on 2026-12-19: no model-based stem separation for now. What shipped stays
+(see Context); revisit when the owner asks for it.
 
 ## Consequences
 
