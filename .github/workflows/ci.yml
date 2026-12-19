@@ -181,7 +181,7 @@ jobs:
   # token sends no workflow_run event). docs/releasing.md.
   release-train:
     needs: [check, build-windows, build-macos]
-    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release/v')
+    if: always() && startsWith(github.event_name == 'pull_request' && github.head_ref || github.ref_name, 'release/v')
     runs-on: ubuntu-latest
     permissions:
       actions: write
