@@ -21,4 +21,30 @@ describe('remote App', () => {
     expect(w.get('[role="alert"]').text()).toBe('Wrong password.')
     expect(localStorage.getItem('ai-disco-dj-token')).toBeNull()
   })
+
+  it('shows the last playlist while it reconnects', async () => {
+    localStorage.setItem('ai-disco-dj-token', 'tok')
+    localStorage.setItem(
+      'ai-disco-dj-state',
+      JSON.stringify({ playlist: [{ id: 'a', title: 'Last Song', artist: null }], current: 0, paused: false, positionSecs: 0, durationSecs: 0, crossfadeSecs: 4, fading: false, loading: null, upcoming: [], error: null }),
+    )
+    const sockets: { onclose?: () => void }[] = []
+    class FakeSocket {
+      static OPEN = 1
+      readyState = 0
+      onclose?: () => void
+      constructor() {
+        sockets.push(this)
+      }
+      close() {}
+    }
+    vi.stubGlobal('WebSocket', FakeSocket)
+    const w = mount(App)
+    await flushPromises()
+    expect(w.text()).toContain('Last Song')
+    sockets[0].onclose?.()
+    await flushPromises()
+    expect(w.get('[data-testid=offline]').text()).toContain('last one seen')
+    w.unmount()
+  })
 })

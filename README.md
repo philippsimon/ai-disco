@@ -56,6 +56,7 @@ control from yours.
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Available |
 | 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. | Available |
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
+| 📶 | **Made for party Wi-Fi.** Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
 <!-- features:end -->

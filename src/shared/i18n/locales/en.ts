@@ -171,6 +171,7 @@ const en = {
     remote: {
       button: 'Phone remote',
       openOnPhone: 'Open on a phone in the same Wi-Fi:',
+      orName: "or by name:",
       changePassword: 'Change DJ password',
       setPassword: 'Set a DJ password (required)',
       save: 'Save',
@@ -182,6 +183,7 @@ const en = {
       chooseFolder: 'Video folder…',
       onlyNextToSongs: 'Only next to the songs',
       beatFlashes: 'Beat flashes',
+      guestQr: "QR code for guest wishes on the screens",
       screens: 'Screens',
       name: 'Name',
       part: 'Part of the picture',
@@ -426,6 +428,7 @@ const en = {
   },
   video: {
     keyMissing: 'Screen key missing. Open this screen from the AI Disco app.',
+    guestScan: "Scan to wish for a song",
     waiting: 'Waiting for AI Disco…',
   },
   remote: {
@@ -440,10 +443,13 @@ const en = {
     play: 'Play',
     no: 'No',
     connecting: 'Connecting…',
+    reconnectingLast: "Connection lost. Reconnecting… The playlist below is the last one seen.",
+    reconnecting: "Connection lost. Reconnecting…",
   },
   guest: {
     title: 'AI Disco · Wishes',
     unreachable: 'Cannot reach the DJ. Are you in the party Wi-Fi?',
+    offlineLast: "Connection lost. Showing the last songs seen; trying again…",
     thanks: 'Thanks! The DJ is checking your wish.',
     checking: 'Checking…',
     playing: 'Playing now!',

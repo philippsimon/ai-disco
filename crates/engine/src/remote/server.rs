@@ -33,7 +33,17 @@ struct AppState {
 /// Running server; dropping it stops the server.
 pub struct RemoteHandle {
     pub addr: SocketAddr,
+    /// Announces `ai-disco.local` while the server runs.
+    pub mdns: Option<mdns_sd::ServiceDaemon>,
     _stop: oneshot::Sender<()>,
+}
+
+impl Drop for RemoteHandle {
+    fn drop(&mut self) {
+        if let Some(d) = self.mdns.take() {
+            let _ = d.shutdown();
+        }
+    }
 }
 
 /// Starts the server on `0.0.0.0:port` in its own runtime thread.
@@ -80,6 +90,11 @@ pub fn start(
         .recv()
         .map_err(|e| std::io::Error::other(e.to_string()))??;
     Ok(RemoteHandle {
+        mdns: if cfg!(test) {
+            None
+        } else {
+            super::announce(addr.port())
+        },
         addr,
         _stop: stop_tx,
     })
@@ -100,6 +115,7 @@ fn router(state: AppState) -> Router {
     let screens = Router::new()
         .route("/api/show/ws", get(show_ws))
         .route("/api/show/screens", get(show_screens))
+        .route("/api/show/guest", get(show_guest))
         .route("/api/show/lyrics/{id}", get(show_lyrics))
         .route("/media/video/{id}", get(video_file))
         .route("/media/image/{id}", get(image_file))
@@ -318,6 +334,21 @@ async fn require_key(
 
 async fn show_screens(State(s): State<AppState>) -> Response {
     Json(s.engine.video_settings().screens).into_response()
+}
+
+/// Guest QR code for the screens (404 when it is off or guests cannot wish).
+async fn show_guest(State(s): State<AppState>, headers: HeaderMap) -> Response {
+    if !s.engine.video_settings().guest_qr || !s.engine.guest_settings().enabled {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let port = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.rsplit_once(':'))
+        .and_then(|(_, p)| p.parse::<u16>().ok())
+        .unwrap_or(80);
+    let url = format!("{}guest", super::lan_url(port));
+    Json(serde_json::json!({ "svg": super::qr_svg(&url), "url": url })).into_response()
 }
 
 async fn image_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
@@ -831,6 +862,30 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(screens[0]["id"], "1");
+
+        // Guest QR code: off by default, then on with the guest page URL.
+        let r = c
+            .get(format!("{base}/api/show/guest?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NOT_FOUND);
+        let mut v = engine.video_settings();
+        v.guest_qr = true;
+        engine.set_video_settings(v);
+        let mut g = engine.guest_settings();
+        g.enabled = true;
+        engine.set_guest_settings(g);
+        let guest: serde_json::Value = c
+            .get(format!("{base}/api/show/guest?key={key}"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(guest["url"].as_str().unwrap().ends_with("/guest"));
+        assert!(guest["svg"].as_str().unwrap().contains("<svg"));
 
         // Lyrics need the key; songs without lyrics answer 404.
         let r = c

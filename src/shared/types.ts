@@ -403,6 +403,8 @@ export interface VideoSettings {
   screens: Screen[]
   key: string
   effects: boolean
+  /** Big QR code for the guest wish page on every screen. */
+  guestQr: boolean
 }
 
 export interface ShowDeck {

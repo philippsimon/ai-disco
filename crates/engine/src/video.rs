@@ -137,6 +137,8 @@ pub struct VideoSettings {
     pub key: String,
     /// Beat flashes over videos and visuals.
     pub effects: bool,
+    /// Big QR code for the guest wish page in a corner of every screen.
+    pub guest_qr: bool,
 }
 
 impl Default for VideoSettings {
@@ -152,6 +154,7 @@ impl Default for VideoSettings {
             }],
             key: String::new(),
             effects: true,
+            guest_qr: false,
         }
     }
 }

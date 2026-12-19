@@ -157,6 +157,7 @@ const de: Messages = {
     remote: {
       button: 'Handy-Fernbedienung',
       openOnPhone: 'Auf einem Handy im selben WLAN öffnen:',
+      orName: "oder über den Namen:",
       changePassword: 'DJ-Passwort ändern',
       setPassword: 'DJ-Passwort festlegen (erforderlich)',
       save: 'Speichern',
@@ -168,6 +169,7 @@ const de: Messages = {
       chooseFolder: 'Videoordner…',
       onlyNextToSongs: 'Nur neben den Songs',
       beatFlashes: 'Beat-Blitze',
+      guestQr: "QR-Code für Gästewünsche auf den Bildschirmen",
       screens: 'Bildschirme',
       name: 'Name',
       part: 'Bildausschnitt',
@@ -412,6 +414,7 @@ const de: Messages = {
   },
   video: {
     keyMissing: 'Bildschirm-Schlüssel fehlt. Öffne diesen Bildschirm aus der AI-Disco-App.',
+    guestScan: "Scannen und Song wünschen",
     waiting: 'Warte auf AI Disco…',
   },
   remote: {
@@ -426,10 +429,13 @@ const de: Messages = {
     play: 'Spielen',
     no: 'Nein',
     connecting: 'Verbinde…',
+    reconnectingLast: "Verbindung verloren. Verbinde neu… Die Playlist unten ist der letzte bekannte Stand.",
+    reconnecting: "Verbindung verloren. Verbinde neu…",
   },
   guest: {
     title: 'AI Disco · Wünsche',
     unreachable: 'Der DJ ist nicht erreichbar. Bist du im Party-WLAN?',
+    offlineLast: "Verbindung verloren. Zeige die zuletzt bekannten Songs; versuche es weiter…",
     thanks: 'Danke! Der DJ prüft deinen Wunsch.',
     checking: 'Wird geprüft…',
     playing: 'Läuft gerade!',

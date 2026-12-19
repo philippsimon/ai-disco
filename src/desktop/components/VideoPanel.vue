@@ -141,6 +141,7 @@ async function newKey() {
       <button type="button" @click="chooseFolder">{{ t('desktop.video.chooseFolder') }}</button>
       <span class="muted">{{ settings.videoDir ?? t('desktop.video.onlyNextToSongs') }}</span>
       <label class="check"><input v-model="settings.effects" type="checkbox" @change="save" /> {{ t('desktop.video.beatFlashes') }}</label>
+      <label class="check"><input v-model="settings.guestQr" type="checkbox" data-testid="guest-qr" @change="save" /> {{ t('desktop.video.guestQr') }}</label>
     </div>
 
     <fieldset>

@@ -116,6 +116,13 @@
       "screenshot": "desktop-video"
     },
     {
+      "id": "joining",
+      "icon": "📶",
+      "title": "Made for party Wi-Fi",
+      "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",

@@ -164,6 +164,7 @@ const ar: Messages = {
     remote: {
       button: 'التحكم من الهاتف',
       openOnPhone: 'افتح الرابط على هاتف متصل بشبكة Wi-Fi نفسها:',
+      orName: "أو بالاسم:",
       changePassword: 'تغيير كلمة مرور الدي جي',
       setPassword: 'عيّن كلمة مرور للدي جي (مطلوبة)',
       save: 'حفظ',
@@ -175,6 +176,7 @@ const ar: Messages = {
       chooseFolder: 'مجلد الفيديو…',
       onlyNextToSongs: 'بجانب الأغاني فقط',
       beatFlashes: 'ومضات مع الإيقاع',
+      guestQr: "رمز QR لطلبات الضيوف على الشاشات",
       screens: 'الشاشات',
       name: 'الاسم',
       part: 'جزء الصورة',
@@ -426,6 +428,7 @@ const ar: Messages = {
   },
   video: {
     keyMissing: 'مفتاح الشاشة مفقود. افتح هذه الشاشة من تطبيق AI Disco.',
+    guestScan: "امسح الرمز لطلب أغنية",
     waiting: 'بانتظار AI Disco…',
   },
   remote: {
@@ -440,10 +443,13 @@ const ar: Messages = {
     play: 'تشغيل',
     no: 'لا',
     connecting: 'جارٍ الاتصال…',
+    reconnectingLast: "انقطع الاتصال. جارٍ إعادة الاتصال… قائمة التشغيل أدناه هي آخر ما وصل.",
+    reconnecting: "انقطع الاتصال. جارٍ إعادة الاتصال…",
   },
   guest: {
     title: 'AI Disco · الطلبات',
     unreachable: 'تعذّر الوصول إلى الدي جي. هل أنت متصل بشبكة Wi-Fi الخاصة بالحفلة؟',
+    offlineLast: "انقطع الاتصال. تُعرض آخر الأغاني المعروفة؛ جارٍ المحاولة…",
     thanks: 'شكرًا! يراجع الدي جي طلبك الآن.',
     checking: 'جارٍ التحقق…',
     playing: 'يُشغَّل الآن!',

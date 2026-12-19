@@ -157,6 +157,7 @@ const fr: Messages = {
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',
+      orName: "ou par son nom :",
       changePassword: 'Changer le mot de passe DJ',
       setPassword: 'Définir un mot de passe DJ (obligatoire)',
       save: 'Enregistrer',
@@ -168,6 +169,7 @@ const fr: Messages = {
       chooseFolder: 'Dossier vidéo…',
       onlyNextToSongs: 'Seulement à côté des morceaux',
       beatFlashes: 'Flashs sur le beat',
+      guestQr: "QR code des souhaits des invités sur les écrans",
       screens: 'Écrans',
       name: 'Nom',
       part: 'Partie de l\'image',
@@ -412,6 +414,7 @@ const fr: Messages = {
   },
   video: {
     keyMissing: 'Clé d\'écran manquante. Ouvrez cet écran depuis l\'app AI Disco.',
+    guestScan: "Scannez pour demander une chanson",
     waiting: 'En attente d\'AI Disco…',
   },
   remote: {
@@ -426,10 +429,13 @@ const fr: Messages = {
     play: 'Jouer',
     no: 'Non',
     connecting: 'Connexion…',
+    reconnectingLast: "Connexion perdue. Reconnexion… La playlist ci-dessous est la dernière reçue.",
+    reconnecting: "Connexion perdue. Reconnexion…",
   },
   guest: {
     title: 'AI Disco · Envies',
     unreachable: 'Impossible de joindre le DJ. Êtes-vous sur le Wi-Fi de la fête ?',
+    offlineLast: "Connexion perdue. Dernières chansons connues affichées ; nouvel essai…",
     thanks: 'Merci ! Le DJ examine votre envie.',
     checking: 'Vérification…',
     playing: 'En cours de lecture !',
