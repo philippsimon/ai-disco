@@ -44,6 +44,16 @@ const ptBR: Messages = {
         guests: "Os convidados escaneiam este código para pedir músicas. Os pedidos aparecem ao lado da sua playlist.",
       },
     },
+    updates: {
+      title: "Atualizações",
+      check: "Avisar quando sair uma versão nova",
+      testChannel: "Incluir versões de teste (para testadores)",
+      hint: "Consulta o GitHub Releases ao iniciar e uma vez por dia. Nada é baixado ou instalado sozinho.",
+      available: "AI Disco {version} está disponível.",
+      availableTest: "A versão de teste {version} está disponível.",
+      download: "Baixar",
+      dismiss: "Ocultar este aviso",
+    },
     images: {
       title: "Imagens do evento",
       add: "Adicionar logos ou fotos",

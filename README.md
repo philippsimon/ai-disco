@@ -56,6 +56,7 @@ control from yours.
 | 🎥 | **Reads the room.** Optional webcam mood detection, processed only on your computer, nudges the playlist when the dance floor needs energy. | Available |
 | 🖥️ | **Videos on every screen.** Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. Optional overlays show the song playing now, a QR code for guest wishes with the Wi-Fi, an info line and a countdown to midnight. An AI VJ mixes your royalty-free VJ loops for songs without a video, picked by colour and motion, cut on the beat. A live camera puts the guests on the screens, mirrored, as a kaleidoscope or in the song colours. | Available |
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
+| 🔔 | **Know when there is something new.** The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
 <!-- features:end -->

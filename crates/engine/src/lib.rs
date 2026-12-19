@@ -31,6 +31,7 @@ pub mod shortlist;
 pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod updates;
 pub mod video;
 pub mod vj;
 

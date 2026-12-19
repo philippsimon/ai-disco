@@ -44,6 +44,16 @@ const it: Messages = {
         guests: "Gli ospiti scansionano questo codice per richiedere canzoni. Le richieste compaiono accanto alla tua playlist.",
       },
     },
+    updates: {
+      title: "Aggiornamenti",
+      check: "Avvisami quando esce una nuova versione",
+      testChannel: "Includi le versioni di prova (per i tester)",
+      hint: "Controlla GitHub Releases all’avvio e una volta al giorno. Nulla viene scaricato o installato da solo.",
+      available: "AI Disco {version} è disponibile.",
+      availableTest: "La versione di prova {version} è disponibile.",
+      download: "Scarica",
+      dismiss: "Nascondi questo avviso",
+    },
     images: {
       title: "Immagini dell'evento",
       add: "Aggiungi loghi o foto",

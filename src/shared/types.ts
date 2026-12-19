@@ -517,3 +517,15 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+/** New-version notice (crates/engine/src/updates.rs). */
+export interface UpdateSettings {
+  check: boolean
+  channel: 'stable' | 'test'
+}
+
+export interface UpdateInfo {
+  version: string
+  url: string
+  test: boolean
+}

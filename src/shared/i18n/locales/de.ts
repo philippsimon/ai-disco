@@ -44,6 +44,16 @@ const de: Messages = {
         guests: "Gäste scannen diesen Code, um sich Songs zu wünschen. Wünsche erscheinen neben deiner Playlist.",
       },
     },
+    updates: {
+      title: "Updates",
+      check: "Bescheid geben, wenn eine neue Version erscheint",
+      testChannel: "Auch Testversionen (für Tester)",
+      hint: "Fragt beim Start und einmal am Tag GitHub Releases. Es wird nichts von selbst heruntergeladen oder installiert.",
+      available: "AI Disco {version} ist verfügbar.",
+      availableTest: "Testversion {version} ist verfügbar.",
+      download: "Herunterladen",
+      dismiss: "Hinweis ausblenden",
+    },
     images: {
       title: "Event-Bilder",
       add: "Logos oder Fotos hinzufügen",

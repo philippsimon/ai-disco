@@ -24,6 +24,8 @@ import type {
   Profile,
   Track,
   Transition,
+  UpdateInfo,
+  UpdateSettings,
   VideoSettings,
   Wish,
 } from '../shared/types'
@@ -51,6 +53,11 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** New-version notice (crates/engine/src/updates.rs). */
+export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
+export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
+export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
+export const openRelease = (url: string) => invoke<void>('updates_open', { url })
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
 export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })

@@ -248,6 +248,13 @@
     }
   },
   "ipc": {
+    "updates_check": null,
+    "updates_settings": {
+      "check": true,
+      "channel": "stable"
+    },
+    "updates_set_settings": null,
+    "updates_open": null,
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

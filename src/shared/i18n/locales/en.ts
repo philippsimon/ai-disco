@@ -53,6 +53,16 @@ const en = {
         guests: "Guests scan this code to wish for songs. Wishes show up next to your playlist.",
       },
     },
+    updates: {
+      title: "Updates",
+      check: "Tell me when a new version is out",
+      testChannel: "Include test builds (for testers)",
+      hint: "Asks GitHub Releases at start and once a day. Nothing is downloaded or installed by itself.",
+      available: "AI Disco {version} is available.",
+      availableTest: "Test build {version} is available.",
+      download: "Download",
+      dismiss: "Hide this notice",
+    },
     images: {
       title: "Event images",
       add: "Add logos or photos",
