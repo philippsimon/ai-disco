@@ -4,6 +4,7 @@
 
 ### Features
 
+* watched library folders, missing genre/year from MusicBrainz, duplicates ([#142](https://github.com/philippsimon/ai-disco/pull/142))
 * sound-to-light for unanalysed songs and line-in ([#163](https://github.com/philippsimon/ai-disco/pull/163))
 * switch the lead vocals off for karaoke ([#154](https://github.com/philippsimon/ai-disco/pull/154))
 * read the dance floor and rescue an emptying one ([#165](https://github.com/philippsimon/ai-disco/pull/165))
