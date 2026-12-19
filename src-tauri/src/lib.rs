@@ -41,6 +41,24 @@ async fn library_scan(engine: Eng<'_>, dir: PathBuf) -> Result<Vec<Track>, Strin
         .map_err(|e| e.to_string())
 }
 
+/// Demo mode: generated songs in the app data folder and a virtual rig.
+#[tauri::command]
+async fn demo_start(
+    app: AppHandle,
+    engine: Eng<'_>,
+) -> Result<ai_disco_engine::demo::DemoInfo, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("demo-songs");
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.start_demo(&dir))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
@@ -635,6 +653,7 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            demo_start,
             playlist_set,
             player_switch,
             player_next,
