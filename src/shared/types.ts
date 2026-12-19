@@ -32,6 +32,17 @@ export interface PlayerState {
   /** Where the playing song starts and mixes out (detected or set by the DJ). */
   cueInSecs?: number
   cueOutSecs?: number | null
+  /** Held moments by track id (#108). */
+  holds?: Record<string, Hold>
+  /** The playing song loops until "continue". */
+  looping?: boolean
+}
+
+/** How a song waits for its moment (#108). */
+export interface Hold {
+  loopUntilContinue: boolean
+  fromChorus: boolean
+  playSecs: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)
@@ -144,7 +155,10 @@ export type OutputConfig =
 export interface ShowSettings {
   master: number
   strobeAllowed: boolean
-  blackout: boolean
+  /** Up to four named fixed looks (crates/engine/src/lights/presets.rs). */
+  presets: LightPreset[]
+  /** The preset the DJ switched to; null = the automatic show. */
+  activePreset: number | null
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
   /** At most three flashes per second and no strobe; missing = on. */
@@ -155,6 +169,19 @@ export interface ShowSettings {
   target?: string
 }
 
+/** A named fixed look for all lamps; values 0..1. */
+export interface LightPreset {
+  name: string
+  r: number
+  g: number
+  b: number
+  w: number
+  dimmer: number
+  pan: number
+  tilt: number
+  /** Used while the music pauses. */
+  pause: boolean
+}
 /** The look library by kind (crates/engine/src/lights/looks.rs). */
 export const LOOKS = {
   movement: ['ballyhoo', 'fan', 'crossing-beams', 'circles', 'floor-sweep', 'ceiling-bounce', 'drop-beams', 'ballad-drift', 'build-up'],
@@ -297,6 +324,10 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Name of the preset the lights show now (picked or for the pause). */
+  preset?: string | null
+  /** The music pauses and the lights hold their last look. */
+  held?: boolean
   /** Looks of the Hue channels (left to right) and the Hue output state. */
   hueLooks?: Look[]
   hueStreaming?: boolean
@@ -553,8 +584,13 @@ export interface AudioSettings {
   rules: VolumeRule[]
   beatMatch: boolean
   maxTempoChangePct: number
+  /** Fixed transition style; null = chosen per transition. */
+  transitionStyle: TransitionStyle | null
   keepPlaying: boolean
 }
+
+/** How two songs are mixed. */
+export type TransitionStyle = 'blend' | 'bassSwap' | 'filterSweep' | 'echoOut' | 'brake' | 'cut'
 
 /** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
 export interface VolumeRule {
@@ -661,6 +697,45 @@ export interface ShowFrame {
   vj: VjFrame | null
   /** Live camera, when the DJ turned it on. */
   camera: CameraSettings | null
+  /** Text of the announcement the MC speaks now (#104). */
+  announcement?: string | null
+}
+
+/** Microphone ducking (#85). */
+export interface MicSettings {
+  mode: 'pushToTalk' | 'voice'
+  thresholdDb: number
+  holdSecs: number
+  duckDb: number
+}
+
+export interface MicStatus {
+  talking: boolean
+  voice: boolean
+  levelDb: number | null
+  error: string | null
+}
+
+/** An MC announcement (#104). */
+export interface Announcement {
+  id: string
+  title: string
+  text: string
+  /** Local "HH:MM" to speak it by itself; null = by button only. */
+  at: string | null
+  done: boolean
+}
+
+export interface McSettings {
+  announcements: Announcement[]
+  duckDb: number
+  showText: boolean
+  voice: string | null
+}
+
+export interface McStatus {
+  speaking: string | null
+  due: Announcement | null
 }
 
 export type ScreenMessage =
@@ -823,6 +898,31 @@ export const PIXEL_EFFECTS = ['auto', 'solid', 'chase', 'wave', 'meter', 'sparkl
 export type PixelEffect = (typeof PIXEL_EFFECTS)[number]
 export interface PixelSettings {
   effect: PixelEffect
+}
+
+/** A song's musical key as shown in the playlist (#81). */
+export interface KeyInfo {
+  /** Camelot code, e.g. "8A". */
+  camelot: string
+  /** Musical name, e.g. "Am". */
+  name: string
+}
+
+/** Headphone cue output (#83). */
+export interface CueSettings {
+  /** Output device for pre-listening; null = none chosen. */
+  device: string | null
+  volumeDb: number
+}
+
+/** What the headphones play. */
+export interface CueStatus {
+  trackId: string | null
+  title: string | null
+  loading: boolean
+  positionSecs: number
+  durationSecs: number
+  error: string | null
 }
 
 // Live replanning (crates/engine/src/replan.rs)

@@ -24,7 +24,7 @@ vi.mock('../engine', () => ({
 const config = (): LightConfig =>
   reactive({
     output: { kind: 'off' },
-    show: { master: 1, strobeAllowed: false, blackout: false, aiPlans: true },
+    show: { master: 1, strobeAllowed: false, aiPlans: true, presets: [], activePreset: null },
     profiles: [],
     groups: [{ name: 'Room', motion: 'auto', colours: 'song' }],
     lyrics: { enabled: false, cues: [] },

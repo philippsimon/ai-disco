@@ -10,6 +10,8 @@ import PixelPanel from './PixelPanel.vue'
 import ChannelTest from './ChannelTest.vue'
 import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
+import LightPresets from './LightPresets.vue'
+import PresetButtons from './PresetButtons.vue'
 import HuePanel from './HuePanel.vue'
 import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
@@ -180,10 +182,10 @@ async function importOfl() {
         {{ t('desktop.lights.aiPlans') }}
       </label>
       <LookPicker :show="config.show" @save="save" />
-      <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
-        {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
-      </button>
+      <PresetButtons class="full" :config="config" :status="status" @save="save" />
     </fieldset>
+
+    <LightPresets :config="config" @save="save" />
 
     <FogPanel :config="config" :status="status" @save="save" />
     <PixelPanel :config="config" @save="save" />

@@ -6,6 +6,7 @@ import AiSettingsPanel from './AiSettingsPanel.vue'
 import RemotePanel from './RemotePanel.vue'
 import GuestSettingsPanel from './GuestSettingsPanel.vue'
 import AudioPanel from './AudioPanel.vue'
+import McPanel from './McPanel.vue'
 import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
 import ControlPanel from './ControlPanel.vue'
@@ -28,6 +29,7 @@ const SECTIONS: { id: SettingsSection; icon: string }[] = [
   { id: 'remote', icon: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 3v13h8V5zm4 14.2a1 1 0 100 1.6 1 1 0 000-1.6z' },
   { id: 'guests', icon: 'M9 11a4 4 0 110-8 4 4 0 010 8zm7 0a3 3 0 110-6 3 3 0 010 6zM1 20c0-3.3 3.6-6 8-6s8 2.7 8 6zm16.5 0c0-2-1-3.7-2.6-4.9 3.4.1 6.1 2.2 6.1 4.9z' },
   { id: 'audio', icon: 'M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z' },
+  { id: 'mc', icon: 'M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1a7 7 0 006-6.9z' },
   { id: 'lights', icon: 'M9 21h6v-1H9zm3-19a7 7 0 00-4 12.7V18h8v-3.3A7 7 0 0012 2z' },
   { id: 'control', icon: 'M3 6h18a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V7a1 1 0 011-1zm1 2v2h2V8zm4 0v2h2V8zm4 0v2h2V8zm4 0v2h2V8zM4 12v2h2v-2zm4 3v1h8v-1zm8-3v2h2v-2z' },
   { id: 'video', icon: 'M3 5h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v1H7v-1h3v-2H3a1 1 0 01-1-1V6a1 1 0 011-1zm7 3v6l5-3z' },
@@ -64,6 +66,7 @@ const current = computed(() => props.section)
         <RulesPanel />
       </template>
       <AudioPanel v-else-if="current === 'audio'" />
+      <McPanel v-else-if="current === 'mc'" />
       <LightsPanel v-else-if="current === 'lights'" />
       <ControlPanel v-else-if="current === 'control'" />
       <VideoPanel v-else-if="current === 'video'" />

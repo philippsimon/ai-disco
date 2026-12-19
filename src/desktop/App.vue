@@ -6,6 +6,7 @@ import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
+import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import SavedPanel from './components/SavedPanel.vue'
@@ -18,6 +19,8 @@ import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
 import { controlSettings, installShortcuts } from './shortcuts'
 import { t } from '../shared/i18n'
+import { locale, t } from '../shared/i18n'
+import { announce } from './mc'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -55,6 +58,16 @@ const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id))
 let unlisten: (() => void) | undefined
 let unlistenLibrary: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
+let mcTimer: ReturnType<typeof setInterval> | undefined
+
+/** Speaks a scheduled announcement when its time has come (#104). */
+async function checkAnnouncements() {
+  const s = await engine.mcStatus()
+  if (s.due) {
+    const mc = await engine.mcSettings()
+    await announce(s.due.text, s.due.id, locale.value, mc.voice)
+  }
+}
 let phaseTimer: ReturnType<typeof setInterval> | undefined
 
 async function countWishes() {
@@ -77,6 +90,7 @@ onMounted(async () => {
   // Keyboard shortcuts for live control (MIDI runs in the engine).
   controlSettings.value = await engine.controlSettings().catch(() => null)
   stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
+  mcTimer = setInterval(() => void checkAnnouncements(), 5000)
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
@@ -85,6 +99,7 @@ onUnmounted(() => {
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)
+  clearInterval(mcTimer)
   clearInterval(phaseTimer)
 })
 
@@ -179,6 +194,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"
         @move="move"
+        @hold="engine.setHold"
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
@@ -188,7 +204,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
       @cues="engine.setCuePoints"
-    />
+    >
+      <template #controls><PresetBar v-if="info" /></template>
+    </TransportBar>
   </div>
 </template>
 

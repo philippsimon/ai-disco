@@ -24,4 +24,11 @@ describe('TransportBar', () => {
     await w.get('[data-testid=mix-out-here]').trigger('click')
     expect(w.emitted('cues')).toEqual([['a', 1.5, 150]])
   })
+
+  it('offers continue while a held song loops', () => {
+    const w = mount(TransportBar, { props: { state: { ...state, looping: true } } })
+    expect(w.find('[data-testid=continue]').exists()).toBe(true)
+    const off = mount(TransportBar, { props: { state } })
+    expect(off.find('[data-testid=continue]').exists()).toBe(false)
+  })
 })

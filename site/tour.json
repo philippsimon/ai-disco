@@ -32,6 +32,22 @@
       ]
     },
     {
+      "id": "desktop-mc",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=mc]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-remote",
       "page": "index.html",
       "viewport": "desktop",
@@ -148,13 +164,38 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "button:has-text('Lights')"
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=lights]"
         },
         {
           "waitMs": 800
         },
         {
           "scrollTo": "[data-testid='groups']"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-presets",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=lights]"
+        },
+        {
+          "waitMs": 800
+        },
+        {
+          "scrollTo": "[data-testid='presets']"
         },
         {
           "waitMs": 400

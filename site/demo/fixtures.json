@@ -1137,8 +1137,43 @@
       "show": {
         "master": 0.9,
         "strobeAllowed": false,
-        "blackout": false,
-        "aiPlans": true
+        "aiPlans": true,
+        "presets": [
+          {
+            "name": "Blackout",
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "w": 0,
+            "dimmer": 0,
+            "pan": 0.5,
+            "tilt": 0.5,
+            "pause": false
+          },
+          {
+            "name": "White",
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "w": 1,
+            "dimmer": 1,
+            "pan": 0.5,
+            "tilt": 0.5,
+            "pause": false
+          },
+          {
+            "name": "Speech",
+            "r": 1,
+            "g": 0.62,
+            "b": 0.3,
+            "w": 0.4,
+            "dimmer": 0.7,
+            "pan": 0.5,
+            "tilt": 0.35,
+            "pause": true
+          }
+        ],
+        "activePreset": null
       },
       "lyrics": {
         "enabled": true,
@@ -1513,7 +1548,9 @@
       "aiPlan": {
         "state": "planned"
       },
-      "dark": []
+      "dark": [],
+      "preset": null,
+      "held": false
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
@@ -1574,6 +1611,7 @@
       "volumeDb": 0,
       "beatMatch": true,
       "maxTempoChangePct": 8,
+      "transitionStyle": null,
       "keepPlaying": true,
       "rules": [
         { "name": "Dinner", "from": "18:00", "to": "20:30", "levelDb": -12, "enabled": true },
@@ -1583,6 +1621,32 @@
     "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0, "outputRestarts": 0, "outputDown": false, "emergencySongs": 0, "recording": null },
     "audio_record": "/Users/demo/AI Disco/recordings/set-2026-12-19-2130.wav",
     "audio_set_settings": null,
+    "cue_devices": ["Speakers (USB Audio)", "Headphones"],
+    "cue_settings": { "device": "Headphones", "volumeDb": -6 },
+    "cue_set_settings": null,
+    "cue_play": null,
+    "cue_stop": null,
+    "cue_seek": null,
+    "cue_status": { "trackId": null, "title": null, "loading": false, "positionSecs": 0, "durationSecs": 0, "error": null },
+    "mic_settings": { "mode": "pushToTalk", "thresholdDb": -35, "holdSecs": 1.5, "duckDb": -15 },
+    "mic_set_settings": null,
+    "mic_talk": null,
+    "mic_status": { "talking": false, "voice": false, "levelDb": null, "error": null },
+    "mc_settings": {
+      "announcements": [
+        { "id": "a1", "title": "Welcome", "text": "Good evening and welcome to Lena and Max's wedding! Grab a drink, the dance floor opens after dinner.", "at": "18:00", "done": true },
+        { "id": "a2", "title": "Dinner", "text": "Dinner is served! Please take your seats, the buffet is open.", "at": "19:30", "done": false },
+        { "id": "a3", "title": "First dance", "text": "Ladies and gentlemen, please welcome the newlyweds to their first dance!", "at": null, "done": false }
+      ],
+      "duckDb": -18,
+      "showText": true,
+      "voice": null
+    },
+    "mc_set_settings": null,
+    "mc_status": { "speaking": null, "due": null },
+    "mc_start": null,
+    "mc_end": null,
+    "mc_write": "Dinner is served! Please take your seats.",
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",
@@ -2096,7 +2160,16 @@
     "video_preview": null,
     "video_preview_close": null,
     "video_preview_open": false,
-    "playlist_tempos": "@tempos"
+    "playlist_tempos": "@tempos",
+    "playlist_keys": {
+      "t1": { "camelot": "8A", "name": "Am" },
+      "t2": { "camelot": "9A", "name": "Em" },
+      "t3": { "camelot": "9B", "name": "G" },
+      "t4": { "camelot": "10B", "name": "D" },
+      "t5": { "camelot": "3A", "name": "B♭m" },
+      "t6": { "camelot": "10A", "name": "Bm" },
+      "t7": { "camelot": "11A", "name": "F♯m" }
+    }
   },
   "http": {
     "GET /api/info": {

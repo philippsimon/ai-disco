@@ -7,8 +7,10 @@
 
 pub mod ai;
 pub mod analysis;
+pub mod announce;
 pub mod catalog;
 pub mod control;
+pub mod cue;
 pub mod decode;
 pub mod demo;
 pub mod engine;
@@ -16,6 +18,7 @@ pub mod error;
 pub mod floor;
 pub mod history;
 pub mod images;
+pub mod key;
 pub mod library;
 pub mod lightplan;
 pub mod lights;
@@ -24,6 +27,7 @@ pub mod linein;
 pub mod llm;
 pub mod loudness;
 pub mod lyrics;
+pub mod mic;
 pub mod mixer;
 pub mod mood;
 pub mod output;

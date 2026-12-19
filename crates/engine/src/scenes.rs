@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::analysis::{Analysis, SectionKind};
 use crate::engine::{lock, Engine};
+use crate::key::KeyInfo;
 use crate::library::Track;
 use crate::lightplan::{self, PlanTask};
 use crate::lights::figures::{self, LightPlan};
@@ -296,6 +297,20 @@ impl Engine {
         tempos
     }
 
+    /// Keys of the playlist songs analysed so far (#81); the analysis is
+    /// started by [`Self::playlist_tempos`].
+    pub fn playlist_keys(self: &Arc<Self>) -> HashMap<String, KeyInfo> {
+        self.player
+            .state()
+            .playlist
+            .iter()
+            .filter_map(|t| {
+                let key = self.lights.cached_analysis(t)?.key?;
+                Some((t.id.clone(), KeyInfo::from(key)))
+            })
+            .collect()
+    }
+
     /// The scene editor's view of a song (starts the analysis if needed).
     pub fn scene_info(self: &Arc<Self>, track_id: &str) -> Result<SceneInfo, SceneError> {
         let track = self.track(track_id)?;
@@ -354,7 +369,7 @@ impl Engine {
             look: crate::lights::looks::planned(plan.as_deref(), Some(&a), time),
         };
         let settings = ShowSettings {
-            blackout: false,
+            active_preset: None,
             master: 1.0,
             // The preview shows the song's scene, not the look the DJ triggered.
             look: String::new(),

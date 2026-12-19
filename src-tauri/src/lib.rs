@@ -150,6 +150,16 @@ fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Op
 }
 
 #[tauri::command]
+fn player_set_hold(engine: Eng, track_id: String, hold: Option<ai_disco_engine::player::Hold>) {
+    engine.set_hold(&track_id, hold);
+}
+
+#[tauri::command]
+fn player_continue(engine: Eng) {
+    engine.continue_hold();
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -767,6 +777,91 @@ fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
 }
 
 #[tauri::command]
+fn mc_settings(engine: Eng) -> ai_disco_engine::announce::McSettings {
+    engine.mc_settings()
+}
+
+#[tauri::command]
+fn mc_set_settings(engine: Eng, settings: ai_disco_engine::announce::McSettings) {
+    engine.set_mc_settings(settings)
+}
+
+#[tauri::command]
+fn mc_status(engine: Eng) -> ai_disco_engine::announce::McStatus {
+    engine.mc_status()
+}
+
+#[tauri::command]
+fn mc_start(engine: Eng, text: String) {
+    engine.announce_start(&text)
+}
+
+#[tauri::command]
+fn mc_end(engine: Eng, id: Option<String>) {
+    engine.announce_end(id.as_deref())
+}
+
+#[tauri::command]
+async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<String, String> {
+    engine.write_announcement(&what, &language).await
+}
+
+#[tauri::command]
+fn cue_devices(engine: Eng) -> Vec<String> {
+    engine.cue_devices()
+}
+
+#[tauri::command]
+fn cue_settings(engine: Eng) -> ai_disco_engine::cue::CueSettings {
+    engine.cue_settings()
+}
+
+#[tauri::command]
+fn cue_set_settings(engine: Eng, settings: ai_disco_engine::cue::CueSettings) {
+    engine.set_cue_settings(settings)
+}
+
+#[tauri::command]
+fn cue_play(engine: Eng, track_id: String, from: Option<f64>) -> Result<(), String> {
+    engine.cue_play(&track_id, from).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cue_stop(engine: Eng) {
+    engine.cue_stop()
+}
+
+#[tauri::command]
+fn cue_seek(engine: Eng, secs: f64) {
+    engine.cue_seek(secs)
+}
+
+#[tauri::command]
+fn cue_status(engine: Eng) -> ai_disco_engine::cue::CueStatus {
+    engine.cue_status()
+}
+
+#[tauri::command]
+fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
+    engine.mic_settings()
+}
+
+#[tauri::command]
+fn mic_set_settings(engine: Eng, settings: ai_disco_engine::mic::MicSettings) {
+    engine.set_mic_settings(settings)
+}
+
+#[tauri::command]
+fn mic_talk(engine: Eng, on: bool) {
+    engine.set_talking(on)
+}
+
+#[tauri::command]
+fn mic_status(engine: Eng) -> ai_disco_engine::mic::MicStatus {
+    engine.mic_status()
+}
+
+#[tauri::command]
 fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
     engine
         .set_recording(on)
@@ -1001,6 +1096,11 @@ fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
     engine.playlist_tempos()
 }
 
+#[tauri::command]
+fn playlist_keys(engine: Eng) -> std::collections::HashMap<String, ai_disco_engine::key::KeyInfo> {
+    engine.playlist_keys()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1075,11 +1175,21 @@ pub fn run() {
             playlist_set,
             player_switch,
             song_set_cues,
+            player_set_hold,
+            player_continue,
             player_next,
             player_pause,
             player_crossfade,
             player_state,
             playlist_tempos,
+            playlist_keys,
+            cue_devices,
+            cue_settings,
+            cue_set_settings,
+            cue_play,
+            cue_stop,
+            cue_seek,
+            cue_status,
             remote_info,
             remote_set_password,
             lights_config,
@@ -1173,6 +1283,16 @@ pub fn run() {
             audio_set_settings,
             audio_status,
             audio_record,
+            mc_settings,
+            mc_set_settings,
+            mc_status,
+            mc_start,
+            mc_end,
+            mc_write,
+            mic_settings,
+            mic_set_settings,
+            mic_talk,
+            mic_status,
             video_settings,
             video_set_settings,
             video_new_key,
