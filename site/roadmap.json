@@ -20,7 +20,7 @@
       "title": "Light groups and a cleaner desktop",
       "summary": "Group your lamps with their own synced effects and colour schemes, move moving heads in parallel or mirrored, see where they point in the preview, and a redesigned desktop that fits the window with one settings menu.",
       "features": ["groups", "desktop", "sound"],
-      "issues": [60, 62, 77, 82, 84]
+      "issues": [60, 62, 77, 82, 84, 107]
     }
   ],
   "later": {

@@ -32,7 +32,7 @@
       "id": "sound",
       "icon": "🔊",
       "title": "Even loudness, safe peaks",
-      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose.",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached.",
       "status": "in-progress",
       "screenshot": "desktop-sound"
     },
