@@ -1,4 +1,4 @@
-import { cropLabel, nextScreenId, screenUrl, videoWall } from './screens'
+import { cropLabel, nextScreenId, screenUrl, videoWall, previewUrl } from './screens'
 
 describe('screens', () => {
   it('builds walls and labels crops', () => {
@@ -14,5 +14,11 @@ describe('screens', () => {
     expect(screenUrl('http://10.0.0.2:8787/', videoWall(1)[0]!, 'ab c')).toBe(
       'http://10.0.0.2:8787/video.html?screen=1&key=ab%20c',
     )
+  })
+})
+
+describe('previewUrl', () => {
+  it('points at the preview page with the key', () => {
+    expect(previewUrl('http://127.0.0.1:8787/', 'a b')).toBe('http://127.0.0.1:8787/video.html?preview&key=a%20b')
   })
 })

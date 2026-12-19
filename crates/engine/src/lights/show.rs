@@ -382,6 +382,8 @@ mod tests {
         Analysis {
             version: 1,
             bpm: 120.0,
+            bpm_start: None,
+            tempo_changes: false,
             downbeats: beats.iter().step_by(4).copied().collect(),
             beats,
             energy: vec![1.0; 2000],
