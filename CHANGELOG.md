@@ -4,6 +4,7 @@
 
 ### Features
 
+* **lights:** live buttons for blinder, strobe, colour hits and blackout ([#161](https://github.com/philippsimon/ai-disco/pull/161))
 * notice when a new release is out ([#156](https://github.com/philippsimon/ai-disco/pull/156))
 * add venue volume rules with quiet hours and a level warning ([#137](https://github.com/philippsimon/ai-disco/pull/137))
 * start songs after silence and mix out before fade-outs ([#132](https://github.com/philippsimon/ai-disco/pull/132))
