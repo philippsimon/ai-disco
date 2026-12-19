@@ -1152,6 +1152,7 @@ mod tests {
         assert!(!st.hue_streaming);
     }
 
+    #[test]
     fn unanalysed_songs_follow_live_beats() {
         let cfg = LightConfig {
             patch: vec![PatchedFixture {

@@ -186,6 +186,8 @@ export interface LightConfig {
   palette: PaletteSettings
   /** Fog and haze machines; missing in older settings. */
   fog?: FogSettings
+  /** Sound-to-light; missing in older settings. */
+  sound?: SoundSettings
   /** Philips Hue lamps; missing in older settings. */
   hue?: HueSettings
 }
@@ -208,10 +210,6 @@ export interface HueArea {
   id: string
   name: string
   channels: HueChannel[]
-}
-
-  /** Sound-to-light; missing in older settings. */
-  sound?: SoundSettings
 }
 
 /** Sound-to-light (crates/engine/src/lights/sound.rs). */
