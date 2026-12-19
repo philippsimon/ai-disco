@@ -458,7 +458,7 @@ const en = {
         cancel: 'Cancel',
         usedBy: { one: 'Used by {count} fixture', other: 'Used by {count} fixtures' },
       },
-      functions: { dimmer: 'Dimmer', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', amber: 'Amber', uv: 'UV', strobe: 'Strobe', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / pattern', speed: 'Speed', zoom: 'Size / zoom', rotation: 'Rotation', unassigned: 'Other (default value)', fixed: 'Fixed value' },
+      functions: { dimmer: 'Dimmer', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', amber: 'Amber', uv: 'UV', strobe: 'Strobe', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / pattern', speed: 'Speed', zoom: 'Size / zoom', rotation: 'Rotation', fog: 'Fog', fan: 'Fog fan', unassigned: 'Other (default value)', fixed: 'Fixed value' },
       looks: {
         title: 'Look',
         help: 'Proven looks of lighting technicians: movement, colour and intensity together. They adapt to your rig; lamps without pan and tilt skip the movement.',
@@ -489,6 +489,19 @@ const en = {
           'last-song': 'Last song',
           'speech': 'Speech',
         },
+      },
+      fog: {
+        title: 'Fog and haze',
+        help: 'The show fogs a few seconds before laser and beam moments, keeps a light haze while the beams play, bursts on the drop and lets the room clear in calm parts.',
+        none: 'Add a fog or haze machine to the rig (fixture type with a fog channel) so lasers and beams become visible in the air.',
+        off: 'Fog off',
+        on: 'Fog on again',
+        room: 'Room',
+        rooms: { small: 'Small (living room, bar)', medium: 'Medium (party room)', large: 'Large (hall)' },
+        ventilated: 'Well ventilated (fog clears fast)',
+        maxDuty: 'Fog at most {percent} % of the time',
+        now: 'Fog now: {percent} %',
+        detectors: 'Check the smoke detectors at the venue before using fog.',
       },
       safety: {
         title: 'Safety',

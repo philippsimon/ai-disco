@@ -444,7 +444,7 @@ const de: Messages = {
         cancel: 'Abbrechen',
         usedBy: { one: 'Von {count} Gerät genutzt', other: 'Von {count} Geräten genutzt' },
       },
-      functions: { dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', strobe: 'Stroboskop', pan: 'Pan', tilt: 'Tilt', pattern: 'Figur / Muster', speed: 'Geschwindigkeit', zoom: 'Größe / Zoom', rotation: 'Rotation', unassigned: 'Sonstiges (Standardwert)', fixed: 'Fester Wert' },
+      functions: { dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', strobe: 'Stroboskop', pan: 'Pan', tilt: 'Tilt', pattern: 'Figur / Muster', speed: 'Geschwindigkeit', zoom: 'Größe / Zoom', rotation: 'Rotation', fog: 'Nebel', fan: 'Nebel-Lüfter', unassigned: 'Sonstiges (Standardwert)', fixed: 'Fester Wert' },
       looks: {
         title: 'Look',
         help: 'Bewährte Looks von Lichttechnikern: Bewegung, Farbe und Helligkeit zusammen. Sie passen sich deinem Setup an; Lampen ohne Pan und Tilt lassen die Bewegung weg.',
@@ -475,6 +475,19 @@ const de: Messages = {
           'last-song': 'Letztes Lied',
           'speech': 'Rede',
         },
+      },
+      fog: {
+        title: 'Nebel und Dunst',
+        help: 'Die Show nebelt ein paar Sekunden vor Laser- und Strahl-Momenten, hält leichten Dunst, solange die Strahlen spielen, gibt einen Stoß beim Drop und lässt den Raum in ruhigen Teilen klar werden.',
+        none: 'Füge dem Setup eine Nebel- oder Hazer-Maschine hinzu (Gerätetyp mit Nebel-Kanal), damit Laser und Strahlen in der Luft sichtbar werden.',
+        off: 'Nebel aus',
+        on: 'Nebel wieder an',
+        room: 'Raum',
+        rooms: { small: 'Klein (Wohnzimmer, Bar)', medium: 'Mittel (Partyraum)', large: 'Groß (Halle)' },
+        ventilated: 'Gut belüftet (Nebel verzieht sich schnell)',
+        maxDuty: 'Höchstens {percent} % der Zeit nebeln',
+        now: 'Nebel jetzt: {percent} %',
+        detectors: 'Prüfe vor dem Nebeln die Rauchmelder am Veranstaltungsort.',
       },
       safety: {
         title: 'Sicherheit',

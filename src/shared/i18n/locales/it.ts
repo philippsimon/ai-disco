@@ -444,7 +444,7 @@ const it: Messages = {
         cancel: 'Annulla',
         usedBy: { one: 'Usato da {count} apparecchio', other: 'Usato da {count} apparecchi' },
       },
-      functions: { dimmer: 'Dimmer', red: 'Rosso', green: 'Verde', blue: 'Blu', white: 'Bianco', amber: 'Ambra', uv: 'UV', strobe: 'Strobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / motivo', speed: 'Velocità', zoom: 'Dimensione / zoom', rotation: 'Rotazione', unassigned: 'Altro (valore predefinito)', fixed: 'Valore fisso' },
+      functions: { dimmer: 'Dimmer', red: 'Rosso', green: 'Verde', blue: 'Blu', white: 'Bianco', amber: 'Ambra', uv: 'UV', strobe: 'Strobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / motivo', speed: 'Velocità', zoom: 'Dimensione / zoom', rotation: 'Rotazione', fog: 'Nebbia', fan: 'Ventola', unassigned: 'Altro (valore predefinito)', fixed: 'Valore fisso' },
       looks: {
         title: 'Look',
         help: 'Look collaudati dei tecnici luci: movimento, colore e intensità insieme. Si adattano al tuo impianto; le luci senza pan e tilt saltano il movimento.',
@@ -475,6 +475,19 @@ const it: Messages = {
           'last-song': 'Ultima canzone',
           'speech': 'Discorso',
         },
+      },
+      fog: {
+        title: 'Nebbia e haze',
+        help: 'Lo show manda nebbia qualche secondo prima dei momenti laser e dei fasci, tiene un haze leggero mentre suonano, fa uno sbuffo sul drop e lascia schiarire la sala nelle parti calme.',
+        none: 'Aggiungi una macchina del fumo o un hazer (tipo con canale nebbia) perché laser e fasci si vedano nell’aria.',
+        off: 'Nebbia spenta',
+        on: 'Riaccendi la nebbia',
+        room: 'Sala',
+        rooms: { small: 'Piccola (salotto, bar)', medium: 'Media (sala feste)', large: 'Grande (capannone)' },
+        ventilated: 'Ben ventilata (la nebbia va via presto)',
+        maxDuty: 'Nebbia al massimo il {percent} % del tempo',
+        now: 'Nebbia ora: {percent} %',
+        detectors: 'Controlla i rilevatori di fumo del locale prima di usare la nebbia.',
       },
       safety: {
         title: 'Sicurezza',

@@ -27,6 +27,8 @@ pub struct Look {
     pub speed: f32,
     /// Effect size (follows the energy).
     pub zoom: f32,
+    /// Fog or haze output (fog machines only, set by `fog`).
+    pub fog: f32,
 }
 
 impl Look {
@@ -43,6 +45,7 @@ impl Look {
             tilt: self.tilt * k,
             speed: self.speed * k,
             zoom: self.zoom * k,
+            fog: self.fog * k,
         }
     }
 
@@ -59,6 +62,7 @@ impl Look {
             tilt: self.tilt + o.tilt,
             speed: self.speed + o.speed,
             zoom: self.zoom + o.zoom,
+            fog: self.fog + o.fog,
         }
     }
 }
@@ -360,6 +364,14 @@ pub fn to_dmx_with(
                 (Channel::Pan, _) => byte(l.pan),
                 (Channel::Tilt, _) => byte(l.tilt),
                 (Channel::Fixed(v), _) => v,
+                (Channel::Fog, _) => byte(l.fog),
+                (Channel::Fan, _) => {
+                    if l.fog > 0.0 {
+                        255
+                    } else {
+                        0
+                    }
+                }
                 (Channel::Speed, _) if spec.ranges.is_empty() => byte(l.speed),
                 (Channel::Zoom, _) if spec.ranges.is_empty() => byte(l.zoom),
                 (
