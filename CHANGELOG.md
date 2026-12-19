@@ -4,6 +4,7 @@
 
 ### Features
 
+* **library:** pre-listen to library songs on the headphones ([#204](https://github.com/philippsimon/ai-disco/pull/204))
 * install updates in the app on Windows and Linux after confirmation ([#202](https://github.com/philippsimon/ai-disco/pull/202))
 * fixed decks A and B with level and crossfader ([#199](https://github.com/philippsimon/ai-disco/pull/199))
 * drag and drop in the playlist, no text selection, settings fixes ([#191](https://github.com/philippsimon/ai-disco/pull/191))
