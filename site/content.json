@@ -24,7 +24,7 @@
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",
-      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play.",
       "status": "available",
       "screenshot": "desktop-playlist"
     },
@@ -32,7 +32,7 @@
       "id": "sound",
       "icon": "🔊",
       "title": "Even loudness, safe peaks",
-      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached.",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached. Never silent: a lost audio device is restarted, unreadable songs are skipped, the library fills in when the playlist runs out, and you can record the whole set.",
       "status": "in-progress",
       "screenshot": "desktop-sound"
     },
@@ -120,6 +120,13 @@
       "status": "available"
     },
     {
+      "id": "targets",
+      "icon": "🎯",
+      "title": "Beams that hit their mark",
+      "text": "Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus.",
+      "status": "available"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
@@ -201,6 +208,46 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "votes",
+      "icon": "👍",
+      "title": "Guests vote and react",
+      "text": "Guests up-vote the songs coming up and react to the one playing: fire, love or too loud. Popular songs move up, bursts of fire flash the lights, and you see every reaction next to the wishes. No accounts, and every phone is rate limited.",
+      "status": "in-progress",
+      "screenshot": "guest-wishes"
+    },
+    {
+      "id": "history",
+      "icon": "📈",
+      "title": "Learns from your parties",
+      "text": "Every event keeps its set list: when each song played, which ones you skipped, how the crowd moved and what guests wished. The AI favours your floor fillers next time, avoids what you always skip, and can skip repeats for the same guests. Export the set list as CSV or M3U.",
+      "status": "in-progress",
+      "screenshot": "desktop-history"
+    },
+    {
+      "id": "saved",
+      "icon": "💾",
+      "title": "Save playlists and events",
+      "text": "Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back.",
+      "status": "in-progress",
+      "screenshot": "desktop-saved"
+    },
+    {
+      "id": "timeline",
+      "icon": "🗓️",
+      "title": "The evening in phases",
+      "text": "Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time.",
+      "status": "in-progress",
+      "screenshot": "desktop-timeline"
+    },
+    {
+      "id": "replan",
+      "icon": "🔄",
+      "title": "Live replanning",
+      "text": "Every few songs, or when you ask, the AI looks at the next songs again: for the crowd's mood, guest wishes and what has been played. You see what would change and apply it with one click. Lock songs you want to keep; guest wishes stay in place.",
+      "status": "in-progress",
+      "screenshot": "desktop-replan"
     },
     {
       "id": "rules",
