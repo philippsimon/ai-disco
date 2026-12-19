@@ -29,7 +29,7 @@ Group your lamps with synced effects, see where moving heads point, and a redesi
 
 ## v0.4.0: The complete DJ crew
 
-Harmonic and effect-rich transitions, moving heads that aim at targets, pixel mapping, live buttons and MIDI for the light and video jockey, AI VJ clip mixes, a live camera and a setup wizard.
+Harmonic and effect-rich transitions, moving heads that aim at targets, pixel mapping, live buttons and MIDI for the light and video jockey, AI VJ clip mixes and a live camera.
 
 - Issues: [#81](https://github.com/philippsimon/ai-disco/issues/81), [#83](https://github.com/philippsimon/ai-disco/issues/83), [#85](https://github.com/philippsimon/ai-disco/issues/85), [#91](https://github.com/philippsimon/ai-disco/issues/91), [#93](https://github.com/philippsimon/ai-disco/issues/93), [#105](https://github.com/philippsimon/ai-disco/issues/105), [#108](https://github.com/philippsimon/ai-disco/issues/108), [#111](https://github.com/philippsimon/ai-disco/issues/111), [#112](https://github.com/philippsimon/ai-disco/issues/112), [#114](https://github.com/philippsimon/ai-disco/issues/114)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)

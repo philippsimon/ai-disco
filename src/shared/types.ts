@@ -197,6 +197,38 @@ export interface LightConfig {
   palette: PaletteSettings
   /** Fog and haze machines; missing in older settings. */
   fog?: FogSettings
+  /** Sound-to-light; missing in older settings. */
+  sound?: SoundSettings
+  /** Philips Hue lamps; missing in older settings. */
+  hue?: HueSettings
+}
+
+/** Philips Hue (crates/engine/src/lights/hue.rs). */
+export interface HueChannel {
+  id: number
+  name: string
+  x: number
+  y: number
+  group: string
+}
+export interface HueSettings {
+  enabled: boolean
+  bridge: string
+  area: string
+  channels: HueChannel[]
+}
+export interface HueArea {
+  id: string
+  name: string
+  channels: HueChannel[]
+}
+
+/** Sound-to-light (crates/engine/src/lights/sound.rs). */
+export interface SoundSettings {
+  /** Unanalysed songs follow beats detected live. */
+  fallback: boolean
+  /** Audio input for "lights only" when nothing plays; '' = off, 'default' = system default. */
+  input: string
 }
 
 /** Fog and haze machines (crates/engine/src/lights/fog.rs). */
@@ -267,11 +299,21 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Looks of the Hue channels (left to right) and the Hue output state. */
+  hueLooks?: Look[]
+  hueStreaming?: boolean
+  hueError?: string | null
   /** Live effects playing now. */
   live?: string[]
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
+  /** The show follows beats detected live (unanalysed song or line-in). */
+  listening?: boolean
+  liveBpm?: number | null
+  /** The audio input for "lights only" runs now. */
+  lineIn?: boolean
+  lineInError?: string | null
 }
 
 export interface ActiveFigure {
@@ -748,6 +790,27 @@ export interface UpdateInfo {
   version: string
   url: string
   test: boolean
+}
+
+/** Watched folders, metadata lookups, duplicates (crates/engine/src/catalog.rs). */
+export interface LibrarySettings {
+  folders: string[]
+  enrichOnline: boolean
+  hideDuplicates: boolean
+}
+
+export interface DuplicateGroup {
+  kept: Track
+  hidden: Track[]
+}
+
+export interface LibraryStatus {
+  settings: LibrarySettings
+  mainFolder: string | null
+  songs: number
+  duplicates: DuplicateGroup[]
+  enriched: number
+  enriching: number
 }
 
 /** What starting the demo did (crates/engine/src/demo.rs). */
