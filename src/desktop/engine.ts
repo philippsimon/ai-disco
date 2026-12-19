@@ -2,10 +2,25 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  DjFeedback,
+  VoteSettings,
+  EventSummary,
+  HistorySettings,
+  PlayRecord,
+  EventTemplate,
+  LoadedPlaylist,
+  PlaylistSummary,
+  TemplateSummary,
+  PlannedEvening,
+  Timeline,
+  TimelineView,
+  ReplanProposal,
+  ReplanSettings,
+  ReplanView,
   Focus,
   ContentRules,
   AiProvider,
@@ -26,6 +41,7 @@ import type {
   LiveFx,
   LightStatus,
   LoopClip,
+  FloorView,
   Mood,
   MoodSettings,
   PlayerState,
@@ -146,12 +162,77 @@ export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_sett
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
 
+export const votesFeedback = () => invoke<DjFeedback>('votes_feedback')
+export const voteSettings = () => invoke<VoteSettings>('votes_settings')
+export const setVoteSettings = (settings: VoteSettings) => invoke<void>('votes_set_settings', { settings })
+
+export const historySettings = () => invoke<HistorySettings>('history_settings')
+export const setHistorySettings = (settings: HistorySettings) => invoke<void>('history_set_settings', { settings })
+export const historyEvents = () => invoke<EventSummary[]>('history_events')
+export const historyEvent = (id: string) => invoke<PlayRecord[]>('history_event', { id })
+export const exportHistory = (id: string, path: string) => invoke<void>('history_export', { id, path })
+
+/** Asks where to save a set list (CSV or M3U); null if cancelled. */
+export async function pickSetListTarget(name: string): Promise<string | null> {
+  return save({
+    title: t('desktop.history.export'),
+    defaultPath: `${name}.csv`,
+    filters: [
+      { name: 'CSV', extensions: ['csv'] },
+      { name: 'M3U', extensions: ['m3u'] },
+    ],
+  })
+}
+
+export const savedPlaylists = () => invoke<PlaylistSummary[]>('playlists_list')
+export const savePlaylist = (name: string, ids: string[]) => invoke<PlaylistSummary>('playlists_save', { name, ids })
+export const loadPlaylist = (id: string) => invoke<LoadedPlaylist>('playlists_load', { id })
+export const deletePlaylist = (id: string) => invoke<void>('playlists_delete', { id })
+export const exportM3u = (ids: string[], path: string) => invoke<void>('playlists_export_m3u', { ids, path })
+export const importM3u = (path: string) => invoke<LoadedPlaylist>('playlists_import_m3u', { path })
+export const eventTemplates = () => invoke<TemplateSummary[]>('templates_list')
+export const saveTemplate = (name: string) => invoke<TemplateSummary>('templates_save', { name })
+export const applyTemplate = (id: string) => invoke<EventTemplate>('templates_apply', { id })
+export const deleteTemplate = (id: string) => invoke<void>('templates_delete', { id })
+
+/** Lets the user pick an M3U file to import; null if cancelled. */
+export async function pickM3u(): Promise<string | null> {
+  const f = await open({ multiple: false, title: t('desktop.saved.import'), filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }] })
+  return typeof f === 'string' ? f : null
+}
+
+/** Asks where to save an M3U file; null if cancelled. */
+export async function pickM3uTarget(name: string): Promise<string | null> {
+  return save({ title: t('desktop.saved.export'), defaultPath: `${name || 'playlist'}.m3u`, filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }] })
+}
+
+export const timeline = () => invoke<TimelineView>('timeline_get')
+export const setTimeline = (timeline: Timeline) => invoke<void>('timeline_set', { timeline })
+export const planEvening = (language: string) => invoke<PlannedEvening>('timeline_plan', { language })
+export const useEvening = (phases: string[][]) => invoke<void>('timeline_use', { phases })
+export const startPhase = (phase: number) => invoke<void>('timeline_start_phase', { phase })
+/** Lets the engine switch phase by the local clock; returns the phase started. */
+export function timelineTick(): Promise<number | null> {
+  const now = new Date()
+  return invoke<number | null>('timeline_tick', { minutes: now.getHours() * 60 + now.getMinutes() })
+}
+
+export const replanView = () => invoke<ReplanView>('replan_view')
+export const setReplanSettings = (settings: ReplanSettings) => invoke<void>('replan_set_settings', { settings })
+export const replanLock = (trackId: string, locked: boolean) => invoke<void>('replan_lock', { trackId, locked })
+export const replanNow = () => invoke<ReplanProposal>('replan_now')
+export const replanApply = () => invoke<void>('replan_apply')
+export const replanDismiss = () => invoke<void>('replan_dismiss')
+export const onReplanProposed = (cb: (p: ReplanProposal) => void) => listen<ReplanProposal>('replan-proposed', (e) => cb(e.payload))
+
 export const rules = () => invoke<ContentRules>('rules_get')
 export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
+export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
@@ -228,5 +309,7 @@ export async function pickVideoFolder(): Promise<string | null> {
 export const moodSettings = () => invoke<MoodSettings>('mood_settings')
 export const setMoodSettings = (settings: MoodSettings) => invoke<void>('mood_set_settings', { settings })
 export const moodReport = (sample: { movement: number; spread: number }) => invoke<Mood | null>('mood_report', { sample })
+export const floorView = () => invoke<FloorView>('floor_view')
+export const floorReset = () => invoke<void>('floor_reset')
 export const moodSteer = () => invoke<string>('mood_steer')
 export const onMoodSteered = (cb: (reason: string) => void) => listen<string>('mood-steered', (e) => cb(e.payload))

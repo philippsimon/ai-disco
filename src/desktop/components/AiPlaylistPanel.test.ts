@@ -6,6 +6,7 @@ const settings = { provider: 'claude', geminiModel: 'gemini-3.8-flash', ollamaUr
 vi.mock('../engine', () => ({
   aiStatus: vi.fn(async () => ({ settings: { ...settings }, keys: ['claude'], ready: true })),
   aiSetKey: vi.fn(),
+  guestSettings: vi.fn(async () => ({ enabled: true, autoAccept: true, occasion: '' })),
   aiSetSettings: vi.fn(),
   aiOllamaModels: vi.fn(async () => ['gemma4:e4b', 'qwen3.5:9b']),
   aiPlanPlaylist: vi.fn(async () => ({
