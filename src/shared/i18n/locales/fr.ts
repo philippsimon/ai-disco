@@ -787,6 +787,14 @@ const fr: Messages = {
         effect: 'Effet pixels',
         effects: { auto: 'Automatique (selon la partie)', solid: 'Couleur unie', chase: 'Chenillard', wave: 'Vague', meter: 'VU-mètre', sparkle: 'Scintillement' },
       },
+      channelTest: {
+        title: 'Test des canaux',
+        help: 'Choisissez un appareil et bougez un canal à la fois pour voir ce qu’il fait ; l’appareil s’allume pendant le test.',
+        fixture: 'Appareil',
+        none: 'Pas de test',
+        stop: 'Arrêter le test',
+        lasers: 'Lasers et stroboscopes réagissent directement à leurs canaux : ne visez pas les visages.',
+      },
       groups: {
         title: 'Groupes',
         help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',

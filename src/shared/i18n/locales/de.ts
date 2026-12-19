@@ -787,6 +787,14 @@ const de: Messages = {
         effect: 'Pixel-Effekt',
         effects: { auto: 'Automatisch (nach Songteil)', solid: 'Einfarbig', chase: 'Lauflicht', wave: 'Welle', meter: 'Pegelanzeige', sparkle: 'Funkeln' },
       },
+      channelTest: {
+        title: 'Kanaltest',
+        help: 'Wähle ein Gerät und bewege jeweils einen Kanal, um zu sehen, was er macht; das Gerät leuchtet während des Tests.',
+        fixture: 'Gerät',
+        none: 'Kein Test',
+        stop: 'Test beenden',
+        lasers: 'Laser und Stroboskope reagieren direkt auf ihre Kanäle: Laser nicht auf Gesichter richten.',
+      },
       groups: {
         title: 'Gruppen',
         help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',

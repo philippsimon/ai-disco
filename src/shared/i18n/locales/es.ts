@@ -787,6 +787,14 @@ const es: Messages = {
         effect: 'Efecto de píxeles',
         effects: { auto: 'Automático (según la parte)', solid: 'Color fijo', chase: 'Persecución', wave: 'Ola', meter: 'Vúmetro', sparkle: 'Destellos' },
       },
+      channelTest: {
+        title: 'Prueba de canales',
+        help: 'Elige un equipo y mueve un canal cada vez para ver qué hace; el equipo se enciende durante la prueba.',
+        fixture: 'Equipo',
+        none: 'Sin prueba',
+        stop: 'Terminar prueba',
+        lasers: 'Láseres y estrobos reaccionan directamente a sus canales: no apuntes el láser a las caras.',
+      },
       groups: {
         title: 'Grupos',
         help: 'Las luces de un grupo hacen sus efectos sincronizadas; grupos distintos hacen efectos distintos a la vez. Las cabezas móviles de un grupo giran juntas, en espejo o según el ambiente de la canción, y cada grupo colorea la canción a su manera, para contrastar o combinar.',

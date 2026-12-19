@@ -787,6 +787,14 @@ const it: Messages = {
         effect: 'Effetto pixel',
         effects: { auto: 'Automatico (per parte del brano)', solid: 'Colore unico', chase: 'Inseguimento', wave: 'Onda', meter: 'VU meter', sparkle: 'Scintillio' },
       },
+      channelTest: {
+        title: 'Test dei canali',
+        help: 'Scegli un dispositivo e muovi un canale alla volta per vedere cosa fa; il dispositivo si accende durante il test.',
+        fixture: 'Dispositivo',
+        none: 'Nessun test',
+        stop: 'Termina test',
+        lasers: 'Laser e strobo reagiscono direttamente ai loro canali: non puntare il laser sui volti.',
+      },
       groups: {
         title: 'Gruppi',
         help: 'Le luci di un gruppo eseguono gli effetti in sincronia; gruppi diversi eseguono effetti diversi allo stesso tempo. Le teste mobili di un gruppo girano insieme, a specchio o secondo l’atmosfera della canzone, e ogni gruppo colora la canzone a modo suo, per contrastare o accordarsi.',

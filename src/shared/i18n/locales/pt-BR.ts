@@ -787,6 +787,14 @@ const ptBR: Messages = {
         effect: 'Efeito de pixel',
         effects: { auto: 'Automático (pela parte da música)', solid: 'Cor sólida', chase: 'Perseguição', wave: 'Onda', meter: 'VU meter', sparkle: 'Brilho' },
       },
+      channelTest: {
+        title: 'Teste de canais',
+        help: 'Escolha um equipamento e mova um canal por vez para ver o que ele faz; o equipamento acende durante o teste.',
+        fixture: 'Equipamento',
+        none: 'Sem teste',
+        stop: 'Encerrar teste',
+        lasers: 'Lasers e strobos reagem diretamente aos canais: não aponte o laser para rostos.',
+      },
       groups: {
         title: 'Grupos',
         help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',

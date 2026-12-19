@@ -120,6 +120,13 @@
       "status": "available"
     },
     {
+      "id": "channeltest",
+      "icon": "🎚️",
+      "title": "Channel test console",
+      "text": "Find out what every channel of a fixture does: pick it, move a slider per channel and watch the lamp, gobo or laser figure change, with the figure's name shown at each value.",
+      "status": "available"
+    },
+    {
       "id": "fog",
       "icon": "🌫️",
       "title": "Fog timed for lasers",

@@ -1310,6 +1310,7 @@
     "control_run": null,
     "midi_learn": null,
     "midi_rescan": null,
+    "lights_test_channel": null,
     "hue_discover": [],
     "hue_paired": false,
     "hue_areas": [],

@@ -7,6 +7,7 @@ import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import FogPanel from './FogPanel.vue'
 import PixelPanel from './PixelPanel.vue'
+import ChannelTest from './ChannelTest.vue'
 import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import HuePanel from './HuePanel.vue'
@@ -186,6 +187,7 @@ async function importOfl() {
 
     <FogPanel :config="config" :status="status" @save="save" />
     <PixelPanel :config="config" @save="save" />
+    <ChannelTest v-if="config.patch.length" :patch="config.patch" />
     <SoundPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />
