@@ -2,11 +2,13 @@
 //! Pro and Open DMX (FTDI) over USB serial.
 
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+
+use super::rdm::{self, Branch, Message, RdmBus, RdmPort, Uid};
 
 pub type Universes = BTreeMap<u16, [u8; 512]>;
 
@@ -28,6 +30,10 @@ pub enum OutputConfig {
 
 pub trait DmxSink: Send {
     fn send(&mut self, universes: &Universes) -> std::io::Result<()>;
+    /// RDM over this output, where the interface supports it.
+    fn rdm(&mut self) -> Option<&mut dyn RdmPort> {
+        None
+    }
 }
 
 /// Opens the configured output; `Ok(None)` for `Off`.
@@ -58,6 +64,12 @@ pub struct ArtNet {
     socket: UdpSocket,
     target: SocketAddr,
     sequence: u8,
+    /// Universes sent last; RDM discovery asks the nodes for these.
+    universes: Vec<u16>,
+    /// RDM socket on port 6454 (nodes answer there), opened on first use.
+    rdm: Option<UdpSocket>,
+    /// Universe of each device found by RDM.
+    found: BTreeMap<Uid, u16>,
 }
 
 impl ArtNet {
@@ -72,6 +84,9 @@ impl ArtNet {
             socket,
             target: SocketAddr::from((ip, 6454)),
             sequence: 0,
+            universes: vec![0],
+            rdm: None,
+            found: BTreeMap::new(),
         })
     }
 }
@@ -98,7 +113,175 @@ impl DmxSink for ArtNet {
             self.socket
                 .send_to(&artdmx_packet(*u, self.sequence, data), self.target)?;
         }
+        if !universes.is_empty() {
+            self.universes = universes.keys().copied().collect();
+        }
         Ok(())
+    }
+
+    fn rdm(&mut self) -> Option<&mut dyn RdmPort> {
+        Some(self)
+    }
+}
+
+const ART_TOD_REQUEST: u16 = 0x8000;
+const ART_TOD_DATA: u16 = 0x8100;
+const ART_RDM: u16 = 0x8300;
+
+fn art_header(op: u16) -> Vec<u8> {
+    let mut p = Vec::with_capacity(64);
+    p.extend_from_slice(b"Art-Net\0");
+    p.extend_from_slice(&op.to_le_bytes());
+    p.extend_from_slice(&[0, 14]);
+    p
+}
+
+/// ArtTodRequest: asks nodes for their table of RDM devices of a universe.
+pub fn art_tod_request(universe: u16) -> Vec<u8> {
+    let mut p = art_header(ART_TOD_REQUEST);
+    p.extend_from_slice(&[0; 9]); // filler 2, spare 7
+    p.push(((universe >> 8) & 0x7f) as u8); // Net
+    p.push(0); // TodFull
+    p.push(1); // one address
+    let mut addr = [0u8; 32];
+    addr[0] = (universe & 0xff) as u8;
+    p.extend_from_slice(&addr);
+    p
+}
+
+/// ArtRdm carrying one RDM message to a universe.
+pub fn art_rdm(universe: u16, m: &Message) -> Vec<u8> {
+    let mut p = art_header(ART_RDM);
+    p.push(1); // RDM version
+    p.extend_from_slice(&[0; 8]); // filler, spare 7
+    p.push(((universe >> 8) & 0x7f) as u8);
+    p.push(0); // ArProcess
+    p.push((universe & 0xff) as u8);
+    p.extend_from_slice(&m.encode()[1..]); // without the start code
+    p
+}
+
+/// Reads an Art-Net reply: TOD data gives (universe, UIDs), ArtRdm the RDM
+/// message.
+pub enum ArtReply {
+    Tod(u16, Vec<Uid>),
+    Rdm(Message),
+}
+
+pub fn parse_art_reply(b: &[u8]) -> Option<ArtReply> {
+    if b.len() < 24 || &b[..8] != b"Art-Net\0" {
+        return None;
+    }
+    let universe = |net: u8, addr: u8| ((net as u16 & 0x7f) << 8) | addr as u16;
+    match u16::from_le_bytes([b[8], b[9]]) {
+        ART_TOD_DATA if b.len() >= 28 => {
+            let n = b[27] as usize;
+            let uids = b[28..]
+                .chunks_exact(6)
+                .take(n)
+                .map(Uid::from_bytes)
+                .collect();
+            Some(ArtReply::Tod(universe(b[21], b[23]), uids))
+        }
+        ART_RDM => {
+            let mut m = vec![rdm::START_CODE];
+            m.extend_from_slice(&b[24..]);
+            Message::decode(&m).ok().map(ArtReply::Rdm)
+        }
+        _ => None,
+    }
+}
+
+impl ArtNet {
+    fn rdm_socket(&mut self) -> std::io::Result<&UdpSocket> {
+        if self.rdm.is_none() {
+            let s = UdpSocket::bind(("0.0.0.0", 6454)).map_err(|e| {
+                std::io::Error::other(format!(
+                    "RDM needs UDP port 6454, which another program uses ({e})"
+                ))
+            })?;
+            s.set_broadcast(true)?;
+            s.set_read_timeout(Some(Duration::from_millis(50)))?;
+            self.rdm = Some(s);
+        }
+        Ok(self.rdm.as_ref().expect("just opened"))
+    }
+
+    /// Receives Art-Net replies until `until` returns true or the time is up.
+    fn receive(
+        &mut self,
+        wait: Duration,
+        mut until: impl FnMut(ArtReply) -> bool,
+    ) -> std::io::Result<()> {
+        let socket = self.rdm_socket()?.try_clone()?;
+        let end = Instant::now() + wait;
+        let mut buf = [0u8; 1500];
+        while Instant::now() < end {
+            match socket.recv_from(&mut buf) {
+                Ok((n, _)) => {
+                    if let Some(r) = parse_art_reply(&buf[..n]) {
+                        if until(r) {
+                            return Ok(());
+                        }
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+}
+
+impl RdmPort for ArtNet {
+    fn discover(&mut self) -> std::io::Result<Vec<(u16, Uid)>> {
+        let universes = self.universes.clone();
+        let target = self.target;
+        for u in &universes {
+            self.rdm_socket()?.send_to(&art_tod_request(*u), target)?;
+        }
+        let mut found = BTreeMap::new();
+        self.receive(Duration::from_secs(3), |r| {
+            if let ArtReply::Tod(u, uids) = r {
+                if universes.contains(&u) {
+                    for uid in uids {
+                        found.insert(uid, u);
+                    }
+                }
+            }
+            false
+        })?;
+        self.found = found.clone();
+        Ok(found.into_iter().map(|(uid, u)| (u, uid)).collect())
+    }
+
+    fn transact(&mut self, universe: u16, request: &Message) -> std::io::Result<Option<Message>> {
+        let universe = self
+            .found
+            .get(&request.destination)
+            .copied()
+            .unwrap_or(universe);
+        let target = self.target;
+        self.rdm_socket()?
+            .send_to(&art_rdm(universe, request), target)?;
+        if request.destination == Uid::BROADCAST {
+            return Ok(None);
+        }
+        let mut reply = None;
+        self.receive(Duration::from_secs(1), |r| match r {
+            ArtReply::Rdm(m)
+                if m.source == request.destination && m.transaction == request.transaction =>
+            {
+                reply = Some(m);
+                true
+            }
+            _ => false,
+        })?;
+        Ok(reply)
     }
 }
 
@@ -220,6 +403,138 @@ impl DmxSink for EnttecPro {
         let data = universes.get(&0).copied().unwrap_or([0; 512]);
         self.port.write_all(&enttec_pro_packet(&data))
     }
+
+    fn rdm(&mut self) -> Option<&mut dyn RdmPort> {
+        Some(self)
+    }
+}
+
+/// A message to the ENTTEC Pro widget with any label.
+pub fn enttec_frame(label: u8, data: &[u8]) -> Vec<u8> {
+    let mut p = Vec::with_capacity(data.len() + 5);
+    p.push(0x7e);
+    p.push(label);
+    p.extend_from_slice(&(data.len() as u16).to_le_bytes());
+    p.extend_from_slice(data);
+    p.push(0xe7);
+    p
+}
+
+/// Labels of the ENTTEC Pro API used for RDM.
+const ENTTEC_RECEIVED: u8 = 5;
+const ENTTEC_SEND_RDM: u8 = 7;
+const ENTTEC_SEND_RDM_DISCOVERY: u8 = 11;
+const ENTTEC_RDM_TIMEOUT: u8 = 12;
+
+/// Reads widget messages until one with label 5 (data received) or 12 (no
+/// answer) arrives; `None` when nothing came in time. The status byte of
+/// label 5 is removed.
+pub fn read_enttec_reply(r: &mut impl Read, wait: Duration) -> std::io::Result<Option<Vec<u8>>> {
+    let end = Instant::now() + wait;
+    let mut buf = Vec::new();
+    let mut byte = [0u8; 1];
+    while Instant::now() < end {
+        match r.read(&mut byte) {
+            Ok(0) => break,
+            Ok(_) => buf.push(byte[0]),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                ) =>
+            {
+                continue
+            }
+            Err(e) => return Err(e),
+        }
+        // Drop bytes before a start delimiter.
+        while !buf.is_empty() && buf[0] != 0x7e {
+            buf.remove(0);
+        }
+        if buf.len() >= 4 {
+            let len = u16::from_le_bytes([buf[2], buf[3]]) as usize;
+            if buf.len() >= len + 5 {
+                let label = buf[1];
+                let data = buf[4..4 + len].to_vec();
+                buf.drain(..len + 5);
+                match label {
+                    ENTTEC_RECEIVED if !data.is_empty() => {
+                        // A status other than 0 means a damaged reception.
+                        return Ok(Some(if data[0] == 0 {
+                            data[1..].to_vec()
+                        } else {
+                            vec![0]
+                        }));
+                    }
+                    ENTTEC_RDM_TIMEOUT => return Ok(None),
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+impl EnttecPro {
+    fn rdm_send(&mut self, label: u8, m: &Message) -> std::io::Result<Option<Vec<u8>>> {
+        self.port.clear(serialport::ClearBuffer::Input).ok();
+        self.port.write_all(&enttec_frame(label, &m.encode()))?;
+        read_enttec_reply(&mut self.port, Duration::from_millis(300))
+    }
+}
+
+impl RdmBus for EnttecPro {
+    fn unique_branch(&mut self, lower: Uid, upper: Uid) -> std::io::Result<Branch> {
+        let mut data = lower.bytes().to_vec();
+        data.extend_from_slice(&upper.bytes());
+        let m = Message::request(
+            Uid::BROADCAST,
+            0,
+            rdm::DISCOVERY,
+            rdm::DISC_UNIQUE_BRANCH,
+            data,
+        );
+        Ok(match self.rdm_send(ENTTEC_SEND_RDM_DISCOVERY, &m)? {
+            None => Branch::Silent,
+            Some(b) => rdm::decode_discovery_reply(&b),
+        })
+    }
+
+    fn mute(&mut self, uid: Uid) -> std::io::Result<bool> {
+        let m = Message::request(uid, 0, rdm::DISCOVERY, rdm::DISC_MUTE, Vec::new());
+        Ok(self
+            .rdm_send(ENTTEC_SEND_RDM, &m)?
+            .and_then(|b| Message::decode(&b).ok())
+            .is_some_and(|r| r.source == uid))
+    }
+
+    fn unmute_all(&mut self) -> std::io::Result<()> {
+        let m = Message::request(
+            Uid::BROADCAST,
+            0,
+            rdm::DISCOVERY,
+            rdm::DISC_UN_MUTE,
+            Vec::new(),
+        );
+        self.rdm_send(ENTTEC_SEND_RDM, &m).map(|_| ())
+    }
+}
+
+impl RdmPort for EnttecPro {
+    fn discover(&mut self) -> std::io::Result<Vec<(u16, Uid)>> {
+        Ok(rdm::discover_all(self)?
+            .into_iter()
+            .map(|u| (0, u))
+            .collect())
+    }
+
+    fn transact(&mut self, _universe: u16, request: &Message) -> std::io::Result<Option<Message>> {
+        let reply = self.rdm_send(ENTTEC_SEND_RDM, request)?;
+        if request.destination == Uid::BROADCAST {
+            return Ok(None);
+        }
+        reply.map(|b| Message::decode(&b)).transpose()
+    }
 }
 
 // ---------- Open DMX (FTDI) ----------
@@ -316,5 +631,67 @@ mod tests {
         let (n, _) = rx.recv_from(&mut buf).unwrap();
         assert_eq!(n, 530);
         assert_eq!(buf[18], 42);
+    }
+
+    #[test]
+    fn art_tod_request_layout() {
+        let p = art_tod_request(0x0123);
+        assert_eq!(p.len(), 56);
+        assert_eq!(&p[8..10], &[0x00, 0x80]);
+        assert_eq!((p[21], p[22], p[23], p[24]), (0x01, 0, 1, 0x23));
+    }
+
+    #[test]
+    fn art_rdm_and_tod_replies() {
+        let uid = Uid::from_u64(0x7a70_0000_1001);
+        let m = Message::request(uid, 9, rdm::GET, rdm::DEVICE_INFO, Vec::new());
+        let p = art_rdm(0x0102, &m);
+        assert_eq!(&p[8..10], &[0x00, 0x83]);
+        assert_eq!((p[21], p[23], p[24]), (0x01, 0x02, rdm::SUB_START_CODE));
+        match parse_art_reply(&p) {
+            Some(ArtReply::Rdm(back)) => assert_eq!(back, m),
+            _ => panic!("no RDM message"),
+        }
+        // ArtTodData with two UIDs on universe 0x0102.
+        let mut tod = art_header(ART_TOD_DATA);
+        tod.extend_from_slice(&[1, 1, 0, 0, 0, 0, 0, 0, 0, 0x01, 0, 0x02, 0, 2, 0, 2]);
+        tod.extend_from_slice(&uid.bytes());
+        tod.extend_from_slice(&Uid::from_u64(5).bytes());
+        match parse_art_reply(&tod) {
+            Some(ArtReply::Tod(u, uids)) => {
+                assert_eq!(u, 0x0102);
+                assert_eq!(uids, vec![uid, Uid::from_u64(5)]);
+            }
+            _ => panic!("no TOD"),
+        }
+    }
+
+    #[test]
+    fn enttec_rdm_replies() {
+        let uid = Uid::from_u64(0x7a70_0000_1001);
+        let reply =
+            Message::request(uid, 1, rdm::GET_RESPONSE, rdm::DEVICE_INFO, vec![1, 2]).encode();
+        let mut data = vec![0];
+        data.extend_from_slice(&reply);
+        let mut bytes = vec![0x13, 0x37]; // noise before the message
+        bytes.extend(enttec_frame(ENTTEC_RECEIVED, &data));
+        let got =
+            read_enttec_reply(&mut std::io::Cursor::new(bytes), Duration::from_secs(1)).unwrap();
+        assert_eq!(got.as_deref(), Some(reply.as_slice()));
+        let timeout = enttec_frame(ENTTEC_RDM_TIMEOUT, &[]);
+        assert_eq!(
+            read_enttec_reply(&mut std::io::Cursor::new(timeout), Duration::from_secs(1)).unwrap(),
+            None
+        );
+        let disc = rdm::encode_discovery_reply(uid);
+        let mut data = vec![0];
+        data.extend_from_slice(&disc);
+        let got = read_enttec_reply(
+            &mut std::io::Cursor::new(enttec_frame(ENTTEC_RECEIVED, &data)),
+            Duration::from_secs(1),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(rdm::decode_discovery_reply(&got), Branch::One(uid));
     }
 }
