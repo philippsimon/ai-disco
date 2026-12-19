@@ -5,6 +5,7 @@ import type { PlayerState, Wish } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import LanguageSelect from '../shared/LanguageSelect.vue'
+import LivePad from '../shared/LivePad.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
 const loggedIn = ref(!!api.getToken())
@@ -19,6 +20,7 @@ let stop: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
 
 const tempos = ref<Record<string, number>>({})
+const strobeAllowed = ref(false)
 
 async function loadWishes() {
   try {
@@ -26,6 +28,7 @@ async function loadWishes() {
       (w) => w.status === 'needsApproval' || (!!w.dedication && w.dedicationStatus === 'pending'),
     )
     tempos.value = await api.tempos()
+    strobeAllowed.value = (await api.liveState()).strobeAllowed
   } catch (e) {
     if (e instanceof api.Unauthorized) loggedIn.value = false
   }
@@ -125,6 +128,10 @@ async function act(fn: () => Promise<unknown>) {
           </button>
           <TalkButton :send="(on) => act(() => api.talk(on))" />
         </div>
+      </section>
+      <section class="lights" :aria-label="t('live.title')">
+        <h2>{{ t('live.title') }}</h2>
+        <LivePad :send="(fx) => act(() => api.live(fx))" :strobe-allowed="strobeAllowed" />
       </section>
       <p v-if="actionError || state.error" role="alert">{{ actionError || state.error }}</p>
       <section v-if="waiting.length" class="wishes" :aria-label="t('remote.wishesWaiting')">
