@@ -67,6 +67,8 @@ pub struct Engine {
     pub(crate) floor: Mutex<crate::floor::Floor>,
     /// Background waveform and beat analysis (`analyzer.rs`, #180).
     pub(crate) waves: Arc<crate::analyzer::Analyzer>,
+    /// YouTube links as a source (`youtube.rs`, #183).
+    pub(crate) youtube: crate::youtube::YouTube,
     audio_status: Mutex<AudioStatus>,
     /// MIDI controllers for live control (`control.rs`).
     pub(crate) midi: Arc<crate::control::Midi>,
@@ -263,6 +265,7 @@ impl Engine {
             prepare: Mutex::new(Default::default()),
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
+            youtube: Default::default(),
             waves: Arc::new(crate::analyzer::Analyzer::new(
                 settings_dir
                     .as_ref()
@@ -305,6 +308,7 @@ impl Engine {
         if !cfg!(test) {
             crate::analyzer::spawn_worker(Arc::downgrade(&engine));
         }
+        engine.youtube_init();
         crate::history::start_recording(&engine);
         crate::playlists::start_session(&engine);
         engine
