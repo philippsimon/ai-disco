@@ -368,7 +368,7 @@ impl Mixer {
             // Glide over about two seconds per full step, so a quiet-hours
             // rule turns the music down smoothly.
             let step = 1.0 / (2.0 * self.rate.max(1) as f32);
-            for frame in out.chunks_exact_mut(2) {
+            for frame in out.as_chunks_mut::<2>().0 {
                 let diff = self.master_target - self.master_gain;
                 self.master_gain += diff.clamp(-step, step);
                 frame[0] *= self.master_gain;
