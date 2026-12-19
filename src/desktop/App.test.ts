@@ -16,4 +16,16 @@ describe('desktop App', () => {
     expect(w.get('footer.transport').isVisible()).toBe(false)
     w.unmount()
   })
+
+  it('puts the DJ controls in the deck above the music, with no bar at the bottom (#193)', async () => {
+    const w = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const deck = w.get('[data-testid="deck"]')
+    expect(deck.find('footer.transport').exists()).toBe(true)
+    // The deck comes before the music view, nothing follows it.
+    const app = w.get('.app').element
+    expect(app.lastElementChild?.matches('main.music')).toBe(true)
+    expect(deck.element.compareDocumentPosition(w.get('main.music').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    w.unmount()
+  })
 })

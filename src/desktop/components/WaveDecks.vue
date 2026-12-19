@@ -8,7 +8,7 @@ import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { drawLane, livePosition, mergeWave, needsMore, zoom, type WaveData } from '../wave'
+import { assignDecks, drawLane, faderPosition, laneState, livePosition, mergeWave, needsMore, zoom, type DeckSlots, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -21,14 +21,30 @@ const waves = shallowRef(new Map<string, WaveData>())
 const fetchedAt = new Map<string, number>()
 const canvases = ref<(HTMLCanvasElement | null)[]>([null, null])
 
-const lanes = computed(() => [
-  { key: 'now', deck: decks.value.now, label: t('desktop.waves.now') },
-  {
-    key: 'next',
-    deck: decks.value.next,
-    label: decks.value.next?.playing ? t('desktop.waves.incoming') : t('desktop.waves.next'),
-  },
-])
+const emit = defineEmits<{
+  /** Crossfader position 0 (deck A) .. 1 (deck B) after each poll (#198). */
+  fader: [pos: number]
+}>()
+
+/** Fixed decks A and B (#198): the next song loads into the lane that is not playing. */
+const slots = ref<DeckSlots>([null, null])
+const stateLabel = {
+  playing: () => t('desktop.waves.playing'),
+  outgoing: () => t('desktop.waves.outgoing'),
+  incoming: () => t('desktop.waves.incoming'),
+  next: () => t('desktop.waves.next'),
+  empty: () => '',
+}
+const lanes = computed(() => {
+  const { now, next } = decks.value
+  const find = (id: string | null) => (id && now?.trackId === id ? now : id && next?.trackId === id ? next : null)
+  const pair = [find(slots.value[0]), find(slots.value[1])]
+  return (['a', 'b'] as const).map((key, i) => {
+    const deck = pair[i] ?? null
+    const state = laneState(deck, pair[1 - i] ?? null, !!deck && deck === now)
+    return { key, letter: key.toUpperCase(), deck, state, label: stateLabel[state]() }
+  })
+})
 
 async function fetchWave(id: string) {
   const known = waves.value.get(id)
@@ -48,6 +64,11 @@ async function fetchWave(id: string) {
 async function poll() {
   decks.value = await engine.waveDecks()
   sampledAt.value = performance.now()
+  const { now, next } = decks.value
+  slots.value = assignDecks(slots.value, now?.trackId ?? null, next?.trackId ?? null)
+  const [a, b] = lanes.value
+  const gain = (l: typeof a) => (l?.deck && (l.state === 'playing' || l.state === 'outgoing' || l.state === 'incoming') ? l.deck.gain : 0)
+  emit('fader', faderPosition(gain(a), gain(b)))
   for (const d of [decks.value.now, decks.value.next]) if (d) void fetchWave(d.trackId)
 }
 
@@ -115,44 +136,71 @@ defineExpose({ settings })
 
 <template>
   <section v-if="settings?.show" class="waves" data-testid="waves" :aria-label="t('desktop.waves.label')">
-    <div v-for="(lane, i) in lanes" :key="lane.key" class="lane" :class="[lane.key, { live: lane.deck?.playing }]">
-      <div class="info">
-        <span class="tag">{{ lane.label }}</span>
-        <template v-if="lane.deck">
-          <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
-          <span v-if="waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm" class="bpm" data-testid="wave-bpm">
-            {{ Math.round((waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm)!) }} BPM
-          </span>
-          <span class="time">−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</span>
-          <span v-if="status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
-        </template>
-        <span v-else class="state">{{ t('desktop.waves.empty') }}</span>
-        <div v-if="i === 0" class="tools">
-          <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
-          <span class="window">{{ t('desktop.waves.window', { secs: settings.windowSecs }) }}</span>
-          <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
-          <button type="button" class="hide" data-testid="wave-hide" :title="t('desktop.waves.hideHint')" @click="hide">
-            {{ t('desktop.waves.hide') }}
-          </button>
-        </div>
+    <div
+      v-for="(lane, i) in lanes"
+      :key="lane.key"
+      class="lane"
+      :class="[`deck-${lane.key}`, lane.state, { live: lane.deck?.playing }]"
+      :data-testid="`deck-${lane.key}`"
+    >
+      <div
+        class="level"
+        role="meter"
+        :aria-label="t('desktop.waves.level', { deck: lane.letter })"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="Math.round((lane.state === 'next' ? 0 : lane.deck?.gain ?? 0) * 100)"
+      >
+        <i :style="{ blockSize: `${(lane.state === 'next' ? 0 : lane.deck?.gain ?? 0) * 100}%` }" />
       </div>
-      <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
+      <div class="body">
+        <div class="info">
+          <span class="letter" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
+          <span v-if="lane.label" class="tag">{{ lane.label }}</span>
+          <template v-if="lane.deck">
+            <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
+            <span v-if="waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm" class="bpm" data-testid="wave-bpm">
+              {{ Math.round((waves.get(lane.deck.trackId)?.bpm ?? lane.deck.bpm)!) }} BPM
+            </span>
+            <span class="time">−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</span>
+            <span v-if="status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
+          </template>
+          <span v-else class="state">{{ t('desktop.waves.empty') }}</span>
+          <div v-if="i === 0" class="tools">
+            <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
+            <span class="window">{{ t('desktop.waves.window', { secs: settings.windowSecs }) }}</span>
+            <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
+            <button type="button" class="hide" data-testid="wave-hide" :title="t('desktop.waves.hideHint')" @click="hide">
+              {{ t('desktop.waves.hide') }}
+            </button>
+          </div>
+        </div>
+        <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.45rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
-.lane { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.lane { flex: 1; display: flex; gap: 0.4rem; min-width: 0; min-height: 0; }
+.body { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; min-height: 0; }
+/* Mix volume of the deck (#198). */
+.level { flex: none; inline-size: 0.4rem; border-radius: 3px; background: var(--surface-3); position: relative; overflow: hidden; }
+.level i { position: absolute; inset-inline: 0; inset-block-end: 0; background: linear-gradient(0deg, var(--ok, #4ade9b), #ffd166); transition: block-size 0.2s linear; }
+.letter { flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.35rem; background: var(--surface-3); color: var(--muted); }
+.lane.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
+.lane.live.deck-b .letter { background: var(--accent); color: #14061f; }
+.lane.playing .tag, .lane.incoming .tag { color: var(--ok, #4ade9b); }
+.lane.outgoing .tag { color: #ffd166; }
 .info { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
-.tag { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; color: var(--accent-2); flex: none; }
-.lane.next .tag { color: var(--accent); }
+.tag { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; color: var(--muted); flex: none; }
 .title { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bpm, .time { font-variant-numeric: tabular-nums; flex: none; }
 .state { color: var(--accent); flex: none; }
 .tools { margin-inline-start: auto; display: flex; align-items: center; gap: 0.3rem; flex: none; }
 .tools button { padding: 0.05rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
 .window { font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: center; }
-.wave { width: 100%; height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
+.wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
 </style>
