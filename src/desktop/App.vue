@@ -8,6 +8,7 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import TimelinePanel from './components/TimelinePanel.vue'
 import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
@@ -42,7 +43,7 @@ function finishSetup() {
   showSetup.value = false
 }
 /** Which way of adding music the side card shows. */
-const source = ref<'ai' | 'library'>('ai')
+const source = ref<'ai' | 'library' | 'timeline'>('ai')
 const openSettings = (s: SettingsSection) => {
   section.value = s
   view.value = 'settings'
@@ -51,6 +52,7 @@ const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
+let phaseTimer: ReturnType<typeof setInterval> | undefined
 
 async function countWishes() {
   waitingWishes.value = (await engine.wishes()).filter((w) => w.status === 'needsApproval').length
@@ -66,10 +68,13 @@ onMounted(async () => {
   unlisten = await engine.onPlayerState((s) => (state.value = s))
   // Show waiting guest wishes on the music tab while the settings are open.
   wishTimer = setInterval(countWishes, 5000)
+  // Moves to the next event phase when its start time has come (if on).
+  phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
 onUnmounted(() => {
   unlisten?.()
   clearInterval(wishTimer)
+  clearInterval(phaseTimer)
 })
 
 async function chooseFolder() {
@@ -138,11 +143,13 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
         </div>
         <div v-if="source === 'ai' && info" class="ai-stack">
           <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
           <ReplanPanel :state="state" />
         </div>
+        <TimelinePanel v-else-if="source === 'timeline' && info" :library="library" />
         <LibraryPanel
           v-else
           :tracks="library"

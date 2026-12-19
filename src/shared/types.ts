@@ -706,3 +706,38 @@ export interface ReplanView {
   proposal: ReplanProposal | null
   songsSince: number
 }
+
+// Event timeline (crates/engine/src/timeline.rs)
+export interface EventPhase {
+  name: string
+  start: string
+  minutes: number
+  mood: string
+  energy: number
+  fixed: string[]
+}
+
+export interface Timeline {
+  phases: EventPhase[]
+  autoSwitch: boolean
+  plan: string[][]
+}
+
+export interface TimelineView {
+  timeline: Timeline
+  current: number | null
+}
+
+export interface PlannedPhase {
+  name: string
+  tracks: Track[]
+  reasons: string[]
+  minutes: number
+}
+
+export interface PlannedEvening {
+  title: string
+  summary: string
+  phases: PlannedPhase[]
+  plannedBy: string
+}

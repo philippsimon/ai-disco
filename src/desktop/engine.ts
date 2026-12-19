@@ -6,6 +6,9 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  PlannedEvening,
+  Timeline,
+  TimelineView,
   ReplanProposal,
   ReplanSettings,
   ReplanView,
@@ -139,6 +142,17 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const timeline = () => invoke<TimelineView>('timeline_get')
+export const setTimeline = (timeline: Timeline) => invoke<void>('timeline_set', { timeline })
+export const planEvening = (language: string) => invoke<PlannedEvening>('timeline_plan', { language })
+export const useEvening = (phases: string[][]) => invoke<void>('timeline_use', { phases })
+export const startPhase = (phase: number) => invoke<void>('timeline_start_phase', { phase })
+/** Lets the engine switch phase by the local clock; returns the phase started. */
+export function timelineTick(): Promise<number | null> {
+  const now = new Date()
+  return invoke<number | null>('timeline_tick', { minutes: now.getHours() * 60 + now.getMinutes() })
+}
 
 export const replanView = () => invoke<ReplanView>('replan_view')
 export const setReplanSettings = (settings: ReplanSettings) => invoke<void>('replan_set_settings', { settings })

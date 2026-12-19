@@ -316,6 +316,19 @@
           "waitMs": 300
         }
       ]
+    },
+    {
+      "id": "desktop-timeline",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=timeline-tab]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }
