@@ -56,6 +56,7 @@ const de: Messages = {
       cc: 'CC',
       actions: { next: 'Zum nächsten Song blenden', cut: 'Zum nächsten Song schneiden', playPause: 'Abspielen / Pause', blackout: 'Blackout an/aus', fogOff: 'Nebel aus/an', master: 'Licht-Master (Regler/Fader)', blinder: 'Blinder', strobeBurst: 'Strobo-Stoß', colourHit: 'Farb-Hit: {colour}', look: 'Look: {look}', preset: 'Licht-Preset {n}' },
       colours: { red: 'Rot', green: 'Grün', blue: 'Blau', purple: 'Lila' },
+      pads: { connected: '{name} verbunden · fertige Belegung aktiv', mode: 'Pad-Modus', layer: 'Ebene', fx: 'FX', sampler: 'Sampler', normal: 'Normal', shift: 'Mit SHIFT', hint: 'Pad anklicken, um ein Licht-Set zuzuweisen. Leuchtet = läuft gerade.', deckA: 'Deck A', deckB: 'Deck B', pad: 'Pad {n}', free: '– frei –', clear: 'Pad leeren', looks: 'Looks', presets: 'Licht-Presets', live: 'Live-Effekte', fixed: 'Feste Tasten', ignored: 'Jogwheels, EQ, Filter, Gain, Pitch, Sync, Cue, Hotcues und Crossfader haben in AI Disco keine Funktion und werden ignoriert.' },
     },
     settings: {
       sections: "Einstellungsbereiche",

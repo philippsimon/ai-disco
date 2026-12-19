@@ -1420,9 +1420,21 @@
         { "action": { "type": "blinder" }, "key": "KeyW", "midi": { "cc": false, "channel": 9, "number": 38 } },
         { "action": { "type": "strobeBurst" }, "key": "KeyS", "midi": null },
         { "action": { "type": "master" }, "key": "", "midi": { "cc": true, "channel": 0, "number": 7 } }
+      ],
+      "pads": [
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 0, "action": { "type": "look", "look": "ballyhoo" } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 1, "action": { "type": "look", "look": "sunset" } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 2, "action": { "type": "look", "look": "cool-uv" } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 4, "action": { "type": "blinder" } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 5, "action": { "type": "strobeBurst" } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 6, "action": { "type": "colourHit", "hue": 0 } },
+        { "deck": 0, "mode": "fx", "shift": false, "pad": 7, "action": { "type": "colourHit", "hue": 0.66 } },
+        { "deck": 0, "mode": "sampler", "shift": false, "pad": 0, "action": { "type": "preset", "index": 0 } },
+        { "deck": 0, "mode": "sampler", "shift": false, "pad": 1, "action": { "type": "preset", "index": 1 } },
+        { "deck": 1, "mode": "fx", "shift": false, "pad": 0, "action": { "type": "fogOff" } }
       ]
     },
-    "midi_status": { "ports": ["Pad controller"], "learning": null, "last": null, "error": null },
+    "midi_status": { "ports": ["DJControl Inpulse 200 MK2"], "learning": null, "last": null, "error": null, "controller": "inpulse200", "fixed": [{ "control": "PLAY", "action": { "type": "playPause" } }, { "control": "LOAD", "action": { "type": "next" } }, { "control": "SHIFT + PLAY", "action": { "type": "cut" } }] },
     "lights_audio_inputs": ["default", "USB Audio CODEC"],
     "lights_status": {
       "hueLamps": [{"name": "Sofa left", "kind": "color", "fast": true, "look": {"dimmer": 0.9, "r": 0.8, "g": 0.3, "b": 1, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}, {"name": "TV strip 1", "kind": "color", "fast": true, "look": {"dimmer": 0.9, "r": 0.2, "g": 0.8, "b": 1, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}, {"name": "TV strip 2", "kind": "color", "fast": true, "look": {"dimmer": 0.9, "r": 0.2, "g": 0.8, "b": 1, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}, {"name": "Floor lamp", "kind": "color", "fast": true, "look": {"dimmer": 0.9, "r": 1, "g": 0.3, "b": 0.6, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}, {"name": "Kitchen spots", "kind": "ambiance", "fast": false, "look": {"dimmer": 0.6, "r": 1, "g": 0.85, "b": 0.6, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}, {"name": "Hall", "kind": "white", "fast": false, "look": {"dimmer": 0.4, "r": 1, "g": 0.95, "b": 0.85, "w": 0, "uv": 0, "strobe": 0, "pan": 0.5, "tilt": 0.5}}],

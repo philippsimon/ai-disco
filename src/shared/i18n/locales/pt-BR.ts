@@ -56,6 +56,7 @@ const ptBR: Messages = {
       cc: 'CC',
       actions: { next: 'Fade para a próxima música', cut: 'Corte para a próxima música', playPause: 'Tocar / pausar', blackout: 'Blackout liga/desliga', fogOff: 'Fumaça desliga/liga', master: 'Master de luz (knob/fader)', blinder: 'Blinder', strobeBurst: 'Rajada de strobo', colourHit: 'Golpe de cor: {colour}', look: 'Look: {look}', preset: 'Preset de luz {n}' },
       colours: { red: 'vermelho', green: 'verde', blue: 'azul', purple: 'roxo' },
+      pads: { connected: '{name} conectado · mapeamento pronto ativo', mode: 'Modo dos pads', layer: 'Camada', fx: 'FX', sampler: 'Sampler', normal: 'Normal', shift: 'Com SHIFT', hint: 'Clique em um pad para dar a ele um conjunto de luzes. Aceso = rodando agora.', deckA: 'Deck A', deckB: 'Deck B', pad: 'Pad {n}', free: '– livre –', clear: 'Limpar pad', looks: 'Looks', presets: 'Presets de luz', live: 'Efeitos ao vivo', fixed: 'Botões fixos', ignored: 'Jog wheels, EQ, filtro, ganho, pitch, sync, cue, hot cues e crossfader não têm função no AI Disco e são ignorados.' },
     },
     settings: {
       sections: "Seções de configurações",

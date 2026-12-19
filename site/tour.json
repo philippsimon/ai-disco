@@ -175,6 +175,25 @@
       ]
     },
     {
+      "id": "desktop-controller",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=control]"
+        },
+        {
+          "click": "[data-testid=pad-0-3]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-presets",
       "page": "index.html",
       "viewport": "desktop",

@@ -65,6 +65,7 @@ const en = {
       cc: 'CC',
       actions: { next: 'Fade to next song', cut: 'Cut to next song', playPause: 'Play / pause', blackout: 'Blackout on/off', fogOff: 'Fog off/on', master: 'Light master (knob/fader)', blinder: 'Blinder', strobeBurst: 'Strobe burst', colourHit: 'Colour hit: {colour}', look: 'Look: {look}', preset: 'Light preset {n}' },
       colours: { red: 'red', green: 'green', blue: 'blue', purple: 'purple' },
+      pads: { connected: '{name} connected · ready-made mapping on', mode: 'Pad mode', layer: 'Layer', fx: 'FX', sampler: 'Sampler', normal: 'Normal', shift: 'With SHIFT', hint: 'Click a pad to give it a light set. Lit = running now.', deckA: 'Deck A', deckB: 'Deck B', pad: 'Pad {n}', free: '– free –', clear: 'Clear pad', looks: 'Looks', presets: 'Light presets', live: 'Live effects', fixed: 'Fixed buttons', ignored: 'Jog wheels, EQ, filter, gain, pitch, sync, cue, hot cues and the crossfader have no function in AI Disco and are ignored.' },
     },
     settings: {
       sections: "Settings sections",

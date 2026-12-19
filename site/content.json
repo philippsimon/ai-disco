@@ -145,6 +145,14 @@
       "status": "available"
     },
     {
+      "id": "inpulse",
+      "icon": "🎚️",
+      "title": "Hercules Inpulse 200 MK2 ready to go",
+      "text": "Plug in a Hercules DJControl Inpulse 200 MK2 and it just works: PLAY pauses, LOAD fades to the next song, SHIFT + PLAY cuts. Put looks, light presets and live hits on the FX and Sampler pads, and the pads light up while their light set runs.",
+      "status": "available",
+      "screenshot": "desktop-controller"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",

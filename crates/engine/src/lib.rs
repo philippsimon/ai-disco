@@ -11,6 +11,7 @@ pub mod analyzer;
 pub mod announce;
 pub mod catalog;
 pub mod control;
+pub mod controller;
 pub mod cue;
 pub mod decode;
 pub mod demo;

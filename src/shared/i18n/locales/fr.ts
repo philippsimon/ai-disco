@@ -56,6 +56,7 @@ const fr: Messages = {
       cc: 'CC',
       actions: { next: 'Fondu vers le morceau suivant', cut: 'Coupe vers le morceau suivant', playPause: 'Lecture / pause', blackout: 'Blackout on/off', fogOff: 'Brouillard off/on', master: 'Master lumière (potard/fader)', blinder: 'Blinder', strobeBurst: 'Rafale stroboscope', colourHit: 'Flash couleur : {colour}', look: 'Look : {look}', preset: 'Préréglage lumière {n}' },
       colours: { red: 'rouge', green: 'vert', blue: 'bleu', purple: 'violet' },
+      pads: { connected: '{name} connecté · affectation prête activée', mode: 'Mode des pads', layer: 'Couche', fx: 'FX', sampler: 'Sampler', normal: 'Normal', shift: 'Avec SHIFT', hint: 'Cliquez sur un pad pour lui donner un jeu de lumières. Allumé = en cours.', deckA: 'Platine A', deckB: 'Platine B', pad: 'Pad {n}', free: '– libre –', clear: 'Vider le pad', looks: 'Looks', presets: 'Préréglages lumière', live: 'Effets live', fixed: 'Boutons fixes', ignored: 'Jog wheels, EQ, filtre, gain, pitch, sync, cue, hot cues et crossfader n’ont pas de fonction dans AI Disco et sont ignorés.' },
     },
     settings: {
       sections: "Sections des réglages",

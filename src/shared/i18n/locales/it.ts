@@ -56,6 +56,7 @@ const it: Messages = {
       cc: 'CC',
       actions: { next: 'Dissolvenza al brano successivo', cut: 'Taglio al brano successivo', playPause: 'Play / pausa', blackout: 'Blackout on/off', fogOff: 'Nebbia off/on', master: 'Master luci (manopola/fader)', blinder: 'Blinder', strobeBurst: 'Raffica strobo', colourHit: 'Colpo di colore: {colour}', look: 'Look: {look}', preset: 'Preset luci {n}' },
       colours: { red: 'rosso', green: 'verde', blue: 'blu', purple: 'viola' },
+      pads: { connected: '{name} collegato · mappatura pronta attiva', mode: 'Modalità pad', layer: 'Livello', fx: 'FX', sampler: 'Sampler', normal: 'Normale', shift: 'Con SHIFT', hint: 'Clicca su un pad per assegnargli un set di luci. Acceso = in corso.', deckA: 'Deck A', deckB: 'Deck B', pad: 'Pad {n}', free: '– libero –', clear: 'Svuota pad', looks: 'Look', presets: 'Preset luci', live: 'Effetti live', fixed: 'Tasti fissi', ignored: 'Jog wheel, EQ, filtro, gain, pitch, sync, cue, hot cue e crossfader non hanno funzione in AI Disco e vengono ignorati.' },
     },
     settings: {
       sections: "Sezioni delle impostazioni",
