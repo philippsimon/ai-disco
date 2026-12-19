@@ -607,6 +607,17 @@ impl Engine {
         self.update_settings(|s| s.video = v);
     }
 
+    /// Projection mapping of one screen, set by dragging its corners on the
+    /// screen itself; `None` resets it.
+    pub fn set_screen_corners(&self, id: &str, corners: Option<crate::video::Corners>) {
+        let corners = corners.and_then(crate::video::clamp_corners);
+        self.update_settings(|s| {
+            if let Some(sc) = s.video.screens.iter_mut().find(|sc| sc.id == id) {
+                sc.corners = corners;
+            }
+        });
+    }
+
     /// New screen key: screens with the old URL stop showing.
     pub fn new_video_key(&self) -> String {
         let key = crate::video::new_key();
