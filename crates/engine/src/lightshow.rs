@@ -20,7 +20,7 @@ use crate::lights::figures::{self, LightPlan, Selection};
 use crate::lights::hue::{self, HueStream};
 use crate::lights::show::{self, DeckInput, Flash};
 use crate::lights::sound::{self, Detector};
-use crate::lights::{LightConfig, Look};
+use crate::lights::{presets, LightConfig, Look};
 use crate::linein::LineIn;
 use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
@@ -54,6 +54,10 @@ pub struct LightStatus {
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
     pub color: [f32; 3],
+    /// Name of the preset the lights show now (picked, or the pause preset).
+    pub preset: Option<String>,
+    /// The music pauses and the lights hold their last look.
+    pub held: bool,
     /// Looks of the Hue channels (left to right) and the Hue output state.
     pub hue_looks: Vec<Look>,
     pub hue_streaming: bool,
@@ -102,6 +106,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Last looks (DMX fixtures, Hue lamps) and figures while music played.
+type Held = (Vec<Look>, Vec<Look>, Selection);
+
 pub struct LightShow {
     analyses: Mutex<HashMap<String, Arc<Analysis>>>,
     analyzing: Mutex<Vec<String>>,
@@ -119,6 +126,8 @@ pub struct LightShow {
     plan_state: Mutex<HashMap<String, AiPlanState>>,
     planner: Mutex<Option<Planner>>,
     selection: Mutex<Selection>,
+    /// Last automatic looks and figures, held while the music pauses.
+    held: Mutex<Option<Held>>,
     lyrics: Mutex<HashMap<String, Arc<Lyrics>>>,
     lyrics_cache: Option<LyricsCache>,
     /// Lead track and position of the last frame, to find new lyric lines.
@@ -214,6 +223,7 @@ impl LightShow {
             plan_state: Mutex::new(HashMap::new()),
             planner: Mutex::new(None),
             selection: Mutex::new(Selection::default()),
+            held: Mutex::new(None),
         })
     }
 
@@ -701,18 +711,6 @@ impl LightShow {
         let now = audible.first().map(|(_, t, _)| *t).unwrap_or(0.0);
         crate::lights::targets::aim(&cfg.patch, &mut looks, &target, now, 1.0);
         crate::lights::targets::apply_focus(&mut looks, *lock(&self.focus));
-        // Live effects from the DJ, on top of everything.
-        let now = self.clock.elapsed().as_secs_f64();
-        let live_now = {
-            let mut live = lock(&self.live);
-            live.apply(&mut looks, now, cfg.show.strobe_allowed);
-            live.active(now)
-        };
-        crate::lights::safety::apply_zones(&cfg.patch, &mut looks);
-        if cfg.show.photosensitive {
-            let now = self.started.elapsed().as_secs_f64();
-            lock(&self.flash_limit).apply(&mut looks, now);
-        }
         // Figures switch hard: the most audible song chooses them.
         let lead = audible
             .iter()
@@ -733,10 +731,58 @@ impl LightShow {
             }
             None => Selection::default(),
         };
+        // A picked preset, or the pause preset, replaces the show. Without a
+        // pause preset the lights hold their last look while the music pauses.
+        // Sound heard on the line-in counts as music, also while the app pauses.
+        let line_in_plays = audible.iter().any(|(id, _, _)| id == LINE_IN);
+        let music_paused = !line_in_plays && (paused || !audible.iter().any(|(_, _, g)| *g > 0.0));
+        let preset = presets::current(&cfg.show.presets, cfg.show.active_preset, music_paused);
+        let mut held = false;
+        // Hue lamps take the preset or hold their look as well.
+        let (mut looks, hue_looks, sel, color) = {
+            let mut last = lock(&self.held);
+            match (preset, last.as_ref()) {
+                (Some(p), _) => {
+                    let (mut l, s) = p.apply(&all, all.len());
+                    for x in &mut l {
+                        x.dimmer = (x.dimmer * cfg.show.master).clamp(0.0, 1.0);
+                    }
+                    let h = l.split_off(cfg.patch.len());
+                    let c = crate::video::average_color(&[p.look()]);
+                    (l, h, s, c)
+                }
+                (None, Some((l, h, s)))
+                    if music_paused && l.len() == cfg.patch.len() && h.len() == hue_looks.len() =>
+                {
+                    held = true;
+                    (l.clone(), h.clone(), s.clone(), lock(&self.status).color)
+                }
+                _ => {
+                    // Only music sets the look to hold (before the first song
+                    // the show stays live, e.g. for flashes).
+                    if !music_paused {
+                        *last = Some((looks.clone(), hue_looks.clone(), sel.clone()));
+                    }
+                    (looks, hue_looks, sel, color)
+                }
+            }
+        };
+        // Live effects from the DJ, on top of everything.
+        let now = self.clock.elapsed().as_secs_f64();
+        let live_now = {
+            let mut live = lock(&self.live);
+            live.apply(&mut looks, now, cfg.show.strobe_allowed);
+            live.active(now)
+        };
+        crate::lights::safety::apply_zones(&cfg.patch, &mut looks);
+        if cfg.show.photosensitive {
+            let now = self.started.elapsed().as_secs_f64();
+            lock(&self.flash_limit).apply(&mut looks, now);
+        }
         let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
         let fog = {
             let wanted = match lead {
-                Some((id, t, _)) if has_fog && !paused && !cfg.show.blackout => {
+                Some((id, t, _)) if has_fog && !paused && preset.is_none() => {
                     let beams = cfg.patch.iter().any(crate::lights::fog::is_beam);
                     crate::lights::fog::level(
                         analyses.get(id).map(|a| a.as_ref()),
@@ -788,6 +834,8 @@ impl LightShow {
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
+        st.preset = preset.map(|p| p.name.clone());
+        st.held = held;
         st.hue_looks = hue_looks;
         st.live = live_now;
         st.fog = fog;
@@ -1150,6 +1198,31 @@ mod tests {
     use crate::lights::{builtin_profiles, PatchedFixture};
 
     #[test]
+    fn hue_lamps_take_the_picked_preset() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        let mut cfg = LightConfig {
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![HueChannel {
+                    id: 0,
+                    name: "Hue 0".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // Default presets: Blackout, White.
+        cfg.show.active_preset = Some(1);
+        let show = LightShow::new(cfg, None);
+        show.frame(&Mixer::new(44_100));
+        let st = show.status();
+        assert_eq!(st.preset.as_deref(), Some("White"));
+        let hue = st.hue_looks[0];
+        assert!(hue.dimmer > 0.5 && hue.r > 0.9 && hue.g > 0.9 && hue.b > 0.9);
+    }
+
+    #[test]
     fn hue_lamps_play_with_their_group() {
         use crate::lights::hue::{HueChannel, HueSettings};
         let par = PatchedFixture {
@@ -1377,6 +1450,51 @@ mod tests {
         let l = show.frame(&mixer)[0];
         assert!(show.status().image.is_some());
         assert!(l.r > 0.9 && l.g < 0.4 && l.b < 0.4, "{l:?}");
+    }
+
+    #[test]
+    fn music_pause_holds_the_look_or_uses_the_pause_preset() {
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![PatchedFixture {
+                    name: "par".into(),
+                    profile: builtin_profiles()[1].clone(),
+                    universe: 0,
+                    address: 1,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            None,
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 8.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("t".into(), pcm);
+        let mut buf = vec![0.0; 2 * 44_100];
+        mixer.render(&mut buf);
+        let playing = show.frame(&mixer);
+        assert!(playing[0].dimmer > 0.0);
+        mixer.paused = true;
+        mixer.render(&mut buf);
+        assert_eq!(show.frame(&mixer), playing);
+        assert!(show.status().held);
+
+        let mut cfg = show.config();
+        cfg.show.presets[1].pause = true;
+        show.set_config(cfg.clone());
+        let white = show.frame(&mixer);
+        assert_eq!((white[0].r, white[0].w, white[0].dimmer), (1.0, 1.0, 1.0));
+        assert_eq!(show.status().preset.as_deref(), Some("White"));
+
+        // A picked preset wins also while the music plays.
+        cfg.show.active_preset = Some(0);
+        show.set_config(cfg);
+        mixer.paused = false;
+        assert_eq!(show.frame(&mixer)[0].dimmer, 0.0);
+        assert_eq!(show.status().preset.as_deref(), Some("Blackout"));
     }
 
     #[test]

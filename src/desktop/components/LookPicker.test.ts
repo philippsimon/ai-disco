@@ -5,7 +5,7 @@ import type { ShowSettings } from '../../shared/types'
 
 describe('LookPicker', () => {
   it('lists the looks by kind and triggers one', async () => {
-    const show: ShowSettings = reactive({ master: 1, strobeAllowed: false, blackout: false, aiPlans: true })
+    const show: ShowSettings = reactive({ master: 1, strobeAllowed: false, aiPlans: true, presets: [], activePreset: null })
     const w = mount(LookPicker, { props: { show } })
     expect(w.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['Movement', 'Colour', 'Intensity', 'Moments'])
     expect(w.text()).toContain('Ballyhoo (figure 8)')

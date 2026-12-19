@@ -369,7 +369,7 @@ impl Engine {
             look: crate::lights::looks::planned(plan.as_deref(), Some(&a), time),
         };
         let settings = ShowSettings {
-            blackout: false,
+            active_preset: None,
             master: 1.0,
             // The preview shows the song's scene, not the look the DJ triggered.
             look: String::new(),
