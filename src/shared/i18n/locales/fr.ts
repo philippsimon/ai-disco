@@ -11,6 +11,7 @@ const fr: Messages = {
     cut: 'Coupe',
     loading: 'chargement…',
     startsIn: 'dans {time}',
+    bpm: '{bpm} BPM',
     from: 'de {name}',
     fadeToTrack: 'Fondu vers {track}',
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', break: 'Pont', outro: 'Outro' },

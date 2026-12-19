@@ -387,6 +387,8 @@ mod tests {
         let a = Analysis {
             version: 1,
             bpm: 120.0,
+            bpm_start: None,
+            tempo_changes: false,
             beats: vec![0.5, 1.0, 1.5],
             downbeats: vec![0.5],
             energy: vec![0.2; 20],

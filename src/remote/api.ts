@@ -48,6 +48,8 @@ export const switchTo = (index: number, transition: Transition) => call('/api/sw
 export const next = (transition: Transition) => call('/api/next', { transition })
 export const setPaused = (paused: boolean) => call('/api/pause', { paused })
 export const wishes = async () => (await call('/api/wishes')).json() as Promise<Wish[]>
+/** Tempo to show per playlist song, by track id. */
+export const tempos = async () => (await call('/api/tempos')).json() as Promise<Record<string, number>>
 export const approveWish = (id: number) => call(`/api/wishes/${id}/approve`, {})
 export const rejectWish = (id: number) => call(`/api/wishes/${id}/reject`, {})
 export const decideDedication = (id: number, show: boolean) => call(`/api/wishes/${id}/dedication`, { show })

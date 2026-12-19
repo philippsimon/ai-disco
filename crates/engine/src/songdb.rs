@@ -451,6 +451,8 @@ mod tests {
         Analysis {
             version: 1,
             bpm: 121.96,
+            bpm_start: None,
+            tempo_changes: false,
             beats: vec![],
             downbeats: vec![],
             energy: vec![],
