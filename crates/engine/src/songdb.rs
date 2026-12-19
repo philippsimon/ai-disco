@@ -52,6 +52,9 @@ pub enum SceneOrigin {
 pub struct SceneSection {
     pub section: Option<SectionKind>,
     pub idea: String,
+    /// Look from the look library, if the scene uses one.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub look: String,
     pub change_every_bars: u32,
     pub dark: Vec<String>,
     pub cues: Vec<SceneCue>,
@@ -142,6 +145,7 @@ pub fn scene_sections(plan: &LightPlan, patch: &[PatchedFixture]) -> Vec<SceneSe
         .map(|s| SceneSection {
             section: Some(s.kind),
             idea: s.idea.clone(),
+            look: s.look.clone(),
             change_every_bars: s.change_every_bars,
             dark: s.dark.iter().map(|f| name(*f)).collect(),
             cues: s
@@ -180,6 +184,7 @@ pub fn scene_plan(sections: &[SceneSection], patch: &[PatchedFixture]) -> LightP
                 Some(SectionPlan {
                     kind: s.section?,
                     idea: s.idea.clone(),
+                    look: s.look.clone(),
                     change_every_bars: s.change_every_bars,
                     dark: s.dark.iter().filter_map(|n| fixture(n)).collect(),
                     cues: s
@@ -485,6 +490,7 @@ mod tests {
     fn plan() -> LightPlan {
         LightPlan {
             sections: vec![SectionPlan {
+                look: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,

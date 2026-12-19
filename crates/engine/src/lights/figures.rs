@@ -29,6 +29,9 @@ pub struct SectionPlan {
     /// The idea in a few words, shown to the DJ.
     #[serde(default)]
     pub idea: String,
+    /// Look from the library (see `looks`); empty = the generated show.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub look: String,
 }
 
 /// Ranges of one channel to cycle through, by index.
@@ -221,6 +224,7 @@ mod tests {
         let a = analysis();
         let plan = LightPlan {
             sections: vec![SectionPlan {
+                look: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![
                     Cue {

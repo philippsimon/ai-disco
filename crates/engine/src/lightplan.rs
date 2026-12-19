@@ -108,6 +108,8 @@ pub struct PlannedSection {
     pub change_every_bars: u32,
     /// Fixture numbers to keep dark in this section.
     pub dark_fixtures: Vec<u32>,
+    /// Look id from the look library, or empty for the generated show.
+    pub look: String,
     pub cues: Vec<PlannedCue>,
 }
 
@@ -146,6 +148,9 @@ pub fn to_plan(p: PlannedLights, patch: &[PatchedFixture]) -> LightPlan {
                     change_every_bars: s.change_every_bars,
                     dark: s.dark_fixtures.into_iter().filter_map(index).collect(),
                     idea: s.idea,
+                    look: crate::lights::looks::find(&s.look)
+                        .map(|l| l.id.to_string())
+                        .unwrap_or_default(),
                     cues: s
                         .cues
                         .into_iter()
@@ -192,8 +197,15 @@ pub fn plan_description(plan: &LightPlan) -> String {
     for s in &plan.sections {
         let _ = write!(
             out,
-            "{:?} (change every {} bars; idea: {}):",
-            s.kind, s.change_every_bars, s.idea
+            "{:?} (change every {} bars; idea: {}{}):",
+            s.kind,
+            s.change_every_bars,
+            s.idea,
+            if s.look.is_empty() {
+                String::new()
+            } else {
+                format!("; look: {}", s.look)
+            }
         );
         for c in &s.cues {
             let ranges: Vec<String> = c.ranges.iter().map(|r| (r + 1).to_string()).collect();
@@ -222,7 +234,11 @@ ranges the fixtures show, how often they change, and which fixtures stay dark. U
 descriptions: match figures to the song's mood, energy and genre, build up towards the \
 choruses, keep intros and outros calm, and avoid showing everything all the time. Only \
 use fixture, channel and range numbers from the rig description. To switch off a fixture \
-without a dimmer, pick its off range if it has one.";
+without a dimmer, pick its off range if it has one. For each section you may also pick a \
+look from the look library (proven looks of lighting technicians: movement, colour and \
+intensity together) by its id, or leave it empty for the generated show. Pick looks whose \
+energy fits the section, calm looks for intros, outros and breaks, and strobe looks only \
+for the biggest moments.";
 
 /// What to ask the AI for.
 pub enum PlanTask<'a> {
@@ -244,7 +260,11 @@ pub enum PlanTask<'a> {
 
 /// The stable part of every prompt (cached where the provider can).
 pub fn rig_prompt(patch: &[PatchedFixture]) -> String {
-    format!("Rig:\n{}", rig_description(patch))
+    format!(
+        "Rig:\n{}\nLook library:\n{}",
+        rig_description(patch),
+        crate::lights::looks::prompt_list()
+    )
 }
 
 /// The user prompt for a task (the rig comes with [`rig_prompt`]).
@@ -377,6 +397,7 @@ mod tests {
         let answer = PlannedLights {
             sections: vec![
                 PlannedSection {
+                    look: " ballyhoo".into(),
                     section: "Chorus".into(),
                     idea: "Tunnel, then stars".into(),
                     change_every_bars: 4,
@@ -395,6 +416,7 @@ mod tests {
                     ],
                 },
                 PlannedSection {
+                    look: String::new(),
                     section: "drop".into(),
                     idea: String::new(),
                     change_every_bars: 1,
@@ -408,6 +430,9 @@ mod tests {
         let s = &plan.sections[0];
         assert_eq!(s.kind, SectionKind::Chorus);
         assert_eq!(s.dark, vec![0]);
+        assert_eq!(s.look, "ballyhoo");
+        assert!(plan_description(&plan).contains("look: ballyhoo"));
+        assert!(rig_prompt(&patch).contains("- party-peak"));
         assert_eq!(
             s.cues,
             vec![Cue {
@@ -451,6 +476,7 @@ mod tests {
         };
         let plan = LightPlan {
             sections: vec![SectionPlan {
+                look: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,
