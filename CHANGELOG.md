@@ -17,6 +17,7 @@
 
 ### Bug fixes
 
+* **lights:** Lights tab with live/preview, pick Hue lamps, soft style and Hue fades ([#215](https://github.com/philippsimon/ai-disco/pull/215))
 * **desktop:** guest wishes as a tab, icon tabs with tooltips ([#213](https://github.com/philippsimon/ai-disco/pull/213))
 * deck waveforms are always shown ([#209](https://github.com/philippsimon/ai-disco/pull/209))
 * **ui:** hide the hold-for-the-moment button for now ([#210](https://github.com/philippsimon/ai-disco/pull/210))
