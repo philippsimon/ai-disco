@@ -90,6 +90,8 @@ pub struct Mixer {
     pending: Option<Pending>,
     pub paused: bool,
     pub master_gain: f32,
+    /// Karaoke: lead vocals removed from the output (#100).
+    pub vocals: crate::vocals::VocalRemover,
     /// Master gain that `master_gain` glides to (volume rules).
     pub master_target: f32,
     /// Master peak limiter; None = off.
@@ -108,6 +110,7 @@ impl Mixer {
             pending: None,
             paused: false,
             master_gain: 1.0,
+            vocals: crate::vocals::VocalRemover::new(rate),
             master_target: 1.0,
             limiter: None,
             recorder: None,
@@ -184,6 +187,15 @@ impl Mixer {
             }
         }
         out
+    }
+
+    /// The decoded audio of a loaded track and its play position (frames),
+    /// for sound-to-light on songs that are not analysed yet.
+    pub fn deck_audio(&self, track_id: &str) -> Option<(Arc<Pcm>, usize)> {
+        self.decks
+            .iter()
+            .find(|d| d.track_id.as_deref() == Some(track_id))
+            .and_then(|d| Some((d.pcm.clone()?, d.position)))
     }
 
     pub fn position_secs(&self) -> f64 {
@@ -376,6 +388,7 @@ impl Mixer {
                 }
             }
         }
+        self.vocals.process(out);
         if self.master_gain != self.master_target {
             // Glide over about two seconds per full step, so a quiet-hours
             // rule turns the music down smoothly.
