@@ -36,6 +36,7 @@ import type {
   LiveFx,
   LightStatus,
   LoopClip,
+  FloorView,
   Mood,
   MoodSettings,
   PlayerState,
@@ -287,5 +288,7 @@ export async function pickVideoFolder(): Promise<string | null> {
 export const moodSettings = () => invoke<MoodSettings>('mood_settings')
 export const setMoodSettings = (settings: MoodSettings) => invoke<void>('mood_set_settings', { settings })
 export const moodReport = (sample: { movement: number; spread: number }) => invoke<Mood | null>('mood_report', { sample })
+export const floorView = () => invoke<FloorView>('floor_view')
+export const floorReset = () => invoke<void>('floor_reset')
 export const moodSteer = () => invoke<string>('mood_steer')
 export const onMoodSteered = (cb: (reason: string) => void) => listen<string>('mood-steered', (e) => cb(e.payload))
