@@ -1467,6 +1467,13 @@
       "lightColors": true
     },
     "images_set_settings": null,
+    "audio_settings": {
+      "normalize": true,
+      "targetLufs": -14,
+      "limiter": true,
+      "ceilingDb": -1
+    },
+    "audio_set_settings": null,
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",

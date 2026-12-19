@@ -193,6 +193,16 @@ impl Engine {
                 weak.upgrade()?.palette_from_lyrics(t, l)
             }));
         }
+        {
+            let weak = Arc::downgrade(&engine);
+            engine.player.set_hint_source(Arc::new(move |id| {
+                weak.upgrade()
+                    .map(|e| e.track_hints(id))
+                    .unwrap_or_default()
+            }));
+            let audio = engine.audio_settings();
+            engine.apply_audio(&audio);
+        }
         spawn_control_loop(Arc::downgrade(&engine));
         engine
     }
@@ -323,6 +333,66 @@ impl Engine {
             if let Some(a) = self.lights.analysis(&t.id) {
                 self.request_light_plan(&t, a);
             }
+        }
+    }
+
+    /// Sound settings (loudness normalisation, limiter).
+    pub fn audio_settings(&self) -> crate::settings::AudioSettings {
+        self.settings().audio
+    }
+
+    /// Changes the sound settings, applies them at once and saves them.
+    pub fn set_audio_settings(&self, a: crate::settings::AudioSettings) {
+        let a = a.clamped();
+        self.apply_audio(&a);
+        self.update_settings(|s| s.audio = a);
+    }
+
+    fn apply_audio(&self, a: &crate::settings::AudioSettings) {
+        let mut mix = lock(self.player.mixer());
+        mix.limiter = a
+            .limiter
+            .then(|| crate::loudness::Limiter::new(mix.rate, a.ceiling_db));
+    }
+
+    /// Measured loudness of a track in LUFS, once it was analysed.
+    pub fn track_loudness(&self, track_id: &str) -> Option<f64> {
+        self.lights.analysis(track_id).and_then(|a| a.loudness)
+    }
+
+    /// Normalisation gain for a track: 1.0 when switched off or not yet
+    /// measured.
+    pub fn track_gain(&self, track_id: &str) -> f32 {
+        let a = lock(&self.settings).audio.clone();
+        match (a.normalize, self.track_loudness(track_id)) {
+            (true, Some(lufs)) => crate::loudness::normalisation_gain(lufs, a.target_lufs),
+            _ => 1.0,
+        }
+    }
+
+    /// Gain and cue points for a track: the DJ's cue points from the song
+    /// file win over the detected ones.
+    pub fn track_hints(&self, track_id: &str) -> crate::player::TrackHints {
+        let a = self.lights.analysis(track_id);
+        let (dj_in, dj_out) = lock(&self.songs)
+            .get(track_id)
+            .map(|r| (r.cue_in, r.cue_out))
+            .unwrap_or_default();
+        crate::player::TrackHints {
+            gain: self.track_gain(track_id),
+            cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
+            cue_out: dj_out.or(a.and_then(|a| a.cue_out)),
+        }
+    }
+
+    /// Sets the DJ's cue points of a song (None = detected) and saves them
+    /// in its song file.
+    pub fn set_cue_points(&self, track_id: &str, cue_in: Option<f64>, cue_out: Option<f64>) {
+        let mut songs = lock(&self.songs);
+        if let Some(mut r) = songs.get(track_id).cloned() {
+            r.cue_in = cue_in.map(|v| v.max(0.0));
+            r.cue_out = cue_out.map(|v| v.max(0.0));
+            songs.save(r);
         }
     }
 
@@ -930,5 +1000,23 @@ mod tests {
         assert_eq!(e.mood().unwrap().level, MoodLevel::Wild);
         e.set_mood_settings(MoodSettings::default());
         assert!(e.mood().is_none());
+    }
+
+    #[test]
+    fn audio_settings_are_clamped_and_drive_the_limiter() {
+        let e = Engine::headless(None);
+        assert!(
+            lock(e.player.mixer()).limiter.is_some(),
+            "limiter on by default"
+        );
+        e.set_audio_settings(crate::settings::AudioSettings {
+            limiter: false,
+            target_lufs: 3.0,
+            ..Default::default()
+        });
+        assert!(lock(e.player.mixer()).limiter.is_none());
+        assert_eq!(e.audio_settings().target_lufs, -6.0);
+        // Unknown tracks are not changed.
+        assert_eq!(e.track_gain("nope"), 1.0);
     }
 }

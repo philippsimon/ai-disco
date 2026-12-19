@@ -487,6 +487,7 @@ mod tests {
                 energy: vec![],
                 sections: vec![],
                 duration: 200.0,
+                ..Default::default()
             }),
         );
         let c = catalogue(&lib, &a);

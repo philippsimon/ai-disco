@@ -7,6 +7,7 @@ pub mod fog;
 pub mod groups;
 pub mod looks;
 pub mod ofl;
+pub mod safety;
 pub mod show;
 pub mod sound;
 

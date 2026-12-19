@@ -201,6 +201,7 @@ mod tests {
                 sec(80.0, 100.0, SectionKind::Outro, 0.2),
             ],
             duration: 100.0,
+            ..Default::default()
         }
     }
 
