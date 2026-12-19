@@ -143,6 +143,22 @@ describe('LibraryPanel YouTube songs (#222)', () => {
   })
   const all = [...tracks, yt('aaaaaaaaaaa', 'Neon Nights'), yt('bbbbbbbbbbb', 'Dance Floor')]
 
+  it('finds songs by tags like youtube or video (#230)', async () => {
+    const clip: Track = { id: 'v', path: 'clip.mp4', title: 'Clip', artist: 'Band', album: null, genre: null, year: null, durationSecs: 100 }
+    const w = mount(LibraryPanel, { props: { tracks: [...all, clip], inPlaylist: new Set<string>() } })
+    await flushPromises()
+    const titles = () => w.findAll('[data-testid=library-list] li .title').map((x) => x.text())
+    await w.get('input[type=search]').setValue('youtube')
+    expect(titles()).toEqual(['Neon Nights', 'Dance Floor'])
+    await w.get('input[type=search]').setValue('#video')
+    expect(titles()).toEqual(['Neon Nights', 'Dance Floor', 'Clip'])
+    await w.get('input[type=search]').setValue('video neon')
+    expect(titles()).toEqual(['Neon Nights'])
+    await w.get('input[type=search]').setValue('files band')
+    expect(titles()).toEqual(['One', 'Two', 'Three', 'Clip'])
+    w.unmount()
+  })
+
   it('has no source filter without YouTube songs', () => {
     expect(mountPanel().find('[data-testid=library-source]').exists()).toBe(false)
   })
