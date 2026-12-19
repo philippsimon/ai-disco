@@ -5,6 +5,7 @@ import { addFixtures, hexToHue, hueToHex, newProfile as emptyProfile, saveProfil
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
+import FogPanel from './FogPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import ScenePanel from './ScenePanel.vue'
 import StagePreview from './StagePreview.vue'
@@ -144,6 +145,7 @@ async function importOfl() {
       :figures="status?.figures ?? []"
       :dark="status?.dark ?? []"
       :time="now"
+      :haze="status?.fog ?? 0"
       :label="t('desktop.lights.preview')"
     />
     <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
@@ -166,6 +168,8 @@ async function importOfl() {
         {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
       </button>
     </fieldset>
+
+    <FogPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />
 
