@@ -291,6 +291,15 @@ const ptBR: Messages = {
       all: 'Todos os pedidos',
       none: 'Nenhum pedido ainda.',
       playAnyway: 'Tocar mesmo assim',
+      find: {
+        open: 'Procurar música',
+        searching: 'Procurando…',
+        youtube: 'YouTube',
+        portal: 'Comprar e ouvir',
+        store: 'iTunes Store',
+        found: 'Encontrada: {song}',
+        hint: 'Não está na sua biblioteca: encontre, compre o arquivo e adicione.',
+      },
       showDedication: "Mostrar nas telas",
       hideDedication: "Não mostrar",
       dedicationStatus: {

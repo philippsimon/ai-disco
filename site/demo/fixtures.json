@@ -248,6 +248,13 @@
     }
   },
   "ipc": {
+    "wish_find_links": {
+      "youtube": "https://www.youtube.com/results?search_query=Dancing+Queen",
+      "portal": "https://song.link/i/1",
+      "store": null,
+      "found": "Demo Band – Dancing Queen"
+    },
+    "wish_open_link": null,
     "library_set_settings": null,
     "library_status": {
       "settings": {

@@ -83,6 +83,7 @@
       "joining": { "title": "Gemacht für Party-WLAN", "text": "Handys verbinden sich von selbst neu und holen alles nach, wenn das WLAN wegbricht, und zeigen solange die letzte Playlist. Gäste scannen einen großen QR-Code auf den Videobildschirmen, und die App ist auch als ai-disco.local erreichbar." },
       "updates": { "title": "Wissen, wenn es etwas Neues gibt", "text": "Die App sagt Bescheid, wenn eine neue Version erscheint, und verlinkt den Download, stabile Versionen oder, für Tester, auch Testversionen. Nichts installiert sich von selbst." },
       "library": { "title": "Eine Bibliothek, die sich selbst aufräumt", "text": "Beobachte mehrere Musikordner, neue Songs erscheinen von selbst. Fehlendes Genre und Jahr lassen sich bei MusicBrainz nachschlagen, damit die KI bessere Playlists plant, und doppelte Songs erscheinen nur einmal, aus der besten Datei." },
+      "findsong": { "title": "Gewünschte Songs finden, die dir fehlen", "text": "Wünscht sich ein Gast einen Song, der nicht in deiner Bibliothek ist, zeigt ein Klick eine YouTube-Suche und eine Seite mit Shops und Diensten für diesen Song. So kaufst du ihn als Datei und fügst ihn hinzu. Kein Streaming, deine Musik bleibt lokal." },
       "platforms": { "title": "Windows, macOS und Linux", "text": "Eine App für jeden Desktop. Deine Musik bleibt lokal; nichts wird hochgeladen." },
       "languages": { "title": "Spricht deine Sprache", "text": "App, Handy-Fernbedienung und Website auf Englisch, Deutsch, Französisch, Spanisch, brasilianischem Portugiesisch, Italienisch und Arabisch. Wählt deine Sprache automatisch; jederzeit umschaltbar." }
     },
@@ -106,6 +107,6 @@
       "0.3.0": { "title": "Lichtgruppen, eine aufgeräumte Oberfläche und ein DJ, der echt klingt", "summary": "Fasse Lampen zu Gruppen mit synchronen Effekten zusammen, sieh, wohin Moving Heads zeigen, und nutze die neu gestaltete Oberfläche. Dazu Mixen wie ein echter DJ: gleiche Lautstärke, kluge Ein- und Ausstiege, Übergänge im Takt, Lautstärkeregeln und nie Stille; gespeicherte Playlists, Umplanen während der Party, gesprochene Ansagen, eine Sperrliste, ein Event-Ablauf, die Historie gespielter Songs, Gäste-Votes und das Lesen der Tanzfläche; Nebel passend zu den Lasern, bewährte Licht-Looks, Rig-Vorlagen, sichere Ausgabe und Philips Hue; Einblendungen, Widmungen, ein Check vor dem Event und eine robustere Handy-Fernbedienung." },
       "0.4.0": { "title": "Die komplette DJ-Crew", "summary": "Harmonische Übergänge mit Effekten, Moving Heads mit Zielen, Pixel-Mapping, Live-Buttons und MIDI für Licht- und Video-Jockey, KI-VJ-Clipmixe und eine Live-Kamera." }
     },
-    "later": { "title": "Später", "summary": "Amazon Music, sobald dessen API das Mixen erlaubt. Ideen und Wünsche sind als GitHub-Issues willkommen." }
+    "later": { "title": "Später", "summary": "Streamingdienste wie Amazon Music, sobald einer eine offene API anbietet, die das Mixen erlaubt. Ideen und Wünsche sind als GitHub-Issues willkommen." }
   }
 }

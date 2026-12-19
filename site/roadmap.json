@@ -26,12 +26,12 @@
       "version": "0.4.0",
       "title": "The complete DJ crew",
       "summary": "Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM, waveforms of both decks with their beats and YouTube links as songs.",
-      "features": ["rdm", "waveform", "youtube"],
-      "issues": [113, 180, 183]
+      "features": ["rdm", "waveform", "youtube", "findsong"],
+      "issues": [113, 177, 180, 183]
     }
   ],
   "later": {
     "title": "Later",
-    "summary": "Amazon Music, as soon as its API allows mixing. Ideas and wishes are welcome as GitHub issues."
+    "summary": "Streaming services such as Amazon Music, as soon as one offers an open API that allows mixing. Ideas and wishes are welcome as GitHub issues."
   }
 }

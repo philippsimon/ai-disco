@@ -291,6 +291,15 @@ const ar: Messages = {
       all: 'كل الطلبات',
       none: 'لا توجد طلبات بعد.',
       playAnyway: 'تشغيلها رغم ذلك',
+      find: {
+        open: 'ابحث عن الأغنية',
+        searching: 'جارٍ البحث…',
+        youtube: 'يوتيوب',
+        portal: 'شراء واستماع',
+        store: 'متجر iTunes',
+        found: 'تم العثور على: {song}',
+        hint: 'غير موجودة في مكتبتك: ابحث عنها واشترِها كملف ثم أضفها.',
+      },
       showDedication: "اعرض على الشاشات",
       hideDedication: "لا تعرض",
       dedicationStatus: {

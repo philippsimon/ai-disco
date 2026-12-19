@@ -101,6 +101,30 @@ fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Find links for a guest wish that is not in the library (ADR-0009).
+#[tauri::command]
+async fn wish_find_links(
+    engine: Eng<'_>,
+    text: String,
+) -> Result<ai_disco_engine::findsong::FindLinks, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.find_song_links(&text))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Opens one of the find links in the browser (known hosts only).
+#[tauri::command]
+fn wish_open_link(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !ai_disco_engine::findsong::allowed(&url) {
+        return Err("not a song link".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn library_status(engine: Eng) -> ai_disco_engine::catalog::LibraryStatus {
     engine.library_status()
@@ -1257,6 +1281,8 @@ pub fn run() {
             updates_set_settings,
             updates_check,
             updates_open,
+            wish_find_links,
+            wish_open_link,
             demo_start,
             playlist_set,
             player_switch,
