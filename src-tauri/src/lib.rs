@@ -61,6 +61,38 @@ async fn demo_start(
 }
 
 #[tauri::command]
+fn updates_settings(engine: Eng) -> ai_disco_engine::updates::UpdateSettings {
+    engine.update_settings_get()
+}
+
+#[tauri::command]
+fn updates_set_settings(engine: Eng, settings: ai_disco_engine::updates::UpdateSettings) {
+    engine.set_update_settings(settings);
+}
+
+#[tauri::command]
+async fn updates_check(
+    engine: Eng<'_>,
+) -> Result<Option<ai_disco_engine::updates::UpdateInfo>, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.check_for_update())
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a release page of this project in the browser (no other URLs).
+#[tauri::command]
+fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://github.com/philippsimon/ai-disco/releases/") {
+        return Err("not a release page".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn library_status(engine: Eng) -> ai_disco_engine::catalog::LibraryStatus {
     engine.library_status()
 }
@@ -103,6 +135,11 @@ fn player_next(engine: Eng, transition: Transition) -> Result<(), String> {
 #[tauri::command]
 fn player_pause(engine: Eng, paused: bool) {
     engine.player.set_paused(paused);
+}
+
+#[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
 }
 
 #[tauri::command]
@@ -432,6 +469,11 @@ fn audio_settings(engine: Eng) -> AudioSettings {
 }
 
 #[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
@@ -653,6 +695,7 @@ fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let settings = app
                 .path()
@@ -700,9 +743,14 @@ pub fn run() {
             library_get,
             library_status,
             library_set_settings,
+            updates_settings,
+            updates_set_settings,
+            updates_check,
+            updates_open,
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
@@ -751,6 +799,7 @@ pub fn run() {
             images_set_settings,
             audio_settings,
             audio_set_settings,
+            audio_status,
             video_settings,
             video_set_settings,
             video_new_key,

@@ -11,6 +11,7 @@ import type {
   AiSettings,
   AiStatus,
   AudioSettings,
+  AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
@@ -30,6 +31,8 @@ import type {
   Profile,
   Track,
   Transition,
+  UpdateInfo,
+  UpdateSettings,
   VideoSettings,
   Wish,
 } from '../shared/types'
@@ -61,6 +64,11 @@ export const libraryStatus = () => invoke<LibraryStatus>('library_status')
 export const setLibrarySettings = (settings: LibrarySettings) => invoke<void>('library_set_settings', { settings })
 /** Fires when watched folders changed or metadata was found. */
 export const onLibraryChanged = (cb: () => void): Promise<UnlistenFn> => listen('library-changed', () => cb())
+/** New-version notice (crates/engine/src/updates.rs). */
+export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
+export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
+export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
+export const openRelease = (url: string) => invoke<void>('updates_open', { url })
 /** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
 export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
@@ -68,6 +76,9 @@ export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
 export const next = (transition: Transition) => invoke<void>('player_next', { transition })
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+/** Sets the DJ's start and mix-out point of a song; null = detected. */
+export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
+  invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
@@ -167,6 +178,7 @@ export interface MonitorInfo {
 }
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const audioStatus = () => invoke<AudioStatus>('audio_status')
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })

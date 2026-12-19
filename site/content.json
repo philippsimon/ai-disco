@@ -32,7 +32,7 @@
       "id": "sound",
       "icon": "🔊",
       "title": "Even loudness, safe peaks",
-      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose.",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached.",
       "status": "in-progress",
       "screenshot": "desktop-sound"
     },
@@ -165,6 +165,13 @@
       "icon": "📶",
       "title": "Made for party Wi-Fi",
       "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
+      "id": "updates",
+      "icon": "🔔",
+      "title": "Know when there is something new",
+      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
       "status": "in-progress"
     },
     {
