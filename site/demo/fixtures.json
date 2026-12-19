@@ -1470,8 +1470,14 @@
       "normalize": true,
       "targetLufs": -14,
       "limiter": true,
-      "ceilingDb": -1
+      "ceilingDb": -1,
+      "volumeDb": 0,
+      "rules": [
+        { "name": "Dinner", "from": "18:00", "to": "20:30", "levelDb": -12, "enabled": true },
+        { "name": "Quiet hours", "from": "22:00", "to": "06:00", "levelDb": -6, "enabled": true }
+      ]
     },
+    "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0 },
     "audio_set_settings": null,
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",

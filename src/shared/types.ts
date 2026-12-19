@@ -29,6 +29,9 @@ export interface PlayerState {
   loading: number | null
   upcoming: Upcoming[]
   error: string | null
+  /** Where the playing song starts and mixes out (detected or set by the DJ). */
+  cueInSecs?: number
+  cueOutSecs?: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)
@@ -463,6 +466,23 @@ export interface AudioSettings {
   targetLufs: number
   limiter: boolean
   ceilingDb: number
+  volumeDb: number
+  rules: VolumeRule[]
+}
+
+/** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
+export interface VolumeRule {
+  name: string
+  from: string
+  to: string
+  levelDb: number
+  enabled: boolean
+}
+
+export interface AudioStatus {
+  masterDb: number
+  rule: string | null
+  limiterDb: number
 }
 
 export interface VideoSettings {

@@ -90,6 +90,11 @@ fn player_pause(engine: Eng, paused: bool) {
 }
 
 #[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -416,6 +421,11 @@ fn audio_settings(engine: Eng) -> AudioSettings {
 }
 
 #[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
@@ -677,6 +687,7 @@ pub fn run() {
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
@@ -725,6 +736,7 @@ pub fn run() {
             images_set_settings,
             audio_settings,
             audio_set_settings,
+            audio_status,
             video_settings,
             video_set_settings,
             video_new_key,

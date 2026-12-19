@@ -44,6 +44,9 @@ pub struct PlayerState {
     pub loading: Option<usize>,
     pub upcoming: Vec<Upcoming>,
     pub error: Option<String>,
+    /// Cue points of the playing song (see `TrackHints`).
+    pub cue_in_secs: f64,
+    pub cue_out_secs: Option<f64>,
 }
 
 const CACHE_SIZE: usize = 4;
@@ -52,8 +55,29 @@ const CACHE_SIZE: usize = 4;
 type Decoder = dyn Fn(&Track, u32) -> Result<Pcm> + Send + Sync;
 /// Called after a track was decoded (e.g. to analyse it).
 pub type OnLoaded = Arc<dyn Fn(&Track, Arc<Pcm>) + Send + Sync>;
-/// Loudness normalisation gain for a track id (1.0 = unchanged).
-pub type GainSource = Arc<dyn Fn(&str) -> f32 + Send + Sync>;
+/// What the analysis and the DJ say about how to play a track.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrackHints {
+    /// Loudness normalisation gain (1.0 = unchanged).
+    pub gain: f32,
+    /// Start here instead of at 0 (skips leading silence).
+    pub cue_in: f64,
+    /// Mix out here instead of at the file end (fade-outs, hidden tracks).
+    pub cue_out: Option<f64>,
+}
+
+impl Default for TrackHints {
+    fn default() -> Self {
+        Self {
+            gain: 1.0,
+            cue_in: 0.0,
+            cue_out: None,
+        }
+    }
+}
+
+/// Hints for a track id.
+pub type HintSource = Arc<dyn Fn(&str) -> TrackHints + Send + Sync>;
 
 #[derive(Debug)]
 struct Inner {
@@ -76,7 +100,7 @@ pub struct Player {
     inner: Arc<Mutex<Inner>>,
     decoder: Arc<Decoder>,
     on_loaded: Arc<Mutex<Option<OnLoaded>>>,
-    gain_source: Arc<Mutex<Option<GainSource>>>,
+    hints: Arc<Mutex<Option<HintSource>>>,
 }
 
 impl Player {
@@ -104,22 +128,22 @@ impl Player {
             })),
             decoder: Arc::new(decoder),
             on_loaded: Arc::new(Mutex::new(None)),
-            gain_source: Arc::new(Mutex::new(None)),
+            hints: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Sets where loudness normalisation gains come from.
-    pub fn set_gain_source(&self, f: GainSource) {
-        *self.gain_source.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+    /// Sets where gains and cue points come from.
+    pub fn set_hint_source(&self, f: HintSource) {
+        *self.hints.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+    }
+
+    fn hints_for(&self, track_id: &str) -> TrackHints {
+        let source = self.hints.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        source.map(|f| f(track_id)).unwrap_or_default()
     }
 
     fn gain_for(&self, track_id: &str) -> f32 {
-        let source = self
-            .gain_source
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        source.map(|f| f(track_id)).unwrap_or(1.0)
+        self.hints_for(track_id).gain
     }
 
     /// Brings every loaded deck to its current normalisation gain (e.g.
@@ -241,14 +265,19 @@ impl Player {
                     inner.current = Some(index);
                     let secs = inner.crossfade_secs;
                     drop(inner);
-                    let gain = me.gain_for(&track.id);
+                    let hints = me.hints_for(&track.id);
                     let mut mix = me.mix();
                     mix.paused = false;
                     match transition {
-                        Transition::Cut => mix.play_now(track.id.clone(), pcm),
-                        Transition::Fade => mix.crossfade_to(track.id.clone(), pcm, secs, 0.0),
+                        Transition::Cut => {
+                            mix.play_now(track.id.clone(), pcm);
+                            mix.seek(hints.cue_in);
+                        }
+                        Transition::Fade => {
+                            mix.crossfade_to(track.id.clone(), pcm, secs, hints.cue_in)
+                        }
                     }
-                    mix.set_track_gain(&track.id, gain, false);
+                    mix.set_track_gain(&track.id, hints.gain, false);
                 }
                 Err(e) => inner.error = Some(e.to_string()),
             }
@@ -291,15 +320,24 @@ impl Player {
     /// the automatic crossfade before the current song ends.
     pub fn tick(&self) {
         self.update_gains();
-        let (remaining, fading, finished, playing_id) = {
+        let (mut remaining, fading, mut finished, playing_id, position) = {
             let m = self.mix();
             (
                 m.remaining_secs(),
                 m.is_fading(),
                 m.finished(),
                 m.active_deck().track_id.clone(),
+                m.position_secs(),
             )
         };
+        // Mix out at the cue-out point, not at the end of the file.
+        if let Some(out) = playing_id
+            .as_deref()
+            .and_then(|id| self.hints_for(id).cue_out)
+        {
+            remaining = remaining.min((out - position).max(0.0));
+            finished |= remaining <= 0.0;
+        }
         let mut inner = self.inner();
         let Some(cur) = inner.current else { return };
         if inner.loading.is_some() || fading || playing_id.is_none() {
@@ -330,10 +368,11 @@ impl Player {
                     inner.current = Some(cur + 1);
                     inner.generation += 1;
                     drop(inner);
-                    let gain = self.gain_for(&next.id);
+                    let hints = self.hints_for(&next.id);
                     let mut mix = self.mix();
-                    mix.crossfade_to(next.id.clone(), pcm, remaining.min(secs), 0.0);
-                    mix.set_track_gain(&next.id, gain, false);
+                    let fade = if finished { 0.0 } else { remaining.min(secs) };
+                    mix.crossfade_to(next.id.clone(), pcm, fade, hints.cue_in);
+                    mix.set_track_gain(&next.id, hints.gain, false);
                 }
             }
         }
@@ -346,19 +385,32 @@ impl Player {
             let duration = d.pcm.as_ref().map(|p| p.duration_secs()).unwrap_or(0.0);
             (m.position_secs(), duration, m.paused, m.is_fading())
         };
-        let inner = self.inner();
+        let (current, playlist, xf) = {
+            let inner = self.inner();
+            (inner.current, inner.playlist.clone(), inner.crossfade_secs)
+        };
+        // Length a track plays between its cue points.
+        let span = |id: &str, duration: f64| {
+            let h = self.hints_for(id);
+            h.cue_out.unwrap_or(duration).min(duration) - h.cue_in
+        };
         let mut upcoming = Vec::new();
-        if let Some(cur) = inner.current {
-            let xf = inner.crossfade_secs;
-            let mut t = (duration - position - xf).max(0.0);
-            for (i, track) in inner.playlist.iter().enumerate().skip(cur + 1) {
+        let cur_hints = current
+            .and_then(|c| playlist.get(c))
+            .map(|t| self.hints_for(&t.id))
+            .unwrap_or_default();
+        if let Some(cur) = current {
+            let end = cur_hints.cue_out.unwrap_or(duration).min(duration);
+            let mut t = (end - position - xf).max(0.0);
+            for (i, track) in playlist.iter().enumerate().skip(cur + 1) {
                 upcoming.push(Upcoming {
                     index: i,
                     starts_in_secs: t,
                 });
-                t += (track.duration_secs - xf).max(0.0);
+                t += (span(&track.id, track.duration_secs) - xf).max(0.0);
             }
         }
+        let inner = self.inner();
         PlayerState {
             playlist: inner.playlist.clone(),
             current: inner.current,
@@ -370,6 +422,8 @@ impl Player {
             loading: inner.loading,
             upcoming,
             error: inner.error.clone(),
+            cue_in_secs: cur_hints.cue_in,
+            cue_out_secs: cur_hints.cue_out,
         }
     }
 }
@@ -463,7 +517,10 @@ mod tests {
     #[test]
     fn songs_play_at_their_normalisation_gain() {
         let p = player();
-        p.set_gain_source(Arc::new(|id| if id == "a" { 0.5 } else { 1.0 }));
+        p.set_hint_source(Arc::new(|id| TrackHints {
+            gain: if id == "a" { 0.5 } else { 1.0 },
+            ..Default::default()
+        }));
         p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
         p.switch_to(0, Transition::Cut).unwrap();
         wait_until(&p, |s| s.current == Some(0));
@@ -471,9 +528,35 @@ mod tests {
         p.mixer().lock().unwrap().render(&mut buf);
         assert!((buf[0] - 0.25).abs() < 1e-6, "{}", buf[0]);
         // A changed gain (e.g. new target level) glides in on the next tick.
-        p.set_gain_source(Arc::new(|_| 1.0));
+        p.set_hint_source(Arc::new(|_| TrackHints::default()));
         p.tick();
         assert_eq!(p.mixer().lock().unwrap().deck_gains()[0].1, 1.0);
+    }
+
+    #[test]
+    fn automix_uses_cue_points() {
+        let p = player();
+        p.set_crossfade(5.0);
+        p.set_hint_source(Arc::new(|id| TrackHints {
+            cue_in: if id == "b" { 2.0 } else { 0.0 },
+            cue_out: (id == "a").then_some(15.0),
+            ..Default::default()
+        }));
+        p.set_playlist(vec![track("a", 20.0), track("b", 20.0), track("c", 20.0)]);
+        p.switch_to(0, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(0));
+        // "b" starts 15 - 5 = 10 s from now; "c" 10 + (20 - 2) - 5 later.
+        let s = p.state();
+        assert!((s.upcoming[0].starts_in_secs - 10.0).abs() < 0.1);
+        assert!((s.upcoming[1].starts_in_secs - 23.0).abs() < 0.1);
+        p.tick();
+        wait_until(&p, |_| p.inner().cache.contains_key("b"));
+        render_secs(&p, 10.5);
+        p.tick();
+        let s = p.state();
+        assert_eq!(s.current, Some(1), "fade starts at cue-out minus crossfade");
+        let pos = p.mixer().lock().unwrap().active_deck().position;
+        assert_eq!(pos, 200, "next song starts at its cue-in");
     }
 
     #[test]
