@@ -517,6 +517,17 @@ const en = {
         now: 'Fog now: {percent} %',
         detectors: 'Check the smoke detectors at the venue before using fog.',
       },
+      sound: {
+        title: 'Sound-to-light',
+        help: 'Songs that are not analysed yet follow beats heard live. With nothing playing in the app, an audio input (line-in or microphone) drives the lights, e.g. for a band or another DJ.',
+        fallback: 'Follow live beats until a song is analysed',
+        input: 'Audio input when the app plays nothing',
+        inputOff: 'Off',
+        inputDefault: 'System default input',
+        hearing: 'Hearing {bpm} BPM',
+        waiting: 'Listening…',
+        error: 'Audio input: {error}',
+      },
       groups: {
         title: 'Groups',
         help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',

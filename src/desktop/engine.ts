@@ -88,6 +88,7 @@ export const lightsConfig = () => invoke<LightConfig>('lights_config')
 export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set_config', { config })
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
+export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */

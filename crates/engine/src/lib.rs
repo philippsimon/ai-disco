@@ -16,6 +16,7 @@ pub mod library;
 pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
+pub mod linein;
 pub mod llm;
 pub mod lyrics;
 pub mod mixer;

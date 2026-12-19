@@ -503,6 +503,17 @@ const it: Messages = {
         now: 'Nebbia ora: {percent} %',
         detectors: 'Controlla i rilevatori di fumo del locale prima di usare la nebbia.',
       },
+      sound: {
+        title: 'Suono-luce',
+        help: 'I brani non ancora analizzati seguono i beat ascoltati dal vivo. Se l’app non suona nulla, un ingresso audio (line-in o microfono) guida le luci, ad es. per una band o un altro DJ.',
+        fallback: 'Seguire i beat dal vivo finché il brano non è analizzato',
+        input: 'Ingresso audio quando l’app non suona',
+        inputOff: 'Spento',
+        inputDefault: 'Ingresso predefinito del sistema',
+        hearing: 'Sento {bpm} BPM',
+        waiting: 'In ascolto…',
+        error: 'Ingresso audio: {error}',
+      },
       groups: {
         title: 'Gruppi',
         help: 'Le luci di un gruppo eseguono gli effetti in sincronia; gruppi diversi eseguono effetti diversi allo stesso tempo. Le teste mobili di un gruppo girano insieme, a specchio o secondo l’atmosfera della canzone, e ogni gruppo colora la canzone a modo suo, per contrastare o accordarsi.',

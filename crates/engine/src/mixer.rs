@@ -88,6 +88,15 @@ impl Mixer {
         out
     }
 
+    /// The decoded audio of a loaded track and its play position (frames),
+    /// for sound-to-light on songs that are not analysed yet.
+    pub fn deck_audio(&self, track_id: &str) -> Option<(Arc<Pcm>, usize)> {
+        self.decks
+            .iter()
+            .find(|d| d.track_id.as_deref() == Some(track_id))
+            .and_then(|d| Some((d.pcm.clone()?, d.position)))
+    }
+
     pub fn position_secs(&self) -> f64 {
         self.active_deck().position as f64 / self.rate as f64
     }

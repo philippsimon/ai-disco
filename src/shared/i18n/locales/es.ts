@@ -503,6 +503,17 @@ const es: Messages = {
         now: 'Niebla ahora: {percent} %',
         detectors: 'Revisa los detectores de humo del local antes de usar niebla.',
       },
+      sound: {
+        title: 'Sonido a luz',
+        help: 'Las canciones aún sin analizar siguen los beats que se oyen en directo. Si la app no reproduce nada, una entrada de audio (línea o micrófono) controla las luces, p. ej. para una banda u otro DJ.',
+        fallback: 'Seguir beats en directo hasta que la canción esté analizada',
+        input: 'Entrada de audio cuando la app no reproduce nada',
+        inputOff: 'Apagada',
+        inputDefault: 'Entrada predeterminada del sistema',
+        hearing: 'Oigo {bpm} BPM',
+        waiting: 'Escuchando…',
+        error: 'Entrada de audio: {error}',
+      },
       groups: {
         title: 'Grupos',
         help: 'Las luces de un grupo hacen sus efectos sincronizadas; grupos distintos hacen efectos distintos a la vez. Las cabezas móviles de un grupo giran juntas, en espejo o según el ambiente de la canción, y cada grupo colorea la canción a su manera, para contrastar o combinar.',
