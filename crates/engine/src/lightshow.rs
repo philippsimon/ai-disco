@@ -956,6 +956,7 @@ mod tests {
         assert_eq!((l[1].pan, l[1].tilt, l[1].dimmer), (0.9, 0.1, 1.0));
     }
 
+    #[test]
     fn live_blinder_lights_every_fixture() {
         let par = PatchedFixture {
             name: "Par".into(),
@@ -1125,7 +1126,6 @@ mod tests {
                 .into_iter()
                 .map(|kind| SectionPlan {
                     look: String::new(),
-                    target: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,
