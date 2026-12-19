@@ -65,6 +65,7 @@ control from yours.
 | 📶 | **Made for party Wi-Fi.** Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
+| 💾 | **Save playlists and events.** Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back. | In development |
 | 🚫 | **Do-not-play list.** "No Schlager" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer. | In development |
 <!-- features:end -->
 
