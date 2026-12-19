@@ -46,21 +46,24 @@ pub fn choose_style(
     fixed: Option<TransitionStyle>,
 ) -> MixPlan {
     let mut p = p;
-    if let Some(a) = out.filter(|a| a.bpm > 0.0) {
-        p.beat = 60.0 / a.bpm;
+    // Tempos where the songs meet: the beats follow tempo changes (#197).
+    let tempo_out = out.map(|a| a.tempo_at(p.at)).unwrap_or(0.0);
+    let tempo_in = inc.map(|b| b.tempo_at(p.start)).unwrap_or(0.0);
+    if tempo_out > 0.0 {
+        p.beat = 60.0 / tempo_out;
     }
     let style = match (fixed, out, inc) {
         (Some(s), _, _) => s,
-        (None, Some(a), Some(b)) if a.bpm > 0.0 && b.bpm > 0.0 => {
+        (None, Some(a), Some(b)) if tempo_out > 0.0 && tempo_in > 0.0 => {
             let e_out = a.energy_at(p.at);
             let e_in = b.energy_at(p.start + 1.0);
-            let matched = p.speed != 1.0 || tempo_ratio(a.bpm, b.bpm) <= 1.0001;
+            let matched = p.speed != 1.0 || tempo_ratio(tempo_out, tempo_in) <= 1.0001;
             let starts_big = b
                 .section_at(p.start + 0.05)
                 .is_some_and(|s| s.kind == SectionKind::Chorus && s.energy >= 0.6);
             if !matched {
                 // Tempos too far apart to blend the beats.
-                if b.bpm < a.bpm * 0.8 && e_in + 0.2 < e_out {
+                if tempo_in < tempo_out * 0.8 && e_in + 0.2 < e_out {
                     TransitionStyle::Brake
                 } else {
                     TransitionStyle::EchoOut
@@ -160,11 +163,13 @@ pub fn plan(
         }
     }
     if let (Some(a), Some(b)) = (out, inc) {
-        if a.bpm > 0.0 && b.bpm > 0.0 {
+        // The tempos at the mix point, not the songs' averages (#197).
+        let (ta, tb) = (a.tempo_at(p.at), b.tempo_at(p.start));
+        if ta > 0.0 && tb > 0.0 {
             // Allow half and double time (e.g. 70 BPM into 140 BPM).
             let ratio = [1.0, 2.0, 0.5]
                 .iter()
-                .map(|m| a.bpm / (b.bpm * m))
+                .map(|m| ta / (tb * m))
                 .min_by(|x, y| (x - 1.0).abs().total_cmp(&(y - 1.0).abs()))
                 .unwrap_or(1.0);
             if (ratio - 1.0).abs() <= max_change {

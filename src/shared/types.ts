@@ -876,6 +876,12 @@ export interface UpdateInfo {
   test: boolean
 }
 
+/** Download progress of an in-app update in bytes (total unknown: null). */
+export interface UpdateProgress {
+  downloaded: number
+  total: number | null
+}
+
 /** Where the DJ can find a wished song that is not in the library (crates/engine/src/findsong.rs). */
 export interface FindLinks {
   youtube: string
