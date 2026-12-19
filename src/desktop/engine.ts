@@ -4,6 +4,8 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  YouTubeSettings,
+  YouTubeStatus,
   WaveDecks,
   WaveSettings,
   WaveView,
@@ -335,6 +337,10 @@ export const waveDecks = () => invoke<WaveDecks>('wave_decks')
 export const waveform = (trackId: string, from: number) => invoke<WaveView | null>('waveform', { trackId, from })
 export const waveSettings = () => invoke<WaveSettings>('wave_settings')
 export const setWaveSettings = (settings: WaveSettings) => invoke<void>('wave_set_settings', { settings })
+export const youtubeSettings = () => invoke<YouTubeSettings>('youtube_settings')
+export const setYoutubeSettings = (settings: YouTubeSettings) => invoke<void>('youtube_set_settings', { settings })
+export const youtubeStatus = () => invoke<YouTubeStatus>('youtube_status')
+export const youtubeAdd = (link: string, next: boolean) => invoke<Track>('youtube_add', { link, next })
 export const cueDevices = () => invoke<string[]>('cue_devices')
 export const cueSettings = () => invoke<CueSettings>('cue_settings')
 export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_settings', { settings })

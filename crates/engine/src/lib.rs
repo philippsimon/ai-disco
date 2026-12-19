@@ -59,6 +59,7 @@ pub mod vocals;
 pub mod volume;
 pub mod votes;
 pub mod waveform;
+pub mod youtube;
 
 use serde::Serialize;
 

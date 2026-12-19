@@ -504,4 +504,42 @@ mod tests {
         };
         assert!(yt.sanitize(&lib).is_none());
     }
+
+    #[test]
+    fn a_picked_youtube_video_becomes_the_wish_song() {
+        let e = crate::engine::Engine::headless(None);
+        let pick = SongPick {
+            source: PickSource::Youtube,
+            title: "Dancing Queen".into(),
+            artist: Some("ABBA".into()),
+            track_id: None,
+            video_id: Some("xFrGuyw1V8s".into()),
+            thumbnail: None,
+            album: None,
+            year: None,
+            duration_secs: Some(231.0),
+            preview_url: None,
+            description: None,
+        };
+        let w = e
+            .add_wish(crate::requests::NewWish {
+                guest: "g".into(),
+                name: String::new(),
+                kind: crate::requests::WishKind::Song,
+                text: "dancing queen".into(),
+                dedication: String::new(),
+                pick: Some(pick),
+            })
+            .unwrap();
+        assert_eq!(w.text, "ABBA – Dancing Queen");
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(e.judge_wish(w.id));
+        let w = e.wishes().into_iter().next().unwrap();
+        assert_eq!(w.tracks.len(), 1);
+        assert!(crate::youtube::is_youtube(&w.tracks[0]), "{w:?}");
+        assert_eq!(w.status, crate::requests::WishStatus::NeedsApproval);
+    }
 }

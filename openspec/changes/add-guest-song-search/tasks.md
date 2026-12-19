@@ -18,4 +18,4 @@
 - [x] 3.1 Website feature `guestsearch`, demo fixtures, roadmap 0.4.0
 
 ## 4. Later
-- [ ] 4.1 Picked YouTube videos play through the YouTube source (#183)
+- [x] 4.1 Picked YouTube videos play through the YouTube source (#183)

@@ -295,6 +295,14 @@ impl Mixer {
         out
     }
 
+    /// Playback speed of the deck that holds `track_id`.
+    pub fn deck_speed(&self, track_id: &str) -> Option<f64> {
+        self.decks
+            .iter()
+            .find(|d| d.track_id.as_deref() == Some(track_id))
+            .map(|d| d.speed)
+    }
+
     /// The decoded audio of a loaded track and its play position (frames),
     /// for sound-to-light on songs that are not analysed yet.
     pub fn deck_audio(&self, track_id: &str) -> Option<(Arc<Pcm>, usize)> {

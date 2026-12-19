@@ -1,0 +1,48 @@
+## ADDED Requirements
+
+### Requirement: YouTube links in the playlist
+The desktop app SHALL accept a YouTube link or video ID and add the video to the playlist as the next song or at the end, with title and channel when YouTube's oEmbed answers.
+
+#### Scenario: Link added as next song
+- **WHEN** the DJ pastes a youtu.be link and chooses "Play next"
+- **THEN** the video is inserted after the playing song with its title
+
+#### Scenario: Not a YouTube link
+- **WHEN** the DJ pastes a link of another site
+- **THEN** nothing is added and the app says it is not a YouTube link
+
+### Requirement: Playback in an app window
+A YouTube song SHALL play in its own webview window whose position, play state and volume follow the song's deck in the mixer, including crossfades, master volume and ducking. Audio of the video SHALL never be stored.
+
+#### Scenario: Crossfade into a YouTube song
+- **WHEN** the player fades from a local song into a YouTube song
+- **THEN** the video starts at its cue point and its volume rises with the fade while the local song fades out
+
+### Requirement: Live beats from the tapped sound
+While a YouTube song without an analysis plays, the light show SHALL follow beats detected in real time from the sound tapped in its window; when no sound arrives for a few seconds and the fallback is on, it SHALL listen to the system's sound output instead.
+
+#### Scenario: Tap works
+- **WHEN** an unanalysed YouTube song plays and its window sends samples
+- **THEN** the light show reports a live tempo from them
+
+### Requirement: Ahead-of-time analysis cached by video ID
+Upcoming YouTube songs without an analysis SHALL be played once in a hidden, silent window at a configurable speed (1-4x, default 2x); when the song was heard completely, its waveform and beat analysis SHALL be computed and cached under the video ID and the samples dropped.
+
+#### Scenario: Next YouTube song is prepared
+- **WHEN** a YouTube song is in the playlist after the playing song and has no analysis
+- **THEN** a hidden window plays it silently at 2x and, once complete, the song has a waveform, a beat grid and beat-matched transitions
+
+#### Scenario: Incomplete analysis
+- **WHEN** the hidden window reaches the end of a video with too little of it heard
+- **THEN** the analysis is retried once and then given up
+
+### Requirement: The source video on the screens
+When a song is itself a video, the screens SHALL show that video: a YouTube song through YouTube's embedded player (muted, without controls, kept at the song's position), a video file from the library as its own music video without a separate file of the same name.
+
+#### Scenario: YouTube song on a screen
+- **WHEN** a YouTube song plays and a screen shows music videos
+- **THEN** the screen embeds that video, muted and in step with the song
+
+#### Scenario: Video file as a song
+- **WHEN** a library song is a video file and a video with the same name also exists elsewhere
+- **THEN** the screens show the song's own video file

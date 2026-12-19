@@ -51,6 +51,19 @@ performance, which is exactly a party.
   search links.
 - Cons: the song is not playable right away.
 
+### Option D: YouTube links played in an app window, analysis only (#183)
+- How: the app opens the video in its own webview window, taps the sound of
+  the page's video element with Web Audio and analyses it (live beats, and
+  ahead of time hidden and silent at 2x, cached under the video ID). No
+  audio is stored; a system-loopback fallback keeps the lights following
+  if the tap is blocked.
+- Pros: almost any song a guest wishes for is playable at once, with the
+  light show following it and, after the analysis, waveform and beat grid.
+- Cons: tapping YouTube's page goes beyond YouTube's terms of service and
+  can be blocked technically at any time; no transition effects or
+  loudness normalisation on the YouTube side; internet and ads; public
+  performance licences (e.g. GEMA) as with any source.
+
 ## Decision
 
 Accepted by the owner on 2026-12-19: **Option A, stay local-only, plus
@@ -70,9 +83,14 @@ revisited only if the project gets a legal entity and a closed-source build
 channel. The roadmap's "Later" entry now reads "streaming services such as
 Amazon Music, as soon as one offers an open API that allows mixing".
 
+Also accepted on 2026-12-19: **Option D** (Philipp: YouTube links as a
+source, "bitte zeitnah umsetzen"; openspec change `add-youtube-source`, #183).
+Guests can pick YouTube videos from search suggestions (#184).
+
 ## Consequences
 
-- No streaming code or DRM in the repository; the light show and analysis
+- No DRM and no stored streamed audio in the repository (YouTube songs are
+  only analysed, option D); the light show and analysis
   stay reproducible from local files (AGENTS.md).
 - The website keeps saying "your music stays local".
 - The song.link public API is being retired, so the app only builds
