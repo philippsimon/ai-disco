@@ -18,6 +18,10 @@ A YouTube song SHALL play in its own webview window whose position, play state a
 - **WHEN** the player fades from a local song into a YouTube song
 - **THEN** the video starts at its cue point and its volume rises with the fade while the local song fades out
 
+#### Scenario: Crossfade between two YouTube songs
+- **WHEN** the player fades from one YouTube song into another
+- **THEN** the next video's window is opened before the transition and stays open while the fade is scheduled and while the next song is still silent, so both videos play during the fade without reloading
+
 ### Requirement: Live beats from the tapped sound
 While a YouTube song without an analysis plays, the light show SHALL follow beats detected in real time from the sound tapped in its window; when no sound arrives for a few seconds and the fallback is on, it SHALL listen to the system's sound output instead.
 

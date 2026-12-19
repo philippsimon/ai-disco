@@ -689,45 +689,57 @@ impl Engine {
         tracing::info!("analysed YouTube song {}", track.title);
     }
 
-    /// The YouTube windows the shell should have open now: the songs
-    /// playing (volume = their fade), the next song shortly before its
-    /// transition (paused at its start, so ads run out first), and one
-    /// upcoming song analysed ahead of time.
+    /// The YouTube windows the shell should have open now: every song on a
+    /// mixer deck (volume = its fade, also while silent or waiting for a
+    /// scheduled fade, so its window is never reloaded mid-transition,
+    /// #216), the next song shortly before its transition (paused at its
+    /// start, so ads run out first), and one upcoming song analysed ahead
+    /// of time.
     pub fn youtube_plan(&self) -> YouTubePlan {
         let s = self.settings().youtube;
         let st = self.player.state();
         let mut windows: Vec<VideoTarget> = Vec::new();
-        let (audible, master, speeds) = {
+        let (decks, master) = {
             let mix = lock(self.player.mixer());
-            let audible = mix.audible();
-            let speeds: Vec<f64> = audible
-                .iter()
-                .map(|(id, _, _)| mix.deck_speed(id).unwrap_or(1.0))
-                .collect();
-            (audible, mix.master_gain * mix.duck_gain(), speeds)
+            (mix.loaded(), mix.master_gain * mix.duck_gain())
         };
         let mut playing_ids: Vec<&str> = Vec::new();
-        for ((id, pos, gain), speed) in audible.iter().zip(speeds) {
-            let Some(v) = video_of_track(id) else {
+        for d in &decks {
+            let Some(v) = video_of_track(&d.track_id) else {
                 continue;
             };
-            playing_ids.push(id);
+            if !d.waiting {
+                playing_ids.push(&d.track_id);
+            }
             windows.push(VideoTarget {
                 video_id: v.to_string(),
                 url: watch_url(v),
                 mode: TapMode::Live,
-                playing: !st.paused,
-                at: Some(*pos),
-                volume: (gain * master).clamp(0.0, 1.0),
-                speed,
+                playing: !st.paused && !d.waiting,
+                at: Some(d.position),
+                volume: (d.gain * master).clamp(0.0, 1.0),
+                speed: d.speed,
                 visible: s.show_video,
             });
         }
         retain_live(&playing_ids);
-        let after = st.current.map_or(0, |c| c + 1);
-        if let Some(next) = st.playlist.get(after) {
-            let soon = st.current.is_none()
-                || (st.duration_secs - st.position_secs) < WARM_SECS + st.crossfade_secs;
+        // The song that comes next: the new current song while its fade is
+        // being scheduled (not on a deck yet), else the one after the
+        // playing song, by when its transition starts (cue-out aware).
+        let next = st
+            .current
+            .and_then(|c| st.playlist.get(c))
+            .filter(|t| decks.iter().all(|d| d.track_id != t.id))
+            .map(|t| (t, 0.0))
+            .or_else(|| match st.current {
+                None => st.playlist.first().map(|t| (t, 0.0)),
+                Some(_) => {
+                    let u = st.upcoming.first()?;
+                    Some((st.playlist.get(u.index)?, u.starts_in_secs))
+                }
+            });
+        if let Some((next, starts_in)) = next {
+            let soon = starts_in < WARM_SECS;
             if let (Some(v), true) = (video_id(&next.path), soon) {
                 if windows.iter().all(|w| w.video_id != v) {
                     windows.push(VideoTarget {
@@ -819,6 +831,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
     #[test]
     fn parses_links() {
@@ -958,6 +971,64 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn crossfade_keeps_both_windows_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::headless(Some(dir.path().join("config/settings.json")));
+        let a = track("aaaaaaaaaaa", None, None, 60.0);
+        let b = track("bbbbbbbbbbb", None, None, 60.0);
+        let live = |plan: &YouTubePlan, v: &str| {
+            plan.windows
+                .iter()
+                .find(|w| w.video_id == v && w.mode == TapMode::Live)
+                .cloned()
+        };
+        let rate = lock(engine.player.mixer()).rate;
+        let mut mix = lock(engine.player.mixer());
+        mix.play_now(a.id.clone(), Arc::new(silence(&a, rate)));
+        // The transition is scheduled: the incoming song waits on its deck.
+        mix.crossfade_at(
+            b.id.clone(),
+            Arc::new(silence(&b, rate)),
+            8.0,
+            3.0,
+            1.0,
+            1.0,
+            crate::mixer::TransitionStyle::Blend,
+            0.5,
+        );
+        drop(mix);
+        let plan = engine.youtube_plan();
+        assert!(live(&plan, "aaaaaaaaaaa").is_some_and(|w| w.playing && w.volume > 0.9));
+        let w = live(&plan, "bbbbbbbbbbb").expect("incoming window stays open");
+        assert!(!w.playing && w.volume == 0.0 && w.at == Some(3.0));
+
+        // First frame of the fade: still silent, still open, now playing.
+        let mut out = vec![0.0; 2 * rate as usize];
+        lock(engine.player.mixer()).render(&mut out);
+        lock(engine.player.mixer()).render(&mut out[..2]);
+        let plan = engine.youtube_plan();
+        let w = live(&plan, "bbbbbbbbbbb").expect("incoming window stays open");
+        assert!(w.playing && w.volume < 0.01);
+        assert!(live(&plan, "aaaaaaaaaaa").is_some());
+
+        // Half way both videos are heard.
+        let mut out = vec![0.0; 2 * 4 * rate as usize];
+        lock(engine.player.mixer()).render(&mut out);
+        let plan = engine.youtube_plan();
+        let (wa, wb) = (
+            live(&plan, "aaaaaaaaaaa").unwrap(),
+            live(&plan, "bbbbbbbbbbb").unwrap(),
+        );
+        assert!(
+            wa.volume > 0.5 && wb.volume > 0.5,
+            "{} {}",
+            wa.volume,
+            wb.volume
+        );
+        assert!((wb.at.unwrap() - 7.0).abs() < 0.1);
     }
 
     #[test]
