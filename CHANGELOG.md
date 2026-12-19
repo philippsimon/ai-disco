@@ -4,6 +4,7 @@
 
 ### Features
 
+* pre-listen on headphones through a second output ([#168](https://github.com/philippsimon/ai-disco/pull/168))
 * named light presets instead of blackout, lights stay on in music pauses ([#69](https://github.com/philippsimon/ai-disco/pull/69))
 * **lights:** play the show on Philips Hue lamps ([#155](https://github.com/philippsimon/ai-disco/pull/155))
 * watched library folders, missing genre/year from MusicBrainz, duplicates ([#142](https://github.com/philippsimon/ai-disco/pull/142))
