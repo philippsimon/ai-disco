@@ -17,6 +17,7 @@
 
 ### Bug fixes
 
+* **desktop:** guest wishes as a tab, icon tabs with tooltips ([#213](https://github.com/philippsimon/ai-disco/pull/213))
 * deck waveforms are always shown ([#209](https://github.com/philippsimon/ai-disco/pull/209))
 * **ui:** hide the hold-for-the-moment button for now ([#210](https://github.com/philippsimon/ai-disco/pull/210))
 * beats follow tempo changes instead of one even grid ([#200](https://github.com/philippsimon/ai-disco/pull/200))
