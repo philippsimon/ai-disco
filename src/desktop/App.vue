@@ -6,6 +6,7 @@ import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
+import WaveDecks from './components/WaveDecks.vue'
 import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
@@ -160,6 +161,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @demo="async () => (library = await engine.getLibrary())"
       @open-settings="openSettings"
     />
+    <WaveDecks v-if="view === 'music' && info" />
     <main v-if="view === 'settings'" class="settings-main">
       <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />
     </main>

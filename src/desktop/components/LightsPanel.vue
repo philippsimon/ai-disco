@@ -8,6 +8,7 @@ import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import FogPanel from './FogPanel.vue'
 import PixelPanel from './PixelPanel.vue'
 import ChannelTest from './ChannelTest.vue'
+import RdmPanel from './RdmPanel.vue'
 import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LightPresets from './LightPresets.vue'
@@ -52,6 +53,11 @@ onMounted(async () => {
   }, 100)
 })
 onUnmounted(() => clearInterval(timer))
+
+/** Re-reads the rig after the engine changed it (RDM auto-patch). */
+async function reload() {
+  config.value = await engine.lightsConfig()
+}
 
 async function save() {
   if (config.value) await engine.setLightsConfig(JSON.parse(JSON.stringify(config.value)) as LightConfig)
@@ -190,6 +196,7 @@ async function importOfl() {
     <FogPanel :config="config" :status="status" @save="save" />
     <PixelPanel :config="config" @save="save" />
     <ChannelTest v-if="config.patch.length" :patch="config.patch" />
+    <RdmPanel @patched="reload" />
     <SoundPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />

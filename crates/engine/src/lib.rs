@@ -7,6 +7,7 @@
 
 pub mod ai;
 pub mod analysis;
+pub mod analyzer;
 pub mod announce;
 pub mod catalog;
 pub mod control;
@@ -56,6 +57,7 @@ pub mod vj;
 pub mod vocals;
 pub mod volume;
 pub mod votes;
+pub mod waveform;
 
 use serde::Serialize;
 

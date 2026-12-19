@@ -131,6 +131,9 @@ pub struct Profile {
     /// Pixels per row of an LED matrix; 0 = the pixels form one line.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub columns: u16,
+    /// The RDM model this type is for (auto-patch matches found fixtures by it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rdm: Option<super::rdm::RdmModel>,
 }
 
 impl Profile {
@@ -153,6 +156,7 @@ impl Profile {
                 })
                 .collect(),
             columns,
+            rdm: None,
         }
     }
 
@@ -162,6 +166,7 @@ impl Profile {
             description: String::new(),
             channels: channels.iter().map(|c| (*c).into()).collect(),
             columns: 0,
+            rdm: None,
         }
     }
 
@@ -223,6 +228,7 @@ fn laser_template() -> Profile {
             ch(Speed, "Drawing speed", 128, vec![]),
         ],
         columns: 0,
+        rdm: None,
     }
 }
 

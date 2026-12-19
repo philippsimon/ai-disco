@@ -29,9 +29,9 @@ Group your lamps with synced effects, see where moving heads point, switch to na
 
 ## v0.4.0: The complete DJ crew
 
-Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera.
+Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM and waveforms of both decks with their beats.
 
-- Issues: [#177](https://github.com/philippsimon/ai-disco/issues/177)
+- Issues: [#113](https://github.com/philippsimon/ai-disco/issues/113), [#177](https://github.com/philippsimon/ai-disco/issues/177), [#180](https://github.com/philippsimon/ai-disco/issues/180)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later

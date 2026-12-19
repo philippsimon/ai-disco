@@ -389,6 +389,38 @@ fn lights_test_channel(engine: Eng, index: Option<usize>, channel: usize, value:
         .test_channel(index.map(|i| (i, channel, value)), Duration::from_secs(10));
 }
 
+/// RDM: found devices, the auto-patch plan and errors.
+#[tauri::command]
+fn lights_rdm_status(engine: Eng) -> ai_disco_engine::lights::rdm::RdmState {
+    engine.lights.rdm_status()
+}
+
+/// RDM: searches the DMX line for fixtures (the show pauses briefly).
+#[tauri::command]
+fn lights_rdm_scan(engine: Eng) {
+    engine
+        .lights
+        .rdm_queue(ai_disco_engine::lights::rdm::Job::Scan);
+}
+
+/// RDM: flashes a found fixture, or stops flashing it.
+#[tauri::command]
+fn lights_rdm_identify(engine: Eng, universe: u16, uid: String, on: bool) -> Result<(), String> {
+    let uid = uid.parse()?;
+    engine
+        .lights
+        .rdm_queue(ai_disco_engine::lights::rdm::Job::Identify(
+            universe, uid, on,
+        ));
+    Ok(())
+}
+
+/// RDM auto-patch: moves clashing fixtures and adds all found ones.
+#[tauri::command]
+fn lights_rdm_apply(engine: Eng) {
+    engine.inner().rdm_apply();
+}
+
 #[tauri::command]
 fn songs_dir(engine: Eng) -> Option<String> {
     engine.songs_dir()
@@ -830,6 +862,32 @@ async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<Str
     engine.write_announcement(&what, &language).await
 }
 
+/// Both deck lanes of the waveform display (#180).
+#[tauri::command]
+fn wave_decks(engine: Eng) -> ai_disco_engine::analyzer::WaveDecks {
+    engine.wave_decks()
+}
+
+/// Waveform and beats of a song from point `from` on.
+#[tauri::command]
+fn waveform(
+    engine: Eng,
+    track_id: String,
+    from: usize,
+) -> Option<ai_disco_engine::analyzer::WaveView> {
+    engine.waveform(&track_id, from)
+}
+
+#[tauri::command]
+fn wave_settings(engine: Eng) -> ai_disco_engine::waveform::WaveSettings {
+    engine.wave_settings()
+}
+
+#[tauri::command]
+fn wave_set_settings(engine: Eng, settings: ai_disco_engine::waveform::WaveSettings) {
+    engine.set_wave_settings(settings);
+}
+
 #[tauri::command]
 fn cue_devices(engine: Eng) -> Vec<String> {
     engine.cue_devices()
@@ -1209,6 +1267,10 @@ pub fn run() {
             player_state,
             playlist_tempos,
             playlist_keys,
+            wave_decks,
+            waveform,
+            wave_settings,
+            wave_set_settings,
             cue_devices,
             cue_settings,
             cue_set_settings,
@@ -1249,6 +1311,10 @@ pub fn run() {
             prepare_report,
             lights_identify,
             lights_test_channel,
+            lights_rdm_status,
+            lights_rdm_scan,
+            lights_rdm_identify,
+            lights_rdm_apply,
             songs_dir,
             lights_status,
             ai_key_set,

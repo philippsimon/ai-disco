@@ -317,6 +317,7 @@ impl Engine {
         cat.version += 1;
         drop(cat);
         *lock(&self.library) = shown;
+        self.waves.poke();
     }
 
     /// Changes the library settings and rescans.

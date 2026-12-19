@@ -25,9 +25,9 @@
     {
       "version": "0.4.0",
       "title": "The complete DJ crew",
-      "summary": "Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera.",
-      "features": ["findsong"],
-      "issues": [177]
+      "summary": "Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus finding and patching fixtures by RDM and waveforms of both decks with their beats.",
+      "features": ["rdm", "waveform", "findsong"],
+      "issues": [113, 177, 180]
     }
   ],
   "later": {
