@@ -520,14 +520,12 @@ export interface MoodSettings {
   steer: boolean
 }
 
-<<<<<<< HEAD
 // Do-not-play list and content filters (crates/engine/src/rules.rs)
 export interface ContentRules {
   songs: string[]
   artists: string[]
   genres: string[]
   noExplicit: boolean
-=======
 /** State of one preparation step of a song (crates/engine/src/prepare.rs). */
 export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
 export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
@@ -555,5 +553,4 @@ export interface PrepareReport {
   songs: SongCheck[]
   checks: SetupCheck[]
   identifying: number | null
->>>>>>> origin/main
 }
