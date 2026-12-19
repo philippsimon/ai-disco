@@ -4,6 +4,8 @@
 
 ### Features
 
+* add venue volume rules with quiet hours and a level warning ([#137](https://github.com/philippsimon/ai-disco/pull/137))
+* start songs after silence and mix out before fade-outs ([#132](https://github.com/philippsimon/ai-disco/pull/132))
 * normalise loudness of every song and limit master peaks ([#129](https://github.com/philippsimon/ai-disco/pull/129))
 * **lights:** blackout watchdog, flash limit and beam zones ([#138](https://github.com/philippsimon/ai-disco/pull/138))
 * do-not-play list and content filters for the event ([#139](https://github.com/philippsimon/ai-disco/pull/139))
