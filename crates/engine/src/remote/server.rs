@@ -105,6 +105,7 @@ fn router(state: AppState) -> Router {
         .route("/api/show/lyrics/{id}", get(show_lyrics))
         .route("/api/show/guest-qr", get(show_guest_qr))
         .route("/media/video/{id}", get(video_file))
+        .route("/media/loop/{id}", get(loop_file))
         .route("/media/image/{id}", get(image_file))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
     Router::new()
@@ -389,6 +390,31 @@ async fn video_file(State(s): State<AppState>, Path(id): Path<String>, req: Requ
     r.into_response()
 }
 
+/// A VJ loop of the visuals folder.
+async fn loop_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
+    use tower::ServiceExt;
+    let Some(path) = s.engine.loop_path(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(r) = tower_http::services::ServeFile::new(path)
+        .oneshot(req)
+        .await;
+    r.into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoopTagsMessage {
+    loop_tags: LoopTagsBody,
+}
+
+#[derive(Deserialize)]
+struct LoopTagsBody {
+    id: String,
+    #[serde(flatten)]
+    tags: crate::vj::LoopTags,
+}
+
 #[derive(Deserialize)]
 struct ScreenQuery {
     screen: Option<String>,
@@ -456,6 +482,8 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
                         if let Some(pal) = crate::palette::sanitize(&p.colors, crate::palette::PaletteSource::Video) {
                             engine.lights.offer_palette(&p.track_id, pal);
                         }
+                    } else if let Ok(m) = serde_json::from_str::<LoopTagsMessage>(&t) {
+                        engine.offer_loop_tags(&m.loop_tags.id, m.loop_tags.tags);
                     } else if let Ok(p) = serde_json::from_str::<Ping>(&t) {
                         let pong = ScreenMessage::Pong { client_ms: p.ping, server_ms: engine.clock_ms() };
                         let json = serde_json::to_string(&pong).unwrap_or_default();
@@ -935,6 +963,65 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(r.status(), S::UNAUTHORIZED);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ai_vj_cuts_loops_from_the_visuals_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Tunnel.mp4"), b"loop").unwrap();
+        let engine = Engine::headless(Some(dir.path().join("settings.json")));
+        let mut v = engine.video_settings();
+        v.loops_dir = Some(dir.path().to_path_buf());
+        v.clip_mix = true;
+        engine.set_video_settings(v);
+        let pcm = std::sync::Arc::new(crate::decode::Pcm {
+            rate: 48_000,
+            samples: vec![0.0; 48_000 * 2],
+        });
+        engine
+            .player
+            .mixer()
+            .lock()
+            .unwrap()
+            .play_now("x".into(), pcm);
+        let vj = engine.show_frame().vj.unwrap();
+        assert_eq!(vj.clips.len(), 1);
+        assert!(!vj.clips[0].tagged);
+        let id = vj.clips[0].id.clone();
+        assert_eq!(engine.vj_loops()[0].name, "Tunnel");
+
+        engine.offer_loop_tags(
+            &id,
+            crate::vj::LoopTags {
+                colors: vec![[1.0, 0.0, 0.0]],
+                brightness: 0.5,
+                motion: 0.7,
+            },
+        );
+        assert!(engine.show_frame().vj.unwrap().clips[0].tagged);
+
+        let key = engine.video_settings().key;
+        let h = start(engine.clone(), 0, assets()).unwrap();
+        let base = format!("http://127.0.0.1:{}", h.addr.port());
+        let c = reqwest::Client::new();
+        let r = c
+            .get(format!("{base}/media/loop/{id}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/media/loop/{id}?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.text().await.unwrap(), "loop");
+
+        // Off: generated visuals again.
+        let mut v = engine.video_settings();
+        v.clip_mix = false;
+        engine.set_video_settings(v);
+        assert!(engine.show_frame().vj.is_none());
     }
 
     fn song_track(id: &str) -> Track {

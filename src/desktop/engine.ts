@@ -14,6 +14,7 @@ import type {
   GuestSettings,
   LightConfig,
   LightStatus,
+  LoopClip,
   Mood,
   MoodSettings,
   PlayerState,
@@ -157,6 +158,12 @@ export const videoPreviewOpen = () => invoke<boolean>('video_preview_open')
 export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
 
 /** Lets the user pick the music video folder; null if cancelled. */
+export const videoLoops = () => invoke<LoopClip[]>('video_loops')
+export async function pickLoopsFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your VJ loops folder' })
+  return typeof dir === 'string' ? dir : null
+}
+
 export async function pickVideoFolder(): Promise<string | null> {
   const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
   return typeof dir === 'string' ? dir : null

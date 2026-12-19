@@ -32,6 +32,7 @@ pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod video;
+pub mod vj;
 
 use serde::Serialize;
 
