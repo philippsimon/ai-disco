@@ -254,7 +254,9 @@ const en = {
     },
     librarySettings: {
       folders: "Watched folders",
-      mainFolder: "main folder",
+      main: "Music folder",
+      change: "Change…",
+      mainHint: "The library shows every song in this folder and its subfolders. More folders can be watched below.",
       addFolder: "Add folder…",
       remove: "Remove",
       removeFolder: "Remove folder {folder}",
@@ -404,6 +406,8 @@ const en = {
       video: 'Video',
       videoTitle: 'Music video: plays its picture on the video screens',
       addTrack: 'Add {track} to playlist',
+      folders: "Music folders",
+      openSettings: "Choose a music folder in the settings",
       preview: {
         label: "Pre-listen",
         stop: "Stop pre-listening",

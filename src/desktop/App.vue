@@ -26,7 +26,6 @@ import { announce } from './mc'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
-const scanning = ref(false)
 const audioError = ref<string | null>(null)
 const state = ref<PlayerState>({
   playlist: [],
@@ -119,17 +118,6 @@ onUnmounted(() => {
   clearInterval(mcTimer)
   clearInterval(phaseTimer)
 })
-
-async function chooseFolder() {
-  const dir = await engine.pickFolder()
-  if (!dir) return
-  scanning.value = true
-  try {
-    library.value = await engine.scanLibrary(dir)
-  } finally {
-    scanning.value = false
-  }
-}
 
 async function updatePlaylist(ids: string[]) {
   await engine.setPlaylist(ids)
@@ -238,11 +226,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <LibraryPanel
           v-else
           :tracks="library"
-          :scanning="scanning"
           :in-playlist="inPlaylist"
-          @choose-folder="chooseFolder"
           @add="add"
           @open-sound="openSettings('audio')"
+          @open-library-settings="openSettings('library')"
         />
       </div>
       <PlaylistPanel

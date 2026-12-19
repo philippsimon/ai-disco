@@ -15,6 +15,7 @@ vi.mock('../engine', () => ({
   })),
   setLibrarySettings: vi.fn(async () => undefined),
   pickFolder: vi.fn(async () => '/Music/New'),
+  scanLibrary: vi.fn(async () => []),
 }))
 
 describe('LibrarySettingsPanel', () => {
@@ -29,6 +30,15 @@ describe('LibrarySettingsPanel', () => {
     expect(engine.setLibrarySettings).toHaveBeenCalledWith({ folders: ['/Music/More', '/Music/New'], enrichOnline: false, hideDuplicates: true })
     await w.get('[data-testid=enrich-online]').setValue(true)
     expect(engine.setLibrarySettings).toHaveBeenLastCalledWith({ folders: ['/Music/More'], enrichOnline: true, hideDuplicates: true })
+    w.unmount()
+  })
+  it('changes the main music folder here, not in the music view', async () => {
+    const w = mount(LibrarySettingsPanel)
+    await flushPromises()
+    expect(w.get('[data-testid=main-folder]').text()).toContain('/Music')
+    await w.get('[data-testid=change-main-folder]').trigger('click')
+    await flushPromises()
+    expect(engine.scanLibrary).toHaveBeenCalledWith('/Music/New')
     w.unmount()
   })
 })

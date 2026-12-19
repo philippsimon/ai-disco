@@ -245,7 +245,9 @@ const fr: Messages = {
     },
     librarySettings: {
       folders: "Dossiers surveillés",
-      mainFolder: "dossier principal",
+      main: "Dossier de musique",
+      change: "Changer…",
+      mainHint: "La bibliothèque montre chaque morceau de ce dossier et de ses sous-dossiers. D’autres dossiers peuvent être surveillés ci-dessous.",
       addFolder: "Ajouter un dossier…",
       remove: "Retirer",
       removeFolder: "Retirer le dossier {folder}",
@@ -395,6 +397,8 @@ const fr: Messages = {
       video: 'Vidéo',
       videoTitle: 'Clip : l\'image passe sur les écrans vidéo',
       addTrack: 'Ajouter {track} à la playlist',
+      folders: "Dossiers de musique",
+      openSettings: "Choisir un dossier de musique dans les réglages",
       preview: {
         label: "Pré-écoute",
         stop: "Arrêter la pré-écoute",
