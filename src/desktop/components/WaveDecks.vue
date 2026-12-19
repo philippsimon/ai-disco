@@ -142,8 +142,8 @@ defineExpose({ settings })
 </template>
 
 <style scoped>
-.waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.45rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
-.lane { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.lane { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; min-height: 0; }
 .info { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 .tag { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; color: var(--accent-2); flex: none; }
 .lane.next .tag { color: var(--accent); }
@@ -153,6 +153,6 @@ defineExpose({ settings })
 .tools { margin-inline-start: auto; display: flex; align-items: center; gap: 0.3rem; flex: none; }
 .tools button { padding: 0.05rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
 .window { font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: center; }
-.wave { width: 100%; height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
+.wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
 </style>

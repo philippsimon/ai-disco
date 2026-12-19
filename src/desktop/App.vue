@@ -196,7 +196,21 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @demo="async () => (library = await engine.getLibrary())"
       @open-settings="openSettings"
     />
-    <WaveDecks v-if="view === 'music' && info" />
+    <!-- Deck (#193): controls left of the waveforms, no bar at the bottom.
+         v-show keeps the controls (and the light presets) alive in the settings. -->
+    <section v-show="view === 'music'" class="deck" data-testid="deck">
+      <TransportBar
+        :state="state"
+        @toggle-pause="engine.setPaused(!state.paused)"
+        @start="startPlaylist"
+        @next="engine.next('fade')"
+        @crossfade="engine.setCrossfade"
+        @cues="engine.setCuePoints"
+      >
+        <template #controls><PresetBar v-if="info" /></template>
+      </TransportBar>
+      <WaveDecks v-if="view === 'music' && info" class="deck-waves" />
+    </section>
     <main v-if="view === 'settings'" class="settings-main">
       <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />
     </main>
@@ -235,69 +249,62 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
-    <!-- v-show keeps the bar (and its presets) alive while the settings are open. -->
-    <TransportBar
-      v-show="view === 'music'"
-      :state="state"
-      @toggle-pause="engine.setPaused(!state.paused)"
-      @start="startPlaylist"
-      @next="engine.next('fade')"
-      @crossfade="engine.setCrossfade"
-      @cues="engine.setCuePoints"
-    >
-      <template #controls><PresetBar v-if="info" /></template>
-    </TransportBar>
   </div>
 </template>
 
 <style scoped>
-.app { display: flex; flex-direction: column; gap: 0.85rem; height: 100vh; padding: 0.9rem 1rem 1rem; overflow: hidden; }
-.top { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; min-width: 0; }
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; padding: 0.3rem 0.6rem; border-block-end: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
 .brand { display: flex; align-items: center; gap: 0.6rem; }
-.logo { width: 2rem; height: 2rem; border-radius: 9px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0.45rem 0.4rem; }
+.logo { width: 1.6rem; height: 1.6rem; border-radius: 7px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0.35rem 0.3rem; }
 .logo i { width: 4px; background: rgb(255 255 255 / 0.9); border-radius: 2px; }
 .logo i:nth-child(1) { height: 45%; }
 .logo i:nth-child(2) { height: 100%; }
 .logo i:nth-child(3) { height: 70%; }
-h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.02em; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .views { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
-.views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.4rem 1rem; color: var(--muted); }
+.views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.2rem 0.9rem; color: var(--muted); }
 .views button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .status { margin-inline-start: auto; display: flex; align-items: center; gap: 0.5rem; }
-.fullscreen { width: 2.2rem; height: 2.2rem; padding: 0; display: grid; place-items: center; }
+.fullscreen { width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; }
 .fullscreen svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chip { padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; background: var(--surface-2); }
 .warn-chip { color: var(--danger); }
 .badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
-.warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
+.warn { margin: 0; padding: 0.4rem 0.75rem; background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
 main { flex: 1; min-height: 0; min-width: 0; }
-.settings-main { display: flex; }
+.settings-main { display: flex; padding: 0.75rem; }
+/* Deck (#193): controls column left of both waveform lanes, 1px lines instead of gaps. */
+.deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
+.deck:has(.deck-waves) { grid-template-columns: 21rem minmax(0, 1fr); }
+.deck > :deep(*) { border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
 .music {
-  display: grid; gap: 0.85rem;
-  grid-template-columns: minmax(17rem, 0.95fr) minmax(0, 1.6fr) minmax(16rem, 0.95fr);
-  grid-template-areas: 'add playlist wishes';
+  display: grid; gap: 1px; background: var(--border);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-areas: 'playlist add' 'playlist wishes';
 }
-.add { grid-area: add; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
+/* Panels touch each other: no card frame inside the music view. */
+.music .panel, .music .segmented { border: 0; border-radius: 0; box-shadow: none; }
+.music .playlist { padding: 0.5rem 0.6rem 0; }
+.add { grid-area: add; display: flex; flex-direction: column; gap: 1px; min-height: 0; min-width: 0; background: var(--border); }
 .add > :last-child { flex: 1; }
-.ai-stack { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.ai-stack { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: auto; background: var(--surface); }
 .ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
 .wishes { grid-area: wishes; }
-.segmented { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.segmented { display: flex; gap: 0.2rem; padding: 0.25rem; background: var(--surface); }
 .segmented button { flex: 1; padding: 0.35rem 0.5rem; border-color: transparent; background: transparent; color: var(--muted); font-size: 0.9rem; border-radius: 7px; }
 .segmented button[aria-selected='true'] { background: var(--surface-3); color: var(--text); }
 @media (max-width: 1179px) {
-  .music {
-    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.4fr);
-    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'add playlist' 'wishes playlist';
-  }
+  .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+  .deck:has(.deck-waves) { grid-template-columns: 18rem minmax(0, 1fr); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
+  .deck:has(.deck-waves) { grid-template-columns: minmax(0, 1fr); }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'playlist' 'wishes' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :last-child { min-height: 18rem; }
-  :deep(.transport) { position: sticky; bottom: 0.5rem; }
 }
 </style>
