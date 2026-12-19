@@ -1,4 +1,4 @@
-import type { FixtureGroup, GroupColours, LightConfig, Look, PatchedFixture, Profile, ValueRange } from './types'
+import type { FixtureGroup, FogSettings, GroupColours, LightConfig, Look, PatchedFixture, Profile, ValueRange } from './types'
 
 /** CSS colour of a fixture look for the preview. */
 export function lookColor(l: Look): string {
@@ -173,3 +173,9 @@ export function linkTargets(config: LightConfig, name: string): FixtureGroup[] {
 }
 
 export const groupMembers = (config: LightConfig, name: string) => config.patch.filter((f) => f.group === name)
+
+/** Fog settings of a new rig (crates/engine/src/lights/fog.rs). */
+export const defaultFog = (): FogSettings => ({ off: false, room: 'medium', ventilated: false, maxDuty: 0.3 })
+
+/** Whether the rig has a fog or haze machine (a fixture with a fog channel). */
+export const hasFogMachine = (patch: PatchedFixture[]) => patch.some((f) => f.profile.channels.some((c) => c.type === 'fog'))

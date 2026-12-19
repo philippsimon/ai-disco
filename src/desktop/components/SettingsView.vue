@@ -6,6 +6,7 @@ import AiSettingsPanel from './AiSettingsPanel.vue'
 import RemotePanel from './RemotePanel.vue'
 import GuestSettingsPanel from './GuestSettingsPanel.vue'
 import AudioPanel from './AudioPanel.vue'
+import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
 import VideoPanel from './VideoPanel.vue'
 import ImagesPanel from './ImagesPanel.vue'
@@ -50,7 +51,10 @@ const current = computed(() => props.section)
     <div class="content">
       <AiSettingsPanel v-if="current === 'ai'" />
       <RemotePanel v-else-if="current === 'remote'" />
-      <GuestSettingsPanel v-else-if="current === 'guests'" />
+      <template v-else-if="current === 'guests'">
+        <GuestSettingsPanel />
+        <RulesPanel />
+      </template>
       <AudioPanel v-else-if="current === 'audio'" />
       <LightsPanel v-else-if="current === 'lights'" />
       <VideoPanel v-else-if="current === 'video'" />
