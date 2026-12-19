@@ -119,6 +119,8 @@ pub struct LightShow {
     /// Hue stream and the settings it was opened for.
     hue: Mutex<Option<(crate::lights::hue::HueSettings, Arc<HueStream>)>>,
     hue_opening: Mutex<Option<crate::lights::hue::HueSettings>>,
+    /// Rig test: only this fixture is lit until the instant.
+    identify: Mutex<Option<(usize, Instant)>>,
 }
 
 /// How long a lyric keyword flash lasts.
@@ -137,6 +139,7 @@ impl LightShow {
             palette_asked: Mutex::new(HashSet::new()),
             hue: Mutex::new(None),
             hue_opening: Mutex::new(None),
+            identify: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -372,6 +375,67 @@ impl LightShow {
                 });
     }
 
+    /// Prepares a song without decoding it: loads its lyrics and, if its
+    /// analysis is known or cached, requests its light plan. False if the
+    /// song still has to be decoded and analysed (`track_loaded`).
+    pub fn prepare_track(self: &Arc<Self>, track: &Track) -> bool {
+        self.load_lyrics(track);
+        if let Some(a) = self.analysis(&track.id) {
+            self.request_plan(track, a);
+            return true;
+        }
+        let Some(a) = self
+            .cache
+            .as_ref()
+            .and_then(|c| c.get(&track.id, &track.path))
+        else {
+            return false;
+        };
+        let a = Arc::new(a);
+        lock(&self.analyses).insert(track.id.clone(), a.clone());
+        self.request_plan(track, a);
+        true
+    }
+
+    /// Rig test: lights only fixture `index` for `secs`; `None` ends it.
+    pub fn identify(&self, index: Option<usize>, secs: Duration) {
+        *lock(&self.identify) = index.map(|i| (i, Instant::now() + secs));
+    }
+
+    /// The fixture the rig test lights now.
+    pub fn identifying(&self) -> Option<usize> {
+        match *lock(&self.identify) {
+            Some((i, until)) if Instant::now() < until => Some(i),
+            _ => None,
+        }
+    }
+
+    /// Replaces the show with the rig test while it runs.
+    fn identify_looks(&self, looks: Vec<Look>) -> Vec<Look> {
+        let Some(index) = self.identifying() else {
+            return looks;
+        };
+        let n = lock(&self.config).patch.len().max(looks.len());
+        (0..n)
+            .map(|i| {
+                if i == index {
+                    Look {
+                        dimmer: 1.0,
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        w: 1.0,
+                        pan: 0.5,
+                        tilt: 0.5,
+                        ..Look::default()
+                    }
+                } else {
+                    Look::default()
+                }
+            })
+            .collect()
+    }
+
     /// Analyses a decoded track in the background (or loads it from cache)
     /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
@@ -461,15 +525,26 @@ impl LightShow {
                     .unwrap_or_else(|| self.palette(id))
             })
             .collect();
+        let rig = lightplan::rig_hash(&cfg.patch);
+        let plans: Vec<Option<Arc<LightPlan>>> = audible
+            .iter()
+            .map(|(id, _, _)| cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten())
+            .collect();
         let decks: Vec<DeckInput> = audible
             .iter()
             .zip(&palettes)
-            .map(|((id, time, gain), p)| DeckInput {
+            .zip(&plans)
+            .map(|(((id, time, gain), p), plan)| DeckInput {
                 analysis: analyses.get(id).map(|a| a.as_ref()),
                 time: *time,
                 gain: if paused { 0.0 } else { *gain },
                 seed: seed(id),
                 palette: (p.source != PaletteSource::Lights).then_some(p.as_ref()),
+                look: crate::lights::looks::planned(
+                    plan.as_deref(),
+                    analyses.get(id).map(|a| a.as_ref()),
+                    *time,
+                ),
             })
             .collect();
         let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
@@ -514,7 +589,6 @@ impl LightShow {
             .filter(|(_, _, g)| *g > 0.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
             .or(audible.first());
-        let rig = lightplan::rig_hash(&cfg.patch);
         let sel = match lead {
             Some((id, t, _)) => {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
@@ -690,7 +764,7 @@ impl LightShow {
                     }
                     let looks = {
                         let m = lock(&mixer);
-                        me.frame(&m)
+                        me.identify_looks(me.frame(&m))
                     };
                     me.hue_frame();
                     if let Some(s) = sink.as_mut() {
@@ -896,6 +970,7 @@ mod tests {
             sections: [Intro, Verse, Chorus, Break, Outro]
                 .into_iter()
                 .map(|kind| SectionPlan {
+                    look: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,
