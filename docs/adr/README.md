@@ -13,6 +13,7 @@ We record significant decisions as ADRs using the format from
 | [0006](0006-release-train.md) | Release train: small releases, shipped when their milestone is done | Accepted, auto-merge superseded by 0007 |
 | [0007](0007-test-releases-and-freeze.md) | Test releases, manual final release and release freeze | Accepted |
 | [0008](0008-release-branch-without-rewrites.md) | Release branch without rewrites, merge commits instead of squash | Accepted |
+| [0009](0009-streaming-sources.md) | Streaming sources besides Amazon Music | Proposed |
 
 ## Process
 
