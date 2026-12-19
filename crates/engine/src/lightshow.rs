@@ -906,6 +906,23 @@ mod tests {
             name: "Par".into(),
             profile: builtin_profiles()[1].clone(),
             address: 1,
+            ..Default::default()
+        };
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![par.clone(), par],
+                ..Default::default()
+            },
+            None,
+        );
+        let mixer = Mixer::new(44_100);
+        show.live(crate::lights::live::LiveFx::Blinder);
+        let l = show.frame(&mixer);
+        assert!(l.iter().all(|l| l.dimmer > 0.9 && l.w > 0.9), "{l:?}");
+        assert_eq!(show.status().live, vec!["blinder"]);
+    }
+
+    #[test]
     fn shutdown_stops_the_loop_after_a_blackout() {
         let show = LightShow::new(LightConfig::default(), None);
         show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
@@ -934,17 +951,12 @@ mod tests {
         };
         let show = LightShow::new(
             LightConfig {
-                patch: vec![par.clone(), par],
                 patch: vec![head],
                 ..Default::default()
             },
             None,
         );
         let mixer = Mixer::new(44_100);
-        show.live(crate::lights::live::LiveFx::Blinder);
-        let l = show.frame(&mixer);
-        assert!(l.iter().all(|l| l.dimmer > 0.9 && l.w > 0.9), "{l:?}");
-        assert_eq!(show.status().live, vec!["blinder"]);
         for _ in 0..3 {
             let l = show.frame(&mixer)[0];
             assert!(l.tilt >= 0.9 && l.strobe == 0.0, "{l:?}");
