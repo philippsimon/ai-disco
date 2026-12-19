@@ -191,6 +191,9 @@ jobs:
   installers:
     needs: [plan, release-id]
     uses: ./.github/workflows/installers.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     with:
       ref: ${{ needs.plan.outputs.tag_name }}
       release_id: ${{ needs.release-id.outputs.id }}

@@ -266,7 +266,7 @@
       "id": "updates",
       "icon": "🔔",
       "title": "Know when there is something new",
-      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
+      "text": "The app shows a small note when a new version is out, stable releases or, for testers, test builds too. On Windows and Linux it downloads in the background and installs only when you confirm, never in the middle of a show. On macOS you get the download link for now.",
       "status": "in-progress"
     },
     {

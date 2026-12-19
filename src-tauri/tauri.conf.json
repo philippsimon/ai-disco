@@ -33,5 +33,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVDMENCRDJFOENFQUQwRUUKUldUdTBPcU1McjBNWE5xSDB0UitOYSsrN2dMSWZMRTUxNVNnM0VnYmluWERxSEROamNBZWdXRDMK",
+      "endpoints": [
+        "https://github.com/philippsimon/ai-disco/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

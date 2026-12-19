@@ -149,10 +149,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       </nav>
       <div class="status">
         <span v-if="!info" class="chip warn-chip" data-testid="engine-info">{{ t('desktop.engineMissing') }}</span>
+        <UpdateNotice v-if="info" :playing="state.current !== null && !state.paused" />
         <CrowdPanel v-if="info" />
       </div>
     </header>
-    <UpdateNotice v-if="info" />
     <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <SetupWizard

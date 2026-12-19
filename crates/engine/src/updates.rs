@@ -1,6 +1,7 @@
-//! Update notice: checks GitHub Releases for a newer version and tells the
-//! DJ, with a link to the download page. Nothing is downloaded or installed
-//! (signed in-app updates need certificates, see ADR-0011).
+//! Update check: asks GitHub Releases for a newer version of the chosen
+//! channel. The desktop shows it as a chip; on Windows and the Linux AppImage
+//! the Tauri shell downloads and, after the DJ confirms, installs it
+//! (src-tauri/src/updater.rs, ADR-0011, #101).
 
 use std::time::Duration;
 

@@ -1,6 +1,6 @@
 # 0011. Signed installers and in-app updates
 
-- Status: Proposed
+- Status: Accepted (B now for Windows and Linux; C later, #201)
 - Date: 2026-12-19
 - Deciders: Philipp (owner)
 
@@ -51,13 +51,24 @@ in the notice). The updater would use the same two channels with one
 
 ## Decision
 
-Recommended: **B now** (free; generate the key pair and add one secret),
-**C once there are users outside the test group**. Waiting for the owner.
+Owner, 2026-12-19: **B now, for Windows and Linux only**; macOS and OS code
+signing (**C**) later, once the certificates are granted (probably next
+year, #201).
+
+- The update notice becomes a small chip in the top bar. On Windows and the
+  Linux AppImage the update downloads in the background and is installed
+  only after the DJ confirms, so an update never restarts the app during a
+  show (#101).
+- macOS (and deb/rpm installs) keep the notice with the download link.
 
 ## Consequences
 
 - Release workflow gets signing steps guarded by "secret present", so forks
   and PRs keep building unsigned.
-- Owner tasks: create the updater key pair (`npm run tauri signer generate`)
-  and store it as `TAURI_SIGNING_PRIVATE_KEY` (+ password); for C, enrol in
-  the Apple Developer Program and Azure Trusted Signing.
+- The public key is in `src-tauri/tauri.conf.json`. Owner tasks: store the
+  private key and its password as the `TAURI_SIGNING_PRIVATE_KEY` and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets and keep a backup (losing it
+  means every user reinstalls once by hand); for C, enrol in the Apple
+  Developer Program and a Windows signing service (#201).
+- macOS updates come with C: add `--config src-tauri/tauri.updater.conf.json`
+  to the macOS build and allow the updater on macOS in `updater.rs`.
