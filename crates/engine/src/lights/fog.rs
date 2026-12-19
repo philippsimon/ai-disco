@@ -188,6 +188,8 @@ mod tests {
         Analysis {
             version: 1,
             bpm: 120.0,
+            bpm_start: None,
+            tempo_changes: false,
             beats: (0..400).map(|i| i as f64 * 0.5).collect(),
             downbeats: vec![],
             energy: vec![0.5; 2000],
