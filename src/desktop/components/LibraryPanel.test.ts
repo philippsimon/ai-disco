@@ -122,6 +122,21 @@ describe('LibraryPanel pre-listening', () => {
   })
 })
 
+describe('LibraryPanel songs already in the playlist (#228)', () => {
+  it('stay greyed out but can be added again; Add all skips them', async () => {
+    const w = mountPanel()
+    const rows = w.findAll('[data-testid=library-list] li')
+    expect(rows[0]!.classes()).toContain('added')
+    const add = rows[0]!.get('button.add')
+    expect(add.attributes('disabled')).toBeUndefined()
+    await add.trigger('click')
+    expect(w.emitted('add')![0]).toEqual([['a']])
+    await w.get('.tools button').trigger('click')
+    expect(w.emitted('add')![1]![0]).not.toContain('a')
+    w.unmount()
+  })
+})
+
 describe('LibraryPanel YouTube songs (#222)', () => {
   const yt = (v: string, title: string): Track => ({
     id: `yt-${v}`, path: `youtube:${v}`, title, artist: 'Channel', album: null, genre: null, year: null, durationSecs: 220,

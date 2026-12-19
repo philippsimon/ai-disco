@@ -142,7 +142,7 @@ onUnmounted(() => {
 // the list scrolls, and the + button adds the song.
 let pending: { track: Track; x: number; y: number; pointerId: number } | null = null
 function onPointerDown(e: PointerEvent, track: Track) {
-  if (e.button !== 0 || e.pointerType === 'touch' || props.inPlaylist.has(track.id)) return
+  if (e.button !== 0 || e.pointerType === 'touch') return
   if ((e.target as HTMLElement).closest('button, input')) return
   pending = { track, x: e.clientX, y: e.clientY, pointerId: e.pointerId }
   window.addEventListener('pointermove', onPointerMove)
@@ -260,12 +260,12 @@ onUnmounted(() => {
         <button
           type="button"
           class="add"
-          :disabled="inPlaylist.has(track.id)"
-          :aria-label="t('desktop.library.addTrack', { track: trackLabel(track) })"
+          :aria-label="t(inPlaylist.has(track.id) ? 'desktop.library.addAgain' : 'desktop.library.addTrack', { track: trackLabel(track) })"
+          :title="inPlaylist.has(track.id) ? t('desktop.library.addAgain', { track: trackLabel(track) }) : undefined"
           @click="emit('add', [track.id])"
         >
-          <svg v-if="inPlaylist.has(track.id)" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <!-- A song in the playlist stays greyed out but can be added again (#228). -->
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       </li>
     </ul>
@@ -319,7 +319,7 @@ li.cueing .listen { opacity: 1; color: var(--accent-2); }
 .cue-note { margin: 0.4rem 0 0; font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .cue-note.warn { color: var(--danger); }
 .cue-note .link { background: none; border: 0; padding: 0; color: var(--accent-2); text-decoration: underline; cursor: pointer; }
-li:not(.added) > .label { cursor: grab; }
+li > .label { cursor: grab; }
 li.dragged { opacity: 0.35; }
 .song-ghost { position: fixed; z-index: 1000; transform: translate(0.8rem, -50%); max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.4rem 0.8rem; border-radius: var(--radius-sm); background: var(--surface-3); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 0.85rem; pointer-events: none; cursor: grabbing; }
 .song-ghost.over { border-color: var(--accent); }

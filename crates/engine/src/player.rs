@@ -357,9 +357,17 @@ impl Player {
     pub fn set_playlist(&self, tracks: Vec<Track>) {
         let playing = self.mix().active_deck().track_id.clone();
         let mut inner = self.inner();
-        inner.current = playing
-            .as_ref()
-            .and_then(|id| tracks.iter().position(|t| &t.id == id));
+        // A song can be in the playlist more than once: keep the copy
+        // nearest to where the playing entry was.
+        let was = inner.current.unwrap_or(0);
+        inner.current = playing.as_ref().and_then(|id| {
+            tracks
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| &t.id == id)
+                .min_by_key(|(i, _)| i.abs_diff(was))
+                .map(|(i, _)| i)
+        });
         inner.playlist = tracks;
         inner.loading = None;
         inner.generation += 1;
@@ -1046,6 +1054,17 @@ mod tests {
         wait_until(&p, |s| s.current == Some(1));
         p.set_playlist(vec![track("c", 30.0), track("b", 30.0), track("a", 30.0)]);
         assert_eq!(p.state().current, Some(1));
+    }
+
+    #[test]
+    fn repeated_song_keeps_playing_copy() {
+        let p = player();
+        p.set_playlist(vec![track("a", 30.0), track("b", 30.0), track("a", 30.0)]);
+        p.switch_to(2, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(2));
+        // Move "b" to the start: the playing second "a" stays current.
+        p.set_playlist(vec![track("b", 30.0), track("a", 30.0), track("a", 30.0)]);
+        assert_eq!(p.state().current, Some(2));
     }
 
     #[test]
