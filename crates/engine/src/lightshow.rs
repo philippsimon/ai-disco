@@ -60,6 +60,8 @@ pub struct LightStatus {
     pub held: bool,
     /// Looks of the Hue channels (left to right) and the Hue output state.
     pub hue_looks: Vec<Look>,
+    /// Every Hue lamp in the same order, with what it shows (for the preview).
+    pub hue_lamps: Vec<hue::HueView>,
     pub hue_streaming: bool,
     pub hue_error: Option<String>,
     /// Live effects playing now (blinder, strobeBurst, colourHit, blackout, colour).
@@ -149,6 +151,12 @@ pub struct LightShow {
     /// Hue stream and the settings it was opened for.
     hue: Mutex<Option<(crate::lights::hue::HueSettings, Arc<HueStream>)>>,
     hue_opening: Mutex<Option<crate::lights::hue::HueSettings>>,
+    /// Lamps that cannot stream, with the bridge they talk to.
+    hue_slow: Mutex<Option<(String, Arc<crate::lights::hue_lamps::SlowLamps>)>>,
+    /// Hue looks eased over time, and the time of the last frame.
+    hue_smooth: Mutex<(Vec<Look>, Option<Instant>)>,
+    /// Soft change between styles (DMX and Hue looks together).
+    style_fade: Mutex<crate::lights::fade::StyleFade>,
     /// Head being aimed by hand while the DJ calibrates a target.
     focus: Mutex<Option<crate::lights::targets::Focus>>,
     /// Live effects, the lead song's tempo and beat phase for snapping, and
@@ -212,6 +220,9 @@ impl LightShow {
             palette_asked: Mutex::new(HashSet::new()),
             hue: Mutex::new(None),
             hue_opening: Mutex::new(None),
+            hue_slow: Mutex::new(None),
+            hue_smooth: Mutex::new((Vec::new(), None)),
+            style_fade: Mutex::new(Default::default()),
             focus: Mutex::new(None),
             live: Mutex::new(Default::default()),
             beat: Mutex::new((None, 0.0)),
@@ -874,7 +885,7 @@ impl LightShow {
         let preset = presets::current(&cfg.show.presets, cfg.show.active_preset, music_paused);
         let mut held = false;
         // Hue lamps take the preset or hold their look as well.
-        let (mut looks, hue_looks, sel, color) = {
+        let (mut looks, mut hue_looks, sel, color) = {
             let mut last = lock(&self.held);
             match (preset, last.as_ref()) {
                 (Some(p), _) => {
@@ -902,14 +913,42 @@ impl LightShow {
                 }
             }
         };
-        // Live effects from the DJ, on top of everything.
         let now = self.clock.elapsed().as_secs_f64();
+        // A new style blends in (moving heads cannot jump), DMX and Hue together.
+        {
+            let bpm = lead.and_then(|(id, t, _)| Some(analyses.get(id)?.tempo_at(*t)));
+            let n = looks.len();
+            let mut both: Vec<Look> = looks.iter().chain(hue_looks.iter()).copied().collect();
+            lock(&self.style_fade).apply(&cfg.show.look, now, bpm, &mut both);
+            hue_looks = both.split_off(n);
+            looks = both;
+        }
+        // Hue lamps react with a delay: they follow softly instead of blinking.
+        let hue_looks = {
+            let mut sm = lock(&self.hue_smooth);
+            let at = Instant::now();
+            let dt =
+                sm.1.map_or(0.0, |t| at.duration_since(t).as_secs_f32().min(1.0));
+            sm.1 = Some(at);
+            let tau = if cfg.hue.sharp { 0.08 } else { 0.4 };
+            crate::lights::hue_lamps::smooth(&mut sm.0, &hue_looks, dt, tau);
+            let mut out = sm.0.clone();
+            for (l, cap) in out.iter_mut().zip(crate::lights::hue_lamps::caps(&cfg.hue)) {
+                l.dimmer *= cap;
+            }
+            out
+        };
+        // Live effects from the DJ, on top of everything.
         let live_now = {
             let mut live = lock(&self.live);
             live.apply(&mut looks, now, cfg.show.strobe_allowed);
             live.active(now)
         };
         crate::lights::safety::apply_zones(&cfg.patch, &mut looks);
+        // The DJ's brightness limit per lamp, over everything.
+        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
+            l.dimmer *= f.level_cap();
+        }
         if cfg.show.photosensitive {
             let now = self.started.elapsed().as_secs_f64();
             lock(&self.flash_limit).apply(&mut looks, now);
@@ -983,6 +1022,14 @@ impl LightShow {
         st.color = color;
         st.preset = preset.map(|p| p.name.clone());
         st.held = held;
+        st.hue_lamps = hue::views(&cfg.hue)
+            .into_iter()
+            .zip(&hue_looks)
+            .map(|(mut v, l)| {
+                v.look = crate::lights::hue_lamps::as_lamp_sees(l, v.kind);
+                v
+            })
+            .collect();
         st.hue_looks = hue_looks;
         st.live = live_now;
         st.fog = fog;
@@ -1139,13 +1186,50 @@ impl LightShow {
             .filter(|t| !t.is_empty())
     }
 
+    /// Sends the looks of the Hue lamps that cannot stream (REST, slowly).
+    fn hue_slow_frame(&self, want: &hue::HueSettings) {
+        let slow: Vec<crate::lights::hue_lamps::HueLamp> =
+            crate::lights::hue_lamps::slow_lamps(want)
+                .into_iter()
+                .cloned()
+                .collect();
+        let mut current = lock(&self.hue_slow);
+        if !want.enabled || slow.is_empty() || want.bridge.trim().is_empty() {
+            *current = None;
+            return;
+        }
+        if current.as_ref().is_none_or(|(b, _)| *b != want.bridge) {
+            *current = match (hue::Bridge::new(&want.bridge), crate::secrets::hue_keys()) {
+                (Ok(b), Some(keys)) => crate::lights::hue_lamps::SlowLamps::start(b, keys)
+                    .ok()
+                    .map(|s| (want.bridge.clone(), Arc::new(s))),
+                _ => None,
+            };
+        }
+        let Some((_, lamps)) = current.as_ref() else {
+            return;
+        };
+        // Slow lamps come after the streamed channels in the show's order.
+        let looks = lock(&self.status).hue_looks.clone();
+        let skip = want.channels.len();
+        let frame = slow.into_iter().zip(looks.into_iter().skip(skip)).collect();
+        if let Some(e) = lamps.send(frame) {
+            lock(&self.status).hue_error = Some(e);
+        }
+    }
+
     /// Streams the current Hue looks; (re)opens or closes the stream in the
     /// background when the Hue settings change.
     fn hue_frame(self: &Arc<Self>) {
         let want = lock(&self.config).hue.clone();
         let open = lock(&self.hue).clone();
         let wanted = want.enabled && !want.bridge.trim().is_empty() && !want.area.is_empty();
-        let same = |a: &hue::HueSettings| a.bridge == want.bridge && a.area == want.area;
+        self.hue_slow_frame(&want);
+        let same = |a: &hue::HueSettings| {
+            a.bridge == want.bridge
+                && a.area == want.area
+                && a.channels.len() == want.channels.len()
+        };
         match open {
             Some((s, stream)) if wanted && same(&s) => {
                 let colours: Vec<(u8, [u16; 3])> = hue::ordered(&want.channels)
@@ -1437,6 +1521,61 @@ mod tests {
         assert_eq!(st.preset.as_deref(), Some("White"));
         let hue = st.hue_looks[0];
         assert!(hue.dimmer > 0.5 && hue.r > 0.9 && hue.g > 0.9 && hue.b > 0.9);
+    }
+
+    #[test]
+    fn brightness_limits_hold_for_presets_too() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        use crate::lights::hue_lamps::HueLamp;
+        let mut cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "Par".into(),
+                profile: builtin_profiles()[1].clone(),
+                address: 1,
+                max_level: Some(0.4),
+                ..Default::default()
+            }],
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![HueChannel {
+                    id: 0,
+                    name: "Sofa".into(),
+                    lamp: "l1".into(),
+                    ..Default::default()
+                }],
+                lamps: vec![
+                    HueLamp {
+                        id: "l1".into(),
+                        entertainment: "e1".into(),
+                        max_level: Some(0.5),
+                        ..Default::default()
+                    },
+                    HueLamp {
+                        id: "l2".into(),
+                        name: "Hall".into(),
+                        max_level: Some(0.2),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // Preset "White" at full brightness.
+        cfg.show.active_preset = Some(1);
+        let show = LightShow::new(cfg, None);
+        let looks = show.frame(&Mixer::new(44_100));
+        assert!(looks[0].dimmer <= 0.4 + 1e-4 && looks[0].dimmer > 0.3);
+        let st = show.status();
+        assert_eq!(
+            st.hue_looks.len(),
+            2,
+            "streamed lamp and the slow hall light"
+        );
+        assert!(st.hue_looks[0].dimmer <= 0.5 + 1e-4 && st.hue_looks[0].dimmer > 0.4);
+        assert!(st.hue_looks[1].dimmer <= 0.2 + 1e-4);
+        assert_eq!(st.hue_lamps[1].name, "Hall");
+        assert!(!st.hue_lamps[1].fast);
     }
 
     #[test]

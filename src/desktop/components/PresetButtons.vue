@@ -28,8 +28,7 @@ function pick(index: number | null) {
       <span class="dot" :style="{ background: p.dimmer > 0 ? presetHex(p) : '#000' }" />
       {{ p.name }}
     </button>
-    <span v-if="status?.held" class="state" role="status">{{ t('desktop.lights.presets.held') }}</span>
-    <span v-else-if="status?.preset && config.show.activePreset === null" class="state" role="status">
+    <span v-if="status?.preset && config.show.activePreset === null" class="state" role="status">
       {{ t('desktop.lights.presets.pauseActive', { name: status.preset }) }}
     </span>
   </div>

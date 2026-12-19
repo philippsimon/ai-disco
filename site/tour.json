@@ -88,10 +88,7 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "[data-testid=open-settings]"
-        },
-        {
-          "click": "[data-section=lights]"
+          "click": "[data-testid=open-lights]"
         },
         {
           "waitMs": 400
@@ -142,16 +139,13 @@
       "viewport": "desktop",
       "steps": [
         {
-          "click": "[data-testid=open-settings]"
+          "click": "[data-testid=open-lights]"
         },
         {
-          "click": "[data-section=lights]"
+          "click": "[data-testid=mode-preview]"
         },
         {
           "waitMs": 1500
-        },
-        {
-          "scrollTo": "[data-testid='scene-song']"
         },
         {
           "waitMs": 400

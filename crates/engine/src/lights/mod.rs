@@ -1,11 +1,13 @@
 //! Light show: fixtures, show generator and DMX outputs.
 
 pub mod dmx;
+pub mod fade;
 pub mod figures;
 pub mod fixture;
 pub mod fog;
 pub mod groups;
 pub mod hue;
+pub mod hue_lamps;
 pub mod live;
 pub mod looks;
 pub mod ofl;

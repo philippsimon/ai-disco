@@ -12,22 +12,16 @@ import RdmPanel from './RdmPanel.vue'
 import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LightPresets from './LightPresets.vue'
-import PresetButtons from './PresetButtons.vue'
 import HuePanel from './HuePanel.vue'
-import LivePad from '../../shared/LivePad.vue'
+import DeviceTable from './DeviceTable.vue'
 import SafetyPanel from './SafetyPanel.vue'
-import LookPicker from './LookPicker.vue'
-import ScenePanel from './ScenePanel.vue'
 import TemplatePicker from './TemplatePicker.vue'
 import TargetsPanel from './TargetsPanel.vue'
-import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
 const profiles = ref<Profile[]>([])
 const ports = ref<string[]>([])
 const status = ref<LightStatus | null>(null)
-/** Seconds for the figure animation of the live preview. */
-const now = ref(0)
 const newProfile = ref('RGB par (3 ch)')
 const newCount = ref(4)
 /** The fixture type being edited and its name before editing ('' = new). */
@@ -49,8 +43,7 @@ onMounted(async () => {
   ])
   timer = setInterval(async () => {
     status.value = await engine.lightsStatus()
-    now.value = performance.now() / 1000
-  }, 100)
+  }, 250)
 })
 onUnmounted(() => clearInterval(timer))
 
@@ -86,9 +79,15 @@ function add() {
   void save()
 }
 
-function remove(i: number) {
-  config.value?.patch.splice(i, 1)
-  void save()
+/** Turns Hue on and brings its lamp list into view. */
+function addHue() {
+  if (!config.value) return
+  if (!config.value.hue) config.value.hue = { enabled: false, bridge: '', area: '', channels: [] }
+  if (!config.value.hue.enabled) {
+    config.value.hue.enabled = true
+    void save()
+  }
+  requestAnimationFrame(() => document.querySelector('[data-testid=hue]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
 }
 
 function editType(p: Profile) {
@@ -130,55 +129,47 @@ async function importOfl() {
   <section v-if="config" class="lights" aria-labelledby="lights-heading">
     <h2 id="lights-heading">{{ t('desktop.lights.title') }}</h2>
 
-    <div class="row status">
-      <span>{{ t('desktop.lights.bpm') }}: <strong data-testid="bpm">{{ status?.bpm?.toFixed(1) ?? '–' }}</strong></span>
-      <span>{{ t('desktop.lights.section') }}: <strong>{{ status?.section ? t(`common.sections.${status.section}`) : '–' }}</strong></span>
-      <span v-if="status?.analyzing.length">{{ tn('desktop.lights.analysing', status.analyzing.length) }}</span>
-      <span v-if="status?.outputError" role="alert" class="warn">{{ t('desktop.lights.dmxError', { error: status.outputError }) }}</span>
-      <span v-if="status?.lyric" class="lyric" data-testid="lyric">♪ {{ status.lyric }}</span>
-    </div>
-
-    <div v-if="status && (status.figures?.length || (status.aiPlan && status.aiPlan.state !== 'auto'))" class="row status" data-testid="figures">
-      <span v-if="status?.aiPlan" :class="{ warn: status.aiPlan.state === 'failed' }">
-        {{
-          status.aiPlan.state === 'failed'
-            ? t('desktop.lights.aiState.failed', { error: status.aiPlan.error })
-            : t(`desktop.lights.aiState.${status.aiPlan.state}`)
-        }}<template v-if="status.idea">: <em>{{ status.idea }}</em></template>
-      </span>
-      <span v-if="status?.figures?.length">
-        {{ t('desktop.lights.figuresNow') }}:
-        <strong v-for="(f, i) in status.figures" :key="i" class="figure">{{ t('desktop.lights.figureLine', { fixture: f.fixture, figure: f.figure }) }}</strong>
-      </span>
-    </div>
+    <p class="muted">{{ t('desktop.lights.settingsHelp') }}</p>
 
     <fieldset>
-      <legend>{{ t('live.title') }}</legend>
-      <LivePad :send="engine.lightsLive" :strobe-allowed="config.show.strobeAllowed" :active="status?.live ?? []" />
+      <legend>{{ t('desktop.lights.devices.title') }}</legend>
+      <TemplatePicker :config="config" @apply="(c) => { config = c; save() }" />
+      <div class="row">
+        <select v-model="newProfile" :aria-label="t('desktop.lights.fixtureType')">
+          <optgroup v-if="ownTypes.length" :label="t('desktop.lights.ownTypes')">
+            <option v-for="p in ownTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
+          </optgroup>
+          <optgroup :label="t('desktop.lights.builtinTypes')">
+            <option v-for="p in builtinTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
+          </optgroup>
+        </select>
+        <input v-model.number="newCount" type="number" min="1" max="64" :aria-label="t('desktop.lights.fixtureCount')" />
+        <button type="button" @click="add">{{ t('desktop.lights.add') }}</button>
+        <button
+          type="button"
+          @click="editType(allTypes.find((p) => p.name === newProfile) ?? emptyProfile(newProfile))"
+        >
+          {{ t('desktop.lights.editType') }}
+        </button>
+        <button type="button" @click="newType">{{ t('desktop.lights.newType') }}</button>
+        <button type="button" :title="t('desktop.lights.importHint')" @click="importOfl">{{ t('desktop.lights.importOfl') }}</button>
+        <button type="button" data-testid="add-hue" @click="addHue">{{ t('desktop.lights.devices.addHue') }}</button>
+        <span v-if="importMessage" class="muted" role="status">{{ importMessage }}</span>
+      </div>
+      <FixtureTypeEditor
+        v-if="editing"
+        :key="editing.oldName"
+        class="full"
+        :profile="editing.profile"
+        :used-by="usedBy(editing.oldName)"
+        @save="saveType"
+        @cancel="editing = null"
+      />
+      <DeviceTable :config="config" :status="status" @save="save" @edit-type="editType" />
     </fieldset>
-
-    <p v-if="config.output.kind === 'off' || status?.outputError" class="muted" data-testid="preview-only">
-      {{ t('desktop.lights.scenes.previewOnly') }}
-    </p>
-    <StagePreview
-      v-if="config.patch.length"
-      :patch="config.patch"
-      :looks="status?.looks ?? []"
-      :figures="status?.figures ?? []"
-      :dark="status?.dark ?? []"
-      :time="now"
-      :haze="status?.fog ?? 0"
-      :pixels="status?.pixels"
-      :label="t('desktop.lights.preview')"
-    />
-    <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
 
     <fieldset>
       <legend>{{ t('desktop.lights.show') }}</legend>
-      <label>
-        {{ t('desktop.lights.master', { percent: Math.round(config.show.master * 100) }) }}
-        <input v-model.number="config.show.master" type="range" min="0" max="1" step="0.05" @change="save" />
-      </label>
       <label class="check">
         <input v-model="config.show.strobeAllowed" type="checkbox" @change="save" />
         {{ t('desktop.lights.strobe') }}
@@ -187,8 +178,6 @@ async function importOfl() {
         <input v-model="config.show.aiPlans" type="checkbox" @change="save" />
         {{ t('desktop.lights.aiPlans') }}
       </label>
-      <LookPicker :show="config.show" @save="save" />
-      <PresetButtons class="full" :config="config" :status="status" @save="save" />
     </fieldset>
 
     <LightPresets :config="config" @save="save" />
@@ -198,8 +187,6 @@ async function importOfl() {
     <ChannelTest v-if="config.patch.length" :patch="config.patch" />
     <RdmPanel @patched="reload" />
     <SoundPanel :config="config" :status="status" @save="save" />
-
-    <ScenePanel v-if="config.patch.length" :config="config" />
 
     <fieldset>
       <legend>{{ t('desktop.lights.lyricCues') }}</legend>
@@ -257,85 +244,6 @@ async function importOfl() {
           <option v-for="p in ports" :key="p" :value="p">{{ p }}</option>
         </select>
       </label>
-    </fieldset>
-
-    <fieldset>
-      <legend>{{ t('desktop.lights.fixtures') }}</legend>
-      <TemplatePicker :config="config" @apply="(c) => { config = c; save() }" />
-      <div class="row">
-        <select v-model="newProfile" :aria-label="t('desktop.lights.fixtureType')">
-          <optgroup v-if="ownTypes.length" :label="t('desktop.lights.ownTypes')">
-            <option v-for="p in ownTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
-          </optgroup>
-          <optgroup :label="t('desktop.lights.builtinTypes')">
-            <option v-for="p in builtinTypes" :key="p.name" :value="p.name">{{ p.name }}</option>
-          </optgroup>
-        </select>
-        <input v-model.number="newCount" type="number" min="1" max="64" :aria-label="t('desktop.lights.fixtureCount')" />
-        <button type="button" @click="add">{{ t('desktop.lights.add') }}</button>
-        <button
-          type="button"
-          @click="editType(allTypes.find((p) => p.name === newProfile) ?? emptyProfile(newProfile))"
-        >
-          {{ t('desktop.lights.editType') }}
-        </button>
-        <button type="button" @click="newType">{{ t('desktop.lights.newType') }}</button>
-        <button type="button" :title="t('desktop.lights.importHint')" @click="importOfl">{{ t('desktop.lights.importOfl') }}</button>
-        <span v-if="importMessage" class="muted" role="status">{{ importMessage }}</span>
-      </div>
-      <FixtureTypeEditor
-        v-if="editing"
-        :key="editing.oldName"
-        class="full"
-        :profile="editing.profile"
-        :used-by="usedBy(editing.oldName)"
-        @save="saveType"
-        @cancel="editing = null"
-      />
-      <table v-if="config.patch.length">
-        <thead>
-          <tr>
-            <th>{{ t('desktop.lights.name') }}</th>
-            <th>{{ t('desktop.lights.type') }}</th>
-            <th>{{ t('desktop.lights.description') }}</th>
-            <th v-if="config.groups.length">{{ t('desktop.lights.groups.column') }}</th>
-            <th>{{ t('desktop.lights.universe') }}</th>
-            <th>{{ t('desktop.lights.address') }}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(f, i) in config.patch" :key="i">
-            <td><input v-model="f.name" :aria-label="t('desktop.lights.fixtureName', { n: i + 1 })" @change="save" /></td>
-            <td>
-              <button type="button" class="link" :aria-label="t('desktop.lights.editTypeOf', { name: f.name })" @click="editType(f.profile)">
-                {{ f.profile.name }}
-              </button>
-            </td>
-            <td class="wide">
-              <input
-                v-model="f.description"
-                :placeholder="t('desktop.lights.descriptionPlaceholder')"
-                :aria-label="t('desktop.lights.fixtureDescription', { name: f.name })"
-                @change="save"
-              />
-            </td>
-            <td v-if="config.groups.length">
-              <select
-                :value="f.group ?? ''"
-                :aria-label="t('desktop.lights.groups.fixtureGroup', { name: f.name })"
-                @change="f.group = ($event.target as HTMLSelectElement).value; save()"
-              >
-                <option value="">{{ t('desktop.lights.groups.none') }}</option>
-                <option v-for="g in config.groups" :key="g.name" :value="g.name">{{ g.name }}</option>
-              </select>
-            </td>
-            <td><input v-model.number="f.universe" type="number" min="0" :aria-label="t('desktop.lights.fixtureUniverse', { name: f.name })" @change="save" /></td>
-            <td><input v-model.number="f.address" type="number" min="1" max="512" :aria-label="t('desktop.lights.fixtureAddress', { name: f.name })" @change="save" /></td>
-            <td><button type="button" :aria-label="t('desktop.lights.removeFixture', { name: f.name })" @click="remove(i)">✕</button></td>
-          </tr>
-        </tbody>
-      </table>
     </fieldset>
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />

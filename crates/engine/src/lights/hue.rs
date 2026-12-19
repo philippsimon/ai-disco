@@ -27,6 +27,14 @@ pub struct HueSettings {
     pub area: String,
     /// The area's channels as fixtures in the show.
     pub channels: Vec<HueChannel>,
+    /// Lamps the DJ picked (see `hue_lamps`). Lamps that can stream play
+    /// through `channels`; the others get slower REST updates.
+    pub lamps: Vec<super::hue_lamps::HueLamp>,
+    /// Rooms and zones the DJ picked as a whole (ids).
+    pub rooms: Vec<String>,
+    /// Hue lamps follow the show softly (default) instead of every flash:
+    /// they react with a delay and cannot flash fast.
+    pub sharp: bool,
 }
 
 /// One channel of an entertainment area: a lamp or a segment of a strip.
@@ -40,6 +48,8 @@ pub struct HueChannel {
     pub y: f32,
     /// Fixture group in the show (see `groups`); empty = none.
     pub group: String,
+    /// The lamp (light id) this channel belongs to; empty in older settings.
+    pub lamp: String,
 }
 
 /// An entertainment area as the bridge describes it.
@@ -125,6 +135,33 @@ impl Bridge {
         parse_areas(&answer)
     }
 
+    /// A CLIP v2 request; returns the answer or the bridge's first error.
+    pub fn clip(
+        &self,
+        keys: &HueKeys,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&serde_json::Value>,
+    ) -> Result<serde_json::Value, HueError> {
+        let mut req = self
+            .http
+            .request(method, format!("{}/clip/v2/resource/{path}", self.base))
+            .header("hue-application-key", &keys.app_key);
+        if let Some(b) = body {
+            req = req.json(b);
+        }
+        let answer: serde_json::Value = req
+            .send()
+            .and_then(|r| r.json())
+            .map_err(|e| HueError::Http(e.to_string()))?;
+        match answer["errors"].as_array().and_then(|e| e.first()) {
+            Some(e) => Err(HueError::Bridge(
+                e["description"].as_str().unwrap_or("error").to_string(),
+            )),
+            None => Ok(answer),
+        }
+    }
+
     /// Starts or stops streaming for an area. When streaming stops, the
     /// bridge takes the lamps back from the show.
     pub fn set_streaming(&self, keys: &HueKeys, area: &str, on: bool) -> Result<(), HueError> {
@@ -197,7 +234,7 @@ pub fn parse_areas(answer: &serde_json::Value) -> Result<Vec<HueArea>, HueError>
                         name: format!("{name} {}", id + 1),
                         x: c["position"]["x"].as_f64().unwrap_or(0.0) as f32,
                         y: c["position"]["y"].as_f64().unwrap_or(0.0) as f32,
-                        group: String::new(),
+                        ..Default::default()
                     }
                 })
                 .collect();
@@ -224,15 +261,68 @@ pub fn fixtures(s: &HueSettings) -> Vec<super::PatchedFixture> {
         return Vec::new();
     }
     use super::Channel::*;
+    let fixture = |name: String, group: String| super::PatchedFixture {
+        name,
+        group,
+        profile: super::Profile::new("Philips Hue", &[Dimmer, Red, Green, Blue, White]),
+        ..Default::default()
+    };
     ordered(&s.channels)
         .into_iter()
-        .map(|c| super::PatchedFixture {
-            name: c.name,
-            group: c.group,
-            profile: super::Profile::new("Philips Hue", &[Dimmer, Red, Green, Blue]),
-            ..Default::default()
-        })
+        .map(|c| fixture(c.name, c.group))
+        .chain(
+            super::hue_lamps::slow_lamps(s)
+                .into_iter()
+                .map(|l| fixture(l.name.clone(), l.group.clone())),
+        )
         .collect()
+}
+
+/// Name and kind of every Hue lamp in show order (as `fixtures`), for the
+/// preview.
+pub fn views(s: &HueSettings) -> Vec<HueView> {
+    if !s.enabled {
+        return Vec::new();
+    }
+    let kind_of = |lamp: &str| {
+        s.lamps
+            .iter()
+            .find(|l| l.id == lamp)
+            .map(|l| l.kind)
+            .unwrap_or_default()
+    };
+    ordered(&s.channels)
+        .into_iter()
+        .map(|c| HueView {
+            kind: kind_of(&c.lamp),
+            name: c.name,
+            fast: true,
+            look: Look::default(),
+        })
+        .chain(
+            super::hue_lamps::slow_lamps(s)
+                .into_iter()
+                .map(|l| HueView {
+                    name: l.name.clone(),
+                    kind: l.kind,
+                    fast: false,
+                    look: Look::default(),
+                }),
+        )
+        .collect()
+}
+
+/// A Hue lamp (or strip segment) as the preview draws it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HueView {
+    pub name: String,
+    pub kind: super::hue_lamps::LampKind,
+    /// Streams in time with the music (entertainment); else slow updates.
+    pub fast: bool,
+    /// What the lamp shows now (white tone or plain white for lamps without
+    /// colour).
+    pub look: Look,
 }
 
 /// Bridges on the LAN from Signify's discovery service (IP addresses).
