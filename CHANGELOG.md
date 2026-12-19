@@ -4,6 +4,8 @@
 
 ### Features
 
+* sound-to-light for unanalysed songs and line-in ([#163](https://github.com/philippsimon/ai-disco/pull/163))
+* switch the lead vocals off for karaoke ([#154](https://github.com/philippsimon/ai-disco/pull/154))
 * read the dance floor and rescue an emptying one ([#165](https://github.com/philippsimon/ai-disco/pull/165))
 * let guests vote for upcoming songs and react to the playing one ([#158](https://github.com/philippsimon/ai-disco/pull/158))
 * remember played songs and learn floor fillers for planning ([#150](https://github.com/philippsimon/ai-disco/pull/150))
@@ -38,6 +40,7 @@
 
 ### Documentation
 
+* put the AI playlist and event features on the 0.3.0 roadmap ([#172](https://github.com/philippsimon/ai-disco/pull/172))
 * plan app, library and remote ideas for 0.3.0 ([#152](https://github.com/philippsimon/ai-disco/pull/152))
 * ADR-0009 streaming sources besides Amazon Music ([#144](https://github.com/philippsimon/ai-disco/pull/144))
 * put the release check fix into the v0.3.0 roadmap ([#146](https://github.com/philippsimon/ai-disco/pull/146))
