@@ -53,6 +53,8 @@ for (const scene of tour.scenes) {
   )
   await page.addInitScript(installTauriMock, ipc)
   if (scene.loggedIn !== false) await page.addInitScript(() => localStorage.setItem('ai-disco-dj-token', 'demo'))
+  // The first-run setup only shows in scenes that ask for it.
+  if (!scene.firstRun) await page.addInitScript(() => localStorage.setItem('ai-disco.setupDone', '1'))
 
   const http = { ...fixtures.http, ...(scene.http ?? {}) }
   await page.route('**/api/**', (route) => {

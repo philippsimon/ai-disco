@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 3;
+pub const ANALYSIS_VERSION: u32 = 4;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;

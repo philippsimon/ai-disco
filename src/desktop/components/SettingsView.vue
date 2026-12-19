@@ -15,7 +15,7 @@ import LanguageSelect from '../../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../../shared/i18n'
 
 const props = defineProps<{ section: SettingsSection; info: EngineInfo | null }>()
-const emit = defineEmits<{ 'update:section': [section: SettingsSection] }>()
+const emit = defineEmits<{ 'update:section': [section: SettingsSection]; setup: [] }>()
 
 /** Section ids with a 24×24 SVG path for their icon. */
 const SECTIONS: { id: SettingsSection; icon: string }[] = [
@@ -65,6 +65,7 @@ const current = computed(() => props.section)
           {{ t('common.language') }}
           <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
         </label>
+        <button type="button" data-testid="run-setup" @click="emit('setup')">{{ t('desktop.setup.again') }}</button>
         <p class="muted" data-testid="engine-version">
           {{ info ? t('desktop.engineInfo', { name: info.name, version: info.version }) : t('desktop.engineMissing') }}
         </p>
