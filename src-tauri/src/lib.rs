@@ -99,6 +99,22 @@ fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn library_status(engine: Eng) -> ai_disco_engine::catalog::LibraryStatus {
+    engine.library_status()
+}
+
+#[tauri::command]
+async fn library_set_settings(
+    engine: Eng<'_>,
+    settings: ai_disco_engine::catalog::LibrarySettings,
+) -> Result<(), String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.set_library_settings(settings))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
@@ -165,6 +181,48 @@ fn lights_add_template(mut config: LightConfig, id: String) -> Result<LightConfi
         .ok_or_else(|| format!("unknown template {id}"))?;
     ai_disco_engine::lights::templates::add_to(&t, &mut config.patch, &mut config.groups);
     Ok(config)
+}
+
+/// Hue Bridges on the LAN (IP addresses).
+#[tauri::command]
+async fn hue_discover() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        ai_disco_engine::lights::hue::discover().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pairs with the bridge (link button pressed) and keeps the keys in the keychain.
+#[tauri::command]
+async fn hue_pair(bridge: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.pair())
+            .map_err(|e| e.to_string())?;
+        ai_disco_engine::secrets::set_hue_keys(&keys)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Whether a bridge is paired.
+#[tauri::command]
+fn hue_paired() -> bool {
+    ai_disco_engine::secrets::hue_keys().is_some()
+}
+
+/// Entertainment areas of the paired bridge.
+#[tauri::command]
+async fn hue_areas(bridge: String) -> Result<Vec<ai_disco_engine::lights::hue::HueArea>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::secrets::hue_keys().ok_or("pair the Hue Bridge first")?;
+        ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.areas(&keys))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
@@ -944,9 +1002,17 @@ pub fn run() {
                 });
             }
             let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
-                let _ = handle.emit("player-state", engine.player.state());
-                std::thread::sleep(Duration::from_millis(250));
+            std::thread::spawn(move || {
+                let mut library = engine.library_version();
+                loop {
+                    let _ = handle.emit("player-state", engine.player.state());
+                    let v = engine.library_version();
+                    if v != library {
+                        library = v;
+                        let _ = handle.emit("library-changed", v);
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
             });
             Ok(())
         })
@@ -955,6 +1021,8 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            library_status,
+            library_set_settings,
             updates_settings,
             updates_set_settings,
             updates_check,
@@ -974,6 +1042,10 @@ pub fn run() {
             lights_set_config,
             lights_templates,
             lights_add_template,
+            hue_discover,
+            hue_pair,
+            hue_paired,
+            hue_areas,
             lights_focus,
             lights_live,
             lights_profiles,

@@ -10,6 +10,7 @@ import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
 import VideoPanel from './VideoPanel.vue'
 import ImagesPanel from './ImagesPanel.vue'
+import LibrarySettingsPanel from './LibrarySettingsPanel.vue'
 import HistoryPanel from './HistoryPanel.vue'
 import UpdateSettings from './UpdateSettings.vue'
 import PreparePanel from './PreparePanel.vue'
@@ -22,6 +23,7 @@ const emit = defineEmits<{ 'update:section': [section: SettingsSection]; setup: 
 /** Section ids with a 24×24 SVG path for their icon. */
 const SECTIONS: { id: SettingsSection; icon: string }[] = [
   { id: 'ai', icon: 'M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z' },
+  { id: 'library', icon: 'M4 3h3v18H4zm5 0h3v18H9zm5.2.6l2.9-.8 4.7 17.4-2.9.8z' },
   { id: 'remote', icon: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 3v13h8V5zm4 14.2a1 1 0 100 1.6 1 1 0 000-1.6z' },
   { id: 'guests', icon: 'M9 11a4 4 0 110-8 4 4 0 010 8zm7 0a3 3 0 110-6 3 3 0 010 6zM1 20c0-3.3 3.6-6 8-6s8 2.7 8 6zm16.5 0c0-2-1-3.7-2.6-4.9 3.4.1 6.1 2.2 6.1 4.9z' },
   { id: 'audio', icon: 'M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z' },
@@ -53,6 +55,7 @@ const current = computed(() => props.section)
     </nav>
     <div class="content">
       <AiSettingsPanel v-if="current === 'ai'" />
+      <LibrarySettingsPanel v-else-if="current === 'library'" />
       <RemotePanel v-else-if="current === 'remote'" />
       <template v-else-if="current === 'guests'">
         <GuestSettingsPanel />
