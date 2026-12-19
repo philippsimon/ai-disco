@@ -11,6 +11,7 @@ const es: Messages = {
     cut: 'Corte',
     loading: 'cargando…',
     startsIn: 'en {time}',
+    bpm: '{bpm} BPM',
     from: 'de {name}',
     fadeToTrack: 'Fundido a {track}',
     sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', break: 'Puente', outro: 'Outro' },
@@ -184,6 +185,9 @@ const es: Messages = {
       saved: 'Contraseña guardada. Los móviles conectados deben iniciar sesión de nuevo.',
     },
     video: {
+      previewWindow: 'Ventana de vista previa',
+      closePreview: 'Cerrar vista previa',
+      previewHelp: 'Muestra todas las pantallas a escala en una ventana para probar las vistas antes de la actuación (también con un solo monitor).',
       title: 'Vídeos y visuales',
       intro: 'Los videoclips son archivos con el mismo nombre que la canción (Song.mp4 o .webm), junto a ella o en la carpeta de vídeos. Sin vídeo, las pantallas muestran visuales sincronizados con el beat en los colores del show de luces.',
       chooseFolder: 'Carpeta de vídeos…',
@@ -432,6 +436,10 @@ const es: Messages = {
     },
   },
   video: {
+    preview: {
+      title: 'Vista previa de todas las pantallas',
+      noScreens: 'Aún no hay pantallas configuradas.',
+    },
     keyMissing: 'Falta la clave de pantalla. Abre esta pantalla desde la app AI Disco.',
     waiting: 'Esperando a AI Disco…',
   },

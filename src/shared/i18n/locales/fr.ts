@@ -11,6 +11,7 @@ const fr: Messages = {
     cut: 'Coupe',
     loading: 'chargement…',
     startsIn: 'dans {time}',
+    bpm: '{bpm} BPM',
     from: 'de {name}',
     fadeToTrack: 'Fondu vers {track}',
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', break: 'Pont', outro: 'Outro' },
@@ -184,6 +185,9 @@ const fr: Messages = {
       saved: 'Mot de passe enregistré. Les téléphones connectés doivent se reconnecter.',
     },
     video: {
+      previewWindow: 'Fenêtre d\'aperçu',
+      closePreview: 'Fermer l\'aperçu',
+      previewHelp: 'Affiche tous les écrans en réduit dans une fenêtre, pour tester les vues avant la soirée (même avec un seul moniteur).',
       title: 'Vidéos et visuels',
       intro: 'Les clips sont des fichiers nommés comme le morceau (Song.mp4 ou .webm), à côté de celui-ci ou dans le dossier vidéo. Sans vidéo, les écrans affichent des visuels synchronisés sur le beat, aux couleurs du show lumière.',
       chooseFolder: 'Dossier vidéo…',
@@ -432,6 +436,10 @@ const fr: Messages = {
     },
   },
   video: {
+    preview: {
+      title: 'Aperçu de tous les écrans',
+      noScreens: 'Aucun écran configuré pour l\'instant.',
+    },
     keyMissing: 'Clé d\'écran manquante. Ouvrez cet écran depuis l\'app AI Disco.',
     waiting: 'En attente d\'AI Disco…',
   },
