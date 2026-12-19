@@ -76,3 +76,31 @@ pub fn set_hue_keys(keys: &crate::lights::hue::HueKeys) -> Result<(), String> {
     let json = serde_json::to_string(keys).map_err(|e| e.to_string())?;
     hue_entry()?.set_password(&json).map_err(|e| e.to_string())
 }
+
+fn youtube_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(SERVICE, "youtube-api-key").map_err(|e| e.to_string())
+}
+
+/// YouTube Data API key for guest song search: `YOUTUBE_API_KEY`, then the
+/// keychain.
+pub fn youtube_api_key() -> Option<String> {
+    if let Ok(k) = std::env::var("YOUTUBE_API_KEY") {
+        if !k.trim().is_empty() {
+            return Some(k);
+        }
+    }
+    youtube_entry().ok()?.get_password().ok()
+}
+
+/// Saves the YouTube Data API key; an empty key deletes it.
+pub fn set_youtube_api_key(key: &str) -> Result<(), String> {
+    let e = youtube_entry()?;
+    if key.trim().is_empty() {
+        match e.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(err) => Err(err.to_string()),
+        }
+    } else {
+        e.set_password(key.trim()).map_err(|e| e.to_string())
+    }
+}

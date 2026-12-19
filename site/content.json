@@ -278,6 +278,20 @@
       "screenshot": "desktop-library"
     },
     {
+      "id": "findsong",
+      "icon": "🔎",
+      "title": "Find wished songs you don't have",
+      "text": "When a guest wishes a song that is not in your library, one click shows a YouTube search and a page with shops and services for that song, so you can buy it as a file and add it. No streaming, your music stays local.",
+      "status": "in-progress"
+    },
+    {
+      "id": "guestsearch",
+      "icon": "🎯",
+      "title": "Guests pick the exact song",
+      "text": "While guests type a wish they get suggestions: songs from your library first, then YouTube videos or the music catalogue. They watch the video or hear a preview before they send it. A computer at the party can run the wish page in kiosk mode.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",

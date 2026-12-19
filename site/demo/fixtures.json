@@ -248,6 +248,15 @@
     }
   },
   "ipc": {
+    "youtube_key_status": false,
+    "youtube_key_set": null,
+    "wish_find_links": {
+      "youtube": "https://www.youtube.com/results?search_query=Dancing+Queen",
+      "portal": "https://song.link/i/1",
+      "store": null,
+      "found": "Demo Band – Dancing Queen"
+    },
+    "wish_open_link": null,
     "library_set_settings": null,
     "library_status": {
       "settings": {
@@ -2229,6 +2238,10 @@
         }
       ]
     },
+    "GET /api/guest/search": [
+      { "source": "library", "title": "Golden Hour", "artist": "Demo Band", "trackId": "demo-1", "videoId": null, "thumbnail": null, "album": "Demo Songs", "year": 2026, "durationSecs": 192, "previewUrl": null, "description": null },
+      { "source": "catalog", "title": "Golden Hour (Radio Edit)", "artist": "Another Band", "trackId": null, "videoId": null, "thumbnail": null, "album": "Summer", "year": 2024, "durationSecs": 201, "previewUrl": null, "description": null }
+    ],
     "GET /api/guest/wishes": [
       {
         "id": 1,
