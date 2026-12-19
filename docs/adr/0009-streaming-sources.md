@@ -1,6 +1,6 @@
 # 0009. Streaming sources besides Amazon Music
 
-- Status: Proposed
+- Status: Proposed (option D accepted 2026-12-19)
 - Date: 2026-12-19
 - Deciders: Philipp (owner)
 
@@ -51,6 +51,19 @@ performance, which is exactly a party.
   search links.
 - Cons: the song is not playable right away.
 
+### Option D: YouTube links played in an app window, analysis only (#183)
+- How: the app opens the video in its own webview window, taps the sound of
+  the page's video element with Web Audio and analyses it (live beats, and
+  ahead of time hidden and silent at 2x, cached under the video ID). No
+  audio is stored; a system-loopback fallback keeps the lights following
+  if the tap is blocked.
+- Pros: almost any song a guest wishes for is playable at once, with the
+  light show following it and, after the analysis, waveform and beat grid.
+- Cons: tapping YouTube's page goes beyond YouTube's terms of service and
+  can be blocked technically at any time; no transition effects or
+  loudness normalisation on the YouTube side; internet and ads; public
+  performance licences (e.g. GEMA) as with any source.
+
 ## Decision
 
 Recommended: **A now, C as a small follow-up, revisit B only if the project
@@ -58,11 +71,14 @@ gets a legal entity and a closed-source build channel.** Keep the "Later:
 Amazon Music" note on the roadmap reworded to "streaming services, when one
 offers an open API for mixing".
 
-Waiting for the owner's decision; nothing in the code depends on it.
+Owner decision 2026-12-19: **D is implemented** (Philipp: YouTube links as a
+source, "bitte zeitnah umsetzen"; openspec change `add-youtube-source`).
+A, B and C for the other services still wait for the owner's decision.
 
 ## Consequences
 
-- No streaming code or DRM in the repository; the light show and analysis
+- No DRM and no stored streamed audio in the repository (YouTube songs are
+  only analysed, option D); the light show and analysis
   stay reproducible from local files (AGENTS.md).
 - The website keeps saying "your music stays local".
 - If a service opens a public DJ API later, it fits behind the same `Track`
