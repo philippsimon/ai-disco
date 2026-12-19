@@ -4,7 +4,10 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  CueSettings,
+  CueStatus,
   DemoInfo,
+  KeyInfo,
   EventImage,
   HueArea,
   DjFeedback,
@@ -28,8 +31,13 @@ import type {
   AiSettings,
   AiStatus,
   AudioSettings,
+  McSettings,
+  MicSettings,
+  MicStatus,
+  McStatus,
   AudioStatus,
   GeneratedPlaylist,
+  Hold,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
@@ -98,10 +106,15 @@ export const setPaused = (paused: boolean) => invoke<void>('player_pause', { pau
 /** Sets the DJ's start and mix-out point of a song; null = detected. */
 export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
   invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
+/** Sets how a song waits for its moment; null = plays normally. */
+export const setHold = (trackId: string, hold: Hold | null) => invoke<void>('player_set_hold', { trackId, hold })
+/** The held moment is over: mix into the next song on the next downbeat. */
+export const continueHold = () => invoke<void>('player_continue')
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
 export const playlistTempos = () => invoke<Record<string, number>>('playlist_tempos')
+export const playlistKeys = () => invoke<Record<string, KeyInfo>>('playlist_keys')
 
 export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
   return listen<PlayerState>('player-state', (e) => cb(e.payload))
@@ -272,6 +285,23 @@ export interface MonitorInfo {
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
 export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const mcSettings = () => invoke<McSettings>('mc_settings')
+export const setMcSettings = (settings: McSettings) => invoke<void>('mc_set_settings', { settings })
+export const mcStatus = () => invoke<McStatus>('mc_status')
+export const mcStart = (text: string) => invoke<void>('mc_start', { text })
+export const mcEnd = (id: string | null) => invoke<void>('mc_end', { id })
+export const mcWrite = (what: string, language: string) => invoke<string>('mc_write', { what, language })
+export const cueDevices = () => invoke<string[]>('cue_devices')
+export const cueSettings = () => invoke<CueSettings>('cue_settings')
+export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_settings', { settings })
+export const cuePlay = (trackId: string, from: number | null = null) => invoke<void>('cue_play', { trackId, from })
+export const cueStop = () => invoke<void>('cue_stop')
+export const cueSeek = (secs: number) => invoke<void>('cue_seek', { secs })
+export const cueStatus = () => invoke<CueStatus>('cue_status')
+export const micSettings = () => invoke<MicSettings>('mic_settings')
+export const setMicSettings = (settings: MicSettings) => invoke<void>('mic_set_settings', { settings })
+export const micTalk = (on: boolean) => invoke<void>('mic_talk', { on })
+export const micStatus = () => invoke<MicStatus>('mic_status')
 export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')

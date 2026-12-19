@@ -216,6 +216,7 @@ impl Detector {
             loudness: None,
             cue_in: 0.0,
             cue_out: None,
+            key: None,
         })
     }
 }

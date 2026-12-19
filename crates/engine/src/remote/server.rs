@@ -108,6 +108,8 @@ fn router(state: AppState) -> Router {
         .route("/api/next", post(next))
         .route("/api/pause", post(pause))
         .route("/api/crossfade", post(crossfade))
+        .route("/api/talk", post(talk))
+        .route("/api/continue", post(continue_hold))
         .route("/api/lights/live", post(lights_live))
         .route("/api/lights/live", get(lights_live_state))
         .route("/api/ws", get(ws))
@@ -271,6 +273,23 @@ struct Crossfade {
 
 async fn crossfade(State(s): State<AppState>, Json(b): Json<Crossfade>) -> StatusCode {
     s.engine.set_crossfade(b.secs);
+    StatusCode::NO_CONTENT
+}
+
+#[derive(Deserialize)]
+struct Talk {
+    on: bool,
+}
+
+/// Push-to-talk from the phone: ducks the music while held.
+async fn talk(State(s): State<AppState>, Json(b): Json<Talk>) -> StatusCode {
+    s.engine.set_talking(b.on);
+    StatusCode::NO_CONTENT
+}
+
+/// The held moment is over (e.g. the couple has arrived).
+async fn continue_hold(State(s): State<AppState>) -> StatusCode {
+    s.engine.continue_hold();
     StatusCode::NO_CONTENT
 }
 
@@ -753,6 +772,24 @@ mod tests {
             .unwrap();
         assert_eq!(r.status(), S::NO_CONTENT);
         assert_eq!(engine.player.state().crossfade_secs, 4.0);
+
+        let r = c
+            .post(format!("{base}/api/talk"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({"on": true}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NO_CONTENT);
+        assert!(engine.mic_status().talking);
+
+        let r = c
+            .post(format!("{base}/api/continue"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NO_CONTENT);
 
         // A new password logs everybody out.
         engine.set_remote_password("newpass").unwrap();

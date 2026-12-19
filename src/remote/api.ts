@@ -47,6 +47,8 @@ async function call(path: string, body?: unknown): Promise<Response> {
 export const state = async () => (await call('/api/state')).json() as Promise<PlayerState>
 export const switchTo = (index: number, transition: Transition) => call('/api/switch', { index, transition })
 export const next = (transition: Transition) => call('/api/next', { transition })
+export const continueHold = () => call('/api/continue', {})
+export const talk = (on: boolean) => call('/api/talk', { on })
 export const setPaused = (paused: boolean) => call('/api/pause', { paused })
 /** Live light effects (blinder, strobe, colour, blackout). */
 export const live = (fx: LiveFx) => call('/api/lights/live', fx)

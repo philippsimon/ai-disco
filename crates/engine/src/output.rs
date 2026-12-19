@@ -58,8 +58,25 @@ impl Drop for AudioOutput {
     }
 }
 
+/// Names of the output devices, for the headphone cue (#83).
+pub fn output_devices() -> Vec<String> {
+    let Ok(devices) = cpal::default_host().output_devices() else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = devices
+        .filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+        .collect();
+    names.dedup();
+    names
+}
+
 /// Starts playing the mixer on the default output device.
 pub fn start(mixer: Arc<Mutex<Mixer>>) -> Result<AudioOutput> {
+    start_on(mixer, None)
+}
+
+/// Starts playing the mixer on the named output device (None = default).
+pub fn start_on(mixer: Arc<Mutex<Mixer>>, device: Option<String>) -> Result<AudioOutput> {
     let health = Arc::new(Health::default());
     health.last_callback_ms.store(now_ms(), Ordering::Relaxed);
     let h = health.clone();
@@ -68,7 +85,7 @@ pub fn start(mixer: Arc<Mutex<Mixer>>) -> Result<AudioOutput> {
     std::thread::Builder::new()
         .name("audio-output".into())
         .spawn(move || {
-            let stream = match build_stream(mixer, h) {
+            let stream = match build_stream(mixer, h, device.as_deref()) {
                 Ok(s) => s,
                 Err(e) => {
                     let _ = ready_tx.send(Err(e));
@@ -92,10 +109,20 @@ pub fn start(mixer: Arc<Mutex<Mixer>>) -> Result<AudioOutput> {
     })
 }
 
-fn build_stream(mixer: Arc<Mutex<Mixer>>, health: Arc<Health>) -> Result<cpal::Stream> {
-    let device = cpal::default_host()
-        .default_output_device()
-        .ok_or_else(|| Error::Output("no output device".into()))?;
+fn build_stream(
+    mixer: Arc<Mutex<Mixer>>,
+    health: Arc<Health>,
+    name: Option<&str>,
+) -> Result<cpal::Stream> {
+    let host = cpal::default_host();
+    let device = match name {
+        None => host.default_output_device(),
+        Some(name) => host
+            .output_devices()
+            .map_err(|e| Error::Output(e.to_string()))?
+            .find(|d| d.description().is_ok_and(|x| x.name() == name)),
+    }
+    .ok_or_else(|| Error::Output(format!("no output device {}", name.unwrap_or(""))))?;
     let config = device
         .default_output_config()
         .map_err(|e| Error::Output(e.to_string()))?;

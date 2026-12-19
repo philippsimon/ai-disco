@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 4;
+pub const ANALYSIS_VERSION: u32 = 5;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;
@@ -65,6 +65,9 @@ pub struct Analysis {
     /// silence or a hidden track. None = plays to the end of the file.
     #[serde(default)]
     pub cue_out: Option<f64>,
+    /// Musical key; None when no key stands out (#81).
+    #[serde(default)]
+    pub key: Option<crate::key::Key>,
 }
 
 impl Analysis {
@@ -158,6 +161,7 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         loudness: crate::loudness::integrated_lufs(pcm),
         cue_in,
         cue_out,
+        key: crate::key::detect(&mono, rate),
     }
 }
 

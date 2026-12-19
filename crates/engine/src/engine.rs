@@ -27,6 +27,8 @@ pub struct Engine {
     pub(crate) library: Mutex<Vec<Track>>,
     output: Mutex<Option<AudioOutput>>,
     output_error: Option<String>,
+    /// Headphone cue player (#83).
+    pub(crate) cue: Arc<crate::cue::CuePlayer>,
     /// False for headless engines; the watchdog then leaves output alone.
     audio_enabled: bool,
     settings: Mutex<Settings>,
@@ -64,6 +66,21 @@ pub struct Engine {
     /// Dance-floor reading and what it learned per song (`floor.rs`).
     pub(crate) floor: Mutex<crate::floor::Floor>,
     audio_status: Mutex<AudioStatus>,
+    /// Text the MC speaks now.
+    speaking: Mutex<Option<String>>,
+    /// Microphone: talk button, input stream, voice detection.
+    mic: Mutex<MicState>,
+}
+
+#[derive(Default)]
+struct MicState {
+    talking: bool,
+    input: Option<crate::mic::MicInput>,
+    gate: crate::mic::VoiceGate,
+    level_db: Option<f32>,
+    error: Option<String>,
+    /// Control-loop ticks until the next attempt to open the input.
+    retry_in: u32,
 }
 
 /// Live sound state for the settings view.
@@ -214,6 +231,7 @@ impl Engine {
             library: Mutex::new(library),
             output: Mutex::new(out),
             output_error,
+            cue: Arc::new(crate::cue::CuePlayer::new(rate, audio)),
             audio_enabled: audio,
             settings: Mutex::new(settings),
             settings_path,
@@ -236,6 +254,8 @@ impl Engine {
             history: Mutex::new(crate::history::History::new(history_dir)),
             replan: Mutex::new(Default::default()),
             audio_status: Mutex::new(AudioStatus::default()),
+            speaking: Mutex::new(None),
+            mic: Mutex::new(MicState::default()),
             prepare: Mutex::new(Default::default()),
             floor: Mutex::new(floor),
         });
@@ -430,6 +450,7 @@ impl Engine {
         drop(mix);
         self.player
             .set_beat_mix(a.beat_match.then_some(a.max_tempo_change_pct / 100.0));
+        self.player.set_transition_style(a.transition_style);
         self.apply_volume_at(crate::volume::local_minute());
     }
 
@@ -522,6 +543,168 @@ impl Engine {
         tracing::info!("playlist ran out: added {n} songs from the library");
     }
 
+    pub fn mc_settings(&self) -> crate::announce::McSettings {
+        self.settings().mc
+    }
+
+    pub fn set_mc_settings(&self, mut mc: crate::announce::McSettings) {
+        mc.duck_db = mc.duck_db.clamp(-40.0, 0.0);
+        for (i, a) in mc.announcements.iter_mut().enumerate() {
+            if a.id.is_empty() {
+                a.id = format!("a{}-{i}", crate::output::now_ms());
+            }
+        }
+        self.update_settings(|s| s.mc = mc);
+    }
+
+    /// An announcement starts: duck the music, calm the lights, show the
+    /// text on the screens.
+    pub fn announce_start(&self, text: &str) {
+        *lock(&self.speaking) = Some(text.trim().to_string());
+        self.update_duck();
+    }
+
+    /// Ducks the music and calms the lights while the MC speaks, a talk
+    /// button is held or the microphone hears a voice.
+    fn update_duck(&self) {
+        let s = self.settings();
+        let mic_on = {
+            let m = lock(&self.mic);
+            m.talking || m.gate.is_open()
+        };
+        let mc_on = lock(&self.speaking).is_some();
+        let db = [(mic_on, s.mic.duck_db), (mc_on, s.mc.duck_db)]
+            .iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, db)| *db)
+            .fold(None, |acc: Option<f64>, d| {
+                Some(acc.map_or(d, |a| a.min(d)))
+            });
+        lock(self.player.mixer()).duck_target = db.map_or(1.0, crate::loudness::db_to_gain);
+        self.lights
+            .set_calm(db.map(|_| crate::announce::CALM_LIGHTS));
+    }
+
+    pub fn mic_settings(&self) -> crate::mic::MicSettings {
+        self.settings().mic
+    }
+
+    pub fn set_mic_settings(&self, mut m: crate::mic::MicSettings) {
+        m.threshold_db = m.threshold_db.clamp(-70.0, 0.0);
+        m.hold_secs = m.hold_secs.clamp(0.2, 10.0);
+        m.duck_db = m.duck_db.clamp(-40.0, 0.0);
+        self.update_settings(|s| s.mic = m);
+        let mut st = lock(&self.mic);
+        st.retry_in = 0;
+        st.error = None;
+    }
+
+    /// A talk button (desktop or phone) is pressed or released.
+    pub fn set_talking(&self, on: bool) {
+        lock(&self.mic).talking = on;
+        self.update_duck();
+    }
+
+    pub fn mic_status(&self) -> crate::mic::MicStatus {
+        let m = lock(&self.mic);
+        crate::mic::MicStatus {
+            talking: m.talking,
+            voice: m.gate.is_open(),
+            level_db: m.level_db,
+            error: m.error.clone(),
+        }
+    }
+
+    /// Called ten times a second: listens to the microphone in voice mode.
+    fn mic_tick(&self) {
+        let s = self.settings().mic;
+        let voice_mode = s.mode == crate::mic::MicMode::Voice;
+        let level = {
+            let mut m = lock(&self.mic);
+            if !voice_mode || !self.audio_enabled {
+                m.input = None;
+                m.level_db = None;
+                None
+            } else {
+                if m.input.is_none() {
+                    if m.retry_in > 0 {
+                        m.retry_in -= 1;
+                    } else {
+                        match crate::mic::start() {
+                            Ok(i) => {
+                                m.input = Some(i);
+                                m.error = None;
+                            }
+                            Err(e) => {
+                                m.error = Some(e);
+                                m.retry_in = 50;
+                            }
+                        }
+                    }
+                }
+                m.input.as_ref().map(|i| i.take_level_db())
+            }
+        };
+        self.feed_voice(level, &s);
+    }
+
+    /// Feeds a microphone level (None = not listening) to the voice gate.
+    fn feed_voice(&self, level: Option<f32>, s: &crate::mic::MicSettings) {
+        let changed = {
+            let mut m = lock(&self.mic);
+            m.level_db = level.map(|l| (l * 10.0).round() / 10.0);
+            let was = m.gate.is_open();
+            let now = match level {
+                Some(l) => m.gate.update(l, 0.1, s),
+                None => {
+                    m.gate = Default::default();
+                    false
+                }
+            };
+            was != now
+        };
+        if changed {
+            self.update_duck();
+        }
+    }
+
+    /// The announcement is over; a scheduled one (`id`) is marked done.
+    pub fn announce_end(&self, id: Option<&str>) {
+        *lock(&self.speaking) = None;
+        self.update_duck();
+        if let Some(id) = id {
+            self.update_settings(|s| {
+                if let Some(a) = s.mc.announcements.iter_mut().find(|a| a.id == id) {
+                    a.done = true;
+                }
+            });
+        }
+    }
+
+    /// What is spoken now and which scheduled announcement is due.
+    pub fn mc_status(&self) -> crate::announce::McStatus {
+        self.mc_status_at(crate::volume::local_minute())
+    }
+
+    fn mc_status_at(&self, minute: u32) -> crate::announce::McStatus {
+        let speaking = lock(&self.speaking).clone();
+        let due = if speaking.is_some() {
+            None
+        } else {
+            self.settings().mc.due(minute).cloned()
+        };
+        crate::announce::McStatus { speaking, due }
+    }
+
+    /// Lets the AI write an announcement for `what` in `language`.
+    pub async fn write_announcement(&self, what: &str, language: &str) -> Result<String, String> {
+        let llm = self.llm().map_err(|e| e.to_string())?;
+        let occasion = self.settings().guests.occasion;
+        crate::announce::write(&llm, &occasion, what, language)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
     /// Starts or stops recording the master output; returns the file.
     pub fn set_recording(&self, on: bool) -> Result<Option<PathBuf>, String> {
         let mut mix = lock(self.player.mixer());
@@ -590,6 +773,16 @@ impl Engine {
             r.cue_out = cue_out.map(|v| v.max(0.0));
             songs.save(r);
         }
+    }
+
+    /// Sets how a song waits for its moment (None = plays normally).
+    pub fn set_hold(&self, track_id: &str, hold: Option<crate::player::Hold>) {
+        self.player.set_hold(track_id, hold);
+    }
+
+    /// The held moment is over: mix into the next song on the next downbeat.
+    pub fn continue_hold(&self) {
+        self.player.continue_hold();
     }
 
     pub fn set_crossfade(&self, secs: f64) {
@@ -1061,6 +1254,12 @@ impl Engine {
             dedication,
             vj,
             camera: video.camera.enabled.then_some(video.camera),
+            announcement: self
+                .settings()
+                .mc
+                .show_text
+                .then(|| lock(&self.speaking).clone())
+                .flatten(),
         }
     }
 
@@ -1210,6 +1409,7 @@ fn spawn_control_loop(engine: Weak<Engine>) {
             loop {
                 let Some(e) = engine.upgrade() else { break };
                 e.player.tick();
+                e.mic_tick();
                 if n.is_multiple_of(10) {
                     e.audio_tick();
                 }
@@ -1287,6 +1487,55 @@ mod tests {
         // All played: oldest first, never the one playing now.
         assert_eq!(ids(emergency_picks(&lib[..2], &list, 5)), ["a"]);
         assert!(emergency_picks(&[], &list, 5).is_empty());
+    }
+
+    #[test]
+    fn announcements_duck_and_are_spoken_once() {
+        use crate::announce::{Announcement, McSettings};
+        let e = Engine::headless(None);
+        e.set_mc_settings(McSettings {
+            announcements: vec![Announcement {
+                title: "Dinner".into(),
+                text: "Dinner is served!".into(),
+                at: Some("19:30".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let due = e.mc_status_at(19 * 60 + 31).due.unwrap();
+        assert!(!due.id.is_empty());
+        e.announce_start(&due.text);
+        assert!(lock(e.player.mixer()).duck_target < 0.2);
+        assert_eq!(
+            e.show_frame().announcement.as_deref(),
+            Some("Dinner is served!")
+        );
+        assert_eq!(e.mc_status_at(19 * 60 + 31).due, None, "not while speaking");
+        e.announce_end(Some(&due.id));
+        assert_eq!(lock(e.player.mixer()).duck_target, 1.0);
+        assert_eq!(e.show_frame().announcement, None);
+        assert_eq!(e.mc_status_at(19 * 60 + 31).due, None, "spoken once");
+    }
+
+    #[test]
+    fn talking_and_voice_duck_the_music() {
+        let e = Engine::headless(None);
+        let duck = |e: &Engine| lock(e.player.mixer()).duck_target;
+        e.set_talking(true);
+        assert!((duck(&e) - crate::loudness::db_to_gain(-15.0)).abs() < 1e-6);
+        assert!(e.mic_status().talking);
+        // The MC is quieter still: the lower level wins.
+        e.announce_start("Hello");
+        assert!((duck(&e) - crate::loudness::db_to_gain(-18.0)).abs() < 1e-6);
+        e.announce_end(None);
+        e.set_talking(false);
+        assert_eq!(duck(&e), 1.0);
+        let s = crate::mic::MicSettings::default();
+        e.feed_voice(Some(-10.0), &s);
+        assert!(e.mic_status().voice);
+        assert!(duck(&e) < 1.0);
+        e.feed_voice(None, &s);
+        assert_eq!(duck(&e), 1.0);
     }
 
     #[test]
