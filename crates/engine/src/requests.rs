@@ -16,6 +16,10 @@ pub const MAX_OPEN_PER_GUEST: usize = 3;
 pub const MIN_GAP: Duration = Duration::from_secs(20);
 pub const MIN_TEXT: usize = 2;
 pub const MAX_TEXT: usize = 120;
+/// Longest dedication ("for Anna, happy birthday!") a guest can add.
+pub const MAX_DEDICATION: usize = 80;
+/// Screens show a dedication for this long after its song starts.
+pub const DEDICATION_SECS: f64 = 20.0;
 /// Songs scheduled for a style wish.
 pub const STYLE_BLOCK: usize = 3;
 
@@ -59,10 +63,34 @@ pub struct Wish {
     pub reason: String,
     /// Matched library songs.
     pub tracks: Vec<Track>,
+    /// Optional dedication for the screens.
+    pub dedication: String,
+    pub dedication_status: DedicationStatus,
     /// Seconds since the wish was made.
     pub age_secs: u64,
     #[serde(skip)]
     created: Instant,
+}
+
+/// A guest's dedication on the screens waits for the DJ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum DedicationStatus {
+    /// No dedication, or not decided yet.
+    #[default]
+    Pending,
+    /// Shown on the screens when the song starts.
+    Approved,
+    Rejected,
+}
+
+/// A dedication shown on the screens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dedication {
+    pub text: String,
+    /// Guest name, may be empty.
+    pub name: String,
 }
 
 /// What a guest sends.
@@ -74,6 +102,9 @@ pub struct NewWish {
     pub name: String,
     pub kind: WishKind,
     pub text: String,
+    /// Optional dedication for the screens, shown after DJ approval.
+    #[serde(default)]
+    pub dedication: String,
 }
 
 /// Result of judging a wish.
@@ -92,6 +123,8 @@ pub struct GuestWish {
     pub id: u64,
     pub kind: WishKind,
     pub text: String,
+    pub dedication: String,
+    pub dedication_status: DedicationStatus,
     pub status: WishStatus,
     pub reason: String,
     /// "Artist – Title" of the matched songs.
@@ -148,6 +181,15 @@ impl Wishes {
             status: WishStatus::Checking,
             reason: String::new(),
             tracks: Vec::new(),
+            dedication: w
+                .dedication
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(MAX_DEDICATION)
+                .collect(),
+            dedication_status: DedicationStatus::Pending,
             age_secs: 0,
             created: now,
         };
@@ -157,6 +199,37 @@ impl Wishes {
 
     pub fn get_mut(&mut self, id: u64) -> Option<&mut Wish> {
         self.list.iter_mut().find(|w| w.id == id)
+    }
+
+    /// The DJ shows or hides a wish's dedication.
+    pub fn decide_dedication(&mut self, id: u64, show: bool) -> Result<(), String> {
+        let w = self.get_mut(id).ok_or("Unknown wish.")?;
+        if w.dedication.is_empty() {
+            return Err("This wish has no dedication.".into());
+        }
+        w.dedication_status = if show {
+            DedicationStatus::Approved
+        } else {
+            DedicationStatus::Rejected
+        };
+        Ok(())
+    }
+
+    /// Approved dedication of the newest scheduled or played wish with
+    /// this song.
+    pub fn dedication_for(&self, track_id: &str) -> Option<Dedication> {
+        self.list
+            .iter()
+            .rev()
+            .find(|w| {
+                w.dedication_status == DedicationStatus::Approved
+                    && matches!(w.status, WishStatus::Scheduled | WishStatus::Played)
+                    && w.tracks.iter().any(|t| t.id == track_id)
+            })
+            .map(|w| Dedication {
+                text: w.dedication.clone(),
+                name: w.name.clone(),
+            })
     }
 
     /// Marks scheduled wishes whose songs are all past as played.
@@ -193,6 +266,8 @@ impl Wishes {
                     id: w.id,
                     kind: w.kind,
                     text: w.text.clone(),
+                    dedication: w.dedication.clone(),
+                    dedication_status: w.dedication_status,
                     status: w.status,
                     reason: w.reason.clone(),
                     songs: w.tracks.iter().map(label).collect(),
@@ -423,7 +498,32 @@ mod tests {
             name: " Anna ".into(),
             kind: WishKind::Song,
             text: text.into(),
+            dedication: String::new(),
         }
+    }
+
+    #[test]
+    fn dedication_shows_only_after_approval() {
+        let mut w = Wishes::default();
+        let mut n = new("g", "Song C");
+        n.dedication = format!("  For   Anna,\nhappy birthday! {}", "x".repeat(100));
+        let id = w.add(n, Instant::now()).unwrap().id;
+        let wish = w.get_mut(id).unwrap();
+        assert!(wish.dedication.starts_with("For Anna, happy birthday! x"));
+        assert_eq!(wish.dedication.chars().count(), MAX_DEDICATION);
+        wish.status = WishStatus::Scheduled;
+        wish.tracks = vec![track("c", "c", "X", "Pop")];
+        assert_eq!(w.dedication_for("c"), None, "waits for the DJ");
+        w.decide_dedication(id, true).unwrap();
+        let d = w.dedication_for("c").unwrap();
+        assert_eq!(d.name, "Anna");
+        assert!(d.text.starts_with("For Anna"));
+        assert_eq!(w.dedication_for("other"), None);
+        w.decide_dedication(id, false).unwrap();
+        assert_eq!(w.dedication_for("c"), None);
+        // A wish without a dedication has nothing to approve.
+        let id = w.add(new("h", "Song D"), Instant::now()).unwrap().id;
+        assert!(w.decide_dedication(id, true).is_err());
     }
 
     #[test]
