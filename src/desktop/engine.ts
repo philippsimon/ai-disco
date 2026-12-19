@@ -57,6 +57,8 @@ export const next = (transition: Transition) => invoke<void>('player_next', { tr
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
+/** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
+export const playlistTempos = () => invoke<Record<string, number>>('playlist_tempos')
 
 export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
   return listen<PlayerState>('player-state', (e) => cb(e.payload))
@@ -148,6 +150,9 @@ export const videoMonitors = () => invoke<MonitorInfo[]>('video_monitors')
 export const videoOpen = (url: string, monitor: number) => invoke<void>('video_open', { url, monitor })
 export const videoCloseAll = () => invoke<void>('video_close_all')
 export const videoOpenMonitors = () => invoke<number[]>('video_open_monitors')
+export const videoPreview = (url: string) => invoke<void>('video_preview', { url })
+export const videoPreviewClose = () => invoke<void>('video_preview_close')
+export const videoPreviewOpen = () => invoke<boolean>('video_preview_open')
 export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
 
 /** Lets the user pick the music video folder; null if cancelled. */
