@@ -2,7 +2,7 @@
 import TalkButton from '../shared/TalkButton.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState, Wish } from '../shared/types'
-import { formatTime, trackLabel } from '../shared/format'
+import { entryKeys, formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import LivePad from '../shared/LivePad.vue'
@@ -13,6 +13,8 @@ const passwordSet = ref(true)
 const password = ref('')
 const loginError = ref('')
 const state = ref<PlayerState | null>(api.lastState())
+/** Row keys: a song can be in the playlist more than once (#228). */
+const rowKeys = computed(() => entryKeys(state.value?.playlist.map((x) => x.id) ?? []))
 const online = ref(true)
 const actionError = ref('')
 const waiting = ref<Wish[]>([])
@@ -165,7 +167,7 @@ async function act(fn: () => Promise<unknown>) {
       <ol class="list">
         <li
           v-for="(track, i) in state.playlist"
-          :key="track.id"
+          :key="rowKeys[i]"
           :class="{ current: state.current === i, past: state.current !== null && i < state.current }"
         >
           <div class="title">

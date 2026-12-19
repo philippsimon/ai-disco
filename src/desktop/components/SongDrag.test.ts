@@ -41,15 +41,22 @@ describe('dragging a library song into the playlist', () => {
     pl.unmount()
   })
 
-  it('does nothing when dropped outside the playlist or for songs already in it', () => {
+  it('does nothing when dropped outside the playlist', () => {
     const { lib, pl } = setup()
     lib.findAll('li')[1]!.find('.label').element.dispatchEvent(pointer('pointerdown', 50, 50))
     window.dispatchEvent(pointer('pointermove', 100, 100))
     window.dispatchEvent(pointer('pointerup', 100, 100))
+    expect(pl.emitted('insert')).toBeUndefined()
+    lib.unmount()
+    pl.unmount()
+  })
+
+  it('drags a song that is already in the playlist in again (#228)', () => {
+    const { lib, pl } = setup()
     lib.findAll('li')[0]!.find('.label').element.dispatchEvent(pointer('pointerdown', 50, 20))
     window.dispatchEvent(pointer('pointermove', 500, 80))
     window.dispatchEvent(pointer('pointerup', 500, 80))
-    expect(pl.emitted('insert')).toBeUndefined()
+    expect(pl.emitted('insert')).toEqual([['a', 1]])
     lib.unmount()
     pl.unmount()
   })

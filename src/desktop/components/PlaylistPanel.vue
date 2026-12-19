@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { PlayerState, Hold, KeyInfo } from '../../shared/types'
-import { formatTime, trackLabel } from '../../shared/format'
+import { entryKeys, formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
 import { cuePlay, playlistKeys, playlistTempos } from '../engine'
 import CueBar from './CueBar.vue'
@@ -20,6 +20,9 @@ const emit = defineEmits<{
   hold: [trackId: string, hold: Hold | null]
 }>()
 
+/** Row keys: a song can be in the playlist more than once (#228). */
+const rowKeys = computed(() => entryKeys(props.state.playlist.map((x) => x.id)))
+/** Row key of the entry whose hold options are open. */
 const holdOpen = ref<string | null>(null)
 const NO_HOLD: Hold = { loopUntilContinue: false, fromChorus: false, playSecs: null }
 const holdOf = (id: string): Hold => props.state.holds?.[id] ?? NO_HOLD
@@ -203,24 +206,24 @@ onUnmounted(() => {
 })
 
 // Keyboard: arrow keys on the handle move the song; focus follows it.
-let refocus: string | null = null
-function onGripKey(e: KeyboardEvent, i: number, id: string) {
+let refocus: number | null = null
+function onGripKey(e: KeyboardEvent, i: number) {
   const last = props.state.playlist.length - 1
   const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: last }[e.key]
   if (to === undefined) return
   e.preventDefault()
   if (to < 0 || to > last || to === i) return
-  refocus = id
+  refocus = to
   emit('move', i, to)
 }
 watch(
   () => props.state.playlist.map((x) => x.id).join('\n'),
   async () => {
-    if (!refocus) return
-    const id = refocus
+    if (refocus === null) return
+    const to = refocus
     refocus = null
     await nextTick()
-    listEl.value?.querySelector<HTMLElement>(`.grip[data-id="${CSS.escape(id)}"]`)?.focus()
+    listEl.value?.querySelectorAll<HTMLElement>('.grip')[to]?.focus()
   },
 )
 </script>
@@ -240,7 +243,7 @@ watch(
     <ol ref="listEl" :class="{ dragging: drag }">
       <li
         v-for="(track, i) in state.playlist"
-        :key="track.id"
+        :key="rowKeys[i]"
         :class="{
           current: state.current === i,
           past: state.current !== null && i < state.current,
@@ -258,7 +261,7 @@ watch(
           :data-id="track.id"
           :aria-label="t('desktop.playlist.dragHandle', { track: trackLabel(track) })"
           :title="t('desktop.playlist.dragHandle', { track: trackLabel(track) })"
-          @keydown="onGripKey($event, i, track.id)"
+          @keydown="onGripKey($event, i)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
         </button>
@@ -305,10 +308,10 @@ watch(
             class="icon"
             data-testid="hold"
             :class="{ held: isHeld(track.id) }"
-            :aria-expanded="holdOpen === track.id"
+            :aria-expanded="holdOpen === rowKeys[i]"
             :aria-label="t('desktop.playlist.holdFor', { track: trackLabel(track) })"
             :title="t('desktop.playlist.hold')"
-            @click="holdOpen = holdOpen === track.id ? null : track.id"
+            @click="holdOpen = holdOpen === rowKeys[i] ? null : rowKeys[i]!"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 108 8h-2a6 6 0 11-1.8-4.3L14 10h6V4l-2.4 2.4A8 8 0 0012 4zm-1 4h2v5h-2z" /></svg>
           </button>
@@ -316,7 +319,7 @@ watch(
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l10 12M17 6L7 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" /></svg>
           </button>
         </span>
-        <div v-if="showHold && holdOpen === track.id" class="hold" data-testid="hold-options">
+        <div v-if="showHold && holdOpen === rowKeys[i]" class="hold" data-testid="hold-options">
           <label>
             <input type="checkbox" :checked="holdOf(track.id).loopUntilContinue" data-testid="hold-loop" @change="changeHold(track.id, { loopUntilContinue: ($event.target as HTMLInputElement).checked })" />
             {{ t('desktop.playlist.holdLoop') }}

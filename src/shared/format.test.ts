@@ -1,4 +1,4 @@
-import { formatTime, insertItem, isVideoFile, moveItem, trackLabel } from './format'
+import { entryKeys, formatTime, insertItem, isVideoFile, moveItem, trackLabel } from './format'
 
 describe('formatTime', () => {
   it('formats minutes and hours', () => {
@@ -35,9 +35,15 @@ describe('isVideoFile', () => {
 })
 
 describe('insertItem', () => {
-  it('inserts at the index, clamps it and skips items already in the list', () => {
+  it('inserts at the index, clamps it and allows repeats', () => {
     expect(insertItem(['a', 'b'], 'x', 1)).toEqual(['a', 'x', 'b'])
     expect(insertItem(['a', 'b'], 'x', 9)).toEqual(['a', 'b', 'x'])
-    expect(insertItem(['a', 'b'], 'a', 0)).toEqual(['a', 'b'])
+    expect(insertItem(['a', 'b'], 'a', 0)).toEqual(['a', 'a', 'b'])
+  })
+})
+
+describe('entryKeys', () => {
+  it('numbers repeated ids', () => {
+    expect(entryKeys(['a', 'b', 'a'])).toEqual(['a#0', 'b#0', 'a#1'])
   })
 })
