@@ -242,6 +242,47 @@
     }
   },
   "ipc": {
+    "library_set_settings": null,
+    "library_status": {
+      "settings": {
+        "folders": [
+          "/Users/demo/Music/Party Extras",
+          "/Volumes/USB/DJ Pool"
+        ],
+        "enrichOnline": true,
+        "hideDuplicates": true
+      },
+      "mainFolder": "/Users/demo/Music",
+      "songs": 412,
+      "enriched": 37,
+      "enriching": 5,
+      "duplicates": [
+        {
+          "kept": {
+            "id": "t2",
+            "path": "/Users/demo/Music/Lena & The Lights/Golden Hour Groove.flac",
+            "title": "Golden Hour Groove",
+            "artist": "Lena & The Lights",
+            "album": null,
+            "genre": "Disco",
+            "year": 1979,
+            "durationSecs": 251
+          },
+          "hidden": [
+            {
+              "id": "d2",
+              "path": "/Volumes/USB/DJ Pool/Golden Hour Groove.mp3",
+              "title": "Golden Hour Groove",
+              "artist": "Lena & The Lights",
+              "album": null,
+              "genre": null,
+              "year": null,
+              "durationSecs": 251
+            }
+          ]
+        }
+      ]
+    },
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

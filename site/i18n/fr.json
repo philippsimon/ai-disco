@@ -54,6 +54,7 @@
       "mood": { "title": "Sent l’ambiance", "text": "Détection d’ambiance facultative par webcam, traitée uniquement sur votre ordinateur, qui relance la playlist quand la piste a besoin d’énergie." },
       "videos": { "title": "Des vidéos sur chaque écran", "text": "Clips et effets visuels sur un ou plusieurs écrans, synchronisés entre ordinateurs, même répartis sur plusieurs moniteurs." },
       "karaoke": { "title": "Chantez avec nous", "text": "Karaoké sur n’importe quel écran : fichiers de paroles avec minutage des mots, cinq styles artistiques, repère optionnel sur le mot chanté et un jeu de couleurs par morceau pour lumières, visuels et paroles." },
+      "library": { "title": "Une bibliothèque qui se range toute seule", "text": "Surveillez plusieurs dossiers : les nouvelles chansons apparaissent d’elles-mêmes. Genre et année manquants peuvent être cherchés sur MusicBrainz pour de meilleures playlists, et les chansons en double n’apparaissent qu’une fois, depuis le meilleur fichier." },
       "platforms": { "title": "Windows, macOS et Linux", "text": "Une seule application pour tous les ordinateurs. Votre musique reste en local ; rien n’est envoyé en ligne." },
       "languages": { "title": "Parle votre langue", "text": "Application, télécommande mobile et site web en anglais, allemand, français, espagnol, portugais du Brésil, italien et arabe. Choisit votre langue automatiquement ; modifiable à tout moment." }
     },

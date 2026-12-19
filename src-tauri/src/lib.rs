@@ -42,6 +42,22 @@ async fn library_scan(engine: Eng<'_>, dir: PathBuf) -> Result<Vec<Track>, Strin
 }
 
 #[tauri::command]
+fn library_status(engine: Eng) -> ai_disco_engine::catalog::LibraryStatus {
+    engine.library_status()
+}
+
+#[tauri::command]
+async fn library_set_settings(
+    engine: Eng<'_>,
+    settings: ai_disco_engine::catalog::LibrarySettings,
+) -> Result<(), String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.set_library_settings(settings))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
@@ -594,9 +610,17 @@ pub fn run() {
                 });
             }
             let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
-                let _ = handle.emit("player-state", engine.player.state());
-                std::thread::sleep(Duration::from_millis(250));
+            std::thread::spawn(move || {
+                let mut library = engine.library_version();
+                loop {
+                    let _ = handle.emit("player-state", engine.player.state());
+                    let v = engine.library_version();
+                    if v != library {
+                        library = v;
+                        let _ = handle.emit("library-changed", v);
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
             });
             Ok(())
         })
@@ -605,6 +629,8 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            library_status,
+            library_set_settings,
             playlist_set,
             player_switch,
             player_next,

@@ -54,6 +54,7 @@
       "mood": { "title": "Lee el ambiente", "text": "Detección opcional del ambiente por webcam, procesada solo en tu ordenador, que anima la playlist cuando la pista necesita energía." },
       "videos": { "title": "Vídeos en cada pantalla", "text": "Videoclips y efectos visuales en una o varias pantallas, sincronizados entre ordenadores, incluso repartidos en varios monitores." },
       "karaoke": { "title": "Canta con todos", "text": "Karaoke en cualquier pantalla: archivos de letra con tiempos por palabra, cinco estilos artísticos, marcador opcional de la palabra cantada y una paleta por canción para luces, visuales y letras." },
+      "library": { "title": "Una biblioteca que se ordena sola", "text": "Vigila varias carpetas y las canciones nuevas aparecen solas. El género y el año que faltan se pueden buscar en MusicBrainz para que la IA planifique mejor, y las canciones repetidas salen una sola vez, desde el mejor archivo." },
       "platforms": { "title": "Windows, macOS y Linux", "text": "Una app para cualquier ordenador. Tu música se queda en local; no se sube nada." },
       "languages": { "title": "Habla tu idioma", "text": "App, control desde el móvil y web en inglés, alemán, francés, español, portugués de Brasil, italiano y árabe. Elige tu idioma automáticamente; cámbialo cuando quieras." }
     },

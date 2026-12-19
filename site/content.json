@@ -116,6 +116,14 @@
       "screenshot": "desktop-video"
     },
     {
+      "id": "library",
+      "icon": "📚",
+      "title": "A library that tidies itself",
+      "text": "Watch several music folders and new songs show up by themselves. Missing genre and year can be looked up on MusicBrainz, so the AI plans better playlists, and songs you have twice show once, from the best file.",
+      "status": "in-progress",
+      "screenshot": "desktop-library"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",

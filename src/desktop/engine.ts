@@ -13,6 +13,8 @@ import type {
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LibrarySettings,
+  LibraryStatus,
   LightStatus,
   Mood,
   MoodSettings,
@@ -50,6 +52,10 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+export const libraryStatus = () => invoke<LibraryStatus>('library_status')
+export const setLibrarySettings = (settings: LibrarySettings) => invoke<void>('library_set_settings', { settings })
+/** Fires when watched folders changed or metadata was found. */
+export const onLibraryChanged = (cb: () => void): Promise<UnlistenFn> => listen('library-changed', () => cb())
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
 export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })

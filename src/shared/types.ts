@@ -452,3 +452,24 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+/** Watched folders, metadata lookups, duplicates (crates/engine/src/catalog.rs). */
+export interface LibrarySettings {
+  folders: string[]
+  enrichOnline: boolean
+  hideDuplicates: boolean
+}
+
+export interface DuplicateGroup {
+  kept: Track
+  hidden: Track[]
+}
+
+export interface LibraryStatus {
+  settings: LibrarySettings
+  mainFolder: string | null
+  songs: number
+  duplicates: DuplicateGroup[]
+  enriched: number
+  enriching: number
+}
