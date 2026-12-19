@@ -5,7 +5,12 @@ import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 const props = defineProps<{ state: PlayerState }>()
-const emit = defineEmits<{ togglePause: []; next: []; crossfade: [secs: number] }>()
+const emit = defineEmits<{
+  togglePause: []
+  next: []
+  crossfade: [secs: number]
+  cues: [trackId: string, cueIn: number | null, cueOut: number | null]
+}>()
 
 const current = computed(() =>
   props.state.current !== null ? props.state.playlist[props.state.current] : undefined,
@@ -16,6 +21,11 @@ const upNext = computed(() => {
 })
 const progress = computed(() =>
   props.state.durationSecs > 0 ? (props.state.positionSecs / props.state.durationSecs) * 100 : 0,
+)
+const cueOut = computed(() =>
+  props.state.cueOutSecs != null && props.state.durationSecs > 0
+    ? (props.state.cueOutSecs / props.state.durationSecs) * 100
+    : null,
 )
 const playing = computed(() => !!current.value && !props.state.paused)
 </script>
@@ -35,8 +45,28 @@ const playing = computed(() => !!current.value && !props.state.paused)
         <span class="time">{{ formatTime(state.positionSecs) }}</span>
         <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
           <div :style="{ width: `${progress}%` }" />
+          <span
+            v-if="cueOut !== null"
+            class="cue"
+            data-testid="cue-out"
+            :style="{ insetInlineStart: `${cueOut}%` }"
+            :title="t('desktop.transport.cueOutAt', { time: formatTime(state.cueOutSecs ?? 0) })"
+          />
         </div>
         <span class="time">{{ formatTime(state.durationSecs) }}</span>
+      </div>
+      <div v-if="current" class="cue-actions">
+        <button
+          type="button"
+          class="small"
+          data-testid="mix-out-here"
+          @click="emit('cues', current.id, state.cueInSecs ?? 0, state.positionSecs)"
+        >
+          {{ t('desktop.transport.mixOutHere') }}
+        </button>
+        <button type="button" class="small" @click="emit('cues', current.id, null, null)">
+          {{ t('desktop.transport.autoCues') }}
+        </button>
       </div>
       <p v-if="upNext" class="next">{{ t('desktop.transport.upNext', { track: trackLabel(upNext) }) }}</p>
     </div>
@@ -73,6 +103,9 @@ const playing = computed(() => !!current.value && !props.state.paused)
 </template>
 
 <style scoped>
+.cue { position: absolute; inset-block: 0; inline-size: 2px; background: var(--accent-2, #fff); border-radius: 1px; }
+.cue-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.cue-actions .small { font-size: 0.75rem; padding: 0.2rem 0.55rem; }
 .transport {
   display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
   padding: 0.85rem 1.1rem; border-radius: var(--radius);
@@ -97,7 +130,7 @@ const playing = computed(() => !!current.value && !props.state.paused)
 .artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 2; }
 .badge { flex: none; color: var(--accent-2); font-size: 0.8rem; }
 .progress { display: flex; align-items: center; gap: 0.6rem; }
-.bar { flex: 1; height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.bar { position: relative; flex: 1; height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
 .bar div { height: 100%; background: var(--gradient); }
 .time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .next { margin: 0; color: var(--muted); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

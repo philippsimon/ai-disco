@@ -12,7 +12,8 @@ use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::rules::ContentRules;
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -38,6 +39,56 @@ async fn library_scan(engine: Eng<'_>, dir: PathBuf) -> Result<Vec<Track>, Strin
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || engine.scan_library(&dir))
         .await
+        .map_err(|e| e.to_string())
+}
+
+/// Demo mode: generated songs in the app data folder and a virtual rig.
+#[tauri::command]
+async fn demo_start(
+    app: AppHandle,
+    engine: Eng<'_>,
+) -> Result<ai_disco_engine::demo::DemoInfo, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("demo-songs");
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.start_demo(&dir))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn updates_settings(engine: Eng) -> ai_disco_engine::updates::UpdateSettings {
+    engine.update_settings_get()
+}
+
+#[tauri::command]
+fn updates_set_settings(engine: Eng, settings: ai_disco_engine::updates::UpdateSettings) {
+    engine.set_update_settings(settings);
+}
+
+#[tauri::command]
+async fn updates_check(
+    engine: Eng<'_>,
+) -> Result<Option<ai_disco_engine::updates::UpdateInfo>, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.check_for_update())
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a release page of this project in the browser (no other URLs).
+#[tauri::command]
+fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://github.com/philippsimon/ai-disco/releases/") {
+        return Err("not a release page".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
 }
 
@@ -71,6 +122,11 @@ fn player_pause(engine: Eng, paused: bool) {
 }
 
 #[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -83,6 +139,18 @@ fn lights_config(engine: Eng) -> LightConfig {
 #[tauri::command]
 fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
+}
+
+/// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
+#[tauri::command]
+fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
+    engine.lights.set_focus(focus);
+}
+
+/// Triggers a live light effect, snapped to the beat.
+#[tauri::command]
+fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
+    engine.lights.live(fx);
 }
 
 #[tauri::command]
@@ -143,6 +211,21 @@ fn scene_approve(engine: Eng, track_id: String, approved: bool) -> Result<(), St
 #[tauri::command]
 fn scenes_to_adapt(engine: Eng) -> Vec<Track> {
     engine.scenes_to_adapt()
+}
+
+#[tauri::command]
+fn prepare_event(engine: Eng) -> bool {
+    engine.prepare_event()
+}
+
+#[tauri::command]
+fn prepare_report(engine: Eng) -> ai_disco_engine::prepare::PrepareReport {
+    engine.prepare_report()
+}
+
+#[tauri::command]
+fn lights_identify(engine: Eng, index: Option<usize>) {
+    engine.identify_fixture(index);
 }
 
 #[tauri::command]
@@ -217,6 +300,16 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+fn rules_get(engine: Eng) -> ContentRules {
+    engine.rules()
+}
+
+#[tauri::command]
+fn rules_set(engine: Eng, rules: ContentRules) {
+    engine.set_rules(rules);
+}
+
+#[tauri::command]
 async fn ai_plan_playlist(
     engine: Eng<'_>,
     request: ai_disco_engine::ai::PlaylistRequest,
@@ -238,6 +331,8 @@ struct RemoteInfo {
     /// Guest wishes page.
     guest_url: Option<String>,
     guest_qr_svg: Option<String>,
+    /// mDNS address, e.g. `http://ai-disco.local:8787/`.
+    local_url: Option<String>,
 }
 
 #[tauri::command]
@@ -254,6 +349,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
                 error: None,
                 guest_qr_svg: Some(remote::qr_svg(&guest_url)),
                 guest_url: Some(guest_url),
+                local_url: h.mdns.as_ref().map(|_| remote::mdns_url(h.addr.port())),
             }
         }
         Err(e) => RemoteInfo {
@@ -263,6 +359,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
             error: Some(e.clone()),
             guest_url: None,
             guest_qr_svg: None,
+            local_url: None,
         },
     }
 }
@@ -275,6 +372,17 @@ fn wishes_list(engine: Eng) -> Vec<Wish> {
 #[tauri::command]
 fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
     engine.approve_wish(id)
+}
+
+/// VJ loops in the visuals folder.
+#[tauri::command]
+fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
+    engine.vj_loops().as_ref().clone()
+}
+
+#[tauri::command]
+fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
+    engine.decide_dedication(id, show)
 }
 
 #[tauri::command]
@@ -352,6 +460,28 @@ fn images_set_settings(engine: Eng, settings: ImageSettings) {
 }
 
 #[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
+fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
+    engine
+        .set_recording(on)
+        .map(|p| p.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
+}
+
+#[tauri::command]
 fn video_settings(engine: Eng) -> VideoSettings {
     engine.video_settings()
 }
@@ -420,15 +550,66 @@ fn video_open(app: AppHandle, url: String, monitor: usize) -> Result<(), String>
     let scale = m.scale_factor();
     let pos = m.position().to_logical::<f64>(scale);
     let size = m.size().to_logical::<f64>(scale);
-    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
-        .title("AI Disco screen")
-        .position(pos.x, pos.y)
-        .inner_size(size.width, size.height)
-        .decorations(false)
-        .fullscreen(true)
+    let builder =
+        tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
+            .title("AI Disco screen");
+    // Fullscreen on the app's own monitor would cover the app with no way to
+    // close the screen: use a normal window there (the DJ can maximise it).
+    let builder = if shows_app(&app, m) {
+        builder
+            .position(pos.x + size.width * 0.2, pos.y + size.height * 0.2)
+            .inner_size(size.width * 0.6, size.height * 0.6)
+    } else {
+        builder
+            .position(pos.x, pos.y)
+            .inner_size(size.width, size.height)
+            .decorations(false)
+            .fullscreen(true)
+    };
+    builder.build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// True when the main window is on monitor `m`.
+fn shows_app(app: &AppHandle, m: &tauri::Monitor) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .is_some_and(|a| a.position() == m.position() && a.size() == m.size())
+}
+
+const PREVIEW_LABEL: &str = "video-preview";
+
+/// Opens (or brings back) a normal, closable window that shows all screens
+/// scaled: `url` is the preview page served by the engine.
+#[tauri::command]
+fn video_preview(app: AppHandle, url: String) -> Result<(), String> {
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("Bad preview URL: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Preview URLs start with http://".into());
+    }
+    if let Some(w) = app.get_webview_window(PREVIEW_LABEL) {
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(&app, PREVIEW_LABEL, tauri::WebviewUrl::External(parsed))
+        .title("AI Disco preview")
+        .inner_size(1100.0, 520.0)
+        .min_inner_size(320.0, 200.0)
         .build()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+fn video_preview_close(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(PREVIEW_LABEL) {
+        let _ = w.destroy();
+    }
+}
+
+#[tauri::command]
+fn video_preview_open(app: AppHandle) -> bool {
+    app.get_webview_window(PREVIEW_LABEL).is_some()
 }
 
 #[tauri::command]
@@ -507,10 +688,17 @@ fn player_state(engine: Eng) -> PlayerState {
     engine.player.state()
 }
 
+/// Tempo to show per playlist song, by track id (analyses missing ones).
+#[tauri::command]
+fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
+    engine.playlist_tempos()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let settings = app
                 .path()
@@ -548,16 +736,25 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            updates_settings,
+            updates_set_settings,
+            updates_check,
+            updates_open,
+            demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
             player_state,
+            playlist_tempos,
             remote_info,
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_focus,
+            lights_live,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,
@@ -568,6 +765,9 @@ pub fn run() {
             scene_adapt,
             scene_approve,
             scenes_to_adapt,
+            prepare_event,
+            prepare_report,
+            lights_identify,
             songs_dir,
             lights_status,
             ai_key_set,
@@ -576,9 +776,13 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            rules_get,
+            rules_set,
             wishes_list,
             wishes_approve,
             wishes_reject,
+            wishes_dedication,
+            video_loops,
             guests_settings,
             guests_set_settings,
             images_list,
@@ -588,6 +792,10 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
+            audio_status,
+            audio_record,
             video_settings,
             video_set_settings,
             video_new_key,
@@ -595,6 +803,9 @@ pub fn run() {
             video_monitors,
             video_open,
             video_close_all,
+            video_preview,
+            video_preview_close,
+            video_preview_open,
             video_open_monitors,
             qr_svg,
             mood_settings,
@@ -602,6 +813,14 @@ pub fn run() {
             mood_report,
             mood_steer,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running AI Disco");
+        .build(tauri::generate_context!())
+        .expect("error while building AI Disco")
+        .run(|app, event| {
+            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.lights.shutdown();
+                }
+            }
+        });
 }

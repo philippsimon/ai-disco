@@ -2,6 +2,7 @@
 //! approval, adapting approved scenes to a new rig, and a preview that works
 //! without DMX hardware. Scenes live in the song database (`songdb.rs`).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -268,6 +269,33 @@ impl Engine {
         true
     }
 
+    /// Tempo to show for each playlist song that has one (see
+    /// [`Analysis::display_bpm`]), by track id. Songs without an analysis are
+    /// analysed in the background, one at a time, so later calls fill in.
+    pub fn playlist_tempos(self: &Arc<Self>) -> HashMap<String, f64> {
+        let playlist = self.player.state().playlist;
+        let mut tempos = HashMap::new();
+        let mut missing = None;
+        for t in &playlist {
+            match self.lights.cached_analysis(t) {
+                Some(a) => {
+                    if let Some(bpm) = a.display_bpm() {
+                        tempos.insert(t.id.clone(), (bpm * 10.0).round() / 10.0);
+                    }
+                }
+                None => {
+                    missing.get_or_insert(t);
+                }
+            }
+        }
+        let decoding = lock(&self.planning).iter().any(|(_, rig)| *rig == 0);
+        let analysing = !self.lights.status().analyzing.is_empty();
+        if let (Some(t), false, false) = (missing, decoding, analysing) {
+            self.ensure_analysis(t);
+        }
+        tempos
+    }
+
     /// The scene editor's view of a song (starts the analysis if needed).
     pub fn scene_info(self: &Arc<Self>, track_id: &str) -> Result<SceneInfo, SceneError> {
         let track = self.track(track_id)?;
@@ -323,10 +351,14 @@ impl Engine {
             gain: 1.0,
             seed: seed(track_id),
             palette: (palette.source != PaletteSource::Lights).then_some(palette.as_ref()),
+            look: crate::lights::looks::planned(plan.as_deref(), Some(&a), time),
         };
         let settings = ShowSettings {
             active_preset: None,
             master: 1.0,
+            // The preview shows the song's scene, not the look the DJ triggered.
+            look: String::new(),
+            target: String::new(),
             ..cfg.show.clone()
         };
         let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
@@ -447,6 +479,35 @@ mod tests {
     }
 
     #[test]
+    fn playlist_tempos_fill_in_one_song_at_a_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::headless(Some(dir.path().join("settings.json")));
+        let tracks: Vec<_> = [(120.0, "a.wav"), (100.0, "b.wav")]
+            .iter()
+            .map(|(bpm, name)| {
+                let p = dir.path().join(name);
+                crate::testutil::write_wav(&p, 44_100, 12.0, *bpm);
+                crate::library::read_track(&p)
+            })
+            .collect();
+        e.set_library_for_tests(tracks.clone());
+        e.player.set_playlist(tracks.clone());
+
+        assert!(e.playlist_tempos().is_empty());
+        let start = std::time::Instant::now();
+        let tempos = loop {
+            let t = e.playlist_tempos();
+            if t.len() == 2 {
+                break t;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!((tempos[&tracks[0].id] - 120.0).abs() < 1.0, "{tempos:?}");
+        assert!((tempos[&tracks[1].id] - 100.0).abs() < 1.0, "{tempos:?}");
+    }
+
+    #[test]
     fn preview_approve_and_adapt_candidates() {
         let dir = tempfile::tempdir().unwrap();
         let e = Engine::headless(Some(dir.path().join("settings.json")));
@@ -488,6 +549,8 @@ mod tests {
             ]
             .into_iter()
             .map(|kind| crate::lights::figures::SectionPlan {
+                look: String::new(),
+                target: String::new(),
                 kind,
                 cues: vec![crate::lights::figures::Cue {
                     fixture: 0,

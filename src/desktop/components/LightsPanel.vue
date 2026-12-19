@@ -5,10 +5,15 @@ import { addFixtures, hexToHue, hueToHex, newProfile as emptyProfile, saveProfil
 import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
+import FogPanel from './FogPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LightPresets from './LightPresets.vue'
 import PresetButtons from './PresetButtons.vue'
+import LivePad from '../../shared/LivePad.vue'
+import SafetyPanel from './SafetyPanel.vue'
+import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
+import TargetsPanel from './TargetsPanel.vue'
 import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
@@ -136,6 +141,11 @@ async function importOfl() {
       </span>
     </div>
 
+    <fieldset>
+      <legend>{{ t('live.title') }}</legend>
+      <LivePad :send="engine.lightsLive" :strobe-allowed="config.show.strobeAllowed" :active="status?.live ?? []" />
+    </fieldset>
+
     <p v-if="config.output.kind === 'off' || status?.outputError" class="muted" data-testid="preview-only">
       {{ t('desktop.lights.scenes.previewOnly') }}
     </p>
@@ -146,6 +156,7 @@ async function importOfl() {
       :figures="status?.figures ?? []"
       :dark="status?.dark ?? []"
       :time="now"
+      :haze="status?.fog ?? 0"
       :label="t('desktop.lights.preview')"
     />
     <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
@@ -164,10 +175,13 @@ async function importOfl() {
         <input v-model="config.show.aiPlans" type="checkbox" @change="save" />
         {{ t('desktop.lights.aiPlans') }}
       </label>
+      <LookPicker :show="config.show" @save="save" />
       <PresetButtons class="full" :config="config" :status="status" @save="save" />
     </fieldset>
 
     <LightPresets :config="config" @save="save" />
+
+    <FogPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />
 
@@ -308,6 +322,9 @@ async function importOfl() {
     </fieldset>
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
+
+    <TargetsPanel :config="config" @save="save" />
+    <SafetyPanel :config="config" @save="save" />
   </section>
 </template>
 

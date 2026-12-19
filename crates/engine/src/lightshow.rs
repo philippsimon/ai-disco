@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,11 @@ pub struct LightStatus {
     pub preset: Option<String>,
     /// The music pauses and the lights hold their last look.
     pub held: bool,
+    /// Live effects playing now (blinder, strobeBurst, colourHit, blackout, colour).
+    pub live: Vec<&'static str>,
+    /// Fog output now (0..1) and whether the rig has a fog or haze machine.
+    pub fog: f32,
+    pub has_fog: bool,
 }
 
 /// A named range that a fixture shows now.
@@ -117,6 +123,24 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Head being aimed by hand while the DJ calibrates a target.
+    focus: Mutex<Option<crate::lights::targets::Focus>>,
+    /// Live effects, the lead song's tempo and beat phase for snapping, and
+    /// the show clock.
+    live: Mutex<crate::lights::live::Live>,
+    beat: Mutex<(Option<f64>, f64)>,
+    clock: Instant,
+    /// Photosensitivity flash limit (state across frames).
+    flash_limit: Mutex<crate::lights::safety::FlashLimiter>,
+    /// Set by [`LightShow::shutdown`]: the loop sends a blackout and stops.
+    stop: AtomicBool,
+    /// Set by the loop once the blackout went out after `stop`.
+    stopped: AtomicBool,
+    started: Instant,
+    /// Fog duty cycle and the time of the last frame.
+    fog: Mutex<(crate::lights::fog::DutyLimiter, Option<Instant>)>,
+    /// Rig test: only this fixture is lit until the instant.
+    identify: Mutex<Option<(usize, Instant)>>,
 }
 
 /// How long a lyric keyword flash lasts.
@@ -133,6 +157,16 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            focus: Mutex::new(None),
+            live: Mutex::new(Default::default()),
+            beat: Mutex::new((None, 0.0)),
+            clock: Instant::now(),
+            flash_limit: Mutex::new(Default::default()),
+            stop: AtomicBool::new(false),
+            stopped: AtomicBool::new(false),
+            started: Instant::now(),
+            fog: Mutex::new(Default::default()),
+            identify: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -217,6 +251,17 @@ impl LightShow {
         lock(&self.analyses).get(track_id).cloned()
     }
 
+    /// The song's analysis from memory or the analysis cache, without
+    /// decoding. `None` if the song was never analysed.
+    pub fn cached_analysis(&self, track: &Track) -> Option<Arc<Analysis>> {
+        if let Some(a) = self.analysis(&track.id) {
+            return Some(a);
+        }
+        let a = Arc::new(self.cache.as_ref()?.get(&track.id, &track.path)?);
+        lock(&self.analyses).insert(track.id.clone(), a.clone());
+        Some(a)
+    }
+
     /// Sets the event images the show picks from.
     pub fn set_images(&self, list: Vec<EventImage>, settings: ImageSettings) {
         *lock(&self.images) = (list, settings);
@@ -228,6 +273,18 @@ impl LightShow {
             Flash { hue, strength: 1.0 },
             Instant::now() + Duration::from_secs_f64(secs),
         ));
+    }
+
+    /// Aims one head by hand while the DJ calibrates a target (`None` ends it).
+    pub fn set_focus(&self, focus: Option<crate::lights::targets::Focus>) {
+        *lock(&self.focus) = focus;
+    }
+
+    /// Triggers a live effect, snapped to the beat of the lead song.
+    pub fn live(&self, fx: crate::lights::live::LiveFx) {
+        let (bpm, phase) = *lock(&self.beat);
+        let now = self.clock.elapsed().as_secs_f64();
+        lock(&self.live).trigger(fx, now, bpm, phase);
     }
 
     /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
@@ -358,6 +415,67 @@ impl LightShow {
                 });
     }
 
+    /// Prepares a song without decoding it: loads its lyrics and, if its
+    /// analysis is known or cached, requests its light plan. False if the
+    /// song still has to be decoded and analysed (`track_loaded`).
+    pub fn prepare_track(self: &Arc<Self>, track: &Track) -> bool {
+        self.load_lyrics(track);
+        if let Some(a) = self.analysis(&track.id) {
+            self.request_plan(track, a);
+            return true;
+        }
+        let Some(a) = self
+            .cache
+            .as_ref()
+            .and_then(|c| c.get(&track.id, &track.path))
+        else {
+            return false;
+        };
+        let a = Arc::new(a);
+        lock(&self.analyses).insert(track.id.clone(), a.clone());
+        self.request_plan(track, a);
+        true
+    }
+
+    /// Rig test: lights only fixture `index` for `secs`; `None` ends it.
+    pub fn identify(&self, index: Option<usize>, secs: Duration) {
+        *lock(&self.identify) = index.map(|i| (i, Instant::now() + secs));
+    }
+
+    /// The fixture the rig test lights now.
+    pub fn identifying(&self) -> Option<usize> {
+        match *lock(&self.identify) {
+            Some((i, until)) if Instant::now() < until => Some(i),
+            _ => None,
+        }
+    }
+
+    /// Replaces the show with the rig test while it runs.
+    fn identify_looks(&self, looks: Vec<Look>) -> Vec<Look> {
+        let Some(index) = self.identifying() else {
+            return looks;
+        };
+        let n = lock(&self.config).patch.len().max(looks.len());
+        (0..n)
+            .map(|i| {
+                if i == index {
+                    Look {
+                        dimmer: 1.0,
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        w: 1.0,
+                        pan: 0.5,
+                        tilt: 0.5,
+                        ..Look::default()
+                    }
+                } else {
+                    Look::default()
+                }
+            })
+            .collect()
+    }
+
     /// Analyses a decoded track in the background (or loads it from cache)
     /// and looks up its lyrics.
     pub fn track_loaded(self: &Arc<Self>, track: &Track, pcm: Arc<Pcm>) {
@@ -447,15 +565,26 @@ impl LightShow {
                     .unwrap_or_else(|| self.palette(id))
             })
             .collect();
+        let rig = lightplan::rig_hash(&cfg.patch);
+        let plans: Vec<Option<Arc<LightPlan>>> = audible
+            .iter()
+            .map(|(id, _, _)| cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten())
+            .collect();
         let decks: Vec<DeckInput> = audible
             .iter()
             .zip(&palettes)
-            .map(|((id, time, gain), p)| DeckInput {
+            .zip(&plans)
+            .map(|(((id, time, gain), p), plan)| DeckInput {
                 analysis: analyses.get(id).map(|a| a.as_ref()),
                 time: *time,
                 gain: if paused { 0.0 } else { *gain },
                 seed: seed(id),
                 palette: (p.source != PaletteSource::Lights).then_some(p.as_ref()),
+                look: crate::lights::looks::planned(
+                    plan.as_deref(),
+                    analyses.get(id).map(|a| a.as_ref()),
+                    *time,
+                ),
             })
             .collect();
         let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
@@ -490,13 +619,30 @@ impl LightShow {
                 l.dimmer *= k;
             }
         }
+        // Targets: the DJ's, else the one the lead song's plan names.
+        let target = if cfg.show.target.trim().is_empty() {
+            audible
+                .iter()
+                .zip(&plans)
+                .filter(|((_, _, g), _)| *g > 0.0)
+                .max_by(|a, b| a.0 .2.total_cmp(&b.0 .2))
+                .and_then(|((id, t, _), plan)| {
+                    let kind = analyses.get(id)?.section_at(*t)?.kind;
+                    Some(plan.as_ref()?.section(kind)?.target.clone())
+                })
+                .unwrap_or_default()
+        } else {
+            cfg.show.target.clone()
+        };
+        let now = audible.first().map(|(_, t, _)| *t).unwrap_or(0.0);
+        crate::lights::targets::aim(&cfg.patch, &mut looks, &target, now, 1.0);
+        crate::lights::targets::apply_focus(&mut looks, *lock(&self.focus));
         // Figures switch hard: the most audible song chooses them.
         let lead = audible
             .iter()
             .filter(|(_, _, g)| *g > 0.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
             .or(audible.first());
-        let rig = lightplan::rig_hash(&cfg.patch);
         let sel = match lead {
             Some((id, t, _)) => {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
@@ -516,7 +662,7 @@ impl LightShow {
         let music_paused = paused || !audible.iter().any(|(_, _, g)| *g > 0.0);
         let preset = presets::current(&cfg.show.presets, cfg.show.active_preset, music_paused);
         let mut held = false;
-        let (looks, sel, color) = {
+        let (mut looks, sel, color) = {
             let mut last = lock(&self.held);
             match (preset, last.as_ref()) {
                 (Some(p), _) => {
@@ -541,6 +687,47 @@ impl LightShow {
                 }
             }
         };
+        // Live effects from the DJ, on top of everything.
+        let now = self.clock.elapsed().as_secs_f64();
+        let live_now = {
+            let mut live = lock(&self.live);
+            live.apply(&mut looks, now, cfg.show.strobe_allowed);
+            live.active(now)
+        };
+        crate::lights::safety::apply_zones(&cfg.patch, &mut looks);
+        if cfg.show.photosensitive {
+            let now = self.started.elapsed().as_secs_f64();
+            lock(&self.flash_limit).apply(&mut looks, now);
+        }
+        let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
+        let fog = {
+            let wanted = match lead {
+                Some((id, t, _)) if has_fog && !paused && preset.is_none() => {
+                    let beams = cfg.patch.iter().any(crate::lights::fog::is_beam);
+                    crate::lights::fog::level(
+                        analyses.get(id).map(|a| a.as_ref()),
+                        *t,
+                        &cfg.fog,
+                        beams,
+                    )
+                }
+                _ => 0.0,
+            };
+            let mut f = lock(&self.fog);
+            let now = Instant::now();
+            let dt =
+                f.1.map_or(0.0, |at| now.duration_since(at).as_secs_f32().min(1.0));
+            f.1 = Some(now);
+            f.0.apply(wanted, dt, cfg.fog.max_duty)
+        };
+        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
+            if crate::lights::fog::is_fog(f) {
+                *l = Look {
+                    fog,
+                    ..Default::default()
+                };
+            }
+        }
         let active = active_figures(&cfg.patch, &sel);
         let plan_state = match lead {
             Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
@@ -569,8 +756,16 @@ impl LightShow {
         st.color = color;
         st.preset = preset.map(|p| p.name.clone());
         st.held = held;
+        st.live = live_now;
+        st.fog = fog;
+        st.has_fog = has_fog;
         drop(st);
         *lock(&self.selection) = sel;
+        // Tempo and beat phase of the lead song, for snapping live hits.
+        *lock(&self.beat) = match lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t))) {
+            Some((a, t)) if !paused => (Some(a.bpm), a.beat_at(t).map_or(0.0, |b| b.1)),
+            _ => (None, 0.0),
+        };
         looks
     }
 
@@ -613,11 +808,18 @@ impl LightShow {
                 let mut sink: Option<Box<dyn DmxSink>> = None;
                 let mut gen = u64::MAX;
                 let mut next = Instant::now();
+                install_panic_blackout();
+                // Universes the rig used last: they get the blackout.
+                let mut dark = dmx::Universes::new();
                 while let Some(me) = weak.upgrade() {
                     let current_gen = *lock(&me.config_gen);
                     if current_gen != gen {
                         gen = current_gen;
                         let cfg = me.config();
+                        if let Some(s) = sink.as_mut() {
+                            // Switching outputs: the old one goes dark.
+                            let _ = s.send(&dark);
+                        }
                         sink = match dmx::open(&cfg.output) {
                             Ok(s) => {
                                 lock(&me.status).output_error = None;
@@ -628,15 +830,39 @@ impl LightShow {
                                 None
                             }
                         };
+                        *lock(&SAFE_OUTPUT) = Some(cfg.output.clone());
                     }
-                    let looks = {
-                        let m = lock(&mixer);
-                        me.frame(&m)
-                    };
-                    if let Some(s) = sink.as_mut() {
+                    if me.stop.load(Ordering::SeqCst) {
+                        if let Some(s) = sink.as_mut() {
+                            let _ = s.send(&dark);
+                        }
+                        me.stopped.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                    // Watchdog: a frame that fails (panics) sends a blackout
+                    // instead of freezing the last look (lasers, strobes).
+                    let frame = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        let looks = {
+                            let m = lock(&mixer);
+                            me.identify_looks(me.frame(&m))
+                        };
                         let patch = me.config().patch;
                         let sel = lock(&me.selection).clone();
-                        if let Err(e) = s.send(&show::to_dmx_with(&patch, &looks, &sel)) {
+                        show::to_dmx_with(&patch, &looks, &sel)
+                    }));
+                    let universes = match frame {
+                        Ok(u) => {
+                            dark = blackout_like(&u);
+                            *lock(&SAFE_UNIVERSES) = dark.keys().copied().collect();
+                            u
+                        }
+                        Err(_) => {
+                            tracing::error!("light frame failed: sending blackout");
+                            dark.clone()
+                        }
+                    };
+                    if let Some(s) = sink.as_mut() {
+                        if let Err(e) = s.send(&universes) {
                             lock(&me.status).output_error = Some(e.to_string());
                         }
                     }
@@ -649,9 +875,59 @@ impl LightShow {
                         next = now;
                     }
                 }
+                // The show was dropped: leave the rig dark.
+                if let Some(s) = sink.as_mut() {
+                    let _ = s.send(&dark);
+                }
             })
             .expect("spawn dmx loop");
     }
+
+    /// Sends a blackout and stops the output loop (app shutdown). Waits up
+    /// to half a second for the loop to send it.
+    pub fn shutdown(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        let start = Instant::now();
+        while !self.stopped.load(Ordering::SeqCst) && start.elapsed() < Duration::from_millis(500) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+/// The output and universes in use, for the blackout on a panic.
+static SAFE_OUTPUT: Mutex<Option<crate::lights::OutputConfig>> = Mutex::new(None);
+static SAFE_UNIVERSES: Mutex<Vec<u16>> = Mutex::new(Vec::new());
+
+/// All channels at zero in the universes of a frame: dimmers, colours, fog
+/// and laser modes off.
+fn blackout_like(u: &dmx::Universes) -> dmx::Universes {
+    u.keys().map(|k| (*k, [0u8; 512])).collect()
+}
+
+/// On a panic anywhere in the app, a fresh output sends a blackout so the
+/// last frame (lasers, strobe, fog) does not stay on.
+fn install_panic_blackout() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            previous(info);
+            // Panics inside a frame are caught by the loop's watchdog.
+            if std::thread::current().name() == Some("dmx-output") {
+                return;
+            }
+            let Some(cfg) = SAFE_OUTPUT.try_lock().ok().and_then(|o| o.clone()) else {
+                return;
+            };
+            let universes: dmx::Universes = SAFE_UNIVERSES
+                .try_lock()
+                .map(|u| u.iter().map(|k| (*k, [0u8; 512])).collect())
+                .unwrap_or_default();
+            if let Ok(Some(mut sink)) = dmx::open(&cfg) {
+                let _ = sink.send(&universes);
+            }
+        }));
+    });
 }
 
 /// Names of the ranges a selection shows.
@@ -688,6 +964,99 @@ pub fn seed(id: &str) -> u64 {
 mod tests {
     use super::*;
     use crate::lights::{builtin_profiles, PatchedFixture};
+
+    #[test]
+    fn dj_target_and_focus_aim_the_heads() {
+        let mut head = PatchedFixture {
+            name: "Head".into(),
+            profile: builtin_profiles()
+                .into_iter()
+                .find(|p| p.name.starts_with("Moving head"))
+                .unwrap(),
+            address: 1,
+            ..Default::default()
+        };
+        crate::lights::targets::calibrate(&mut head, "Couple", 0.2, 0.3);
+        let mut cfg = LightConfig {
+            patch: vec![head.clone(), head],
+            ..Default::default()
+        };
+        cfg.show.target = "Couple".into();
+        let show = LightShow::new(cfg, None);
+        let mixer = Mixer::new(44_100);
+        let l = show.frame(&mixer);
+        assert!((l[0].pan - 0.2).abs() < 0.05 && l[0].tilt == 0.3, "{l:?}");
+        show.set_focus(Some(crate::lights::targets::Focus {
+            fixture: 1,
+            pan: 0.9,
+            tilt: 0.1,
+        }));
+        let l = show.frame(&mixer);
+        assert_eq!((l[1].pan, l[1].tilt, l[1].dimmer), (0.9, 0.1, 1.0));
+    }
+
+    #[test]
+    fn live_blinder_lights_every_fixture() {
+        let par = PatchedFixture {
+            name: "Par".into(),
+            profile: builtin_profiles()[1].clone(),
+            address: 1,
+            ..Default::default()
+        };
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![par.clone(), par],
+                ..Default::default()
+            },
+            None,
+        );
+        let mixer = Mixer::new(44_100);
+        show.live(crate::lights::live::LiveFx::Blinder);
+        let l = show.frame(&mixer);
+        assert!(l.iter().all(|l| l.dimmer > 0.9 && l.w > 0.9), "{l:?}");
+        assert_eq!(show.status().live, vec!["blinder"]);
+    }
+
+    #[test]
+    fn shutdown_stops_the_loop_after_a_blackout() {
+        let show = LightShow::new(LightConfig::default(), None);
+        show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
+        show.shutdown();
+        assert!(show.stopped.load(Ordering::SeqCst));
+        let mut u = dmx::Universes::new();
+        u.insert(3, [255u8; 512]);
+        assert_eq!(blackout_like(&u)[&3], [0u8; 512]);
+    }
+
+    #[test]
+    fn zones_and_flash_limit_apply_to_live_frames() {
+        use crate::lights::safety::Zone;
+        let head = PatchedFixture {
+            name: "Head".into(),
+            profile: builtin_profiles()
+                .into_iter()
+                .find(|p| p.name.starts_with("Moving head"))
+                .unwrap(),
+            address: 1,
+            zone: Some(Zone {
+                tilt_min: 0.9,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![head],
+                ..Default::default()
+            },
+            None,
+        );
+        let mixer = Mixer::new(44_100);
+        for _ in 0..3 {
+            let l = show.frame(&mixer)[0];
+            assert!(l.tilt >= 0.9 && l.strobe == 0.0, "{l:?}");
+        }
+    }
 
     #[test]
     fn shown_event_image_colours_the_lights() {
@@ -840,6 +1209,8 @@ mod tests {
             sections: [Intro, Verse, Chorus, Break, Outro]
                 .into_iter()
                 .map(|kind| SectionPlan {
+                    look: String::new(),
+                    target: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,

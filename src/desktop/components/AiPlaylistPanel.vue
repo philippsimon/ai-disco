@@ -58,14 +58,15 @@ function use(mode: 'replace' | 'append') {
     <form @submit.prevent="generate">
       <label>
         {{ t('desktop.ai.occasion') }}
-        <textarea v-model="occasion" rows="3" required :placeholder="t('desktop.ai.occasionPlaceholder')" />
+        <textarea v-model="occasion" rows="3" :placeholder="t('desktop.ai.occasionPlaceholder')" />
+        <small>{{ t('desktop.ai.occasionHint') }}</small>
       </label>
       <div class="row">
         <label class="minutes">
           {{ t('desktop.ai.length') }}
           <input v-model.number="minutes" type="number" min="10" max="720" />
         </label>
-        <button type="submit" class="primary" :disabled="busy || !ready || !occasion.trim()">
+        <button type="submit" class="primary" :disabled="busy || !ready">
           {{ busy ? t('desktop.ai.planning') : t('desktop.ai.plan') }}
         </button>
       </div>

@@ -8,6 +8,7 @@
 pub mod ai;
 pub mod analysis;
 pub mod decode;
+pub mod demo;
 pub mod engine;
 pub mod error;
 pub mod images;
@@ -16,14 +17,18 @@ pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
 pub mod llm;
+pub mod loudness;
 pub mod lyrics;
 pub mod mixer;
 pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod prepare;
+pub mod recorder;
 pub mod remote;
 pub mod requests;
+pub mod rules;
 pub mod scenes;
 pub mod secrets;
 pub mod settings;
@@ -31,7 +36,11 @@ pub mod shortlist;
 pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod transition;
+pub mod updates;
 pub mod video;
+pub mod vj;
+pub mod volume;
 
 use serde::Serialize;
 

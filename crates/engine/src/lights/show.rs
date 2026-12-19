@@ -27,6 +27,8 @@ pub struct Look {
     pub speed: f32,
     /// Effect size (follows the energy).
     pub zoom: f32,
+    /// Fog or haze output (fog machines only, set by `fog`).
+    pub fog: f32,
 }
 
 impl Look {
@@ -43,6 +45,7 @@ impl Look {
             tilt: self.tilt * k,
             speed: self.speed * k,
             zoom: self.zoom * k,
+            fog: self.fog * k,
         }
     }
 
@@ -59,6 +62,7 @@ impl Look {
             tilt: self.tilt + o.tilt,
             speed: self.speed + o.speed,
             zoom: self.zoom + o.zoom,
+            fog: self.fog + o.fog,
         }
     }
 }
@@ -77,6 +81,15 @@ pub struct ShowSettings {
     pub active_preset: Option<usize>,
     /// Let the AI plan figures per song (needs a Claude key).
     pub ai_plans: bool,
+    /// Photosensitivity protection: at most three flashes per second per
+    /// fixture and no strobe (see `safety`).
+    pub photosensitive: bool,
+    /// Look from the library the DJ triggered (see `looks`); empty =
+    /// automatic (the AI plan's look or the generated show).
+    pub look: String,
+    /// Target the DJ sends the moving heads to (see `targets`); empty =
+    /// the AI plan's target or none.
+    pub target: String,
 }
 
 impl Default for ShowSettings {
@@ -87,6 +100,9 @@ impl Default for ShowSettings {
             presets: super::presets::default_presets(),
             active_preset: None,
             ai_plans: true,
+            photosensitive: true,
+            look: String::new(),
+            target: String::new(),
         }
     }
 }
@@ -102,6 +118,8 @@ pub struct DeckInput<'a> {
     pub seed: u64,
     /// The song's colours (video, lyrics); `None` = colours from `seed`.
     pub palette: Option<&'a crate::palette::Palette>,
+    /// Look the song's light plan chose for this moment (see `looks`).
+    pub look: Option<&'static super::looks::LookDef>,
 }
 
 /// A short colour flash triggered by a cue (e.g. a lyric keyword).
@@ -265,13 +283,21 @@ pub fn render_slots(
     s: &ShowSettings,
 ) -> Vec<Look> {
     let total: f32 = decks.iter().map(|d| d.gain).sum::<f32>().max(1e-6);
+    let dj_look = super::looks::find(&s.look);
     slots
         .iter()
         .map(|slot| {
             let mut l = decks
                 .iter()
                 .filter(|d| d.gain > 0.0)
-                .map(|d| deck_look(slot, d, s.strobe_allowed).scaled(d.gain / total))
+                .map(|d| {
+                    let base = deck_look(slot, d, s.strobe_allowed);
+                    match dj_look.or(d.look) {
+                        Some(look) => super::looks::apply(look, slot, d, base, s.strobe_allowed),
+                        None => base,
+                    }
+                    .scaled(d.gain / total)
+                })
                 .fold(Look::default(), Look::add);
             if let Some(f) = flash {
                 let c = colour(f.hue, 1.0, 1.0);
@@ -343,6 +369,14 @@ pub fn to_dmx_with(
                 (Channel::Pan, _) => byte(l.pan),
                 (Channel::Tilt, _) => byte(l.tilt),
                 (Channel::Fixed(v), _) => v,
+                (Channel::Fog, _) => byte(l.fog),
+                (Channel::Fan, _) => {
+                    if l.fog > 0.0 {
+                        255
+                    } else {
+                        0
+                    }
+                }
                 (Channel::Speed, _) if spec.ranges.is_empty() => byte(l.speed),
                 (Channel::Zoom, _) if spec.ranges.is_empty() => byte(l.zoom),
                 (
@@ -371,6 +405,8 @@ mod tests {
         Analysis {
             version: 1,
             bpm: 120.0,
+            bpm_start: None,
+            tempo_changes: false,
             downbeats: beats.iter().step_by(4).copied().collect(),
             beats,
             energy: vec![1.0; 2000],
@@ -381,6 +417,7 @@ mod tests {
                 energy: 1.0,
             }],
             duration: 200.0,
+            ..Default::default()
         }
     }
 
@@ -391,6 +428,7 @@ mod tests {
             gain: 1.0,
             seed: 42,
             palette: None,
+            look: None,
         }
     }
 
@@ -516,6 +554,23 @@ mod tests {
         );
         // Verse uses the palette's second colour (blue), drift stays small.
         assert!(l.b > 0.9 && l.r < 0.5, "{l:?}");
+    }
+
+    #[test]
+    fn dj_look_overrides_the_automatic_show() {
+        let a = analysis(SectionKind::Verse);
+        let s = ShowSettings {
+            look: "drop-beams".into(),
+            ..Default::default()
+        };
+        let l = render(2, &[deck(&a, 10.0)], None, &s);
+        assert!(l.iter().all(|l| l.tilt == 1.0 && l.pan == 0.5), "{l:?}");
+        // An unknown id plays the automatic show.
+        let s = ShowSettings {
+            look: "gone".into(),
+            ..Default::default()
+        };
+        assert_ne!(render(2, &[deck(&a, 10.0)], None, &s)[0].tilt, 1.0);
     }
 
     #[test]

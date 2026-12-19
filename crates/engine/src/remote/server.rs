@@ -33,7 +33,17 @@ struct AppState {
 /// Running server; dropping it stops the server.
 pub struct RemoteHandle {
     pub addr: SocketAddr,
+    /// Announces `ai-disco.local` while the server runs.
+    pub mdns: Option<mdns_sd::ServiceDaemon>,
     _stop: oneshot::Sender<()>,
+}
+
+impl Drop for RemoteHandle {
+    fn drop(&mut self) {
+        if let Some(d) = self.mdns.take() {
+            let _ = d.shutdown();
+        }
+    }
 }
 
 /// Starts the server on `0.0.0.0:port` in its own runtime thread.
@@ -80,6 +90,11 @@ pub fn start(
         .recv()
         .map_err(|e| std::io::Error::other(e.to_string()))??;
     Ok(RemoteHandle {
+        mdns: if cfg!(test) {
+            None
+        } else {
+            super::announce(addr.port())
+        },
         addr,
         _stop: stop_tx,
     })
@@ -88,20 +103,26 @@ pub fn start(
 fn router(state: AppState) -> Router {
     let protected = Router::new()
         .route("/api/state", get(get_state))
+        .route("/api/tempos", get(get_tempos))
         .route("/api/switch", post(switch))
         .route("/api/next", post(next))
         .route("/api/pause", post(pause))
         .route("/api/crossfade", post(crossfade))
+        .route("/api/lights/live", post(lights_live))
+        .route("/api/lights/live", get(lights_live_state))
         .route("/api/ws", get(ws))
         .route("/api/wishes", get(wishes))
         .route("/api/wishes/{id}/approve", post(approve_wish))
         .route("/api/wishes/{id}/reject", post(reject_wish))
+        .route("/api/wishes/{id}/dedication", post(decide_dedication))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     let screens = Router::new()
         .route("/api/show/ws", get(show_ws))
         .route("/api/show/screens", get(show_screens))
         .route("/api/show/lyrics/{id}", get(show_lyrics))
+        .route("/api/show/guest-qr", get(show_guest_qr))
         .route("/media/video/{id}", get(video_file))
+        .route("/media/loop/{id}", get(loop_file))
         .route("/media/image/{id}", get(image_file))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
     Router::new()
@@ -201,6 +222,10 @@ async fn get_state(State(s): State<AppState>) -> impl IntoResponse {
     Json(s.engine.player.state())
 }
 
+async fn get_tempos(State(s): State<AppState>) -> impl IntoResponse {
+    Json(s.engine.playlist_tempos())
+}
+
 #[derive(Deserialize)]
 struct Switch {
     index: usize,
@@ -245,6 +270,28 @@ struct Crossfade {
 async fn crossfade(State(s): State<AppState>, Json(b): Json<Crossfade>) -> StatusCode {
     s.engine.set_crossfade(b.secs);
     StatusCode::NO_CONTENT
+}
+
+async fn lights_live(
+    State(s): State<AppState>,
+    Json(fx): Json<crate::lights::live::LiveFx>,
+) -> StatusCode {
+    s.engine.lights.live(fx);
+    StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveState {
+    active: Vec<&'static str>,
+    strobe_allowed: bool,
+}
+
+async fn lights_live_state(State(s): State<AppState>) -> Json<LiveState> {
+    Json(LiveState {
+        active: s.engine.lights.status().live,
+        strobe_allowed: s.engine.lights.config().show.strobe_allowed,
+    })
 }
 
 async fn guest_queue(State(s): State<AppState>) -> Response {
@@ -294,6 +341,19 @@ async fn approve_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Respons
     text_result(s.engine.approve_wish(id))
 }
 
+#[derive(Deserialize)]
+struct DedicationBody {
+    show: bool,
+}
+
+async fn decide_dedication(
+    State(s): State<AppState>,
+    Path(id): Path<u64>,
+    Json(b): Json<DedicationBody>,
+) -> Response {
+    text_result(s.engine.decide_dedication(id, b.show))
+}
+
 async fn reject_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
     text_result(s.engine.reject_wish(id))
 }
@@ -318,6 +378,23 @@ async fn require_key(
 
 async fn show_screens(State(s): State<AppState>) -> Response {
     Json(s.engine.video_settings().screens).into_response()
+}
+
+/// QR code (SVG) of the guest wish page for the screen overlay. The port is
+/// the one the screen used to reach this server.
+async fn show_guest_qr(headers: HeaderMap) -> Response {
+    let port = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.rsplit_once(':'))
+        .and_then(|(_, p)| p.parse().ok())
+        .unwrap_or(80);
+    let url = format!("{}guest", super::lan_url(port));
+    (
+        [(header::CONTENT_TYPE, "image/svg+xml")],
+        super::qr_svg(&url),
+    )
+        .into_response()
 }
 
 async fn image_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
@@ -352,6 +429,44 @@ async fn video_file(State(s): State<AppState>, Path(id): Path<String>, req: Requ
     r.into_response()
 }
 
+/// A VJ loop of the visuals folder.
+async fn loop_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
+    use tower::ServiceExt;
+    let Some(path) = s.engine.loop_path(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(r) = tower_http::services::ServeFile::new(path)
+        .oneshot(req)
+        .await;
+    r.into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoopTagsMessage {
+    loop_tags: LoopTagsBody,
+}
+
+#[derive(Deserialize)]
+struct LoopTagsBody {
+    id: String,
+    #[serde(flatten)]
+    tags: crate::vj::LoopTags,
+}
+
+/// A screen's own projection mapping, dragged on the screen:
+/// `{"setCorners": {"corners": [[x, y], …] | null}}`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CornersMessage {
+    set_corners: CornersBody,
+}
+
+#[derive(Deserialize)]
+struct CornersBody {
+    corners: Option<crate::video::Corners>,
+}
+
 #[derive(Deserialize)]
 struct ScreenQuery {
     screen: Option<String>,
@@ -361,7 +476,7 @@ struct ScreenQuery {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum ScreenMessage {
     Frame {
-        frame: crate::video::ShowFrame,
+        frame: Box<crate::video::ShowFrame>,
         screen: Option<crate::video::Screen>,
     },
     #[serde(rename_all = "camelCase")]
@@ -406,7 +521,7 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
                 let sc = screen.as_ref().and_then(|id| {
                     engine.video_settings().screens.into_iter().find(|s| &s.id == id)
                 });
-                let msg = ScreenMessage::Frame { frame: engine.show_frame(), screen: sc };
+                let msg = ScreenMessage::Frame { frame: Box::new(engine.show_frame()), screen: sc };
                 let json = serde_json::to_string(&msg).unwrap_or_default();
                 if socket.send(Message::Text(json.into())).await.is_err() {
                     break;
@@ -419,6 +534,10 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
                         if let Some(pal) = crate::palette::sanitize(&p.colors, crate::palette::PaletteSource::Video) {
                             engine.lights.offer_palette(&p.track_id, pal);
                         }
+                    } else if let (Some(id), Ok(m)) = (screen.as_ref(), serde_json::from_str::<CornersMessage>(&t)) {
+                        engine.set_screen_corners(id, m.set_corners.corners);
+                    } else if let Ok(m) = serde_json::from_str::<LoopTagsMessage>(&t) {
+                        engine.offer_loop_tags(&m.loop_tags.id, m.loop_tags.tags);
                     } else if let Ok(p) = serde_json::from_str::<Ping>(&t) {
                         let pong = ScreenMessage::Pong { client_ms: p.ping, server_ms: engine.clock_ms() };
                         let json = serde_json::to_string(&pong).unwrap_or_default();
@@ -658,7 +777,7 @@ mod tests {
 
         let wish = |text: &str, kind: &str, guest: &str| {
             c.post(format!("{base}/api/guest/wishes"))
-                .json(&serde_json::json!({"guest": guest, "name": "Anna", "kind": kind, "text": text}))
+                .json(&serde_json::json!({"guest": guest, "name": "Anna", "kind": kind, "text": text, "dedication": "For Tom!"}))
                 .send()
         };
         let r = wish("golden hour", "song", "g1").await.unwrap();
@@ -732,6 +851,23 @@ mod tests {
             .collect();
         assert!(ids.contains(&"c1".to_string()));
 
+        // The DJ shows the dedication of the golden hour wish.
+        let golden = all[1]["id"].as_u64().unwrap();
+        assert_eq!(all[1]["dedication"], "For Tom!");
+        assert_eq!(all[1]["dedicationStatus"], "pending");
+        let r = c
+            .post(format!("{base}/api/wishes/{golden}/dedication"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({"show": true}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NO_CONTENT);
+        assert_eq!(
+            engine.wishes()[1].dedication_status,
+            crate::requests::DedicationStatus::Approved
+        );
+
         // Closed: no more wishes.
         let mut g = engine.guest_settings();
         g.enabled = false;
@@ -802,6 +938,20 @@ mod tests {
         let r = c.get(format!("{base}/media/video/s")).send().await.unwrap();
         assert_eq!(r.status(), S::UNAUTHORIZED);
         let r = c
+            .get(format!("{base}/api/show/guest-qr"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/api/show/guest-qr?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::OK);
+        assert_eq!(r.headers()["content-type"], "image/svg+xml");
+        assert!(r.text().await.unwrap().contains("<svg"));
+        let r = c
             .get(format!("{base}/media/video/s?key=wrong"))
             .send()
             .await
@@ -869,6 +1019,84 @@ mod tests {
         assert_eq!(r.status(), S::UNAUTHORIZED);
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ai_vj_cuts_loops_from_the_visuals_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Tunnel.mp4"), b"loop").unwrap();
+        let engine = Engine::headless(Some(dir.path().join("settings.json")));
+        let mut v = engine.video_settings();
+        v.loops_dir = Some(dir.path().to_path_buf());
+        v.clip_mix = true;
+        engine.set_video_settings(v);
+        let pcm = std::sync::Arc::new(crate::decode::Pcm {
+            rate: 48_000,
+            samples: vec![0.0; 48_000 * 2],
+        });
+        engine
+            .player
+            .mixer()
+            .lock()
+            .unwrap()
+            .play_now("x".into(), pcm);
+        let vj = engine.show_frame().vj.unwrap();
+        assert_eq!(vj.clips.len(), 1);
+        assert!(!vj.clips[0].tagged);
+        let id = vj.clips[0].id.clone();
+        assert_eq!(engine.vj_loops()[0].name, "Tunnel");
+
+        engine.offer_loop_tags(
+            &id,
+            crate::vj::LoopTags {
+                colors: vec![[1.0, 0.0, 0.0]],
+                brightness: 0.5,
+                motion: 0.7,
+            },
+        );
+        assert!(engine.show_frame().vj.unwrap().clips[0].tagged);
+
+        let key = engine.video_settings().key;
+        let h = start(engine.clone(), 0, assets()).unwrap();
+        let base = format!("http://127.0.0.1:{}", h.addr.port());
+        let c = reqwest::Client::new();
+        let r = c
+            .get(format!("{base}/media/loop/{id}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/media/loop/{id}?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.text().await.unwrap(), "loop");
+
+        // Off: generated visuals again.
+        let mut v = engine.video_settings();
+        v.clip_mix = false;
+        engine.set_video_settings(v);
+        assert!(engine.show_frame().vj.is_none());
+    }
+
+    #[test]
+    fn screens_set_their_own_projection_mapping() {
+        let e = Engine::headless(None);
+        let m: CornersMessage = serde_json::from_str(
+            r#"{"setCorners":{"corners":[[0.1,0],[0.9,0.05],[1,1],[0,0.95]]}}"#,
+        )
+        .unwrap();
+        e.set_screen_corners("1", m.set_corners.corners);
+        assert_eq!(
+            e.video_settings().screens[0].corners,
+            Some([[0.1, 0.0], [0.9, 0.05], [1.0, 1.0], [0.0, 0.95]])
+        );
+        // Other messages are no mapping (a ping must not reset it).
+        assert!(serde_json::from_str::<CornersMessage>(r#"{"ping":1}"#).is_err());
+        let m: CornersMessage = serde_json::from_str(r#"{"setCorners":{"corners":null}}"#).unwrap();
+        e.set_screen_corners("1", m.set_corners.corners);
+        assert_eq!(e.video_settings().screens[0].corners, None);
+    }
+
     fn song_track(id: &str) -> Track {
         Track {
             id: id.into(),
@@ -887,6 +1115,15 @@ mod tests {
         let e = Engine::headless(None);
         let f = e.show_frame();
         assert!(f.decks.is_empty());
+        assert_eq!(f.camera, None, "no camera unless the DJ turns it on");
+        let mut v = e.video_settings();
+        v.camera.enabled = true;
+        v.camera.mode = crate::video::CameraMode::Chorus;
+        e.set_video_settings(v);
+        assert_eq!(
+            e.show_frame().camera.map(|c| c.mode),
+            Some(crate::video::CameraMode::Chorus)
+        );
         let pcm = std::sync::Arc::new(crate::decode::Pcm {
             rate: 48_000,
             samples: vec![0.0; 48_000 * 2],
@@ -897,5 +1134,30 @@ mod tests {
         assert_eq!(f.decks[0].track_id, "x");
         assert!(!f.decks[0].has_video);
         assert!(f.at_ms >= 0.0);
+        assert_eq!(f.dedication, None);
+
+        // An approved dedication for the song that just started.
+        let w = e
+            .add_wish(crate::requests::NewWish {
+                guest: "g".into(),
+                name: "Max".into(),
+                kind: crate::requests::WishKind::Song,
+                text: "Song x".into(),
+                dedication: "For Anna!".into(),
+            })
+            .unwrap();
+        e.apply_verdict(
+            w.id,
+            crate::requests::Verdict {
+                fits: false,
+                reason: String::new(),
+                tracks: vec![song_track("x")],
+            },
+        );
+        e.approve_wish(w.id).unwrap();
+        assert_eq!(e.show_frame().dedication, None, "waits for the DJ");
+        e.decide_dedication(w.id, true).unwrap();
+        let d = e.show_frame().dedication.unwrap();
+        assert_eq!((d.text.as_str(), d.name.as_str()), ("For Anna!", "Max"));
     }
 }

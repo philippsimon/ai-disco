@@ -1,4 +1,4 @@
-import type { FixtureGroup, GroupColours, LightConfig, LightPreset, Look, PatchedFixture, Profile, ValueRange } from './types'
+import type { FixtureGroup, FogSettings, GroupColours, LightConfig, LightPreset, Look, PatchedFixture, Profile, ValueRange } from './types'
 
 /** CSS colour of a fixture look for the preview. */
 export function lookColor(l: Look): string {
@@ -214,3 +214,34 @@ export function setPausePreset(config: LightConfig, index: number, on: boolean) 
 
 /** Look of a preset for previews. */
 export const presetLook = (p: LightPreset): Look => ({ dimmer: p.dimmer, r: p.r, g: p.g, b: p.b, w: p.w, uv: 0, strobe: 0, pan: p.pan, tilt: p.tilt })
+
+/** Target names of the rig (crates/engine/src/lights/targets.rs `names`). */
+export function targetNames(patch: PatchedFixture[]): string[] {
+  const out: string[] = []
+  for (const p of patch.flatMap((f) => f.positions ?? [])) {
+    const n = p.target.trim()
+    if (n && !out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n)
+  }
+  return out
+}
+
+/** A head's stored position for a target. */
+export const positionOf = (f: PatchedFixture, target: string) =>
+  f.positions?.find((p) => p.target.trim().toLowerCase() === target.trim().toLowerCase())
+
+/** Stores (or replaces) where a head points for a target. */
+export function calibrate(f: PatchedFixture, target: string, pan: number, tilt: number) {
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  const pos = { target: target.trim(), pan: clamp(pan), tilt: clamp(tilt) }
+  f.positions = [...(f.positions ?? []).filter((p) => p.target.trim().toLowerCase() !== pos.target.toLowerCase()), pos]
+}
+
+/** Forgets a target on every head. */
+export function removeTarget(patch: PatchedFixture[], target: string) {
+  for (const f of patch) f.positions = f.positions?.filter((p) => p.target.trim().toLowerCase() !== target.trim().toLowerCase())
+}
+/** Fog settings of a new rig (crates/engine/src/lights/fog.rs). */
+export const defaultFog = (): FogSettings => ({ off: false, room: 'medium', ventilated: false, maxDuty: 0.3 })
+
+/** Whether the rig has a fog or haze machine (a fixture with a fog channel). */
+export const hasFogMachine = (patch: PatchedFixture[]) => patch.some((f) => f.profile.channels.some((c) => c.type === 'fog'))

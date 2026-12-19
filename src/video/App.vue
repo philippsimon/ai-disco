@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { t } from '../shared/i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
+import type { LoopTags, Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
 import { defaultLyrics } from '../shared/screens'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
 import { drawVisuals } from './visuals'
 import { imageUrl, placeImage } from './images'
 import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
+import OverlayLayer from './OverlayLayer.vue'
+import VjLayer from './VjLayer.vue'
+import CameraLayer from './CameraLayer.vue'
+import MappingEditor from './MappingEditor.vue'
+import { isFull, quadMatrix, toPixels, type Corners } from './mapping'
 import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
@@ -41,6 +46,27 @@ const sampler = document.createElement('canvas')
 sampler.width = 48
 sampler.height = 27
 const SAMPLES = 8
+
+// Projection mapping: corners from the settings, or while dragging.
+const mapping = ref(false)
+const dragCorners = ref<Corners | null>(null)
+const viewport = ref({ w: innerWidth, h: innerHeight })
+const corners = computed(() => dragCorners.value ?? (screen.value?.corners as Corners | null | undefined) ?? null)
+const stageStyle = computed(() => {
+  const c = corners.value
+  if (!c || isFull(c)) return {}
+  const { w, h } = viewport.value
+  return { transform: quadMatrix(w, h, toPixels(c, w, h)), transformOrigin: '0 0' }
+})
+function saveCorners(c: Corners | null) {
+  dragCorners.value = null
+  if (screen.value) screen.value = { ...screen.value, corners: c }
+  ws?.send(JSON.stringify({ setCorners: { corners: c } }))
+}
+function onKey(e: KeyboardEvent) {
+  if (!mapping.value && (e.key === 'm' || e.key === 'M') && screenId) mapping.value = true
+}
+const onResize = () => (viewport.value = { w: innerWidth, h: innerHeight })
 
 const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
 const box = computed(() => canvasBox(crop.value))
@@ -82,6 +108,8 @@ function sampleVideo(d: ShowDeck, v: HTMLVideoElement, now: number) {
   const colors = paletteFromPixels(px)
   if (colors.length >= 2) ws?.send(JSON.stringify({ videoPalette: { trackId: d.trackId, colors } }))
 }
+/** Reports what this screen saw in a VJ loop (#115). */
+const sendTags = (id: string, tags: LoopTags) => ws?.send(JSON.stringify({ loopTags: { id, ...tags } }))
 const videoUrl = (d: ShowDeck) => `/media/video/${encodeURIComponent(d.trackId)}?key=${encodeURIComponent(key)}`
 const serverNow = () => performance.now() + offset
 
@@ -168,12 +196,16 @@ function loop() {
 }
 
 onMounted(() => {
+  addEventListener('keydown', onKey)
+  addEventListener('resize', onResize)
   if (!key) return
   connect()
   pingTimer = setInterval(ping, 3000)
   raf = requestAnimationFrame(loop)
 })
 onUnmounted(() => {
+  removeEventListener('keydown', onKey)
+  removeEventListener('resize', onResize)
   stopped = true
   clearTimeout(retry)
   clearInterval(pingTimer)
@@ -184,8 +216,18 @@ onUnmounted(() => {
 
 <template>
   <div class="screen">
+    <div class="stage" :style="stageStyle">
     <div class="canvas" :style="box">
       <canvas ref="canvas" />
+      <VjLayer
+        v-if="frame?.vj && leadDeck"
+        :vj="frame.vj"
+        :deck="leadDeck"
+        :pos="lyricPos"
+        :playing="frame.playing"
+        :screen-key="key"
+        @tags="sendTags"
+      />
       <video
         v-for="d in videoDecks"
         :key="d.trackId"
@@ -195,6 +237,7 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <CameraLayer v-if="frame?.camera" :camera="frame.camera" :deck="leadDeck" :pulse="pulse" />
       <Transition name="fade">
         <img
           v-if="cue && placement"
@@ -215,6 +258,15 @@ onUnmounted(() => {
           background: frame ? `rgb(${frame.color.map((c) => Math.round(c * 255)).join(',')})` : '#fff',
         }"
       />
+      <OverlayLayer
+        v-if="frame?.overlays"
+        :overlays="frame.overlays"
+        :deck="leadDeck"
+        :pos="lyricPos"
+        :playing="frame.playing"
+        :screen-key="key"
+        :dedication="frame.dedication"
+      />
     </div>
     <KaraokeLayer
       v-if="showLyrics && leadDeck && leadLines"
@@ -224,6 +276,14 @@ onUnmounted(() => {
       :pulse="pulse"
       :display="lyricsDisplay"
     />
+    </div>
+    <MappingEditor
+      v-if="mapping"
+      :corners="corners"
+      @preview="(c) => (dragCorners = c)"
+      @save="saveCorners"
+      @close="mapping = false"
+    />
     <p v-if="!key" class="note">{{ t('video.keyMissing') }}</p>
     <p v-else-if="!connected" class="note">{{ t('video.waiting') }}</p>
   </div>
@@ -232,6 +292,7 @@ onUnmounted(() => {
 <style scoped>
 .screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
 .canvas { position: absolute; }
+.stage { position: absolute; inset: 0; overflow: hidden; }
 canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
 video { object-fit: cover; transition: opacity 120ms linear; }
 .flash { mix-blend-mode: screen; pointer-events: none; }
