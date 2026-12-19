@@ -1039,6 +1039,7 @@ mod tests {
         assert!(!show.status().listening && show.status().bpm.is_none());
     }
 
+    #[test]
     fn live_blinder_lights_every_fixture() {
         let par = PatchedFixture {
             name: "Par".into(),
