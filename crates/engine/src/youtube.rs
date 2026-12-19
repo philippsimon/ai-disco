@@ -369,7 +369,7 @@ impl Capture {
     /// Writes mono samples heard at video time `t` (resampled to the
     /// capture rate). Gaps stay silent; repeated parts are overwritten.
     fn write(&mut self, t: f64, rate: f64, input: &[f32]) {
-        if input.is_empty() || !(rate > 0.0) || !t.is_finite() || t < 0.0 {
+        if input.is_empty() || rate.is_nan() || rate <= 0.0 || !t.is_finite() || t < 0.0 {
             return;
         }
         let cap = CAPTURE_RATE as f64;
@@ -514,7 +514,7 @@ impl Engine {
 
     /// A block of tapped samples from a YouTube window.
     pub fn youtube_chunk(&self, chunk: TapChunk) {
-        if !valid_id(&chunk.video_id) || !(chunk.rate > 0.0) {
+        if !valid_id(&chunk.video_id) || chunk.rate.is_nan() || chunk.rate <= 0.0 {
             return;
         }
         let Some(samples) = decode_pcm(&chunk.pcm) else {
@@ -580,10 +580,8 @@ impl Engine {
                 "consent" | "blocked" | "error" => {
                     st.notice = Some((r.state.clone(), r.detail.clone(), Instant::now()));
                 }
-                "playing" => {
-                    if st.notice.as_ref().is_some_and(|n| n.0 != "error") {
-                        st.notice = None;
-                    }
+                "playing" if st.notice.as_ref().is_some_and(|n| n.0 != "error") => {
+                    st.notice = None;
                 }
                 _ => {}
             }
