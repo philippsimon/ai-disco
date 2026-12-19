@@ -1,5 +1,5 @@
 // Client for the engine's remote API (crates/engine/src/remote/server.rs).
-import type { PlayerState, Transition, Wish } from '../shared/types'
+import type { LiveFx, PlayerState, Transition, Wish } from '../shared/types'
 import { backoffDelay, onWake, recall, remember } from '../shared/reconnect'
 
 const TOKEN_KEY = 'ai-disco-dj-token'
@@ -48,6 +48,9 @@ export const state = async () => (await call('/api/state')).json() as Promise<Pl
 export const switchTo = (index: number, transition: Transition) => call('/api/switch', { index, transition })
 export const next = (transition: Transition) => call('/api/next', { transition })
 export const setPaused = (paused: boolean) => call('/api/pause', { paused })
+/** Live light effects (blinder, strobe, colour, blackout). */
+export const live = (fx: LiveFx) => call('/api/lights/live', fx)
+export const liveState = async () => (await call('/api/lights/live')).json() as Promise<{ active: string[]; strobeAllowed: boolean }>
 export const wishes = async () => (await call('/api/wishes')).json() as Promise<Wish[]>
 /** Tempo to show per playlist song, by track id. */
 export const tempos = async () => (await call('/api/tempos')).json() as Promise<Record<string, number>>

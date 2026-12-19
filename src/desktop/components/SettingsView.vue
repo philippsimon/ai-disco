@@ -5,10 +5,13 @@ import type { SettingsSection } from '../settings'
 import AiSettingsPanel from './AiSettingsPanel.vue'
 import RemotePanel from './RemotePanel.vue'
 import GuestSettingsPanel from './GuestSettingsPanel.vue'
+import AudioPanel from './AudioPanel.vue'
 import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
 import VideoPanel from './VideoPanel.vue'
 import ImagesPanel from './ImagesPanel.vue'
+import HistoryPanel from './HistoryPanel.vue'
+import UpdateSettings from './UpdateSettings.vue'
 import PreparePanel from './PreparePanel.vue'
 import LanguageSelect from '../../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../../shared/i18n'
@@ -21,9 +24,11 @@ const SECTIONS: { id: SettingsSection; icon: string }[] = [
   { id: 'ai', icon: 'M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z' },
   { id: 'remote', icon: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zm0 3v13h8V5zm4 14.2a1 1 0 100 1.6 1 1 0 000-1.6z' },
   { id: 'guests', icon: 'M9 11a4 4 0 110-8 4 4 0 010 8zm7 0a3 3 0 110-6 3 3 0 010 6zM1 20c0-3.3 3.6-6 8-6s8 2.7 8 6zm16.5 0c0-2-1-3.7-2.6-4.9 3.4.1 6.1 2.2 6.1 4.9z' },
+  { id: 'audio', icon: 'M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z' },
   { id: 'lights', icon: 'M9 21h6v-1H9zm3-19a7 7 0 00-4 12.7V18h8v-3.3A7 7 0 0012 2z' },
   { id: 'video', icon: 'M3 5h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v1H7v-1h3v-2H3a1 1 0 01-1-1V6a1 1 0 011-1zm7 3v6l5-3z' },
   { id: 'images', icon: 'M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zm0 13h16l-5-6-4 5-3-3zm4-7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z' },
+  { id: 'history', icon: 'M13 3a9 9 0 00-9 9H1l3.9 3.9L9 12H6a7 7 0 117 7 7 7 0 01-4.9-2l-1.4 1.4A9 9 0 1013 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z' },
   { id: 'prepare', icon: 'M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z' },
   { id: 'general', icon: 'M19.4 13a7.5 7.5 0 000-2l2.1-1.6-2-3.5-2.5 1a7 7 0 00-1.7-1L15 3h-4l-.4 2.9a7 7 0 00-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 000 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 001.7 1L11 21h4l.4-2.9a7 7 0 001.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z' },
 ]
@@ -53,9 +58,11 @@ const current = computed(() => props.section)
         <GuestSettingsPanel />
         <RulesPanel />
       </template>
+      <AudioPanel v-else-if="current === 'audio'" />
       <LightsPanel v-else-if="current === 'lights'" />
       <VideoPanel v-else-if="current === 'video'" />
       <ImagesPanel v-else-if="current === 'images'" />
+      <HistoryPanel v-else-if="current === 'history'" />
       <PreparePanel v-else-if="current === 'prepare'" />
       <section v-else class="card" aria-labelledby="general-heading">
         <h2 id="general-heading">{{ t('desktop.settings.general') }}</h2>
@@ -63,6 +70,7 @@ const current = computed(() => props.section)
           {{ t('common.language') }}
           <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
         </label>
+        <UpdateSettings v-if="info" />
         <button type="button" data-testid="run-setup" @click="emit('setup')">{{ t('desktop.setup.again') }}</button>
         <p class="muted" data-testid="engine-version">
           {{ info ? t('desktop.engineInfo', { name: info.name, version: info.version }) : t('desktop.engineMissing') }}

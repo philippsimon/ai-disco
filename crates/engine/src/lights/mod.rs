@@ -5,9 +5,12 @@ pub mod figures;
 pub mod fixture;
 pub mod fog;
 pub mod groups;
+pub mod live;
 pub mod looks;
 pub mod ofl;
+pub mod safety;
 pub mod show;
+pub mod targets;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
