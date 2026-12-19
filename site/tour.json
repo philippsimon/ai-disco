@@ -175,6 +175,19 @@
       ]
     },
     {
+      "id": "desktop-decks",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "wait": "[data-testid=deck-mixer]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-controller",
       "page": "index.html",
       "viewport": "desktop",

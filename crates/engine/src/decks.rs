@@ -76,6 +76,23 @@ pub enum DeckError {
     Cue(#[from] CueError),
 }
 
+impl DeckError {
+    /// Short code the desktop UI translates.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::YouTube => "youtube",
+            Self::NoPartner => "noPartner",
+            Self::NoBeats => "noBeats",
+            Self::TooFar => "tooFar",
+            Self::UnknownTrack => "unknownTrack",
+            Self::NothingPlays => "nothingPlays",
+            Self::NotRunning => "notRunning",
+            Self::Cue(CueError::NoDevice) => "noDevice",
+            Self::Cue(_) => "cue",
+        }
+    }
+}
+
 /// Phase error below which a synced deck is left alone (seconds).
 const PHASE_OK_SECS: f64 = 0.004;
 /// An early started deck further off than this jumps into phase.

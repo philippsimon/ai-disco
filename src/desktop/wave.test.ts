@@ -1,4 +1,4 @@
-import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
+import { adjustedBpm, assignDecks, bandColor, crossfadeTarget, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -126,5 +126,21 @@ describe('tempoAt', () => {
     expect(tempoAt(beats, 30)).toBeCloseTo(100, 0)
     expect(tempoAt(beats, 99)).toBeCloseTo(100, 0)
     expect(tempoAt([], 5)).toBeNull()
+  })
+
+  it('shows early started decks and picks the deck the crossfader moves to (#240)', () => {
+    const on = { playing: true, gain: 1 }
+    const early = { playing: true, gain: 0, early: true }
+    expect(laneState(early, on, false)).toBe('early')
+    expect(laneState(on, early, true)).toBe('playing')
+    const d = (trackId: string) => ({ trackId })
+    expect(crossfadeTarget([{ deck: d('a'), state: 'playing' }, { deck: d('b'), state: 'early' }], 0.4)).toEqual({ trackId: 'b', amount: 0.4 })
+    expect(crossfadeTarget([{ deck: d('a'), state: 'incoming' }, { deck: d('b'), state: 'outgoing' }], 0.4)).toEqual({ trackId: 'a', amount: 0.6 })
+    expect(crossfadeTarget([{ deck: d('a'), state: 'playing' }, { deck: null, state: 'empty' }], 0.4)).toBeNull()
+    expect(formatTempo(1.54, 'en')).toBe('+1.5 %')
+    expect(formatTempo(-0.2, 'de')).toBe('−0,2 %')
+    expect(formatTempo(0, 'en')).toBe('±0.0 %')
+    expect(adjustedBpm(120, 2)).toBeCloseTo(122.4)
+    expect(adjustedBpm(null, 2)).toBeNull()
   })
 })

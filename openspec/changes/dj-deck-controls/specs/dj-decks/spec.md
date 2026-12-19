@@ -38,3 +38,10 @@ The DJ SHALL be able to start the next song on the idle deck while the other dec
 #### Scenario: Mix in a running deck
 - **WHEN** deck B runs early at 0:40 and the DJ fades to the next song
 - **THEN** the crossfade brings deck B in from 0:40 on, not from its start
+
+### Requirement: Crossfader by hand
+The deck mixer SHALL have a crossfader under both channel strips. Moving it towards an early started deck SHALL fade that deck in by hand (no automatic progress); moving it during an automatic fade SHALL take that fade over; at the far end the fade completes, and back at the playing deck the other deck runs on silently.
+
+#### Scenario: Mix in by hand
+- **WHEN** deck A plays, deck B runs early and the DJ moves the crossfader half way to B
+- **THEN** both decks play at equal power until the DJ moves the fader on, and at B only deck B plays and becomes the playing song
