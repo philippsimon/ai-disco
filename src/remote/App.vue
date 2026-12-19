@@ -16,9 +16,12 @@ const waiting = ref<Wish[]>([])
 let stop: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
 
+const tempos = ref<Record<string, number>>({})
+
 async function loadWishes() {
   try {
     waiting.value = (await api.wishes()).filter((w) => w.status === 'needsApproval')
+    tempos.value = await api.tempos()
   } catch (e) {
     if (e instanceof api.Unauthorized) loggedIn.value = false
   }
@@ -132,6 +135,7 @@ async function act(fn: () => Promise<unknown>) {
               <template v-if="state.current === i">{{ t('remote.nowPlayingShort') }}</template>
               <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
               <template v-else-if="startsIn.has(i)">{{ t('common.startsIn', { time: formatTime(startsIn.get(i)!) }) }}</template>
+              <span v-if="tempos[track.id]" class="bpm">{{ t('common.bpm', { bpm: Math.round(tempos[track.id]!) }) }}</span>
             </small>
           </div>
           <button
