@@ -6,6 +6,7 @@ import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import GroupsEditor from './GroupsEditor.vue'
+import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
 import StagePreview from './StagePreview.vue'
 
@@ -162,6 +163,7 @@ async function importOfl() {
         <input v-model="config.show.aiPlans" type="checkbox" @change="save" />
         {{ t('desktop.lights.aiPlans') }}
       </label>
+      <LookPicker :show="config.show" @save="save" />
       <button type="button" :aria-pressed="config.show.blackout" @click="config.show.blackout = !config.show.blackout; save()">
         {{ config.show.blackout ? t('desktop.lights.endBlackout') : t('desktop.lights.blackout') }}
       </button>
