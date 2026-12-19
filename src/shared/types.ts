@@ -999,12 +999,34 @@ export interface ControlSettings {
   midi: boolean
   keys: boolean
   bindings: ControlBinding[]
+  /** Light actions on the FX/Sampler pads of a known controller. */
+  pads: PadBinding[]
+}
+/** Known DJ controllers (crates/engine/src/controller.rs). */
+export type ControllerModel = 'inpulse200'
+export type PadMode = 'fx' | 'sampler'
+/** One pad: deck 0 = A, 1 = B; pad 0..7. */
+export interface PadSlot {
+  deck: number
+  mode: PadMode
+  shift: boolean
+  pad: number
+}
+export interface PadBinding extends PadSlot {
+  action: ControlAction
+}
+/** A fixed control of a known controller, e.g. PLAY = play/pause. */
+export interface FixedControl {
+  control: string
+  action: ControlAction
 }
 export interface MidiStatus {
   ports: string[]
   learning: number | null
   last: MidiTrigger | null
   error: string | null
+  controller: ControllerModel | null
+  fixed: FixedControl[]
 }
 
 /** Pixel effects (crates/engine/src/lights/pixels.rs). */

@@ -74,6 +74,9 @@ pub struct ControlSettings {
     /// Keyboard shortcuts in the desktop app.
     pub keys: bool,
     pub bindings: Vec<Binding>,
+    /// Light actions on the FX and Sampler pads of a known DJ controller
+    /// (`controller.rs`).
+    pub pads: Vec<crate::controller::PadBinding>,
 }
 
 impl Default for ControlSettings {
@@ -96,6 +99,7 @@ impl Default for ControlSettings {
                 key(Action::StrobeBurst, "KeyS"),
                 key(Action::Master, ""),
             ],
+            pads: crate::controller::default_pads(),
         }
     }
 }
@@ -134,7 +138,12 @@ pub struct Presses {
 
 impl Presses {
     pub fn run(&mut self, b: &Binding, t: MidiTrigger, value: f32) -> Option<f32> {
-        if matches!(b.action, Action::Master) {
+        self.action(&b.action, t, value)
+    }
+
+    /// Like `run` for an action without a binding (controller presets).
+    pub fn action(&mut self, a: &Action, t: MidiTrigger, value: f32) -> Option<f32> {
+        if matches!(a, Action::Master) {
             return Some(value);
         }
         if value >= 0.5 {
@@ -157,15 +166,21 @@ pub struct MidiStatus {
     /// The last control moved (to show what the controller sends).
     pub last: Option<MidiTrigger>,
     pub error: Option<String>,
+    /// Known DJ controller that is connected (`controller.rs`).
+    pub controller: Option<crate::controller::Model>,
+    /// Its fixed controls.
+    pub fixed: Vec<crate::controller::FixedControl>,
 }
 
-/// Messages from all MIDI inputs, as (trigger, value).
-pub type MidiEvents = mpsc::Receiver<(MidiTrigger, f32)>;
+/// Messages from all MIDI inputs, as (port index, trigger, value).
+pub type MidiEvents = mpsc::Receiver<(usize, MidiTrigger, f32)>;
 
 /// Open connections to every MIDI input. Dropping it closes them.
 pub struct MidiInputs {
     _conns: Vec<midir::MidiInputConnection<()>>,
     pub ports: Vec<String>,
+    /// Known controller per port (same order as `ports`).
+    pub models: Vec<Option<crate::controller::Model>>,
 }
 
 /// Connects to all MIDI inputs; their messages go to the returned receiver.
@@ -174,22 +189,25 @@ pub fn connect_all() -> Result<(MidiInputs, MidiEvents), String> {
     let probe = midir::MidiInput::new("ai-disco").map_err(|e| e.to_string())?;
     let mut conns = Vec::new();
     let mut ports = Vec::new();
+    let mut models = Vec::new();
     for port in probe.ports() {
         let name = probe.port_name(&port).unwrap_or_default();
         let input = midir::MidiInput::new("ai-disco").map_err(|e| e.to_string())?;
         let tx = tx.clone();
+        let index = ports.len();
         match input.connect(
             &port,
             "ai-disco-in",
             move |_, msg, _| {
-                if let Some(ev) = parse(msg) {
-                    let _ = tx.send(ev);
+                if let Some((t, v)) = parse(msg) {
+                    let _ = tx.send((index, t, v));
                 }
             },
             (),
         ) {
             Ok(c) => {
                 conns.push(c);
+                models.push(crate::controller::detect(&name));
                 ports.push(name);
             }
             Err(e) => tracing::warn!("cannot open MIDI input {name}: {e}"),
@@ -199,6 +217,7 @@ pub fn connect_all() -> Result<(MidiInputs, MidiEvents), String> {
         MidiInputs {
             _conns: conns,
             ports,
+            models,
         },
         rx,
     ))
@@ -211,6 +230,29 @@ pub struct Midi {
     pub status: Mutex<MidiStatus>,
     /// Light settings with a new master, saved a moment later.
     pub pending: Mutex<Option<crate::lights::LightConfig>>,
+    /// Output to a known controller, for its pad LEDs.
+    pub leds: Mutex<Option<midir::MidiOutputConnection>>,
+}
+
+/// Opens the MIDI output of the first known controller (for its LEDs).
+fn connect_leds() -> Option<midir::MidiOutputConnection> {
+    let out = midir::MidiOutput::new("ai-disco").ok()?;
+    let port = out.ports().into_iter().find(|p| {
+        out.port_name(p)
+            .is_ok_and(|n| crate::controller::detect(&n).is_some())
+    })?;
+    match out.connect(&port, "ai-disco-leds") {
+        Ok(mut c) => {
+            for m in crate::controller::all_dark() {
+                let _ = c.send(&m);
+            }
+            Some(c)
+        }
+        Err(e) => {
+            tracing::warn!("cannot open controller LEDs: {e}");
+            None
+        }
+    }
 }
 
 impl Midi {
@@ -315,6 +357,7 @@ impl crate::engine::Engine {
     pub fn start_midi(self: &Arc<Self>) {
         let midi = self.midi.clone();
         *crate::engine::lock(&midi.inputs) = None;
+        *crate::engine::lock(&midi.leds) = None;
         if !self.control_settings().midi {
             *crate::engine::lock(&midi.status) = MidiStatus::default();
             return;
@@ -330,12 +373,21 @@ impl crate::engine::Engine {
             let mut st = crate::engine::lock(&midi.status);
             st.ports = inputs.ports.clone();
             st.error = None;
+            st.controller = inputs.models.iter().flatten().next().copied();
+            st.fixed = st
+                .controller
+                .map(crate::controller::fixed_controls)
+                .unwrap_or_default();
         }
+        if inputs.models.iter().any(Option::is_some) {
+            *crate::engine::lock(&midi.leds) = connect_leds();
+        }
+        let models = inputs.models.clone();
         *crate::engine::lock(&midi.inputs) = Some(inputs);
         let weak = Arc::downgrade(self);
         let _ = std::thread::Builder::new()
             .name("midi".into())
-            .spawn(move || run_midi(weak, events));
+            .spawn(move || run_midi(weak, events, models));
     }
 }
 
@@ -347,30 +399,41 @@ fn lock_settings_lights(
 }
 
 /// Runs MIDI messages until the inputs close: learn mode assigns the
-/// control to the binding being learned, otherwise matching bindings run.
-/// Fader values that pile up are merged, so only the newest is applied.
-fn run_midi(weak: std::sync::Weak<crate::engine::Engine>, events: MidiEvents) {
+/// control to the binding being learned, otherwise matching bindings run,
+/// and on a known controller (`models`, per port) its fixed controls and
+/// pads too. Fader values that pile up are merged, so only the newest is
+/// applied. Keeps the controller's pad LEDs in step with the lights.
+fn run_midi(
+    weak: std::sync::Weak<crate::engine::Engine>,
+    events: MidiEvents,
+    models: Vec<Option<crate::controller::Model>>,
+) {
+    use crate::controller::PadSlot;
+    use std::collections::HashSet;
     let mut presses = Presses::default();
     let mut last_save = std::time::Instant::now();
+    // Pads held down now, and LEDs lit on the controller.
+    let mut held: HashSet<PadSlot> = HashSet::new();
+    let mut lit: HashSet<PadSlot> = HashSet::new();
     loop {
-        let first = match events.recv_timeout(std::time::Duration::from_secs(1)) {
+        let first = match events.recv_timeout(std::time::Duration::from_millis(250)) {
             Ok(ev) => Some(ev),
             Err(mpsc::RecvTimeoutError::Timeout) => None,
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         };
         let Some(engine) = weak.upgrade() else { return };
-        let mut batch: Vec<(MidiTrigger, f32)> = first.into_iter().collect();
+        let mut batch: Vec<(usize, MidiTrigger, f32)> = first.into_iter().collect();
         batch.extend(events.try_iter());
         // Newest value per continuous control only.
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut keep = Vec::new();
-        for (t, v) in batch.into_iter().rev() {
-            if !t.cc || seen.insert(t) {
-                keep.push((t, v));
+        for (port, t, v) in batch.into_iter().rev() {
+            if !t.cc || seen.insert((port, t)) {
+                keep.push((port, t, v));
             }
         }
         keep.reverse();
-        for (t, v) in keep {
+        for (port, t, v) in keep {
             let learning = {
                 let mut st = crate::engine::lock(&engine.midi.status);
                 st.last = Some(t);
@@ -393,13 +456,28 @@ fn run_midi(weak: std::sync::Weak<crate::engine::Engine>, events: MidiEvents) {
                 }
                 continue;
             }
-            let bindings = engine.control_settings().bindings;
-            for b in bindings.iter().filter(|b| b.midi == Some(t)) {
+            let settings = engine.control_settings();
+            for b in settings.bindings.iter().filter(|b| b.midi == Some(t)) {
                 if let Some(value) = presses.run(b, t, v) {
                     engine.control(&b.action, value);
                 }
             }
+            if let Some(model) = models.get(port).copied().flatten() {
+                if let Some(slot) = PadSlot::from_trigger(t) {
+                    if v >= 0.5 {
+                        held.insert(slot);
+                    } else {
+                        held.remove(&slot);
+                    }
+                }
+                if let Some(a) = crate::controller::action_for(model, &settings.pads, t) {
+                    if let Some(value) = presses.action(&a, t, v) {
+                        engine.control(&a, value);
+                    }
+                }
+            }
         }
+        update_leds(&engine, &held, &mut lit);
         // Save a moved master now and then.
         if last_save.elapsed() > std::time::Duration::from_secs(2) {
             last_save = std::time::Instant::now();
@@ -408,6 +486,23 @@ fn run_midi(weak: std::sync::Weak<crate::engine::Engine>, events: MidiEvents) {
             }
         }
     }
+}
+
+/// Lights the pads whose light set runs now (and held pads with a live
+/// hit), sending only what changed since `lit`.
+fn update_leds(
+    engine: &crate::engine::Engine,
+    held: &std::collections::HashSet<crate::controller::PadSlot>,
+    lit: &mut std::collections::HashSet<crate::controller::PadSlot>,
+) {
+    let mut out = crate::engine::lock(&engine.midi.leds);
+    let Some(conn) = out.as_mut() else { return };
+    let lights = engine.lights.config();
+    let want = crate::controller::lit_pads(&engine.control_settings().pads, &lights, held);
+    for m in crate::controller::led_messages(lit, &want) {
+        let _ = conn.send(&m);
+    }
+    *lit = want;
 }
 
 #[cfg(test)]
