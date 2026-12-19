@@ -28,4 +28,20 @@ describe('desktop App', () => {
     expect(deck.element.compareDocumentPosition(w.get('main.music').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     w.unmount()
   })
+
+  it('shows the side tabs as icons with their name, guest wishes included (#212)', async () => {
+    const w = mount(App)
+    await flushPromises()
+    const tabs = w.findAll('[role=tab]')
+    expect(tabs.map((b) => b.attributes('data-testid'))).toEqual(['ai-tab', 'library-tab', 'youtube-tab', 'saved-tab', 'timeline-tab', 'wishes-tab'])
+    for (const b of tabs) {
+      expect(b.find('svg').exists()).toBe(true)
+      expect(b.attributes('data-tip')).toBe(b.attributes('aria-label'))
+      expect(b.text()).toBe('')
+    }
+    expect(w.get('[data-testid=wishes-tab]').attributes('data-tip')).toBe('Guest wishes')
+    await w.get('[data-testid=wishes-tab]').trigger('click')
+    expect(w.get('[data-testid=wishes-tab]').attributes('aria-selected')).toBe('true')
+    w.unmount()
+  })
 })
