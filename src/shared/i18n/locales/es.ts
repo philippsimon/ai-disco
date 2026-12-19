@@ -245,7 +245,9 @@ const es: Messages = {
     },
     librarySettings: {
       folders: "Carpetas vigiladas",
-      mainFolder: "carpeta principal",
+      main: "Carpeta de música",
+      change: "Cambiar…",
+      mainHint: "La biblioteca muestra cada canción de esta carpeta y sus subcarpetas. Abajo puedes vigilar más carpetas.",
       addFolder: "Añadir carpeta…",
       remove: "Quitar",
       removeFolder: "Quitar la carpeta {folder}",
@@ -395,6 +397,8 @@ const es: Messages = {
       video: 'Vídeo',
       videoTitle: 'Videoclip: la imagen se ve en las pantallas de vídeo',
       addTrack: 'Añadir {track} a la playlist',
+      folders: "Carpetas de música",
+      openSettings: "Elegir una carpeta de música en los ajustes",
       preview: {
         label: "Preescucha",
         stop: "Detener la preescucha",

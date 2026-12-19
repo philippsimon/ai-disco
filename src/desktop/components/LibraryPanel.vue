@@ -8,8 +8,9 @@ import { isTyping } from '../shortcuts'
 import { dragEnd, dragOver, songDrag } from '../songDrag'
 import LibraryPreview from './LibraryPreview.vue'
 
-const props = defineProps<{ tracks: Track[]; scanning: boolean; inPlaylist: Set<string> }>()
-const emit = defineEmits<{ chooseFolder: []; add: [ids: string[]]; openSound: [] }>()
+const props = defineProps<{ tracks: Track[]; inPlaylist: Set<string> }>()
+// The music folders are chosen in Settings > Library (#206).
+const emit = defineEmits<{ add: [ids: string[]]; openSound: []; openLibrarySettings: [] }>()
 
 const query = ref('')
 const filtered = computed(() => {
@@ -133,9 +134,7 @@ onUnmounted(() => {
   <section class="panel" aria-labelledby="library-heading">
     <header>
       <h2 id="library-heading">{{ t('desktop.library.title') }} <small>({{ tracks.length }})</small></h2>
-      <button type="button" :disabled="scanning" @click="emit('chooseFolder')">
-        {{ scanning ? t('desktop.library.scanning') : t('desktop.library.chooseFolder') }}
-      </button>
+      <button type="button" class="link" data-testid="library-folders" @click="emit('openLibrarySettings')">{{ t('desktop.library.folders') }}</button>
     </header>
     <div class="tools">
       <input v-model="query" type="search" :placeholder="t('desktop.library.searchPlaceholder')" :aria-label="t('desktop.library.searchLabel')" />
@@ -147,7 +146,10 @@ onUnmounted(() => {
         {{ t('desktop.library.addAll') }}
       </button>
     </div>
-    <p v-if="tracks.length === 0" class="empty">{{ t('desktop.library.empty') }}</p>
+    <div v-if="tracks.length === 0" class="empty">
+      <p>{{ t('desktop.library.empty') }}</p>
+      <button type="button" class="primary" data-testid="library-choose-folder" @click="emit('openLibrarySettings')">{{ t('desktop.library.openSettings') }}</button>
+    </div>
     <ul data-testid="library-list" @keydown="onKeys">
       <li
         v-for="track in filtered"
@@ -254,6 +256,9 @@ li.dragged { opacity: 0.35; }
 .meta { flex: none; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .add { flex: none; width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 .add svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.empty { color: var(--muted); }
+.empty { color: var(--muted); display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.empty p { margin: 0; }
+header .link { background: none; border: 0; padding: 0; color: var(--accent-2); font-size: 0.85rem; cursor: pointer; }
+header .link:hover { text-decoration: underline; }
 .video { flex: none; font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--accent-2); color: var(--bg); }
 </style>

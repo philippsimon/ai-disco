@@ -245,7 +245,9 @@ const it: Messages = {
     },
     librarySettings: {
       folders: "Cartelle osservate",
-      mainFolder: "cartella principale",
+      main: "Cartella musicale",
+      change: "Cambia…",
+      mainHint: "La libreria mostra ogni brano di questa cartella e delle sue sottocartelle. Altre cartelle si possono osservare qui sotto.",
       addFolder: "Aggiungi cartella…",
       remove: "Rimuovi",
       removeFolder: "Rimuovi la cartella {folder}",
@@ -395,6 +397,8 @@ const it: Messages = {
       video: 'Video',
       videoTitle: 'Videoclip: l\'immagine va sugli schermi video',
       addTrack: 'Aggiungi {track} alla playlist',
+      folders: "Cartelle musicali",
+      openSettings: "Scegli una cartella musicale nelle impostazioni",
       preview: {
         label: "Preascolto",
         stop: "Ferma il preascolto",

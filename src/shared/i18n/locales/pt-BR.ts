@@ -245,7 +245,9 @@ const ptBR: Messages = {
     },
     librarySettings: {
       folders: "Pastas observadas",
-      mainFolder: "pasta principal",
+      main: "Pasta de música",
+      change: "Alterar…",
+      mainHint: "A biblioteca mostra cada música desta pasta e das subpastas. Mais pastas podem ser observadas abaixo.",
       addFolder: "Adicionar pasta…",
       remove: "Remover",
       removeFolder: "Remover a pasta {folder}",
@@ -395,6 +397,8 @@ const ptBR: Messages = {
       video: 'Vídeo',
       videoTitle: 'Videoclipe: a imagem aparece nas telas de vídeo',
       addTrack: 'Adicionar {track} à playlist',
+      folders: "Pastas de música",
+      openSettings: "Escolher uma pasta de música nos ajustes",
       preview: {
         label: "Pré-escuta",
         stop: "Parar a pré-escuta",

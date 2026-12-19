@@ -7,6 +7,7 @@ import { t } from '../../shared/i18n'
 
 const status = ref<LibraryStatus | null>(null)
 const busy = ref(false)
+const scanning = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function refresh() {
@@ -36,6 +37,19 @@ async function addFolder() {
   await save({ folders: [...status.value.settings.folders, dir] })
 }
 
+/** Chooses the main music folder (moved here from the music view, #206). */
+async function chooseMain() {
+  const dir = await engine.pickFolder()
+  if (!dir) return
+  scanning.value = true
+  try {
+    await engine.scanLibrary(dir)
+    await refresh()
+  } finally {
+    scanning.value = false
+  }
+}
+
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
 </script>
 
@@ -44,12 +58,20 @@ const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
     <h2 id="library-settings-heading">{{ t('desktop.settings.library') }}</h2>
     <p class="muted">{{ t('desktop.settings.hints.library') }}</p>
 
+    <h3>{{ t('desktop.librarySettings.main') }}</h3>
+    <div v-if="status.mainFolder" class="main" data-testid="main-folder">
+      <span class="path">{{ status.mainFolder }}</span>
+      <button type="button" :disabled="scanning || busy" data-testid="change-main-folder" @click="chooseMain">
+        {{ scanning ? t('desktop.library.scanning') : t('desktop.librarySettings.change') }}
+      </button>
+    </div>
+    <button v-else type="button" class="primary" :disabled="scanning || busy" data-testid="change-main-folder" @click="chooseMain">
+      {{ scanning ? t('desktop.library.scanning') : t('desktop.library.chooseFolder') }}
+    </button>
+    <p class="muted">{{ t('desktop.librarySettings.mainHint') }}</p>
+
     <h3>{{ t('desktop.librarySettings.folders') }}</h3>
     <ul class="folders">
-      <li v-if="status.mainFolder">
-        <span class="path">{{ status.mainFolder }}</span>
-        <span class="muted">{{ t('desktop.librarySettings.mainFolder') }}</span>
-      </li>
       <li v-for="f in status.settings.folders" :key="f">
         <span class="path">{{ f }}</span>
         <button type="button" :disabled="busy" :aria-label="t('desktop.librarySettings.removeFolder', { folder: f })" @click="save({ folders: status.settings.folders.filter((x) => x !== f) })">
@@ -91,8 +113,9 @@ const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
 h2 { margin: 0; font-size: 1.15rem; }
 h3 { margin: 0.5rem 0 0; font-size: 1rem; }
 .muted { color: var(--muted); margin: 0; font-size: 0.85rem; }
+.main { align-self: stretch; }
 .folders, .dups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; align-self: stretch; }
-.folders li { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; min-width: 0; }
+.main, .folders li { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; min-width: 0; }
 .path { font-family: ui-monospace, monospace; overflow-wrap: anywhere; min-width: 0; }
 .dups li { display: flex; flex-direction: column; gap: 0.1rem; }
 .check { display: flex; gap: 0.5rem; align-items: center; }

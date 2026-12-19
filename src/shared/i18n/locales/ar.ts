@@ -245,7 +245,9 @@ const ar: Messages = {
     },
     librarySettings: {
       folders: "المجلدات المراقبة",
-      mainFolder: "المجلد الرئيسي",
+      main: "مجلد الموسيقى",
+      change: "تغيير…",
+      mainHint: "تعرض المكتبة كل أغنية في هذا المجلد ومجلداته الفرعية. يمكن مراقبة مجلدات أخرى أدناه.",
       addFolder: "إضافة مجلد…",
       remove: "إزالة",
       removeFolder: "إزالة المجلد {folder}",
@@ -402,6 +404,8 @@ const ar: Messages = {
       video: 'فيديو',
       videoTitle: 'فيديو موسيقي: تظهر صورته على شاشات الفيديو',
       addTrack: 'إضافة {track} إلى قائمة التشغيل',
+      folders: "مجلدات الموسيقى",
+      openSettings: "اختر مجلد موسيقى في الإعدادات",
       preview: {
         label: "استماع مسبق",
         stop: "إيقاف الاستماع المسبق",

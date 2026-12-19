@@ -245,7 +245,9 @@ const de: Messages = {
     },
     librarySettings: {
       folders: "Beobachtete Ordner",
-      mainFolder: "Hauptordner",
+      main: "Musikordner",
+      change: "Ändern …",
+      mainHint: "Die Bibliothek zeigt jeden Song in diesem Ordner und seinen Unterordnern. Weitere Ordner kannst du unten beobachten lassen.",
       addFolder: "Ordner hinzufügen…",
       remove: "Entfernen",
       removeFolder: "Ordner {folder} entfernen",
@@ -395,6 +397,8 @@ const de: Messages = {
       video: 'Video',
       videoTitle: 'Musikvideo: das Bild läuft auf den Video-Bildschirmen',
       addTrack: '{track} zur Playlist hinzufügen',
+      folders: "Musikordner",
+      openSettings: "Musikordner in den Einstellungen wählen",
       preview: {
         label: "Vorhören",
         stop: "Vorhören beenden",
