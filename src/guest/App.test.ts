@@ -21,7 +21,7 @@ describe('guest App', () => {
         const body = JSON.parse(init.body as string)
         if (posted.length) return new Response('Please wait a moment before the next wish.', { status: 429 })
         posted.push(body)
-        wishes = [{ id: 1, kind: body.kind, text: body.text, status: 'scheduled', reason: '', songs: ['Band – Golden Hour'], startsInSecs: 95, playing: false }]
+        wishes = [{ id: 1, kind: body.kind, text: body.text, dedication: body.dedication, dedicationStatus: 'pending', status: 'scheduled', reason: '', songs: ['Band – Golden Hour'], startsInSecs: 95, playing: false }]
         return new Response(JSON.stringify({ id: 1 }), { status: 201 })
       }
       if (url.startsWith('/api/guest/wishes')) return new Response(JSON.stringify(wishes))
@@ -37,13 +37,16 @@ describe('guest App', () => {
     expect(w.text()).toContain('Golden Hour ★')
 
     await w.get('input[aria-label="Song"]').setValue('golden hour')
+    await w.get('input[aria-label="Dedication (optional)"]').setValue('For Anna!')
     await w.get('form').trigger('submit')
     await flushPromises()
     const body = posted[0] as { kind: string; text: string; guest: string }
     expect(body.kind).toBe('song')
     expect(body.text).toBe('golden hour')
+    expect((body as unknown as { dedication: string }).dedication).toBe('For Anna!')
     expect(body.guest).toMatch(/^[0-9a-f]{24}$/)
     expect(w.get('[data-testid="wish-status"]').text()).toBe('Plays in about 1:35')
+    expect(w.get('[data-testid="dedication"]').text()).toContain('waits for the DJ')
 
     await w.get('input[aria-label="Song"]').setValue('again')
     await w.get('form').trigger('submit')
