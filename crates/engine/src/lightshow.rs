@@ -110,11 +110,22 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Partial analysis of a song (#229) and the span (seconds) it covers.
+pub type Partial = (Arc<Analysis>, (f64, f64));
+/// Partial analyses kept at most (songs analysed at the same time).
+const KEEP_PARTIALS: usize = 8;
+/// A partial analysis drives the lights only while the play position is at
+/// least this far inside the part it covers (its last beats are unsure).
+const PARTIAL_MARGIN_SECS: f64 = 2.0;
+
 /// Last looks (DMX fixtures, Hue lamps) and figures while music played.
 type Held = (Vec<Look>, Vec<Look>, Selection);
 
 pub struct LightShow {
     analyses: Mutex<HashMap<String, Arc<Analysis>>>,
+    /// Analyses of the part of a song analysed so far, while its analysis
+    /// runs (#229), with the span of the song they cover.
+    partials: Mutex<HashMap<String, Partial>>,
     analyzing: Mutex<Vec<String>>,
     cache: Option<AnalysisCache>,
     config: Mutex<LightConfig>,
@@ -236,6 +247,7 @@ impl LightShow {
             channel_test: Mutex::new(None),
             rdm: Mutex::new(Default::default()),
             detectors: Mutex::new(HashMap::new()),
+            partials: Mutex::new(HashMap::new()),
             line_in: Mutex::new(None),
             loopback: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
@@ -347,6 +359,31 @@ impl LightShow {
         lock(&self.loopback).is_some()
     }
 
+    /// Offers the analysis of the part of a song analysed so far (#229);
+    /// `covered` is the span of the song (seconds) it heard. Ignored once
+    /// the song's full analysis is known.
+    pub fn offer_partial(&self, track_id: &str, a: Analysis, covered: (f64, f64)) {
+        if lock(&self.analyses).contains_key(track_id) {
+            return;
+        }
+        let mut p = lock(&self.partials);
+        if p.len() >= KEEP_PARTIALS && !p.contains_key(track_id) {
+            p.clear();
+        }
+        p.insert(track_id.to_string(), (Arc::new(a), covered));
+    }
+
+    /// The partial analysis of a song still being analysed (#229).
+    pub fn partial(&self, track_id: &str) -> Option<Partial> {
+        lock(&self.partials).get(track_id).cloned()
+    }
+
+    /// Forgets the partial analysis of a song (its full one is there, or
+    /// its analysis stopped and its samples were dropped).
+    pub fn drop_partial(&self, track_id: &str) {
+        lock(&self.partials).remove(track_id);
+    }
+
     /// True while the show analyses the song after it was loaded.
     pub fn is_analyzing(&self, track_id: &str) -> bool {
         lock(&self.analyzing).iter().any(|id| id == track_id)
@@ -363,6 +400,7 @@ impl LightShow {
                 .entry(track.id.clone())
                 .or_insert(Arc::new(a));
         }
+        self.drop_partial(&track.id);
     }
 
     /// Sets the event images the show picks from.
@@ -732,6 +770,7 @@ impl LightShow {
                 }
                 let a = Arc::new(a);
                 lock(&me.analyses).insert(track.id.clone(), a.clone());
+                me.drop_partial(&track.id);
                 lock(&me.analyzing).retain(|id| id != &track.id);
                 me.request_plan(&track, a);
             })
@@ -744,7 +783,24 @@ impl LightShow {
         let mut audible = mixer.audible();
         let mut analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
-        let listen = self.listen(&cfg, mixer, &mut audible, &mut analyses);
+        // Songs still being analysed play from the part analysed so far
+        // while their position lies inside it (#229).
+        let mut partial = HashSet::new();
+        {
+            let partials = lock(&self.partials);
+            for (id, t, _) in &audible {
+                if analyses.contains_key(id) {
+                    continue;
+                }
+                if let Some((a, (from, to))) = partials.get(id) {
+                    if *t >= *from && *t <= to - PARTIAL_MARGIN_SECS {
+                        analyses.insert(id.clone(), a.clone());
+                        partial.insert(id.clone());
+                    }
+                }
+            }
+        }
+        let listen = self.listen(&cfg, mixer, &mut audible, &mut analyses, &partial);
         let (image_list, image_settings) = lock(&self.images).clone();
         let genres = lock(&self.genres).clone();
         // Image per deck: chosen per song section, so it changes with the music.
@@ -1093,13 +1149,17 @@ impl LightShow {
         mixer: &Mixer,
         audible: &mut Vec<(String, f64, f32)>,
         analyses: &mut HashMap<String, Arc<Analysis>>,
+        partial: &HashSet<String>,
     ) -> (Option<f64>, bool, Option<String>) {
         let mut det = lock(&self.detectors);
         let mut bpm = None;
         let mut wants_loopback = false;
         if cfg.sound.fallback {
             for (id, t, _) in audible.iter_mut() {
-                if analyses.contains_key(id.as_str()) {
+                // A song playing from its partial analysis still feeds its
+                // detector, which takes over when the song plays past it.
+                let partial = partial.contains(id.as_str());
+                if analyses.contains_key(id.as_str()) && !partial {
                     continue;
                 }
                 // YouTube songs: samples tapped in their webview, or the
@@ -1125,6 +1185,9 @@ impl LightShow {
                         *entry = (Detector::new(rate), rate as usize);
                     }
                     entry.0.push(&mono);
+                    if partial {
+                        continue;
+                    }
                     if let Some(a) = entry.0.analysis() {
                         bpm = bpm.or(entry.0.bpm());
                         analyses.insert(id.clone(), Arc::new(a));
@@ -1151,6 +1214,9 @@ impl LightShow {
                     .collect();
                 d.push(&mono);
                 *last = pos;
+                if partial {
+                    continue;
+                }
                 if let Some(a) = d.analysis() {
                     bpm = bpm.or(d.bpm());
                     analyses.insert(id.clone(), Arc::new(a));
@@ -1719,6 +1785,68 @@ mod tests {
         show.set_config(off);
         show.frame(&mixer);
         assert!(!show.status().listening && show.status().bpm.is_none());
+    }
+
+    #[test]
+    fn songs_being_analysed_follow_their_partial_analysis() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        // The first 8 s are analysed (at a tempo the detector would not hear).
+        let beats: Vec<f64> = (0..20).map(|i| i as f64 * 0.6).collect();
+        let partial = Analysis {
+            bpm: 100.0,
+            beats,
+            duration: 8.0,
+            ..Default::default()
+        };
+        show.offer_partial("new-song", partial, (0.0, 8.0));
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("new-song".into(), pcm);
+        let mut buf = vec![0.0; 2 * 1_102];
+        // 3 s in: inside the analysed part.
+        for _ in 0..120 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!((st.bpm.unwrap() - 100.0).abs() < 0.5, "{:?}", st.bpm);
+        assert!(st.live_bpm.is_none());
+        // 7 s in: too close to the end of it, the live detector takes over.
+        for _ in 0..160 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!((st.bpm.unwrap() - 120.0).abs() <= 2.0, "{:?}", st.bpm);
+        // The full analysis replaces the partial one.
+        show.store_analysis(
+            &crate::library::Track {
+                id: "new-song".into(),
+                path: path.clone(),
+                title: "New".into(),
+                artist: None,
+                album: None,
+                genre: None,
+                year: None,
+                duration_secs: 12.0,
+            },
+            Analysis::default(),
+            true,
+        );
+        assert!(show.partial("new-song").is_none());
     }
 
     #[test]

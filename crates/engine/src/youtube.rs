@@ -456,6 +456,30 @@ impl Capture {
         (self.blocks.iter().filter(|b| **b).count() as f64 / total).min(1.0)
     }
 
+    /// Span (seconds) of the gap-free part around video time `t`.
+    fn run_around(&self, t: f64) -> Option<(f64, f64)> {
+        let at = (t.max(0.0) * CAPTURE_RATE as f64) as usize / BLOCK;
+        if !self.blocks.get(at).copied().unwrap_or(false) {
+            return None;
+        }
+        let mut first = at;
+        while first > 0 && self.blocks[first - 1] {
+            first -= 1;
+        }
+        let mut end = at + 1;
+        while self.blocks.get(end).copied().unwrap_or(false) {
+            end += 1;
+        }
+        let secs = |b: usize| (b * BLOCK).min(self.samples.len()) as f64 / CAPTURE_RATE as f64;
+        Some((secs(first), secs(end)))
+    }
+
+    /// The samples from the start up to video time `end`.
+    fn mono_until(&self, end: f64) -> Vec<f32> {
+        let n = ((end * CAPTURE_RATE as f64) as usize).min(self.samples.len());
+        self.samples[..n].to_vec()
+    }
+
     fn into_stereo(self) -> Vec<f32> {
         let len = ((self.duration * CAPTURE_RATE as f64) as usize).min(self.samples.len());
         self.samples[..len].iter().flat_map(|s| [*s, *s]).collect()
@@ -488,6 +512,9 @@ struct State {
     titles: HashMap<String, String>,
     /// Videos being analysed now (after capture).
     finishing: HashSet<String>,
+    /// Length (seconds) of the gap-free part each video's last partial
+    /// analysis covered (#229).
+    partial_secs: HashMap<String, f64>,
     /// Failed ahead-of-time attempts per video.
     attempts: HashMap<String, u32>,
     /// Last problem a window reported.
@@ -628,9 +655,31 @@ impl Engine {
                 .entry(chunk.video_id.clone())
                 .or_insert_with(|| Capture::new(duration));
             cap.write(chunk.t, chunk.rate, &samples);
-            cap.coverage() >= COMPLETE
+            let ready = cap.coverage() >= COMPLETE;
+            // The part heard so far shows and drives the lights (#229).
+            let run = (!ready).then(|| cap.run_around(chunk.t)).flatten();
+            let done = st.partial_secs.get(&chunk.video_id).copied().unwrap_or(0.0);
+            let due = run.filter(|(a, b)| crate::analyzer::partial_due(done, b - a));
+            if let Some(span) = due {
+                let st = &mut *st;
+                let cap = &st.captures[&chunk.video_id];
+                if self.partial_analysis(
+                    &track,
+                    || cap.mono_until(span.1),
+                    CAPTURE_RATE,
+                    span,
+                    true,
+                ) {
+                    st.partial_secs
+                        .insert(chunk.video_id.clone(), span.1 - span.0);
+                }
+            }
+            ready
         };
         if ready {
+            lock(&self.youtube.state)
+                .partial_secs
+                .remove(&chunk.video_id);
             self.youtube_finish(&chunk.video_id);
         }
     }
@@ -1372,6 +1421,50 @@ mod tests {
             "{}",
             a.tempo_at(30.0)
         );
+    }
+
+    #[test]
+    fn part_of_a_capture_shows_and_drives_the_lights_before_it_is_complete() {
+        let engine = Engine::headless(None);
+        let mut c = engine.lights.config();
+        c.lyrics.enabled = false;
+        engine.lights.set_config(c);
+        let video = "hhhhhhhhhhh";
+        let t = track(video, None, None, 60.0);
+        engine.player.set_playlist(vec![t.clone()]);
+        engine.youtube_report(TapReport {
+            video_id: video.into(),
+            mode: Some(TapMode::Prefetch),
+            state: "playing".into(),
+            duration: Some(60.0),
+            ..Default::default()
+        });
+        // The first 20 s of a minute are heard.
+        for (at, pcm) in click_blocks(24_000.0, 20.0, 120.0, 0.25) {
+            engine.youtube_chunk(TapChunk {
+                video_id: video.into(),
+                mode: TapMode::Prefetch,
+                t: at,
+                rate: 24_000.0,
+                speed: 2.0,
+                pcm,
+            });
+        }
+        let started = std::time::Instant::now();
+        while engine.lights.partial(&t.id).is_none() {
+            assert!(started.elapsed().as_secs() < 30, "no partial analysis");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let (a, (from, to)) = engine.lights.partial(&t.id).unwrap();
+        assert_eq!(from, 0.0);
+        assert!((10.0..=20.0).contains(&to), "{to}");
+        assert!((a.bpm - 120.0).abs() < 3.0, "{}", a.bpm);
+        assert!(!engine.lights.has_analysis(&t));
+        let view = engine.waveform(&t.id, 0).expect("partial waveform");
+        assert!(!view.complete && !view.analysed);
+        assert!(view.length as f64 >= to * 99.0);
+        assert!(!view.beats.is_empty());
+        assert!(view.beats.iter().all(|b| *b <= to));
     }
 
     #[test]
