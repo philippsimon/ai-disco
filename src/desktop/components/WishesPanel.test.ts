@@ -18,6 +18,7 @@ const wish = {
 vi.mock('../engine', () => ({
   wishes: vi.fn(async () => [wish]),
   guestSettings: vi.fn(async () => ({ enabled: true, autoAccept: true, occasion: '' })),
+  votesFeedback: vi.fn(async () => ({ reactions: { fire: 2, love: 0, tooLoud: 1 }, voted: [] })),
   decideDedication: vi.fn(async () => {}),
   approveWish: vi.fn(),
   rejectWish: vi.fn(),

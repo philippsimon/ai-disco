@@ -682,6 +682,28 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+  rescue: FloorRescue
+}
+
+// Dance-floor reading (crates/engine/src/floor.rs)
+export type FloorRescue = 'off' | 'next' | 'now'
+export type FloorVerdict = 'filled' | 'held' | 'emptied'
+
+export interface FloorReaction {
+  trackId: string
+  title: string
+  artist: string | null
+  before: number
+  after: number
+  verdict: FloorVerdict
+}
+
+export interface FloorView {
+  fill: number | null
+  reactions: FloorReaction[]
+  fillers: number
+  rescue: string | null
+  rescueSecsAgo: number | null
 }
 
 // Do-not-play list and content filters (crates/engine/src/rules.rs)
@@ -746,4 +768,150 @@ export interface KeyInfo {
   camelot: string
   /** Musical name, e.g. "Am". */
   name: string
+}
+
+// Live replanning (crates/engine/src/replan.rs)
+export interface ReplanSettings {
+  enabled: boolean
+  everySongs: number
+  window: number
+  autoApply: boolean
+}
+
+export interface ReplanProposal {
+  before: Track[]
+  after: Track[]
+  reason: string
+  automatic: boolean
+}
+
+export interface ReplanView {
+  settings: ReplanSettings
+  locked: string[]
+  proposal: ReplanProposal | null
+  songsSince: number
+}
+
+// Event timeline (crates/engine/src/timeline.rs)
+export interface EventPhase {
+  name: string
+  start: string
+  minutes: number
+  mood: string
+  energy: number
+  fixed: string[]
+}
+
+export interface Timeline {
+  phases: EventPhase[]
+  autoSwitch: boolean
+  plan: string[][]
+}
+
+export interface TimelineView {
+  timeline: Timeline
+  current: number | null
+}
+
+export interface PlannedPhase {
+  name: string
+  tracks: Track[]
+  reasons: string[]
+  minutes: number
+}
+
+export interface PlannedEvening {
+  title: string
+  summary: string
+  phases: PlannedPhase[]
+  plannedBy: string
+}
+
+// Saved playlists and event templates (crates/engine/src/playlists.rs)
+export interface PlaylistSummary {
+  id: string
+  name: string
+  songs: number
+  minutes: number
+}
+
+export interface LoadedPlaylist {
+  name: string
+  tracks: Track[]
+  missing: string[]
+}
+
+export interface TemplateSummary {
+  id: string
+  name: string
+  occasion: string
+}
+
+export interface EventTemplate {
+  name: string
+  crossfadeSecs: number
+  guests: GuestSettings
+  images: ImageSettings
+  mood: MoodSettings
+}
+
+// Played history (crates/engine/src/history.rs)
+export interface HistorySettings {
+  enabled: boolean
+  useInPlanning: boolean
+  avoidLastEvent: boolean
+}
+
+export interface EventSummary {
+  id: string
+  startedAt: number
+  songs: number
+  skipped: number
+}
+
+export interface PlayRecord {
+  trackId: string
+  path: string
+  title: string
+  artist: string | null
+  startedAt: number
+  playedSecs: number
+  durationSecs: number
+  skipped: boolean
+  crowd: number | null
+  wished: boolean
+}
+
+// Guest votes and reactions (crates/engine/src/votes.rs)
+export type Reaction = 'fire' | 'love' | 'tooLoud'
+
+export interface VoteSettings {
+  enabled: boolean
+  promoteAt: number
+  flash: boolean
+}
+
+export interface ReactionCounts {
+  fire: number
+  love: number
+  tooLoud: number
+}
+
+export interface VoteSong {
+  id: string
+  title: string
+  artist: string | null
+  votes: number
+  mine: boolean
+}
+
+export interface GuestVotes {
+  open: boolean
+  upcoming: VoteSong[]
+  reactions: ReactionCounts
+}
+
+export interface DjFeedback {
+  reactions: ReactionCounts
+  voted: VoteSong[]
 }
