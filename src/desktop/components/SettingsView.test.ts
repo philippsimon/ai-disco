@@ -11,6 +11,8 @@ vi.mock('../engine', () => ({
   guestSettings: vi.fn(async () => ({ enabled: true, autoAccept: false, occasion: '' })),
   voteSettings: vi.fn(async () => ({ enabled: true, promoteAt: 3, flash: true })),
   setVoteSettings: vi.fn(),
+  rules: vi.fn(async () => ({ songs: [], artists: [], genres: [], noExplicit: false })),
+  setRules: vi.fn(),
 }))
 
 describe('SettingsView', () => {

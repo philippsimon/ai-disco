@@ -27,6 +27,8 @@ pub struct Look {
     pub speed: f32,
     /// Effect size (follows the energy).
     pub zoom: f32,
+    /// Fog or haze output (fog machines only, set by `fog`).
+    pub fog: f32,
 }
 
 impl Look {
@@ -43,6 +45,7 @@ impl Look {
             tilt: self.tilt * k,
             speed: self.speed * k,
             zoom: self.zoom * k,
+            fog: self.fog * k,
         }
     }
 
@@ -59,6 +62,7 @@ impl Look {
             tilt: self.tilt + o.tilt,
             speed: self.speed + o.speed,
             zoom: self.zoom + o.zoom,
+            fog: self.fog + o.fog,
         }
     }
 }
@@ -74,9 +78,15 @@ pub struct ShowSettings {
     pub blackout: bool,
     /// Let the AI plan figures per song (needs a Claude key).
     pub ai_plans: bool,
+    /// Photosensitivity protection: at most three flashes per second per
+    /// fixture and no strobe (see `safety`).
+    pub photosensitive: bool,
     /// Look from the library the DJ triggered (see `looks`); empty =
     /// automatic (the AI plan's look or the generated show).
     pub look: String,
+    /// Target the DJ sends the moving heads to (see `targets`); empty =
+    /// the AI plan's target or none.
+    pub target: String,
 }
 
 impl Default for ShowSettings {
@@ -86,7 +96,9 @@ impl Default for ShowSettings {
             strobe_allowed: false,
             blackout: false,
             ai_plans: true,
+            photosensitive: true,
             look: String::new(),
+            target: String::new(),
         }
     }
 }
@@ -356,6 +368,14 @@ pub fn to_dmx_with(
                 (Channel::Pan, _) => byte(l.pan),
                 (Channel::Tilt, _) => byte(l.tilt),
                 (Channel::Fixed(v), _) => v,
+                (Channel::Fog, _) => byte(l.fog),
+                (Channel::Fan, _) => {
+                    if l.fog > 0.0 {
+                        255
+                    } else {
+                        0
+                    }
+                }
                 (Channel::Speed, _) if spec.ranges.is_empty() => byte(l.speed),
                 (Channel::Zoom, _) if spec.ranges.is_empty() => byte(l.zoom),
                 (
@@ -396,6 +416,7 @@ mod tests {
                 energy: 1.0,
             }],
             duration: 200.0,
+            ..Default::default()
         }
     }
 

@@ -27,6 +27,67 @@ pub struct Settings {
     pub ai: AiSettings,
     /// Guest votes and reactions.
     pub votes: crate::votes::VoteSettings,
+    /// Played history and how the planner uses it.
+    pub history: crate::history::HistorySettings,
+    /// Event timeline with phases.
+    pub timeline: crate::timeline::Timeline,
+    pub replan: crate::replan::ReplanSettings,
+    /// New-version notice (`updates.rs`).
+    pub updates: crate::updates::UpdateSettings,
+    /// Do-not-play list and content filters.
+    pub rules: crate::rules::ContentRules,
+    pub audio: AudioSettings,
+}
+
+/// Sound: loudness normalisation and the master limiter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AudioSettings {
+    /// Bring every song to the same loudness.
+    pub normalize: bool,
+    /// Level songs are brought to, in LUFS.
+    pub target_lufs: f64,
+    /// Peak limiter on the master output.
+    pub limiter: bool,
+    /// Highest output peak in dBFS.
+    pub ceiling_db: f64,
+    /// Master volume in dB (0 = full).
+    pub volume_db: f64,
+    /// Quieter times of day (quiet hours, dinner background).
+    pub rules: Vec<crate::volume::VolumeRule>,
+    /// Start crossfades on a phrase boundary and match tempos.
+    pub beat_match: bool,
+    /// Largest tempo change for matching, in percent.
+    pub max_tempo_change_pct: f64,
+    /// Add library songs when the playlist runs out.
+    pub keep_playing: bool,
+}
+
+impl Default for AudioSettings {
+    fn default() -> Self {
+        Self {
+            normalize: true,
+            target_lufs: crate::loudness::DEFAULT_TARGET_LUFS,
+            limiter: true,
+            ceiling_db: -1.0,
+            volume_db: 0.0,
+            rules: Vec::new(),
+            beat_match: true,
+            max_tempo_change_pct: 8.0,
+            keep_playing: true,
+        }
+    }
+}
+
+impl AudioSettings {
+    /// Keeps values in a range that cannot hurt speakers or ears.
+    pub fn clamped(mut self) -> Self {
+        self.target_lufs = self.target_lufs.clamp(-30.0, -6.0);
+        self.ceiling_db = self.ceiling_db.clamp(-12.0, 0.0);
+        self.volume_db = self.volume_db.clamp(-60.0, 0.0);
+        self.max_tempo_change_pct = self.max_tempo_change_pct.clamp(0.0, 16.0);
+        self
+    }
 }
 
 /// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
@@ -111,6 +172,12 @@ impl Default for Settings {
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
             votes: crate::votes::VoteSettings::default(),
+            history: crate::history::HistorySettings::default(),
+            timeline: crate::timeline::Timeline::default(),
+            replan: crate::replan::ReplanSettings::default(),
+            updates: crate::updates::UpdateSettings::default(),
+            audio: AudioSettings::default(),
+            rules: crate::rules::ContentRules::default(),
         }
     }
 }
