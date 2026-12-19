@@ -68,6 +68,11 @@ const en = {
       transitions: 'Transitions',
       beatMatch: 'Start fades on the beat at the start of a phrase and match the tempo',
       maxTempo: 'Largest tempo change: {pct} %',
+      cue: "Headphones (pre-listen)",
+      cueHint: "Listen to any song on a second output, such as headphones, while the party keeps playing.",
+      cueDevice: "Headphone output",
+      cueNone: "None",
+      cueVolume: "Headphone level: {db} dB",
       transitionStyle: 'Transition style',
       styles: {
         auto: 'Chosen per transition',
@@ -315,6 +320,14 @@ const en = {
       songs: 'Blocked songs',
       songsPlaceholder: 'Artist - Title',
       onePerLine: 'One entry per line. Genres and artists also match when they are part of a longer name.',
+    },
+    cue: {
+      label: "Headphones",
+      listen: "Listen on the headphones",
+      listenTo: "Listen to {track} on the headphones",
+      listening: "Headphones: {title}",
+      position: "Position",
+      stop: "Stop",
     },
     playlist: {
       hold: "Hold for the moment",

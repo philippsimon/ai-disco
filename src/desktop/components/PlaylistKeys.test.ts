@@ -3,6 +3,10 @@ import PlaylistPanel from './PlaylistPanel.vue'
 import type { PlayerState, Track } from '../../shared/types'
 
 vi.mock('../engine', () => ({
+  cuePlay: vi.fn(async () => {
+    throw 'Choose a headphone output in Settings > Sound first.'
+  }),
+  cueStatus: vi.fn(async () => ({ trackId: null })),
   playlistTempos: vi.fn(async () => ({ a: 124 })),
   playlistKeys: vi.fn(async () => ({
     a: { camelot: '8A', name: 'Am' },
@@ -38,5 +42,12 @@ describe('PlaylistPanel keys', () => {
     expect(keys[1]!.classes()).not.toContain('clash')
     expect(keys[2]!.classes()).toContain('clash')
     expect(keys[2]!.attributes('title')).toBe('Key D♭ clashes with the previous song')
+  })
+  it('asks for a headphone output before pre-listening', async () => {
+    const w = mount(PlaylistPanel, { props: { state } })
+    await flushPromises()
+    await w.findAll('[data-testid=cue]')[1]!.trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=cue-error]').text()).toContain('headphone output')
   })
 })

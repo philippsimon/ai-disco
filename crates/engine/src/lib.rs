@@ -8,6 +8,7 @@
 pub mod ai;
 pub mod analysis;
 pub mod announce;
+pub mod cue;
 pub mod decode;
 pub mod demo;
 pub mod engine;

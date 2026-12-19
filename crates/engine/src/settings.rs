@@ -30,6 +30,8 @@ pub struct Settings {
     pub audio: AudioSettings,
     pub mc: crate::announce::McSettings,
     pub mic: crate::mic::MicSettings,
+    /// Headphone cue output.
+    pub cue: crate::cue::CueSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -170,6 +172,7 @@ impl Default for Settings {
             audio: AudioSettings::default(),
             mc: crate::announce::McSettings::default(),
             mic: crate::mic::MicSettings::default(),
+            cue: crate::cue::CueSettings::default(),
             rules: crate::rules::ContentRules::default(),
         }
     }

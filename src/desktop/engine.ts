@@ -4,6 +4,8 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  CueSettings,
+  CueStatus,
   DemoInfo,
   KeyInfo,
   EventImage,
@@ -183,6 +185,13 @@ export const mcStatus = () => invoke<McStatus>('mc_status')
 export const mcStart = (text: string) => invoke<void>('mc_start', { text })
 export const mcEnd = (id: string | null) => invoke<void>('mc_end', { id })
 export const mcWrite = (what: string, language: string) => invoke<string>('mc_write', { what, language })
+export const cueDevices = () => invoke<string[]>('cue_devices')
+export const cueSettings = () => invoke<CueSettings>('cue_settings')
+export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_settings', { settings })
+export const cuePlay = (trackId: string, from: number | null = null) => invoke<void>('cue_play', { trackId, from })
+export const cueStop = () => invoke<void>('cue_stop')
+export const cueSeek = (secs: number) => invoke<void>('cue_seek', { secs })
+export const cueStatus = () => invoke<CueStatus>('cue_status')
 export const micSettings = () => invoke<MicSettings>('mic_settings')
 export const setMicSettings = (settings: MicSettings) => invoke<void>('mic_set_settings', { settings })
 export const micTalk = (on: boolean) => invoke<void>('mic_talk', { on })

@@ -706,3 +706,20 @@ export interface KeyInfo {
   /** Musical name, e.g. "Am". */
   name: string
 }
+
+/** Headphone cue output (#83). */
+export interface CueSettings {
+  /** Output device for pre-listening; null = none chosen. */
+  device: string | null
+  volumeDb: number
+}
+
+/** What the headphones play. */
+export interface CueStatus {
+  trackId: string | null
+  title: string | null
+  loading: boolean
+  positionSecs: number
+  durationSecs: number
+  error: string | null
+}

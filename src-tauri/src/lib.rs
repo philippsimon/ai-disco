@@ -466,6 +466,41 @@ async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<Str
 }
 
 #[tauri::command]
+fn cue_devices(engine: Eng) -> Vec<String> {
+    engine.cue_devices()
+}
+
+#[tauri::command]
+fn cue_settings(engine: Eng) -> ai_disco_engine::cue::CueSettings {
+    engine.cue_settings()
+}
+
+#[tauri::command]
+fn cue_set_settings(engine: Eng, settings: ai_disco_engine::cue::CueSettings) {
+    engine.set_cue_settings(settings)
+}
+
+#[tauri::command]
+fn cue_play(engine: Eng, track_id: String, from: Option<f64>) -> Result<(), String> {
+    engine.cue_play(&track_id, from).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cue_stop(engine: Eng) {
+    engine.cue_stop()
+}
+
+#[tauri::command]
+fn cue_seek(engine: Eng, secs: f64) {
+    engine.cue_seek(secs)
+}
+
+#[tauri::command]
+fn cue_status(engine: Eng) -> ai_disco_engine::cue::CueStatus {
+    engine.cue_status()
+}
+
+#[tauri::command]
 fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
     engine.mic_settings()
 }
@@ -768,6 +803,13 @@ pub fn run() {
             player_state,
             playlist_tempos,
             playlist_keys,
+            cue_devices,
+            cue_settings,
+            cue_set_settings,
+            cue_play,
+            cue_stop,
+            cue_seek,
+            cue_status,
             remote_info,
             remote_set_password,
             lights_config,

@@ -59,6 +59,11 @@ const fr: Messages = {
       transitions: 'Transitions',
       beatMatch: 'Lancer les fondus sur le temps au début d’une phrase et caler le tempo',
       maxTempo: 'Changement de tempo maximal : {pct} %',
+      cue: "Casque (pré-écoute)",
+      cueHint: "Écoutez n’importe quel morceau sur une deuxième sortie, comme un casque, pendant que la fête continue.",
+      cueDevice: "Sortie casque",
+      cueNone: "Aucune",
+      cueVolume: "Niveau du casque : {db} dB",
       transitionStyle: 'Style de transition',
       styles: {
         auto: 'Choisi à chaque transition',
@@ -306,6 +311,14 @@ const fr: Messages = {
       songs: 'Titres bloqués',
       songsPlaceholder: 'Artiste - Titre',
       onePerLine: 'Une entrée par ligne. Genres et artistes correspondent aussi s’ils font partie d’un nom plus long.',
+    },
+    cue: {
+      label: "Casque",
+      listen: "Écouter au casque",
+      listenTo: "Écouter {track} au casque",
+      listening: "Casque : {title}",
+      position: "Position",
+      stop: "Arrêter",
     },
     playlist: {
       hold: "Tenir pour le moment",

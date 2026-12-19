@@ -401,6 +401,13 @@ impl Mixer {
         self.decks[self.active] = Deck::new(track_id, pcm, 0);
     }
 
+    /// Empties both decks (silence).
+    pub fn stop(&mut self) {
+        self.fade = None;
+        self.pending = None;
+        self.decks = [Deck::default(), Deck::default()];
+    }
+
     /// Moves the active deck to `secs` (e.g. past leading silence).
     pub fn seek(&mut self, secs: f64) {
         let rate = self.rate as f64;

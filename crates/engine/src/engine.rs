@@ -27,6 +27,8 @@ pub struct Engine {
     pub(crate) library: Mutex<Vec<Track>>,
     output: Mutex<Option<AudioOutput>>,
     output_error: Option<String>,
+    /// Headphone cue player (#83).
+    pub(crate) cue: Arc<crate::cue::CuePlayer>,
     /// False for headless engines; the watchdog then leaves output alone.
     audio_enabled: bool,
     settings: Mutex<Settings>,
@@ -205,6 +207,7 @@ impl Engine {
             library: Mutex::new(library),
             output: Mutex::new(out),
             output_error,
+            cue: Arc::new(crate::cue::CuePlayer::new(rate, audio)),
             audio_enabled: audio,
             settings: Mutex::new(settings),
             settings_path,

@@ -59,6 +59,11 @@ const it: Messages = {
       transitions: 'Transizioni',
       beatMatch: 'Avvia le dissolvenze sul beat all’inizio di una frase e allinea il tempo',
       maxTempo: 'Variazione di tempo massima: {pct} %',
+      cue: "Cuffie (preascolto)",
+      cueHint: "Ascolta qualsiasi brano su una seconda uscita, come le cuffie, mentre la festa continua.",
+      cueDevice: "Uscita cuffie",
+      cueNone: "Nessuna",
+      cueVolume: "Livello cuffie: {db} dB",
       transitionStyle: 'Stile di transizione',
       styles: {
         auto: 'Scelto a ogni transizione',
@@ -306,6 +311,14 @@ const it: Messages = {
       songs: 'Brani bloccati',
       songsPlaceholder: 'Artista - Titolo',
       onePerLine: 'Una voce per riga. Generi e artisti valgono anche se fanno parte di un nome più lungo.',
+    },
+    cue: {
+      label: "Cuffie",
+      listen: "Ascolta in cuffia",
+      listenTo: "Ascolta {track} in cuffia",
+      listening: "Cuffie: {title}",
+      position: "Posizione",
+      stop: "Ferma",
     },
     playlist: {
       hold: "Tieni per il momento",

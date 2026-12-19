@@ -59,6 +59,11 @@ const es: Messages = {
       transitions: 'Transiciones',
       beatMatch: 'Empezar las mezclas en el beat al inicio de una frase e igualar el tempo',
       maxTempo: 'Cambio de tempo máximo: {pct} %',
+      cue: "Auriculares (preescucha)",
+      cueHint: "Escucha cualquier canción en una segunda salida, como unos auriculares, mientras la fiesta sigue.",
+      cueDevice: "Salida de auriculares",
+      cueNone: "Ninguna",
+      cueVolume: "Nivel de auriculares: {db} dB",
       transitionStyle: 'Estilo de transición',
       styles: {
         auto: 'Elegido en cada transición',
@@ -306,6 +311,14 @@ const es: Messages = {
       songs: 'Canciones bloqueadas',
       songsPlaceholder: 'Artista - Título',
       onePerLine: 'Una entrada por línea. Géneros y artistas también coinciden si forman parte de un nombre más largo.',
+    },
+    cue: {
+      label: "Auriculares",
+      listen: "Escuchar en los auriculares",
+      listenTo: "Escuchar {track} en los auriculares",
+      listening: "Auriculares: {title}",
+      position: "Posición",
+      stop: "Detener",
     },
     playlist: {
       hold: "Mantener para el momento",

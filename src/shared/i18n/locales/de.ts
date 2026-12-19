@@ -59,6 +59,11 @@ const de: Messages = {
       transitions: 'Übergänge',
       beatMatch: 'Überblendungen auf dem Beat am Phrasenanfang starten und das Tempo angleichen',
       maxTempo: 'Größte Tempoänderung: {pct} %',
+      cue: "Kopfhörer (Vorhören)",
+      cueHint: "Hör jeden Song auf einem zweiten Ausgang an, z. B. Kopfhörern, während die Party weiterläuft.",
+      cueDevice: "Kopfhörer-Ausgang",
+      cueNone: "Keiner",
+      cueVolume: "Kopfhörer-Pegel: {db} dB",
       transitionStyle: 'Übergangsstil',
       styles: {
         auto: 'Pro Übergang wählen',
@@ -306,6 +311,14 @@ const de: Messages = {
       songs: 'Gesperrte Songs',
       songsPlaceholder: 'Interpret - Titel',
       onePerLine: 'Ein Eintrag pro Zeile. Genres und Interpreten passen auch, wenn sie Teil eines längeren Namens sind.',
+    },
+    cue: {
+      label: "Kopfhörer",
+      listen: "Auf dem Kopfhörer anhören",
+      listenTo: "{track} auf dem Kopfhörer anhören",
+      listening: "Kopfhörer: {title}",
+      position: "Position",
+      stop: "Stopp",
     },
     playlist: {
       hold: "Für den Moment halten",

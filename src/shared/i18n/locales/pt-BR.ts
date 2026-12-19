@@ -59,6 +59,11 @@ const ptBR: Messages = {
       transitions: 'Transições',
       beatMatch: 'Começar as mixagens no beat no início de uma frase e igualar o andamento',
       maxTempo: 'Mudança máxima de andamento: {pct} %',
+      cue: "Fones (pré-escuta)",
+      cueHint: "Ouça qualquer música em uma segunda saída, como fones de ouvido, enquanto a festa continua.",
+      cueDevice: "Saída dos fones",
+      cueNone: "Nenhuma",
+      cueVolume: "Nível dos fones: {db} dB",
       transitionStyle: 'Estilo de transição',
       styles: {
         auto: 'Escolhido a cada transição',
@@ -306,6 +311,14 @@ const ptBR: Messages = {
       songs: 'Músicas bloqueadas',
       songsPlaceholder: 'Artista - Título',
       onePerLine: 'Uma entrada por linha. Gêneros e artistas também valem quando fazem parte de um nome maior.',
+    },
+    cue: {
+      label: "Fones",
+      listen: "Ouvir nos fones",
+      listenTo: "Ouvir {track} nos fones",
+      listening: "Fones: {title}",
+      position: "Posição",
+      stop: "Parar",
     },
     playlist: {
       hold: "Segurar para o momento",
