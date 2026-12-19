@@ -77,6 +77,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "fog",
+      "icon": "🌫️",
+      "title": "Fog timed for lasers",
+      "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",

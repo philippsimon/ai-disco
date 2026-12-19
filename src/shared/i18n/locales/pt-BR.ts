@@ -444,7 +444,7 @@ const ptBR: Messages = {
         cancel: 'Cancelar',
         usedBy: { one: 'Usado por {count} aparelho', other: 'Usado por {count} aparelhos' },
       },
-      functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
+      functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', fog: 'Névoa', fan: 'Ventoinha', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
       looks: {
         title: 'Look',
         help: 'Looks consagrados de iluminadores: movimento, cor e intensidade juntos. Eles se adaptam ao seu equipamento; luzes sem pan e tilt pulam o movimento.',
@@ -475,6 +475,19 @@ const ptBR: Messages = {
           'last-song': 'Última música',
           'speech': 'Discurso',
         },
+      },
+      fog: {
+        title: 'Fumaça e haze',
+        help: 'O show solta fumaça alguns segundos antes dos momentos de laser e feixes, mantém um haze leve enquanto tocam, dá uma rajada no drop e deixa a sala limpar nas partes calmas.',
+        none: 'Adicione uma máquina de fumaça ou haze (tipo com canal de fumaça) para que lasers e feixes apareçam no ar.',
+        off: 'Fumaça desligada',
+        on: 'Ligar fumaça de novo',
+        room: 'Sala',
+        rooms: { small: 'Pequena (sala de estar, bar)', medium: 'Média (salão de festas)', large: 'Grande (galpão)' },
+        ventilated: 'Bem ventilada (a fumaça some rápido)',
+        maxDuty: 'Fumaça no máximo {percent} % do tempo',
+        now: 'Fumaça agora: {percent} %',
+        detectors: 'Verifique os detectores de fumaça do local antes de usar fumaça.',
       },
       groups: {
         title: 'Grupos',

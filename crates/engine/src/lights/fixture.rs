@@ -28,6 +28,10 @@ pub enum Channel {
     Zoom,
     /// Rotation of a figure or gobo.
     Rotation,
+    /// Fog or haze output of a fog/haze machine (0 = no fog).
+    Fog,
+    /// Fan of a fog/haze machine; runs while it makes fog.
+    Fan,
     /// Anything else; holds its default value unless a plan picks a range.
     Other,
 }
@@ -204,6 +208,15 @@ pub fn builtin_profiles() -> Vec<Profile> {
             "Moving head, simple (7 ch)",
             &[Pan, Tilt, Dimmer, Red, Green, Blue, Strobe],
         ),
+        Profile {
+            description: "Fog machine: the show fogs ahead of laser and beam moments.".into(),
+            ..p("Fog machine (1 ch)", &[Fog])
+        },
+        Profile {
+            description: "Haze machine with fan: low, even haze for lasers and beams.".into(),
+            ..p("Haze machine (2 ch)", &[Fog, Fan])
+        },
+        // Last: tests and callers take the laser template with `pop()`.
         laser_template(),
     ]
 }
