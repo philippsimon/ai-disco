@@ -742,6 +742,8 @@ export interface MidiStatus {
   learning: number | null
   last: MidiTrigger | null
   error: string | null
+}
+
 // Live replanning (crates/engine/src/replan.rs)
 export interface ReplanSettings {
   enabled: boolean
