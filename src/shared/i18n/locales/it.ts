@@ -387,7 +387,7 @@ const it: Messages = {
       moveDown: 'Sposta {track} giù',
       remove: 'Rimuovi {track}',
     },
-    transport: { mixOutHere: 'Mixa da qui', autoCues: 'Punti cue automatici', cueOutAt: 'Mixa da {time}', crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}" },
+    transport: { mixOutHere: 'Mixa da qui', autoCues: 'Punti cue automatici', cueOutAt: 'Mixa da {time}', crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}", vocalsOff: "Voce off", vocalsBack: "Voce on", vocalsOffHint: "Karaoke: toglie la voce principale dal centro del mix stereo e mantiene il basso. Funziona meglio con mix da studio con la voce al centro." },
     remote: {
       button: 'Telecomando dal telefono',
       openOnPhone: 'Apri su un telefono nella stessa rete Wi-Fi:',

@@ -542,6 +542,16 @@ fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
 }
 
 #[tauri::command]
+fn karaoke_vocals_off(engine: Eng) -> bool {
+    engine.vocals_off()
+}
+
+#[tauri::command]
+fn karaoke_set_vocals_off(engine: Eng, off: bool) {
+    engine.set_vocals_off(off)
+}
+
+#[tauri::command]
 fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
     engine.decide_dedication(id, show)
 }
@@ -996,6 +1006,8 @@ pub fn run() {
             wishes_approve,
             wishes_reject,
             wishes_dedication,
+            karaoke_vocals_off,
+            karaoke_set_vocals_off,
             video_loops,
             guests_settings,
             guests_set_settings,

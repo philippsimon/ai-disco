@@ -45,6 +45,7 @@ pub mod transition;
 pub mod updates;
 pub mod video;
 pub mod vj;
+pub mod vocals;
 pub mod volume;
 pub mod votes;
 

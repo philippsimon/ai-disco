@@ -387,7 +387,7 @@ const fr: Messages = {
       moveDown: 'Descendre {track}',
       remove: 'Retirer {track}',
     },
-    transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}" },
+    transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}", vocalsOff: "Voix coupée", vocalsBack: "Voix activée", vocalsOffHint: "Karaoké : retire la voix principale du centre du mix stéréo et garde la basse. Fonctionne le mieux sur des mix studio avec une voix centrée." },
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',

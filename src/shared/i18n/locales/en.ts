@@ -401,6 +401,9 @@ const en = {
       crossfade: 'Crossfade {secs} s',
       label: "Now playing",
       upNext: "Up next: {track}",
+      vocalsOff: "Vocals off",
+      vocalsBack: "Vocals back",
+      vocalsOffHint: "Karaoke: removes the lead voice from the middle of the stereo mix and keeps the bass. Works best on studio mixes with a centred voice.",
     },
     remote: {
       button: 'Phone remote',
