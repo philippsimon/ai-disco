@@ -92,6 +92,13 @@
       "status": "available"
     },
     {
+      "id": "control",
+      "icon": "🎛️",
+      "title": "MIDI controller and shortcuts",
+      "text": "Run the party with a cheap MIDI pad or the keyboard: next song, blackout, fog, blinder, strobe, looks and the light master on a fader. Press Learn, hit a pad, done.",
+      "status": "available"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",

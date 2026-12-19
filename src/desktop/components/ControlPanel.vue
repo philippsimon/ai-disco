@@ -27,7 +27,7 @@ const LOOK_IDS = Object.values(LOOKS).flat()
 /** Options of the "add" picker: value = JSON of the action. */
 const choices = computed(() => [
   ...SIMPLE.map((type) => ({ value: JSON.stringify({ type }), label: actionLabel({ type } as ControlAction) })),
-  ...HITS.map(([c, hue]) => ({ value: JSON.stringify({ type: 'colourHit', hue }), label: actionLabel({ type: 'colourHit', hue }) })),
+  ...HITS.map(([, hue]) => ({ value: JSON.stringify({ type: 'colourHit', hue }), label: actionLabel({ type: 'colourHit', hue }) })),
   ...LOOK_IDS.map((look) => ({ value: JSON.stringify({ type: 'look', look }), label: actionLabel({ type: 'look', look }) })),
 ])
 
@@ -80,7 +80,8 @@ function onKey(e: KeyboardEvent) {
   const combo = e.code === 'Escape' ? '' : comboOf(e)
   // A key does one thing: take it away from other bindings.
   for (const b of settings.value.bindings) if (combo && b.key === combo) b.key = ''
-  settings.value.bindings[i].key = combo
+  const b = settings.value.bindings[i]
+  if (b) b.key = combo
   recordingKey.value = null
   recording.value = false
   void save()
