@@ -12,6 +12,7 @@ import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import YouTubePanel from './components/YouTubePanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import SourceIcon, { type SourceIconName } from './components/SourceIcon.vue'
 import SavedPanel from './components/SavedPanel.vue'
 import TimelinePanel from './components/TimelinePanel.vue'
 import ReplanPanel from './components/ReplanPanel.vue'
@@ -51,7 +52,21 @@ function finishSetup() {
   showSetup.value = false
 }
 /** Which way of adding music the side card shows. */
-const source = ref<'ai' | 'library' | 'youtube' | 'saved' | 'timeline'>('ai')
+const source = ref<SourceIconName>('ai')
+/** Side tabs (#212): icons with their name as tooltip; guest wishes are one of them. */
+const tabs = computed<{ id: SourceIconName; label: string }[]>(() => [
+  { id: 'ai', label: t('desktop.ai.title') },
+  { id: 'library', label: t('desktop.library.title') },
+  { id: 'youtube', label: t('desktop.youtube.title') },
+  { id: 'saved', label: t('desktop.saved.title') },
+  { id: 'timeline', label: t('desktop.timeline.tab') },
+  {
+    id: 'wishes',
+    label: waitingWishes.value
+      ? `${t('desktop.wishes.title')} · ${t('desktop.wishes.waiting', { count: waitingWishes.value })}`
+      : t('desktop.wishes.title'),
+  },
+])
 const openSettings = (s: SettingsSection) => {
   section.value = s
   view.value = 'settings'
@@ -209,12 +224,22 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     </main>
     <main v-else class="music">
       <div class="add">
-        <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
-          <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
-          <button type="button" role="tab" :aria-selected="source === 'library'" data-testid="library-tab" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
-          <button type="button" role="tab" :aria-selected="source === 'youtube'" data-testid="youtube-tab" @click="source = 'youtube'">{{ t('desktop.youtube.title') }}</button>
-          <button type="button" role="tab" :aria-selected="source === 'saved'" data-testid="saved-tab" @click="source = 'saved'">{{ t('desktop.saved.title') }}</button>
-          <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
+        <div class="segmented tabs" role="tablist" :aria-label="t('desktop.addMusic')">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="tab"
+            :aria-selected="source === tab.id"
+            :aria-label="tab.label"
+            :data-tip="tab.label"
+            :data-testid="`${tab.id}-tab`"
+            @click="source = tab.id"
+          >
+            <SourceIcon :name="tab.id" />
+            <span v-if="tab.id === 'wishes' && waitingWishes" class="tab-badge" aria-hidden="true">{{ waitingWishes }}</span>
+          </button>
         </div>
         <div v-if="source === 'ai' && info" class="ai-stack">
           <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
@@ -224,13 +249,15 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <SavedPanel v-else-if="source === 'saved' && info" :playlist-ids="state.playlist.map((x) => x.id)" @use="useAi" />
         <TimelinePanel v-else-if="source === 'timeline' && info" :library="library" />
         <LibraryPanel
-          v-else
+          v-else-if="source === 'library' || !info"
           :tracks="library"
           :in-playlist="inPlaylist"
           @add="add"
           @open-sound="openSettings('audio')"
           @open-library-settings="openSettings('library')"
         />
+        <!-- v-show: the wishes keep polling and counting while another tab is open. -->
+        <WishesPanel v-if="info" v-show="source === 'wishes'" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
       </div>
       <PlaylistPanel
         class="playlist"
@@ -242,7 +269,6 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @insert="insert"
         @hold="engine.setHold"
       />
-      <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
   </div>
 </template>
@@ -276,21 +302,34 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .music {
   display: grid; gap: 1px; background: var(--border);
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
-  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-areas: 'playlist add' 'playlist wishes';
+  grid-template-areas: 'playlist add';
 }
 /* Panels touch each other: no card frame inside the music view. */
 .music .panel, .music .segmented { border: 0; border-radius: 0; box-shadow: none; }
 .music .playlist { padding: 0.5rem 0.6rem 0; }
 .add { grid-area: add; display: flex; flex-direction: column; gap: 1px; min-height: 0; min-width: 0; background: var(--border); }
-.add > :last-child { flex: 1; }
+.add > :not(.segmented) { flex: 1; }
 .ai-stack { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: auto; background: var(--surface); }
 .ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
-.wishes { grid-area: wishes; }
 .segmented { display: flex; gap: 0.2rem; padding: 0.25rem; background: var(--surface); }
 .segmented button { flex: 1; padding: 0.35rem 0.5rem; border-color: transparent; background: transparent; color: var(--muted); font-size: 0.9rem; border-radius: 7px; }
 .segmented button[aria-selected='true'] { background: var(--surface-3); color: var(--text); }
+/* Icon tabs (#212): line icons, the active one underlined, the name as tooltip on hover. */
+.tabs { padding: 0; gap: 0; border-block-end: 1px solid var(--border); }
+.tabs .tab { position: relative; display: grid; place-items: center; padding: 0.55rem 0; border-radius: 0; color: var(--muted); }
+.tabs .tab:hover { background: var(--surface-2); color: var(--text); }
+.tabs .tab[aria-selected='true'] { background: transparent; color: var(--text); box-shadow: inset 0 -3px var(--accent); }
+.tab-badge { position: absolute; inset-block-start: 0.2rem; inset-inline-start: calc(50% + 0.35rem); background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.35rem; font-size: 0.68rem; font-weight: 700; line-height: 1.15rem; }
+.tab[data-tip]::after {
+  content: attr(data-tip); position: absolute; z-index: 20; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 50%; translate: -50% 0;
+  padding: 0.25rem 0.6rem; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border); color: var(--text);
+  font-size: 0.8rem; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity 0.12s 0.15s;
+}
+.tab[data-tip]:dir(rtl)::after { translate: 50% 0; }
+.tab:first-child::after { inset-inline-start: 0.25rem; translate: none; }
+.tab:last-child::after { inset-inline-start: auto; inset-inline-end: 0.25rem; translate: none; }
+.tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
   .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
   .deck:has(.deck-waves) { grid-template-columns: 18rem minmax(0, 1fr); }
@@ -298,8 +337,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
   .deck:has(.deck-waves) { grid-template-columns: minmax(0, 1fr); }
-  .music { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'playlist' 'wishes' 'add'; }
+  .music { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'playlist' 'add'; }
   .music > * { max-height: 70vh; }
-  .add > :last-child { min-height: 18rem; }
+  .add > :not(.segmented) { min-height: 18rem; }
 }
 </style>
