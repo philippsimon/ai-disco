@@ -85,6 +85,14 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "presets",
+      "icon": "🎚️",
+      "title": "Light presets for every moment",
+      "text": "Switch to up to four named looks with one click, from blackout and bright white to a warm light for speeches. When the music pauses the lights keep their look, or switch to the preset you chose for pauses.",
+      "status": "available",
+      "screenshot": "desktop-presets"
+    },
+    {
       "id": "hue",
       "icon": "💡",
       "title": "Philips Hue joins the party",

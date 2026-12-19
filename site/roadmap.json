@@ -18,9 +18,9 @@
     {
       "version": "0.3.0",
       "title": "Light groups, a cleaner desktop and a DJ that sounds real",
-      "summary": "Group your lamps with synced effects, see where moving heads point, and a redesigned desktop. Plus mixing like a real DJ: even loudness, smart cut points, beat-aligned transitions, volume rules and no dead air; saved playlists, live replanning, spoken announcements, a do-not-play list, an event timeline, a played-song history, guest votes and dance-floor reading; fog timed with lasers, a library of proven light looks, rig templates, output safety and Philips Hue; overlays, dedications, a pre-event check and a sturdier phone remote.",
-      "features": ["groups", "desktop", "sound", "prepare", "setup", "joining", "library", "updates", "saved", "replan", "rules", "timeline", "history", "votes", "floor"],
-      "issues": [60, 62, 66, 77, 79, 80, 82, 84, 86, 87, 88, 89, 90, 92, 94, 95, 96, 97, 98, 99, 102, 103, 104, 106, 107, 110, 115, 116, 118, 119, 120, 121, 122, 125, 153, 162]
+      "summary": "Group your lamps with synced effects, see where moving heads point, switch to named light presets with one click, and a redesigned desktop. Plus mixing like a real DJ: even loudness, smart cut points, beat-aligned transitions, volume rules and no dead air; saved playlists, live replanning, spoken announcements, a do-not-play list, an event timeline, a played-song history, guest votes and dance-floor reading; fog timed with lasers, a library of proven light looks, rig templates, output safety and Philips Hue; overlays, dedications, a pre-event check and a sturdier phone remote.",
+      "features": ["groups", "presets", "desktop", "sound", "prepare", "setup", "joining", "library", "updates", "saved", "replan", "rules", "timeline", "history", "votes", "floor"],
+      "issues": [60, 62, 65, 66, 77, 79, 80, 82, 84, 86, 87, 88, 89, 90, 92, 94, 95, 96, 97, 98, 99, 102, 103, 104, 106, 107, 110, 115, 116, 118, 119, 120, 121, 122, 125, 153, 162]
     },
     {
       "version": "0.4.0",

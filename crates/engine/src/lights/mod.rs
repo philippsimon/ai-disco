@@ -9,6 +9,7 @@ pub mod hue;
 pub mod live;
 pub mod looks;
 pub mod ofl;
+pub mod presets;
 pub mod safety;
 pub mod show;
 pub mod sound;
@@ -19,6 +20,7 @@ pub use figures::{LightPlan, Selection};
 pub use fixture::{builtin_profiles, Channel, ChannelSpec, PatchedFixture, Profile, ValueRange};
 pub use fog::{FogSettings, RoomSize};
 pub use groups::{FixtureGroup, GroupColours, GroupMotion};
+pub use presets::LightPreset;
 pub use show::{Look, ShowSettings};
 
 use serde::{Deserialize, Serialize};

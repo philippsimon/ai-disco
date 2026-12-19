@@ -98,6 +98,8 @@ const playing = computed(() => !!current.value && !props.state.paused)
           @input="emit('crossfade', Number(($event.target as HTMLInputElement).value))"
         />
       </label>
+      <!-- Extra live controls, e.g. light presets. -->
+      <slot name="controls" />
     </div>
   </footer>
 </template>
