@@ -629,6 +629,17 @@ export interface PrepareReport {
   identifying: number | null
 }
 
+/** New-version notice (crates/engine/src/updates.rs). */
+export interface UpdateSettings {
+  check: boolean
+  channel: 'stable' | 'test'
+}
+
+export interface UpdateInfo {
+  version: string
+  url: string
+  test: boolean
+}
 
 /** What starting the demo did (crates/engine/src/demo.rs). */
 export interface DemoInfo {

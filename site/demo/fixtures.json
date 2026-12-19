@@ -248,6 +248,13 @@
     }
   },
   "ipc": {
+    "updates_check": null,
+    "updates_settings": {
+      "check": true,
+      "channel": "stable"
+    },
+    "updates_set_settings": null,
+    "updates_open": null,
     "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
     "rules_set": null,
     "demo_start": {

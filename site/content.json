@@ -168,6 +168,13 @@
       "status": "in-progress"
     },
     {
+      "id": "updates",
+      "icon": "🔔",
+      "title": "Know when there is something new",
+      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
