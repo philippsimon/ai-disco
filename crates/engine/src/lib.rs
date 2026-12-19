@@ -29,6 +29,7 @@ pub mod prepare;
 pub mod recorder;
 pub mod remote;
 pub mod requests;
+pub mod rules;
 pub mod scenes;
 pub mod secrets;
 pub mod settings;
