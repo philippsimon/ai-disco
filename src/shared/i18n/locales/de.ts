@@ -164,6 +164,16 @@ const de: Messages = {
       finish: "Fertig",
       again: "Einrichtung erneut starten",
     },
+    updates: {
+      title: "Updates",
+      check: "Bescheid geben, wenn eine neue Version erscheint",
+      testChannel: "Auch Testversionen (für Tester)",
+      hint: "Fragt beim Start und einmal am Tag GitHub Releases. Es wird nichts von selbst heruntergeladen oder installiert.",
+      available: "AI Disco {version} ist verfügbar.",
+      availableTest: "Testversion {version} ist verfügbar.",
+      download: "Herunterladen",
+      dismiss: "Hinweis ausblenden",
+    },
     images: {
       title: "Event-Bilder",
       add: "Logos oder Fotos hinzufügen",
@@ -656,6 +666,16 @@ const de: Messages = {
     nowPlaying: "Jetzt läuft",
     wishSong: "Song wünschen",
     waiting: 'Warte auf AI Disco…',
+  },
+  live: {
+    title: 'Live',
+    blinder: 'Blinder',
+    strobe: 'Stroboskop',
+    strobeOff: 'Stroboskop-Effekte sind in den Lichteinstellungen aus',
+    colourHit: 'Farb-Hit',
+    blackout: 'Blackout',
+    colour: 'Farbe',
+    override: 'Farbe überblenden',
   },
   remote: {
     title: 'AI Disco · DJ',
