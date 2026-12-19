@@ -11,7 +11,8 @@ const loggedIn = ref(!!api.getToken())
 const passwordSet = ref(true)
 const password = ref('')
 const loginError = ref('')
-const state = ref<PlayerState | null>(null)
+const state = ref<PlayerState | null>(api.lastState())
+const online = ref(true)
 const actionError = ref('')
 const waiting = ref<Wish[]>([])
 let stop: (() => void) | undefined
@@ -46,6 +47,11 @@ function connect() {
   stop = api.subscribe(
     (s) => (state.value = s),
     () => (loggedIn.value = false),
+    (connected) => {
+      online.value = connected
+      // Catch up on wishes missed while offline.
+      if (connected) void loadWishes()
+    },
   )
 }
 
@@ -88,6 +94,9 @@ async function act(fn: () => Promise<unknown>) {
       <h1>{{ t('remote.title') }}</h1>
       <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
     </header>
+    <p v-if="loggedIn && !online" class="offline" role="status" data-testid="offline">
+      {{ state ? t('remote.reconnectingLast') : t('remote.reconnecting') }}
+    </p>
 
     <form v-if="!loggedIn" class="login" @submit.prevent="submit">
       <p v-if="!passwordSet">{{ t('remote.setPasswordFirst') }}</p>
@@ -173,6 +182,7 @@ async function act(fn: () => Promise<unknown>) {
 </template>
 
 <style scoped>
+.offline { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 20%, var(--surface)); }
 main { padding: 1rem; max-width: 640px; margin: 0 auto; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; }
 h1 { color: var(--accent); font-size: 1.3rem; margin: 0; }

@@ -351,10 +351,14 @@ impl Engine {
         let llm = self.llm()?;
         // Remember the occasion: guest wishes are judged against it.
         self.update_settings(|s| s.guests.occasion = req.occasion.trim().to_string());
-        let library = self.library();
+        let library = self.allowed_library();
         let analyses = self.lights.analyses();
         let shortlist = self.shortlist_size(&llm);
-        crate::ai::plan_playlist(&llm, &library, &analyses, req, shortlist).await
+        let req = crate::ai::PlaylistRequest {
+            rules: self.settings().rules.prompt_line(),
+            ..req.clone()
+        };
+        crate::ai::plan_playlist(&llm, &library, &analyses, &req, shortlist).await
     }
 
     /// Changes the AI settings and saves them.
@@ -857,7 +861,7 @@ impl Engine {
                 .take(5)
                 .cloned()
                 .collect();
-            let occasion = self.guest_settings().occasion;
+            let occasion = self.with_rules(&self.guest_settings().occasion);
             let ctx = crate::ai::WishContext {
                 occasion: &occasion,
                 recent: &recent,
@@ -877,7 +881,16 @@ impl Engine {
         }
         let verdict = verdict
             .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
-        self.apply_verdict(id, verdict);
+        match self.screen_verdict(verdict) {
+            Ok(v) => self.apply_verdict(id, v),
+            Err((tracks, reason)) => {
+                if let Some(w) = lock(&self.wishes).get_mut(id) {
+                    w.status = WishStatus::Blocked;
+                    w.reason = reason;
+                    w.tracks = tracks;
+                }
+            }
+        }
     }
 
     /// Schedules a judged wish or parks it for the DJ.
@@ -911,7 +924,10 @@ impl Engine {
         if w.tracks.is_empty() {
             return Err("No song found for this wish.".into());
         }
-        if !matches!(w.status, WishStatus::NeedsApproval | WishStatus::Rejected) {
+        if !matches!(
+            w.status,
+            WishStatus::NeedsApproval | WishStatus::Rejected | WishStatus::Blocked
+        ) {
             return Err("This wish is not waiting for approval.".into());
         }
         w.reason = "Approved by the DJ.".into();
@@ -1222,7 +1238,7 @@ impl Engine {
         let llm = self.llm()?;
         let mood = self.mood();
         let state = self.player.state();
-        let library = self.library();
+        let library = self.allowed_library();
         let recent: Vec<_> = state
             .current
             .and_then(|c| state.playlist.get(c.saturating_sub(8)..=c))
@@ -1235,7 +1251,7 @@ impl Engine {
             .take(6)
             .cloned()
             .collect();
-        let occasion = self.guest_settings().occasion;
+        let occasion = self.with_rules(&self.guest_settings().occasion);
         let ctx = crate::ai::WishContext {
             occasion: &occasion,
             recent: &recent,

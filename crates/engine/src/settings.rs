@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// Do-not-play list and content filters.
+    pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
     pub mc: crate::announce::McSettings,
     pub mic: crate::mic::MicSettings,
@@ -165,6 +167,7 @@ impl Default for Settings {
             audio: AudioSettings::default(),
             mc: crate::announce::McSettings::default(),
             mic: crate::mic::MicSettings::default(),
+            rules: crate::rules::ContentRules::default(),
         }
     }
 }
