@@ -69,6 +69,16 @@ export interface PatchedFixture {
   group?: string
   universe: number
   address: number
+  /** Where a laser or moving head may point; missing = anywhere. */
+  zone?: Zone
+}
+
+/** Pan and tilt limits 0..1 (crates/engine/src/lights/safety.rs). */
+export interface Zone {
+  panMin: number
+  panMax: number
+  tiltMin: number
+  tiltMax: number
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
@@ -103,6 +113,8 @@ export interface ShowSettings {
   blackout: boolean
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+  /** At most three flashes per second and no strobe; missing = on. */
+  photosensitive?: boolean
   /** Look from the library the DJ triggered; empty or missing = automatic. */
   look?: string
 }
