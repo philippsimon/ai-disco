@@ -11,6 +11,7 @@ const de: Messages = {
     cut: 'Schnitt',
     loading: 'lädt…',
     startsIn: 'in {time}',
+    bpm: '{bpm} BPM',
     from: 'von {name}',
     fadeToTrack: 'Zu {track} blenden',
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', break: 'Break', outro: 'Outro' },
@@ -171,6 +172,9 @@ const de: Messages = {
       saved: 'Passwort gespeichert. Angemeldete Handys müssen sich neu anmelden.',
     },
     video: {
+      previewWindow: 'Vorschaufenster',
+      closePreview: 'Vorschau schließen',
+      previewHelp: 'Zeigt alle Bildschirme verkleinert in einem Fenster, um die Ansichten vor dem Auftritt zu testen (auch mit nur einem Monitor).',
       title: 'Videos und Visuals',
       intro: 'Musikvideos sind Dateien, die wie der Song heißen (Song.mp4 oder .webm), neben dem Song oder im Videoordner. Ohne Video zeigen die Bildschirme beat-synchrone Visuals in den Farben der Lichtshow.',
       chooseFolder: 'Videoordner…',
@@ -419,6 +423,10 @@ const de: Messages = {
     },
   },
   video: {
+    preview: {
+      title: 'Vorschau aller Bildschirme',
+      noScreens: 'Noch keine Bildschirme eingerichtet.',
+    },
     keyMissing: 'Bildschirm-Schlüssel fehlt. Öffne diesen Bildschirm aus der AI-Disco-App.',
     waiting: 'Warte auf AI Disco…',
   },
