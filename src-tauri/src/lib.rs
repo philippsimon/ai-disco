@@ -141,6 +141,12 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Triggers a live light effect, snapped to the beat.
+#[tauri::command]
+fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
+    engine.lights.live(fx);
+}
+
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
@@ -734,6 +740,7 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_live,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,

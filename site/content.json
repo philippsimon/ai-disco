@@ -85,6 +85,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "live",
+      "icon": "🎹",
+      "title": "Live buttons for accents",
+      "text": "Add your own accents to the automatic show from the desktop or your phone: a blinder hit on the drop, a strobe burst, a colour hit, blackout while you hold the button, and a colour fader. Hits land on the next beat.",
+      "status": "available"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",
