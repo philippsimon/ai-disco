@@ -48,6 +48,8 @@ pub struct PreviewFrame {
     pub dark: Vec<usize>,
     pub section: Option<SectionKind>,
     pub idea: Option<String>,
+    /// The Hue lamps with what they would show.
+    pub hue: Vec<crate::lights::hue::HueView>,
 }
 
 /// Errors the scene editor shows.
@@ -350,7 +352,14 @@ impl Engine {
     }
 
     /// The show for a song at `time`, without DMX output or playback.
-    pub fn scene_preview(&self, track_id: &str, time: f64) -> Result<PreviewFrame, SceneError> {
+    /// `look` tries a style from the library instead of the song's scene
+    /// (empty = the scene); nothing goes to the lamps.
+    pub fn scene_preview(
+        &self,
+        track_id: &str,
+        time: f64,
+        look: &str,
+    ) -> Result<PreviewFrame, SceneError> {
         let a = self
             .lights
             .analysis(track_id)
@@ -371,13 +380,35 @@ impl Engine {
         let settings = ShowSettings {
             active_preset: None,
             master: 1.0,
-            // The preview shows the song's scene, not the look the DJ triggered.
-            look: String::new(),
+            // The preview shows the song's scene or the style being tried,
+            // not the look the DJ triggered live.
+            look: look.to_string(),
             target: String::new(),
             ..cfg.show.clone()
         };
-        let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
-        let looks = show::render_slots(&slots, &[deck], None, &settings);
+        let all: Vec<_> = cfg
+            .patch
+            .iter()
+            .cloned()
+            .chain(crate::lights::hue::fixtures(&cfg.hue))
+            .collect();
+        let slots = crate::lights::groups::slots(&all, &cfg.groups, all.len());
+        let mut looks = show::render_slots(&slots, &[deck], None, &settings);
+        let hue_looks = looks.split_off(cfg.patch.len().min(looks.len()));
+        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
+            l.dimmer *= f.level_cap();
+        }
+        let caps = crate::lights::hue_lamps::caps(&cfg.hue);
+        let hue = crate::lights::hue::views(&cfg.hue)
+            .into_iter()
+            .zip(hue_looks.iter().zip(caps))
+            .map(|(mut v, (l, cap))| {
+                let mut l = *l;
+                l.dimmer *= cap;
+                v.look = crate::lights::hue_lamps::as_lamp_sees(&l, v.kind);
+                v
+            })
+            .collect();
         let sel = figures::select(
             &cfg.patch,
             &cfg.groups,
@@ -392,6 +423,7 @@ impl Engine {
             dark: sel.dark.iter().copied().collect(),
             section: a.section_at(time).map(|s| s.kind),
             idea: sel.idea,
+            hue,
         })
     }
 
@@ -546,7 +578,7 @@ mod tests {
         assert!(std::path::Path::new(info.file.as_deref().unwrap()).exists());
 
         // Preview without a scene: automatic figures.
-        let f = e.scene_preview(&track.id, 2.0).unwrap();
+        let f = e.scene_preview(&track.id, 2.0, "").unwrap();
         assert_eq!(f.looks.len(), 1);
         assert_eq!(f.figures.len(), 1);
         assert!(f.idea.is_none());
@@ -590,7 +622,7 @@ mod tests {
         e.scene_approve(&track.id, true).unwrap();
         let info = e.scene_info(&track.id).unwrap();
         assert_eq!(info.scene.unwrap().status, SceneStatus::Approved);
-        let f = e.scene_preview(&track.id, 2.0).unwrap();
+        let f = e.scene_preview(&track.id, 2.0, "").unwrap();
         assert_eq!(f.figures[0].figure, "Star");
         assert_eq!(f.idea.as_deref(), Some("Stars"));
         assert!(e.scenes_to_adapt().is_empty());

@@ -135,6 +135,8 @@ export interface PatchedFixture {
   positions?: AimPosition[]
   /** Where a laser or moving head may point; missing = anywhere. */
   zone?: Zone
+  /** Most brightness 0..1 (show, presets, live effects); missing = full. */
+  maxLevel?: number
 }
 
 /** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
@@ -279,12 +281,52 @@ export interface HueChannel {
   x: number
   y: number
   group: string
+  /** Light id of the lamp; empty in older settings. */
+  lamp?: string
+}
+/** What a lamp can show: colours, white tones, or brightness only. */
+export type HueLampKind = 'color' | 'ambiance' | 'white'
+/** A Hue lamp (crates/engine/src/lights/hue_lamps.rs). */
+export interface HueLamp {
+  id: string
+  name: string
+  kind: HueLampKind
+  mirek: [number, number]
+  /** Entertainment service id; empty when the lamp cannot stream. */
+  entertainment: string
+  room: string
+  group: string
+  /** Most brightness 0..1; missing = full. */
+  maxLevel?: number
+}
+export interface HueRoom {
+  id: string
+  name: string
+  zone: boolean
+  lamps: string[]
+}
+export interface HueInventory {
+  lamps: HueLamp[]
+  rooms: HueRoom[]
+}
+/** A Hue lamp as the preview draws it. */
+export interface HueView {
+  name: string
+  kind: HueLampKind
+  fast: boolean
+  look: Look
 }
 export interface HueSettings {
   enabled: boolean
   bridge: string
   area: string
   channels: HueChannel[]
+  /** Picked lamps; missing in older settings. */
+  lamps?: HueLamp[]
+  /** Rooms and zones picked as a whole. */
+  rooms?: string[]
+  /** Follow every flash instead of easing (default off). */
+  sharp?: boolean
 }
 export interface HueArea {
   id: string
@@ -374,6 +416,8 @@ export interface LightStatus {
   held?: boolean
   /** Looks of the Hue channels (left to right) and the Hue output state. */
   hueLooks?: Look[]
+  /** Every Hue lamp in show order with what it shows now. */
+  hueLamps?: HueView[]
   hueStreaming?: boolean
   hueError?: string | null
   /** Live effects playing now. */
@@ -557,6 +601,8 @@ export interface PreviewFrame {
   dark: number[]
   section: SectionKind | null
   idea: string | null
+  /** Hue lamps with what they would show; missing in older engines. */
+  hue?: HueView[]
 }
 
 /** An event logo or photo (crates/engine/src/images.rs). */

@@ -279,6 +279,39 @@ async fn hue_areas(bridge: String) -> Result<Vec<ai_disco_engine::lights::hue::H
     .map_err(|e| e.to_string())?
 }
 
+/// Lamps, rooms and zones of the paired bridge.
+#[tauri::command]
+async fn hue_inventory(
+    bridge: String,
+) -> Result<ai_disco_engine::lights::hue_lamps::HueInventory, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::secrets::hue_keys().ok_or("pair the Hue Bridge first")?;
+        ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.inventory(&keys))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Makes or updates the app's entertainment area for the picked lamps;
+/// returns the area id and its channels.
+#[tauri::command]
+async fn hue_apply(
+    bridge: String,
+    area: String,
+    lamps: Vec<ai_disco_engine::lights::hue_lamps::HueLamp>,
+) -> Result<(String, Vec<ai_disco_engine::lights::hue::HueChannel>), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::secrets::hue_keys().ok_or("pair the Hue Bridge first")?;
+        ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.apply_lamps(&keys, &area, &lamps))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
 #[tauri::command(async)]
 fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
@@ -342,9 +375,10 @@ fn scene_preview(
     engine: Eng,
     track_id: String,
     time: f64,
+    look: Option<String>,
 ) -> Result<ai_disco_engine::scenes::PreviewFrame, String> {
     engine
-        .scene_preview(&track_id, time)
+        .scene_preview(&track_id, time, look.as_deref().unwrap_or_default())
         .map_err(|e| e.to_string())
 }
 
@@ -1364,6 +1398,8 @@ pub fn run() {
             hue_pair,
             hue_paired,
             hue_areas,
+            hue_inventory,
+            hue_apply,
             lights_focus,
             lights_live,
             control_settings,

@@ -41,10 +41,10 @@ describe('PresetButtons', () => {
     expect(w.emitted('save')).toHaveLength(4)
   })
 
-  it('tells when the music pauses', () => {
+  it('tells which pause preset plays, but not that the lights hold', () => {
     const c = config()
     const held = mount(PresetButtons, { props: { config: c, status: { held: true } as never } })
-    expect(held.text()).toContain('the lights hold their look')
+    expect(held.find('[role=status]').exists()).toBe(false)
     const pause = mount(PresetButtons, { props: { config: c, status: { preset: 'White' } as never } })
     expect(pause.text()).toContain('Music paused: White')
   })

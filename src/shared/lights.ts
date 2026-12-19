@@ -248,3 +248,36 @@ export const hasFogMachine = (patch: PatchedFixture[]) => patch.some((f) => f.pr
 
 /** Number of pixels of an LED bar, strip or matrix; 0 for other fixtures. */
 export const pixelCount = (f: PatchedFixture) => Math.max(0, ...f.profile.channels.map((c) => c.cell ?? 0))
+
+/** Colours that hint at each style of the look library (style list swatches). */
+export const LOOK_SWATCH: Record<string, string[]> = {
+  'ballyhoo': ['#c86bff', '#3fd0ff'],
+  'fan': ['#ff4f9a', '#ffb347'],
+  'crossing-beams': ['#3fd0ff', '#ffffff'],
+  'circles': ['#7c4dff', '#ff4fd8'],
+  'floor-sweep': ['#33e1a0', '#3fd0ff'],
+  'ceiling-bounce': ['#5a7dff', '#c8d4ff'],
+  'drop-beams': ['#ffffff', '#ff3d7f', '#3fd0ff'],
+  'ballad-drift': ['#ff9f6b', '#7a3dff'],
+  'build-up': ['#222222', '#ffffff'],
+  'colour-chase': ['#ff4f4f', '#4fb8ff', '#ffd34f'],
+  'rainbow-wave': ['#ff4f4f', '#ffd34f', '#4fff7a', '#4fb8ff', '#c84fff'],
+  'two-colour': ['#ff3d7f', '#3d8bff'],
+  'cool-uv': ['#3fa9ff', '#7c3dff'],
+  'sunset': ['#ff7a3d', '#ff3d7f', '#7c3dff'],
+  'white-hit': ['#ffffff', '#9a9a9a'],
+  'blackout-drop': ['#000000', '#ffffff'],
+  'outro-fade': ['#7c4dff', '#000000'],
+  'reception': ['#ffd9a8', '#c86bff'],
+  'first-dance': ['#ffc2d6', '#ffe9c2'],
+  'entrance': ['#ffffff', '#ffd34f'],
+  'party-peak': ['#ff3d7f', '#ffd34f', '#3fd0ff'],
+  'last-song': ['#ffb36b', '#ff6b9a'],
+  'speech': ['#ffb347', '#fff3e0'],
+}
+
+/** CSS gradient for a style's swatch. */
+export function lookSwatch(id: string): string {
+  const c = LOOK_SWATCH[id] ?? ['#c86bff', '#3fd0ff']
+  return `linear-gradient(90deg, ${c.join(', ')})`
+}
