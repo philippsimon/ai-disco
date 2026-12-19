@@ -177,9 +177,11 @@ pub fn parse_art_reply(b: &[u8]) -> Option<ArtReply> {
         ART_TOD_DATA if b.len() >= 28 => {
             let n = b[27] as usize;
             let uids = b[28..]
-                .chunks_exact(6)
+                .as_chunks::<6>()
+                .0
+                .iter()
                 .take(n)
-                .map(Uid::from_bytes)
+                .map(|c| Uid::from_bytes(c))
                 .collect();
             Some(ArtReply::Tod(universe(b[21], b[23]), uids))
         }
