@@ -152,7 +152,7 @@ impl Limiter {
 
     /// Limits interleaved stereo samples in place.
     pub fn process(&mut self, buf: &mut [f32]) {
-        for frame in buf.chunks_exact_mut(2) {
+        for frame in buf.as_chunks_mut::<2>().0 {
             let peak = frame[0].abs().max(frame[1].abs());
             // Highest gain that keeps this frame under the ceiling.
             let needed = if peak > self.ceiling {
