@@ -387,7 +387,7 @@ const ptBR: Messages = {
       moveDown: 'Mover {track} para baixo',
       remove: 'Remover {track}',
     },
-    transport: { mixOutHere: 'Mixar a partir daqui', autoCues: 'Pontos de cue automáticos', cueOutAt: 'Mixa a partir de {time}', crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}" },
+    transport: { mixOutHere: 'Mixar a partir daqui', autoCues: 'Pontos de cue automáticos', cueOutAt: 'Mixa a partir de {time}', crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}", vocalsOff: "Sem voz", vocalsBack: "Com voz", vocalsOffHint: "Karaokê: remove a voz principal do centro da mixagem estéreo e mantém o grave. Funciona melhor em mixagens de estúdio com a voz centralizada." },
     remote: {
       button: 'Controle pelo celular',
       openOnPhone: 'Abra em um celular na mesma rede Wi-Fi:',
@@ -692,6 +692,17 @@ const ptBR: Messages = {
         store: 'Salvar posição',
         cancel: 'Cancelar',
         done: 'Pronto',
+      },
+      sound: {
+        title: 'Som para luz',
+        help: 'Músicas ainda não analisadas seguem as batidas ouvidas ao vivo. Quando o app não toca nada, uma entrada de áudio (line-in ou microfone) controla as luzes, por ex. para uma banda ou outro DJ.',
+        fallback: 'Seguir batidas ao vivo até a música ser analisada',
+        input: 'Entrada de áudio quando o app não toca nada',
+        inputOff: 'Desligada',
+        inputDefault: 'Entrada padrão do sistema',
+        hearing: 'Ouvindo {bpm} BPM',
+        waiting: 'Ouvindo…',
+        error: 'Entrada de áudio: {error}',
       },
       templates: {
         title: 'Começar com um modelo',

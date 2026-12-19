@@ -401,6 +401,9 @@ const en = {
       crossfade: 'Crossfade {secs} s',
       label: "Now playing",
       upNext: "Up next: {track}",
+      vocalsOff: "Vocals off",
+      vocalsBack: "Vocals back",
+      vocalsOffHint: "Karaoke: removes the lead voice from the middle of the stereo mix and keeps the bass. Works best on studio mixes with a centred voice.",
     },
     remote: {
       button: 'Phone remote',
@@ -706,6 +709,17 @@ const en = {
         store: 'Store position',
         cancel: 'Cancel',
         done: 'Done',
+      },
+      sound: {
+        title: 'Sound-to-light',
+        help: 'Songs that are not analysed yet follow beats heard live. With nothing playing in the app, an audio input (line-in or microphone) drives the lights, e.g. for a band or another DJ.',
+        fallback: 'Follow live beats until a song is analysed',
+        input: 'Audio input when the app plays nothing',
+        inputOff: 'Off',
+        inputDefault: 'System default input',
+        hearing: 'Hearing {bpm} BPM',
+        waiting: 'Listening…',
+        error: 'Audio input: {error}',
       },
       templates: {
         title: 'Start from a template',

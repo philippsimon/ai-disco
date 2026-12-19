@@ -387,7 +387,7 @@ const it: Messages = {
       moveDown: 'Sposta {track} giù',
       remove: 'Rimuovi {track}',
     },
-    transport: { mixOutHere: 'Mixa da qui', autoCues: 'Punti cue automatici', cueOutAt: 'Mixa da {time}', crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}" },
+    transport: { mixOutHere: 'Mixa da qui', autoCues: 'Punti cue automatici', cueOutAt: 'Mixa da {time}', crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}", vocalsOff: "Voce off", vocalsBack: "Voce on", vocalsOffHint: "Karaoke: toglie la voce principale dal centro del mix stereo e mantiene il basso. Funziona meglio con mix da studio con la voce al centro." },
     remote: {
       button: 'Telecomando dal telefono',
       openOnPhone: 'Apri su un telefono nella stessa rete Wi-Fi:',
@@ -692,6 +692,17 @@ const it: Messages = {
         store: 'Salva posizione',
         cancel: 'Annulla',
         done: 'Fatto',
+      },
+      sound: {
+        title: 'Suono-luce',
+        help: 'I brani non ancora analizzati seguono i beat ascoltati dal vivo. Se l’app non suona nulla, un ingresso audio (line-in o microfono) guida le luci, ad es. per una band o un altro DJ.',
+        fallback: 'Seguire i beat dal vivo finché il brano non è analizzato',
+        input: 'Ingresso audio quando l’app non suona',
+        inputOff: 'Spento',
+        inputDefault: 'Ingresso predefinito del sistema',
+        hearing: 'Sento {bpm} BPM',
+        waiting: 'In ascolto…',
+        error: 'Ingresso audio: {error}',
       },
       templates: {
         title: 'Parti da un modello',

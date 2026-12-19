@@ -1304,6 +1304,7 @@
       }
     ],
     "lights_serial_ports": [],
+    "lights_audio_inputs": ["default", "USB Audio CODEC"],
     "lights_status": {
       "looks": [
         {
@@ -1453,6 +1454,8 @@
     "wishes_list": "@wishes",
     "wishes_approve": null,
     "wishes_dedication": null,
+    "karaoke_vocals_off": false,
+    "karaoke_set_vocals_off": null,
     "wishes_reject": null,
     "guests_settings": {
       "enabled": true,

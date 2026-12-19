@@ -272,6 +272,11 @@ fn lights_serial_ports() -> Vec<String> {
 }
 
 #[tauri::command]
+fn lights_audio_inputs() -> Vec<String> {
+    ai_disco_engine::linein::devices()
+}
+
+#[tauri::command]
 fn lights_status(engine: Eng) -> LightStatus {
     engine.lights.status()
 }
@@ -559,6 +564,16 @@ fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
 #[tauri::command]
 fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
     engine.vj_loops().as_ref().clone()
+}
+
+#[tauri::command]
+fn karaoke_vocals_off(engine: Eng) -> bool {
+    engine.vocals_off()
+}
+
+#[tauri::command]
+fn karaoke_set_vocals_off(engine: Eng, off: bool) {
+    engine.set_vocals_off(off)
 }
 
 #[tauri::command]
@@ -963,6 +978,7 @@ pub fn run() {
             lights_live,
             lights_profiles,
             lights_serial_ports,
+            lights_audio_inputs,
             lights_import_ofl,
             scene_info,
             scene_preview,
@@ -1018,6 +1034,8 @@ pub fn run() {
             wishes_approve,
             wishes_reject,
             wishes_dedication,
+            karaoke_vocals_off,
+            karaoke_set_vocals_off,
             video_loops,
             guests_settings,
             guests_set_settings,

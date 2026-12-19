@@ -387,7 +387,7 @@ const fr: Messages = {
       moveDown: 'Descendre {track}',
       remove: 'Retirer {track}',
     },
-    transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}" },
+    transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}", vocalsOff: "Voix coupée", vocalsBack: "Voix activée", vocalsOffHint: "Karaoké : retire la voix principale du centre du mix stéréo et garde la basse. Fonctionne le mieux sur des mix studio avec une voix centrée." },
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',
@@ -692,6 +692,17 @@ const fr: Messages = {
         store: 'Enregistrer la position',
         cancel: 'Annuler',
         done: 'Terminé',
+      },
+      sound: {
+        title: 'Son vers lumière',
+        help: 'Les morceaux pas encore analysés suivent les temps entendus en direct. Quand l’app ne joue rien, une entrée audio (ligne ou micro) pilote les lumières, p. ex. pour un groupe ou un autre DJ.',
+        fallback: 'Suivre les temps en direct jusqu’à l’analyse du morceau',
+        input: 'Entrée audio quand l’app ne joue rien',
+        inputOff: 'Désactivée',
+        inputDefault: 'Entrée par défaut du système',
+        hearing: 'J’entends {bpm} BPM',
+        waiting: 'À l’écoute…',
+        error: 'Entrée audio : {error}',
       },
       templates: {
         title: 'Partir d’un modèle',

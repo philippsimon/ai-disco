@@ -387,7 +387,7 @@ const es: Messages = {
       moveDown: 'Bajar {track}',
       remove: 'Quitar {track}',
     },
-    transport: { mixOutHere: 'Mezclar desde aquí', autoCues: 'Puntos de cue automáticos', cueOutAt: 'Mezcla a partir de {time}', crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}" },
+    transport: { mixOutHere: 'Mezclar desde aquí', autoCues: 'Puntos de cue automáticos', cueOutAt: 'Mezcla a partir de {time}', crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}", vocalsOff: "Sin voz", vocalsBack: "Con voz", vocalsOffHint: "Karaoke: quita la voz principal del centro de la mezcla estéreo y conserva el bajo. Funciona mejor con mezclas de estudio con la voz centrada." },
     remote: {
       button: 'Control desde el móvil',
       openOnPhone: 'Ábrelo en un móvil conectado a la misma wifi:',
@@ -692,6 +692,17 @@ const es: Messages = {
         store: 'Guardar posición',
         cancel: 'Cancelar',
         done: 'Listo',
+      },
+      sound: {
+        title: 'Sonido a luz',
+        help: 'Las canciones aún sin analizar siguen los beats que se oyen en directo. Si la app no reproduce nada, una entrada de audio (línea o micrófono) controla las luces, p. ej. para una banda u otro DJ.',
+        fallback: 'Seguir beats en directo hasta que la canción esté analizada',
+        input: 'Entrada de audio cuando la app no reproduce nada',
+        inputOff: 'Apagada',
+        inputDefault: 'Entrada predeterminada del sistema',
+        hearing: 'Oigo {bpm} BPM',
+        waiting: 'Escuchando…',
+        error: 'Entrada de audio: {error}',
       },
       templates: {
         title: 'Empezar con una plantilla',

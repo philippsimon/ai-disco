@@ -18,6 +18,7 @@ pub mod library;
 pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
+pub mod linein;
 pub mod llm;
 pub mod loudness;
 pub mod lyrics;
@@ -45,6 +46,7 @@ pub mod transition;
 pub mod updates;
 pub mod video;
 pub mod vj;
+pub mod vocals;
 pub mod volume;
 pub mod votes;
 
