@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
+import { playlistTempos } from '../engine'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -14,6 +15,22 @@ const emit = defineEmits<{
 
 const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index, u.startsInSecs])))
 const totalSecs = computed(() => props.state.playlist.reduce((s, x) => s + x.durationSecs, 0))
+
+// Tempo per song; the engine analyses songs it has no tempo for yet, so poll.
+const tempos = ref<Record<string, number>>({})
+let timer: ReturnType<typeof setInterval> | undefined
+async function loadTempos() {
+  try {
+    tempos.value = await playlistTempos()
+  } catch {
+    // Engine not connected (browser preview).
+  }
+}
+onMounted(() => {
+  void loadTempos()
+  timer = setInterval(loadTempos, 4000)
+})
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
@@ -38,6 +55,7 @@ const totalSecs = computed(() => props.state.playlist.reduce((s, x) => s + x.dur
           <span class="title">{{ track.title }}</span>
           <span v-if="track.artist" class="artist">{{ track.artist }}</span>
         </span>
+        <span v-if="tempos[track.id]" class="bpm">{{ t('common.bpm', { bpm: Math.round(tempos[track.id]!) }) }}</span>
         <span class="meta">
           <template v-if="state.current === i">{{ t('desktop.playlist.now') }}</template>
           <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
@@ -98,5 +116,6 @@ li:hover .actions, li:focus-within .actions, li.current .actions { opacity: 1; }
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; color: var(--muted); text-align: center; padding: 2rem 1rem; }
 .empty svg { width: 3rem; height: 3rem; fill: none; stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .empty p { margin: 0; }
+.bpm { flex: none; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (hover: none) { .actions { opacity: 1; } }
 </style>

@@ -11,6 +11,7 @@ const es: Messages = {
     cut: 'Corte',
     loading: 'cargando…',
     startsIn: 'en {time}',
+    bpm: '{bpm} BPM',
     from: 'de {name}',
     fadeToTrack: 'Fundido a {track}',
     sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', break: 'Puente', outro: 'Outro' },

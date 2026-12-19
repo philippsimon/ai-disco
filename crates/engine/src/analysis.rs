@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 1;
+pub const ANALYSIS_VERSION: u32 = 2;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;
@@ -41,7 +41,14 @@ pub struct Section {
 #[serde(rename_all = "camelCase")]
 pub struct Analysis {
     pub version: u32,
+    /// Tempo fitted over the whole song.
     pub bpm: f64,
+    /// Tempo of the first [`START_SECS`] seconds, if it can be measured.
+    #[serde(default)]
+    pub bpm_start: Option<f64>,
+    /// True when parts of the song run at a clearly different tempo.
+    #[serde(default)]
+    pub tempo_changes: bool,
     pub beats: Vec<f64>,
     pub downbeats: Vec<f64>,
     /// Loudness 0..1 every `ENERGY_STEP` seconds.
@@ -51,6 +58,15 @@ pub struct Analysis {
 }
 
 impl Analysis {
+    /// The tempo to show for the song: the average, or the tempo at the
+    /// start when the song changes tempo or no average could be fitted.
+    pub fn display_bpm(&self) -> Option<f64> {
+        let average = (self.bpm > 0.0 && !self.tempo_changes).then_some(self.bpm);
+        average
+            .or(self.bpm_start)
+            .or((self.bpm > 0.0).then_some(self.bpm))
+    }
+
     /// Index of the last beat at or before `t`, and the phase (0..1) to the next one.
     pub fn beat_at(&self, t: f64) -> Option<(usize, f64)> {
         let i = self.beats.partition_point(|b| *b <= t);
@@ -102,7 +118,15 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
     let rough_bpm = estimate_tempo(&flux, hop_secs);
     let grid = beat_grid(&flux, hop_secs, rough_bpm, duration - offset);
     let snapped = snap_beats(&grid, &flux, hop_secs, 60.0 / rough_bpm);
-    let bpm = refine_bpm(&snapped).unwrap_or(rough_bpm);
+    let fitted = refine_bpm(&snapped);
+    let bpm = fitted.unwrap_or(rough_bpm);
+    let windows = window_tempos(&flux, hop_secs);
+    let bpm_start = windows.first().copied().flatten();
+    let tempo_changes = fitted.is_none()
+        || windows
+            .iter()
+            .flatten()
+            .any(|w| !same_tempo(*w, bpm, TEMPO_TOLERANCE));
     let beats: Vec<f64> = beat_grid_fit(&snapped, bpm, duration - offset)
         .into_iter()
         .map(|b| ((b + offset) * 1000.0).round() / 1000.0)
@@ -113,6 +137,8 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
     Analysis {
         version: ANALYSIS_VERSION,
         bpm,
+        bpm_start,
+        tempo_changes,
         beats,
         downbeats,
         energy,
@@ -262,6 +288,39 @@ fn snap_beats(grid: &[f64], flux: &[f32], hop_secs: f64, period: f64) -> Vec<f64
             best.0 as f64 * hop_secs
         })
         .collect()
+}
+
+/// Length of the windows the tempo is measured in, the first one being the
+/// song's start.
+pub const START_SECS: f64 = 30.0;
+/// Relative tempo difference that counts as a tempo change.
+const TEMPO_TOLERANCE: f64 = 0.04;
+
+/// Tempo of each full [`START_SECS`] window (a shorter song: one window over
+/// all of it); `None` where no tempo could be fitted.
+fn window_tempos(flux: &[f32], hop_secs: f64) -> Vec<Option<f64>> {
+    let len = (START_SECS / hop_secs) as usize;
+    let windows: Vec<&[f32]> = if flux.len() < len {
+        vec![flux]
+    } else {
+        flux.chunks_exact(len).collect()
+    };
+    windows
+        .into_iter()
+        .map(|w| {
+            let secs = w.len() as f64 * hop_secs;
+            let rough = estimate_tempo(w, hop_secs);
+            let grid = beat_grid(w, hop_secs, rough, secs);
+            refine_bpm(&snap_beats(&grid, w, hop_secs, 60.0 / rough))
+        })
+        .collect()
+}
+
+/// Same tempo within `tol`, also when one is measured at double or half speed.
+fn same_tempo(a: f64, b: f64, tol: f64) -> bool {
+    [1.0, 2.0, 0.5]
+        .iter()
+        .any(|k| ((a * k) / b - 1.0).abs() <= tol)
 }
 
 /// Tempo from a least-squares line through the snapped beats.
@@ -493,6 +552,31 @@ mod tests {
     }
 
     #[test]
+    fn steady_song_shows_its_average_tempo() {
+        let a = analyze(&clicks(124.0, 70.0, 4));
+        assert!(!a.tempo_changes);
+        let shown = a.display_bpm().unwrap();
+        assert!((shown - 124.0).abs() < 1.0, "got {shown}");
+    }
+
+    #[test]
+    fn song_with_two_tempos_shows_the_start_tempo() {
+        let mut pcm = clicks(124.0, 60.0, 4);
+        pcm.samples.extend(clicks(96.0, 60.0, 4).samples);
+        let a = analyze(&pcm);
+        assert!(a.tempo_changes);
+        let shown = a.display_bpm().unwrap();
+        assert!((shown - 124.0).abs() < 1.0, "got {shown}");
+    }
+
+    #[test]
+    fn tempo_comparison_ignores_double_and_half_time() {
+        assert!(same_tempo(61.0, 122.0, 0.04));
+        assert!(same_tempo(240.0, 120.0, 0.04));
+        assert!(!same_tempo(100.0, 122.0, 0.04));
+    }
+
+    #[test]
     fn downbeats_follow_the_accent() {
         let a = analyze(&clicks(120.0, 30.0, 4));
         // Accented clicks are at 0.25 + 2 s * n.
@@ -527,6 +611,8 @@ mod tests {
         let a = Analysis {
             version: 1,
             bpm: 120.0,
+            bpm_start: None,
+            tempo_changes: false,
             beats: vec![0.0, 0.5, 1.0],
             downbeats: vec![0.0],
             energy: vec![],
