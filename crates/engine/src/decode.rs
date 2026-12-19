@@ -70,6 +70,20 @@ pub fn probe_duration(path: &Path) -> Option<f64> {
 
 /// Decodes the whole file and resamples it to `target_rate`.
 pub fn decode_file(path: &Path, target_rate: u32) -> Result<Pcm> {
+    let (stereo, source_rate) = decode_native(path, |_, _| true)?;
+    Ok(Pcm {
+        rate: target_rate,
+        samples: resample_stereo(&stereo, source_rate, target_rate),
+    })
+}
+
+/// Decodes the whole file to interleaved stereo at its own sample rate.
+/// `on_chunk` sees the stereo samples decoded so far and the rate after
+/// every packet; returning false stops decoding (`Error::Cancelled`).
+pub fn decode_native(
+    path: &Path,
+    mut on_chunk: impl FnMut(&[f32], u32) -> bool,
+) -> Result<(Vec<f32>, u32)> {
     let err = |message: String| Error::Decode {
         path: path.to_path_buf(),
         message,
@@ -136,14 +150,14 @@ pub fn decode_file(path: &Path, target_rate: u32) -> Result<Pcm> {
             stereo.push(l);
             stereo.push(r);
         }
+        if !on_chunk(&stereo, source_rate) {
+            return Err(Error::Cancelled);
+        }
     }
     if source_rate == 0 {
         return Err(err("no audio decoded".into()));
     }
-    Ok(Pcm {
-        rate: target_rate,
-        samples: resample_stereo(&stereo, source_rate, target_rate),
-    })
+    Ok((stereo, source_rate))
 }
 
 /// Resamples interleaved stereo with cubic Hermite interpolation.

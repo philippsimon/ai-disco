@@ -1071,3 +1071,49 @@ export interface DjFeedback {
   reactions: ReactionCounts
   voted: VoteSong[]
 }
+
+// Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)
+export interface WaveSettings {
+  /** Show the waveforms of both decks above the music view. */
+  show: boolean
+  /** Seconds of audio visible around the play position. */
+  windowSecs: number
+  /** Also analyse library songs that are not in the playlist. */
+  library: boolean
+}
+
+export interface DeckWave {
+  trackId: string
+  title: string
+  artist: string | null
+  positionSecs: number
+  durationSecs: number
+  playing: boolean
+  gain: number
+  bpm: number | null
+}
+
+export interface WaveDecks {
+  /** The playing song, or the outgoing one during a fade. */
+  now: DeckWave | null
+  /** The incoming song during a fade, else the next song at its cue-in. */
+  next: DeckWave | null
+  analysing: string | null
+  progress: number | null
+}
+
+/** Waveform from point `from` on; lanes are hex strings, 2 digits a point. */
+export interface WaveView {
+  trackId: string
+  pointsPerSec: number
+  from: number
+  peak: string
+  low: string
+  mid: string
+  high: string
+  length: number
+  complete: boolean
+  bpm: number | null
+  beats: number[]
+  downbeats: number[]
+}

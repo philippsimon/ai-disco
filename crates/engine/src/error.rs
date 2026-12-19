@@ -11,6 +11,8 @@ pub enum Error {
     Output(String),
     #[error("no track at position {0}")]
     NoTrack(usize),
+    #[error("cancelled")]
+    Cancelled,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
