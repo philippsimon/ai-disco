@@ -10,16 +10,25 @@ import type {
   LoadedPlaylist,
   PlaylistSummary,
   TemplateSummary,
+  PlannedEvening,
+  Timeline,
+  TimelineView,
+  ReplanProposal,
+  ReplanSettings,
+  ReplanView,
+  Focus,
   ContentRules,
   AiProvider,
   AiSettings,
   AiStatus,
   AudioSettings,
+  AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LiveFx,
   LightStatus,
   LoopClip,
   Mood,
@@ -32,6 +41,8 @@ import type {
   Profile,
   Track,
   Transition,
+  UpdateInfo,
+  UpdateSettings,
   VideoSettings,
   Wish,
 } from '../shared/types'
@@ -59,6 +70,11 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** New-version notice (crates/engine/src/updates.rs). */
+export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
+export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
+export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
+export const openRelease = (url: string) => invoke<void>('updates_open', { url })
 /** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
 export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
@@ -66,6 +82,9 @@ export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
 export const next = (transition: Transition) => invoke<void>('player_next', { transition })
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+/** Sets the DJ's start and mix-out point of a song; null = detected. */
+export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
+  invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
@@ -94,6 +113,10 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Aims a moving head by hand while calibrating a target; null ends it. */
+export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
+/** Triggers a live light effect (snapped to the beat). */
+export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {
@@ -146,6 +169,25 @@ export async function pickM3uTarget(name: string): Promise<string | null> {
   return save({ title: t('desktop.saved.export'), defaultPath: `${name || 'playlist'}.m3u`, filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }] })
 }
 
+export const timeline = () => invoke<TimelineView>('timeline_get')
+export const setTimeline = (timeline: Timeline) => invoke<void>('timeline_set', { timeline })
+export const planEvening = (language: string) => invoke<PlannedEvening>('timeline_plan', { language })
+export const useEvening = (phases: string[][]) => invoke<void>('timeline_use', { phases })
+export const startPhase = (phase: number) => invoke<void>('timeline_start_phase', { phase })
+/** Lets the engine switch phase by the local clock; returns the phase started. */
+export function timelineTick(): Promise<number | null> {
+  const now = new Date()
+  return invoke<number | null>('timeline_tick', { minutes: now.getHours() * 60 + now.getMinutes() })
+}
+
+export const replanView = () => invoke<ReplanView>('replan_view')
+export const setReplanSettings = (settings: ReplanSettings) => invoke<void>('replan_set_settings', { settings })
+export const replanLock = (trackId: string, locked: boolean) => invoke<void>('replan_lock', { trackId, locked })
+export const replanNow = () => invoke<ReplanProposal>('replan_now')
+export const replanApply = () => invoke<void>('replan_apply')
+export const replanDismiss = () => invoke<void>('replan_dismiss')
+export const onReplanProposed = (cb: (p: ReplanProposal) => void) => listen<ReplanProposal>('replan-proposed', (e) => cb(e.payload))
+
 export const rules = () => invoke<ContentRules>('rules_get')
 export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
 
@@ -187,6 +229,8 @@ export interface MonitorInfo {
 }
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
