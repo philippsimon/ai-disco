@@ -18,7 +18,9 @@ let wishTimer: ReturnType<typeof setInterval> | undefined
 
 async function loadWishes() {
   try {
-    waiting.value = (await api.wishes()).filter((w) => w.status === 'needsApproval')
+    waiting.value = (await api.wishes()).filter(
+      (w) => w.status === 'needsApproval' || (!!w.dedication && w.dedicationStatus === 'pending'),
+    )
   } catch (e) {
     if (e instanceof api.Unauthorized) loggedIn.value = false
   }
@@ -115,9 +117,16 @@ async function act(fn: () => Promise<unknown>) {
             {{ w.text }}<small v-if="w.name"> {{ t('common.from', { name: w.name }) }}</small>
             <small>{{ w.tracks.map(trackLabel).join(' · ') }}</small>
             <small>{{ w.reason }}</small>
+            <small v-if="w.dedication" data-testid="dedication">“{{ w.dedication }}”</small>
           </div>
-          <button type="button" @click="act(() => api.approveWish(w.id))">{{ t('remote.play') }}</button>
-          <button type="button" @click="act(() => api.rejectWish(w.id))">{{ t('remote.no') }}</button>
+          <template v-if="w.status === 'needsApproval'">
+            <button type="button" @click="act(() => api.approveWish(w.id))">{{ t('remote.play') }}</button>
+            <button type="button" @click="act(() => api.rejectWish(w.id))">{{ t('remote.no') }}</button>
+          </template>
+          <template v-if="w.dedication && w.dedicationStatus === 'pending'">
+            <button type="button" @click="act(() => api.decideDedication(w.id, true))">{{ t('desktop.wishes.showDedication') }}</button>
+            <button type="button" @click="act(() => api.decideDedication(w.id, false))">{{ t('desktop.wishes.hideDedication') }}</button>
+          </template>
         </div>
       </section>
       <ol class="list">

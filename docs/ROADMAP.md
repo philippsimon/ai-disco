@@ -24,7 +24,7 @@ Describe your DMX fixtures, channels and lasers, preview the show without hardwa
 
 Group your lamps with their own synced effects and colour schemes, move moving heads in parallel or mirrored, see where they point in the preview, and a redesigned desktop that fits the window with one settings menu.
 
-- Issues: [#60](https://github.com/philippsimon/ai-disco/issues/60), [#62](https://github.com/philippsimon/ai-disco/issues/62), [#77](https://github.com/philippsimon/ai-disco/issues/77), [#118](https://github.com/philippsimon/ai-disco/issues/118)
+- Issues: [#60](https://github.com/philippsimon/ai-disco/issues/60), [#62](https://github.com/philippsimon/ai-disco/issues/62), [#77](https://github.com/philippsimon/ai-disco/issues/77), [#96](https://github.com/philippsimon/ai-disco/issues/96), [#118](https://github.com/philippsimon/ai-disco/issues/118)
 - Milestone: [v0.3.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.3.0)
 
 ## Later

@@ -88,6 +88,13 @@ const fr: Messages = {
       all: 'Toutes les envies',
       none: 'Aucune envie pour l’instant.',
       playAnyway: 'La jouer quand même',
+      showDedication: "Afficher sur les écrans",
+      hideDedication: "Ne pas afficher",
+      dedicationStatus: {
+        pending: "La dédicace attend ta décision",
+        approved: "Affichée au début du morceau",
+        rejected: "Non affichée",
+      },
       status: {
         checking: 'Vérification',
         scheduled: 'Dans la playlist',
@@ -466,6 +473,14 @@ const fr: Messages = {
     yours: 'Vos envies',
     comingUp: 'À suivre',
     guestWish: 'Envie d’un invité',
+    dedication: "Dédicace (facultatif)",
+    dedicationPlaceholder: "ex. Pour Anna, joyeux anniversaire !",
+    dedicationHint: "Affichée sur les écrans pendant ta chanson, si le DJ est d'accord.",
+    dedicationStatus: {
+      pending: "attend le DJ",
+      approved: "sur les écrans",
+      rejected: "non affichée",
+    },
   },
 }
 

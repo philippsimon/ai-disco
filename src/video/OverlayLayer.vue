@@ -4,7 +4,7 @@
 // colours of the song (#118).
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { t } from '../shared/i18n'
-import type { Overlays, Rgb, ShowDeck } from '../shared/types'
+import type { Dedication, Overlays, Rgb, ShowDeck } from '../shared/types'
 import { countdownAt, nowPlayingVisible } from './overlays'
 import { css, pick, vivid } from './palette'
 
@@ -16,6 +16,8 @@ const props = defineProps<{
   playing: boolean
   /** Screen key, for the QR code request. */
   screenKey: string
+  /** A guest's approved dedication for this song (#96). */
+  dedication?: Dedication | null
   /** Wall clock for the countdown (tests set it). */
   now?: number
 }>()
@@ -47,6 +49,12 @@ const qrUrl = computed(() => `/api/show/guest-qr?key=${encodeURIComponent(props.
         <strong>{{ deck.title }}</strong>
         <span v-if="deck.artist" class="artist">{{ deck.artist }}</span>
       </div>
+    </Transition>
+    <Transition name="fade">
+      <figure v-if="dedication && playing" class="dedication" data-testid="dedication">
+        <blockquote>{{ dedication.text }}</blockquote>
+        <figcaption v-if="dedication.name">{{ t('common.from', { name: dedication.name }) }}</figcaption>
+      </figure>
     </Transition>
     <p v-if="overlays.info" class="info" data-testid="info">{{ overlays.info }}</p>
     <figure v-if="overlays.wishQr" class="qr" data-testid="wish-qr">
@@ -146,6 +154,23 @@ const qrUrl = computed(() => `/api/show/guest-qr?key=${encodeURIComponent(props.
 }
 .count.done { font-size: 14cqh; text-align: center; animation: none; }
 @keyframes pop { from { transform: scale(1.3); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+.dedication {
+  position: absolute;
+  margin: 0;
+  inset-block-start: 14cqh;
+  inset-inline: 12cqw;
+  text-align: center;
+  padding-block: 2cqh;
+  padding-inline: 3cqw;
+  border-radius: 2cqh;
+  background: rgb(0 0 0 / 55%);
+  box-shadow: 0 0 4cqh var(--c0);
+  border: 0.4cqh solid var(--c1);
+}
+.dedication blockquote { margin: 0; font-size: 6cqh; font-weight: 700; font-style: italic; line-height: 1.15; }
+.dedication figcaption { margin-block-start: 1cqh; font-size: 3cqh; color: var(--c1); }
+.fade-enter-active, .fade-leave-active { transition: opacity 800ms ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 .slide-enter-active, .slide-leave-active { transition: opacity 500ms ease, transform 500ms ease; }
 .slide-enter-from, .slide-leave-to { opacity: 0; transform: translateX(-4cqw); }
 </style>

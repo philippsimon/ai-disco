@@ -278,6 +278,11 @@ fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
+    engine.decide_dedication(id, show)
+}
+
+#[tauri::command]
 fn wishes_reject(engine: Eng, id: u64) -> Result<(), String> {
     engine.reject_wish(id)
 }
@@ -579,6 +584,7 @@ pub fn run() {
             wishes_list,
             wishes_approve,
             wishes_reject,
+            wishes_dedication,
             guests_settings,
             guests_set_settings,
             images_list,

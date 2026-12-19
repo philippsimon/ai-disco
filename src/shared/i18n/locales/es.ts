@@ -88,6 +88,13 @@ const es: Messages = {
       all: 'Todas las peticiones',
       none: 'Aún no hay peticiones.',
       playAnyway: 'Ponerla igualmente',
+      showDedication: "Mostrar en pantallas",
+      hideDedication: "No mostrar",
+      dedicationStatus: {
+        pending: "La dedicatoria espera tu decisión",
+        approved: "Se muestra al empezar la canción",
+        rejected: "No se muestra",
+      },
       status: {
         checking: 'Comprobando',
         scheduled: 'En la playlist',
@@ -466,6 +473,14 @@ const es: Messages = {
     yours: 'Tus peticiones',
     comingUp: 'A continuación',
     guestWish: 'Petición de un invitado',
+    dedication: "Dedicatoria (opcional)",
+    dedicationPlaceholder: "p. ej. ¡Para Anna, feliz cumpleaños!",
+    dedicationHint: "Aparece en las pantallas cuando suene tu canción, si el DJ lo aprueba.",
+    dedicationStatus: {
+      pending: "espera al DJ",
+      approved: "en las pantallas",
+      rejected: "no se muestra",
+    },
   },
 }
 

@@ -88,6 +88,13 @@ const it: Messages = {
       all: 'Tutte le richieste',
       none: 'Ancora nessuna richiesta.',
       playAnyway: 'Riproduci comunque',
+      showDedication: "Mostra sugli schermi",
+      hideDedication: "Non mostrare",
+      dedicationStatus: {
+        pending: "La dedica aspetta te",
+        approved: "Mostrata all'inizio del brano",
+        rejected: "Non mostrata",
+      },
       status: {
         checking: 'In verifica',
         scheduled: 'In playlist',
@@ -466,6 +473,14 @@ const it: Messages = {
     yours: 'Le tue richieste',
     comingUp: 'A seguire',
     guestWish: 'Richiesta di un ospite',
+    dedication: "Dedica (facoltativa)",
+    dedicationPlaceholder: "es. Per Anna, buon compleanno!",
+    dedicationHint: "Appare sugli schermi quando suona la tua canzone, se il DJ è d'accordo.",
+    dedicationStatus: {
+      pending: "aspetta il DJ",
+      approved: "sugli schermi",
+      rejected: "non mostrata",
+    },
   },
 }
 

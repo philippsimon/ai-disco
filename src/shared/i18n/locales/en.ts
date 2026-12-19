@@ -97,6 +97,13 @@ const en = {
       all: 'All wishes',
       none: 'No wishes yet.',
       playAnyway: 'Play anyway',
+      showDedication: "Show on screens",
+      hideDedication: "Don't show",
+      dedicationStatus: {
+        pending: "Dedication waits for you",
+        approved: "Shown when the song starts",
+        rejected: "Not shown",
+      },
       status: {
         checking: 'Checking',
         scheduled: 'In playlist',
@@ -480,6 +487,14 @@ const en = {
     yours: 'Your wishes',
     comingUp: 'Coming up',
     guestWish: 'Guest wish',
+    dedication: "Dedication (optional)",
+    dedicationPlaceholder: "e.g. For Anna, happy birthday!",
+    dedicationHint: "Shown on the screens when your song plays, if the DJ agrees.",
+    dedicationStatus: {
+      pending: "waits for the DJ",
+      approved: "on the screens",
+      rejected: "not shown",
+    },
   },
 }
 
