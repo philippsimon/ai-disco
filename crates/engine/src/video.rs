@@ -125,6 +125,23 @@ pub struct Screen {
     pub content: ScreenContent,
     #[serde(default)]
     pub lyrics: LyricsDisplay,
+    /// Projection mapping (#117): where the picture's corners go on the
+    /// screen, top-left, top-right, bottom-right, bottom-left, as fractions
+    /// of the screen. `None` fills the screen.
+    #[serde(default)]
+    pub corners: Option<Corners>,
+}
+
+/// Four corner points `[x, y]`, fractions of the screen.
+pub type Corners = [[f64; 2]; 4];
+
+/// Corners kept near the screen (a corner may reach half a screen past
+/// the edge); `None` for non-numbers.
+pub fn clamp_corners(c: Corners) -> Option<Corners> {
+    if c.iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some(c.map(|p| p.map(|v| v.clamp(-0.5, 1.5))))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -232,6 +249,7 @@ impl Default for VideoSettings {
                 crop: Crop::default(),
                 content: ScreenContent::VideoOrVisuals,
                 lyrics: LyricsDisplay::default(),
+                corners: None,
             }],
             key: String::new(),
             effects: true,
@@ -469,6 +487,18 @@ mod tests {
         assert_eq!(v.overlays, Overlays::default());
         assert!(!v.overlays.now_playing);
         assert!(!v.camera.enabled, "the camera is off by default");
+    }
+
+    #[test]
+    fn corners_are_clamped() {
+        let c = clamp_corners([[-2.0, 0.0], [1.0, 0.1], [0.9, 3.0], [0.0, 1.0]]).unwrap();
+        assert_eq!(c, [[-0.5, 0.0], [1.0, 0.1], [0.9, 1.5], [0.0, 1.0]]);
+        assert_eq!(clamp_corners([[f64::NAN, 0.0]; 4]), None);
+        let s: Screen = serde_json::from_str(
+            r#"{"id":"1","name":"S","crop":{"x":0,"y":0,"w":1,"h":1},"content":"visuals"}"#,
+        )
+        .unwrap();
+        assert_eq!(s.corners, None, "older settings load without mapping");
     }
 
     #[test]
