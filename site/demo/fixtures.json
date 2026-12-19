@@ -1403,6 +1403,7 @@
       },
       "loopsDir": "/Users/demo/VJ Loops",
       "clipMix": true,
+      "camera": { "enabled": false, "mode": "pip", "effect": "mirror" },
       "screens": [
         {
           "id": "s1",

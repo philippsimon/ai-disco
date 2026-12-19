@@ -749,6 +749,7 @@ impl Engine {
             overlays,
             dedication,
             vj,
+            camera: video.camera.enabled.then_some(video.camera),
         }
     }
 
