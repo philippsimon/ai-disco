@@ -46,6 +46,8 @@ pub enum WishStatus {
     NotFound,
     /// All its songs have been played.
     Played,
+    /// On the host's do-not-play list or against the event's content rules.
+    Blocked,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

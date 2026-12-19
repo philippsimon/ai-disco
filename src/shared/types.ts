@@ -272,7 +272,7 @@ export interface AiStatus {
 
 // Guest wishes (crates/engine/src/requests.rs)
 export type WishKind = 'song' | 'style'
-export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played'
+export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played' | 'blocked'
 
 /** A wish as the DJ sees it. */
 export interface Wish {
@@ -550,6 +550,14 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+}
+
+// Do-not-play list and content filters (crates/engine/src/rules.rs)
+export interface ContentRules {
+  songs: string[]
+  artists: string[]
+  genres: string[]
+  noExplicit: boolean
 }
 
 /** State of one preparation step of a song (crates/engine/src/prepare.rs). */

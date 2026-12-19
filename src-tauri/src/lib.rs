@@ -12,6 +12,7 @@ use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
+use ai_disco_engine::rules::ContentRules;
 use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
@@ -247,6 +248,16 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn rules_get(engine: Eng) -> ContentRules {
+    engine.rules()
+}
+
+#[tauri::command]
+fn rules_set(engine: Eng, rules: ContentRules) {
+    engine.set_rules(rules);
 }
 
 #[tauri::command]
@@ -686,6 +697,8 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            rules_get,
+            rules_set,
             wishes_list,
             wishes_approve,
             wishes_reject,

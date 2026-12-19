@@ -165,6 +165,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "rules",
+      "icon": "🚫",
+      "title": "Do-not-play list",
+      "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
+      "status": "in-progress",
+      "screenshot": "desktop-rules"
     }
   ],
   "useCases": [
