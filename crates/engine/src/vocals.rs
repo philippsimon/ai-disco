@@ -4,7 +4,7 @@
 //! Classic "centre cancellation": no model and no extra download; it works
 //! best on studio mixes with a centred voice and leaves reverb tails and
 //! stereo backing vocals. Machine-learning stem separation waits for an
-//! owner decision (ADR-0011).
+//! owner decision (ADR-0012).
 //!
 //! Runs inside the audio callback: no allocation, a few multiplies per
 //! frame.

@@ -16,7 +16,7 @@ We record significant decisions as ADRs using the format from
 | [0009](0009-streaming-sources.md) | Streaming sources besides Amazon Music | Proposed |
 | [0010](0010-video-output-to-pro-gear.md) | Video output to pro gear (NDI, Spout, Syphon) | Proposed |
 | [0011](0011-signed-installers-and-in-app-updates.md) | Signed installers and in-app updates | Proposed |
-| [0011](0011-stem-separation-for-karaoke.md) | Stem separation for karaoke | Proposed |
+| [0012](0012-stem-separation-for-karaoke.md) | Stem separation for karaoke | Proposed |
 
 ## Process
 

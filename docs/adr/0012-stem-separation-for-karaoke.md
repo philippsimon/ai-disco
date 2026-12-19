@@ -1,4 +1,4 @@
-# 0011. Stem separation for karaoke
+# 0012. Stem separation for karaoke
 
 - Status: Proposed
 - Date: 2026-12-19

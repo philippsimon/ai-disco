@@ -4,7 +4,7 @@
 
 Karaoke shows the lyrics while the original voice still sings, so it is a
 sing-along rather than karaoke (#100, first step; model-based stem
-separation waits for the owner in ADR-0011).
+separation waits for the owner in ADR-0012).
 
 ## What Changes
 
