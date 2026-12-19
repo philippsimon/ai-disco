@@ -35,6 +35,7 @@ const fr: Messages = {
       guests: "Souhaits des invités",
       lights: "Lumières & DMX",
       video: "Vidéo",
+      audio: "Son",
       images: "Images de l’événement",
       prepare: "Vérification avant l’événement",
       general: "Général",
@@ -45,6 +46,13 @@ const fr: Messages = {
         guests: "Les invités scannent ce code pour souhaiter des chansons. Les souhaits s’affichent à côté de votre playlist.",
         prepare: "Avant la fête : analyser toutes les chansons, récupérer paroles et scènes lumineuses, tester son, lumières et écrans, pour que la soirée tourne sans internet.",
       },
+    },
+    sound: {
+      hint: "Chaque chanson joue au même volume perçu, et le limiteur protège les enceintes.",
+      normalize: "Même volume pour chaque chanson",
+      target: "Volume : {lufs} LUFS",
+      limiter: "Limiteur (pas de saturation)",
+      ceiling: "Crête maximale : {db} dBFS",
     },
     prepare: {
       title: "Préparer l’événement",

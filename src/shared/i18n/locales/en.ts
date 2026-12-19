@@ -44,6 +44,7 @@ const en = {
       guests: "Guest wishes",
       lights: "Lights & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event images",
       prepare: "Event check",
       general: "General",
@@ -54,6 +55,13 @@ const en = {
         guests: "Guests scan this code to wish for songs. Wishes show up next to your playlist.",
         prepare: "Before the party: analyse all songs, fetch lyrics and light scenes, and test sound, lights and screens, so the evening runs without internet.",
       },
+    },
+    sound: {
+      hint: "Every song plays at the same loudness, and the limiter protects the speakers.",
+      normalize: "Same loudness for every song",
+      target: "Loudness: {lufs} LUFS",
+      limiter: "Limiter (no clipping)",
+      ceiling: "Highest peak: {db} dBFS",
     },
     prepare: {
       title: "Prepare the event",
