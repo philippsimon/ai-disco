@@ -12,5 +12,3 @@
 - **mDNS** via `mdns-sd`: one `_http._tcp` service with host `ai-disco.local`
   and the LAN IP. Failure is logged and ignored; the IP address stays the
   primary QR target because Android resolves `.local` names unreliably.
-- **Guest QR on screens** is computed per request from the Host header port
-  and the LAN IP, because screens on the DJ's computer use `localhost`.
