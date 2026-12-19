@@ -63,9 +63,9 @@ and the roadmap. Rebuild by hand: *Actions → Website → Run workflow*
    PR (`release.yml`): it merges `main` into the branch and adds one commit
    `chore(release): vX.Y.Z` with the version bump and `CHANGELOG.md`
    (`scripts/release/plan.mjs`). The branch is never force-pushed or rebased,
-   so every tested commit stays on it (ADR-0008). `release.yml` starts CI and
-   the PR-title check on the release branch (commits pushed with the default
-   token start no workflows by themselves).
+   so every tested commit stays on it (ADR-0008). GitHub holds the pull
+   request checks of these bot pushes for approval; `release.yml` approves
+   them (or starts CI directly if none appear).
 2. `release-train.yml` runs when an issue or PR closes, when that CI
    finishes, every three hours and by hand. When **every issue and PR in the
    oldest open milestone is closed**, the release PR proposes exactly that
