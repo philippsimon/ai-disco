@@ -103,7 +103,7 @@
       "id": "videos",
       "icon": "🖥️",
       "title": "Videos on every screen",
-      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors.",
+      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. Optional overlays show the song playing now, a QR code for guest wishes with the Wi-Fi, an info line and a countdown to midnight.",
       "status": "available",
       "screenshot": "desktop-video"
     },

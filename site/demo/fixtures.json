@@ -1378,6 +1378,14 @@
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",
       "effects": true,
+      "overlays": {
+        "nowPlaying": true,
+        "wishQr": true,
+        "wifi": "Wi-Fi: Garden Party · Password: dancefloor",
+        "info": "Cake at 22:00 on the terrace",
+        "countdownTo": "",
+        "countdownLabel": ""
+      },
       "screens": [
         {
           "id": "s1",

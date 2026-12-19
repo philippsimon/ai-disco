@@ -102,6 +102,7 @@ fn router(state: AppState) -> Router {
         .route("/api/show/ws", get(show_ws))
         .route("/api/show/screens", get(show_screens))
         .route("/api/show/lyrics/{id}", get(show_lyrics))
+        .route("/api/show/guest-qr", get(show_guest_qr))
         .route("/media/video/{id}", get(video_file))
         .route("/media/image/{id}", get(image_file))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_key));
@@ -325,6 +326,23 @@ async fn show_screens(State(s): State<AppState>) -> Response {
     Json(s.engine.video_settings().screens).into_response()
 }
 
+/// QR code (SVG) of the guest wish page for the screen overlay. The port is
+/// the one the screen used to reach this server.
+async fn show_guest_qr(headers: HeaderMap) -> Response {
+    let port = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.rsplit_once(':'))
+        .and_then(|(_, p)| p.parse().ok())
+        .unwrap_or(80);
+    let url = format!("{}guest", super::lan_url(port));
+    (
+        [(header::CONTENT_TYPE, "image/svg+xml")],
+        super::qr_svg(&url),
+    )
+        .into_response()
+}
+
 async fn image_file(State(s): State<AppState>, Path(id): Path<String>, req: Request) -> Response {
     use tower::ServiceExt;
     let Some((path, _)) = s.engine.image_file(&id) else {
@@ -366,7 +384,7 @@ struct ScreenQuery {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum ScreenMessage {
     Frame {
-        frame: crate::video::ShowFrame,
+        frame: Box<crate::video::ShowFrame>,
         screen: Option<crate::video::Screen>,
     },
     #[serde(rename_all = "camelCase")]
@@ -411,7 +429,7 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
                 let sc = screen.as_ref().and_then(|id| {
                     engine.video_settings().screens.into_iter().find(|s| &s.id == id)
                 });
-                let msg = ScreenMessage::Frame { frame: engine.show_frame(), screen: sc };
+                let msg = ScreenMessage::Frame { frame: Box::new(engine.show_frame()), screen: sc };
                 let json = serde_json::to_string(&msg).unwrap_or_default();
                 if socket.send(Message::Text(json.into())).await.is_err() {
                     break;
@@ -806,6 +824,20 @@ mod tests {
 
         let r = c.get(format!("{base}/media/video/s")).send().await.unwrap();
         assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/api/show/guest-qr"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::UNAUTHORIZED);
+        let r = c
+            .get(format!("{base}/api/show/guest-qr?key={key}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::OK);
+        assert_eq!(r.headers()["content-type"], "image/svg+xml");
+        assert!(r.text().await.unwrap().contains("<svg"));
         let r = c
             .get(format!("{base}/media/video/s?key=wrong"))
             .send()
