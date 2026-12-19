@@ -124,6 +124,8 @@ pub struct MoodSettings {
     pub lights: bool,
     /// Let the AI adapt the next songs when the mood changes.
     pub steer: bool,
+    /// What to do when the dance floor empties after a song change.
+    pub rescue: crate::floor::Rescue,
 }
 
 impl Default for MoodSettings {
@@ -132,6 +134,7 @@ impl Default for MoodSettings {
             enabled: false,
             lights: true,
             steer: false,
+            rescue: crate::floor::Rescue::Next,
         }
     }
 }

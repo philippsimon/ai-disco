@@ -627,6 +627,28 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+  rescue: FloorRescue
+}
+
+// Dance-floor reading (crates/engine/src/floor.rs)
+export type FloorRescue = 'off' | 'next' | 'now'
+export type FloorVerdict = 'filled' | 'held' | 'emptied'
+
+export interface FloorReaction {
+  trackId: string
+  title: string
+  artist: string | null
+  before: number
+  after: number
+  verdict: FloorVerdict
+}
+
+export interface FloorView {
+  fill: number | null
+  reactions: FloorReaction[]
+  fillers: number
+  rescue: string | null
+  rescueSecsAgo: number | null
 }
 
 // Do-not-play list and content filters (crates/engine/src/rules.rs)

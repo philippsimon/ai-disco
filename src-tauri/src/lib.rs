@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::floor::FloorView;
 use ai_disco_engine::history::{EventSummary, HistorySettings, PlayRecord};
 use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
@@ -789,6 +790,16 @@ fn mood_report(engine: Eng, sample: MoodSample) -> Option<Mood> {
 }
 
 #[tauri::command]
+fn floor_view(engine: Eng) -> FloorView {
+    engine.floor_view()
+}
+
+#[tauri::command]
+fn floor_reset(engine: Eng) {
+    engine.reset_floor();
+}
+
+#[tauri::command]
 async fn mood_steer(engine: Eng<'_>) -> Result<String, String> {
     let engine = engine.inner().clone();
     engine.steer_to_mood().await.map_err(|e| e.to_string())
@@ -1015,6 +1026,8 @@ pub fn run() {
             mood_set_settings,
             mood_report,
             mood_steer,
+            floor_view,
+            floor_reset,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Disco")

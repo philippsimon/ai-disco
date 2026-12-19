@@ -249,6 +249,13 @@
       "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
       "status": "in-progress",
       "screenshot": "desktop-rules"
+    },
+    {
+      "id": "floor",
+      "icon": "🕺",
+      "title": "Reads the dance floor",
+      "text": "With the optional webcam, the app sees how full the floor is and how it reacts to every song change: filled, held or emptied. An emptying floor can be rescued with a song that filled this crowd's floor before, and the AI learns which songs work. Only movement numbers, no pictures are stored.",
+      "status": "in-progress"
     }
   ],
   "useCases": [

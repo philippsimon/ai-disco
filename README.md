@@ -74,6 +74,7 @@ control from yours.
 | 🗓️ | **The evening in phases.** Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time. | In development |
 | 🔄 | **Live replanning.** Every few songs, or when you ask, the AI looks at the next songs again: for the crowd's mood, guest wishes and what has been played. You see what would change and apply it with one click. Lock songs you want to keep; guest wishes stay in place. | In development |
 | 🚫 | **Do-not-play list.** "No Schlager" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer. | In development |
+| 🕺 | **Reads the dance floor.** With the optional webcam, the app sees how full the floor is and how it reacts to every song change: filled, held or emptied. An emptying floor can be rescued with a song that filled this crowd's floor before, and the AI learns which songs work. Only movement numbers, no pictures are stored. | In development |
 <!-- features:end -->
 
 ## Made for your occasion
