@@ -4,6 +4,7 @@
 
 ### Features
 
+* remember played songs and learn floor fillers for planning ([#150](https://github.com/philippsimon/ai-disco/pull/150))
 * save and reuse playlists and event templates ([#130](https://github.com/philippsimon/ai-disco/pull/130))
 * plan the evening in phases with their own mood and energy ([#147](https://github.com/philippsimon/ai-disco/pull/147))
 * replan the upcoming songs live for the crowd ([#133](https://github.com/philippsimon/ai-disco/pull/133))
