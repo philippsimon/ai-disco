@@ -414,8 +414,10 @@ fn decode_pcm(b64: &str) -> Option<Vec<f32>> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
     Some(
         bytes
-            .chunks_exact(2)
-            .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
             .collect(),
     )
 }
@@ -1091,5 +1093,19 @@ mod tests {
             .youtube_add("https://example.com/song", false)
             .is_err());
         assert!(engine.player.state().playlist.is_empty());
+    }
+
+    #[test]
+    fn screens_embed_the_youtube_video() {
+        let engine = Engine::headless(None);
+        let yt = track("eeeeeeeeeee", None, None, 30.0);
+        engine.player.set_playlist(vec![yt.clone()]);
+        lock(engine.player.mixer())
+            .play_now(yt.id.clone(), std::sync::Arc::new(silence(&yt, 1000)));
+        let f = engine.show_frame();
+        let d = f.decks.iter().find(|d| d.track_id == yt.id).unwrap();
+        assert!(d.has_video);
+        assert_eq!(d.youtube_id.as_deref(), Some("eeeeeeeeeee"));
+        assert_eq!(engine.video_path(&yt.id), None);
     }
 }

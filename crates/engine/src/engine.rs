@@ -1220,6 +1220,10 @@ impl Engine {
         if let Some(p) = lock(&self.videos).get(track_id) {
             return p.clone();
         }
+        // A YouTube song has no file: screens embed the video (#183).
+        if crate::youtube::video_of_track(track_id).is_some() {
+            return None;
+        }
         let track = self.tracks_by_id(&[track_id.to_string()]).pop()?;
         let dir = self.video_settings().video_dir;
         let p = crate::video::find_video(&track, dir.as_deref());
@@ -1268,6 +1272,10 @@ impl Engine {
                     analysis.as_deref(),
                     self.video_path(id).is_some(),
                 );
+                if let Some(v) = crate::youtube::video_of_track(id) {
+                    d.youtube_id = Some(v.to_string());
+                    d.has_video = true;
+                }
                 d.has_lyrics = self.lights.lyrics(id).is_some_and(|l| !l.lines.is_empty());
                 let p = self.lights.palette(id);
                 d.palette = p.colors.clone();

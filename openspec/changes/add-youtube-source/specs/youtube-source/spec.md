@@ -35,3 +35,14 @@ Upcoming YouTube songs without an analysis SHALL be played once in a hidden, sil
 #### Scenario: Incomplete analysis
 - **WHEN** the hidden window reaches the end of a video with too little of it heard
 - **THEN** the analysis is retried once and then given up
+
+### Requirement: The source video on the screens
+When a song is itself a video, the screens SHALL show that video: a YouTube song through YouTube's embedded player (muted, without controls, kept at the song's position), a video file from the library as its own music video without a separate file of the same name.
+
+#### Scenario: YouTube song on a screen
+- **WHEN** a YouTube song plays and a screen shows music videos
+- **THEN** the screen embeds that video, muted and in step with the song
+
+#### Scenario: Video file as a song
+- **WHEN** a library song is a video file and a video with the same name also exists elsewhere
+- **THEN** the screens show the song's own video file

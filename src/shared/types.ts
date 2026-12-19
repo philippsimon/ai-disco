@@ -713,6 +713,8 @@ export interface ShowDeck {
   position: number
   gain: number
   hasVideo: boolean
+  /** YouTube song (#183): screens embed this video. */
+  youtubeId?: string | null
   hasLyrics: boolean
   bpm: number | null
   lastBeat: number | null

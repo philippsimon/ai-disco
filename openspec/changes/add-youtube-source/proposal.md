@@ -39,6 +39,10 @@ beat, and to analyse them ahead of time (ADR-0009, option D).
   its position follows the deck (re-synced past 0.35 s drift). The next
   YouTube song's window opens about 40 s before its transition, paused at
   its cue point, so ads run out (muted) before it is needed.
+- Screens show the source video itself: a YouTube song through YouTube's
+  official embedded player (youtube-nocookie, muted, no controls, steered by
+  IFrame API messages and re-synced past 1 s drift); a library song that is
+  a video file is its own music video, without needing a same-named file.
 - Settings → Sound: ahead-of-time analysis on/off and its speed, loopback
   fallback, show the video window.
 
