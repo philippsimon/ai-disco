@@ -375,6 +375,24 @@ const ptBR: Messages = {
         usedBy: { one: 'Usado por {count} aparelho', other: 'Usado por {count} aparelhos' },
       },
       functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
+      templates: {
+        title: 'Começar com um modelo',
+        add: 'Adicionar modelo',
+        names: {
+          'tbar-pars-heads': '2 pars + 2 moving heads em barra T',
+          'four-bar': 'Sistema de 4 pars com estrobo',
+          'booth-and-rear-heads': '2 + 2 moving heads (cabine e fundo)',
+          'totems-uplights': 'Totens com moving heads + uplights',
+          'effects-add-ons': 'Extras: pin spot, laser, fumaça',
+        },
+        help: {
+          'tbar-pars-heads': 'Dois pars LED em um suporte em T, um moving head à esquerda e à direita da cabine, espelhados.',
+          'four-bar': 'Quatro pars de uma barra tudo-em-um como um grupo, mais o estrobo para os drops.',
+          'booth-and-rear-heads': 'Cabeças beam na cabine (espelhadas) e cabeças wash no fundo da pista.',
+          'totems-uplights': 'Um totem à esquerda e à direita com moving head e par, quatro uplights a bateria pela sala em cores quentes.',
+          'effects-add-ons': 'Um pin spot para o globo espelhado, um laser sobre a cabine e máquinas de fumaça ou haze.',
+        },
+      },
       groups: {
         title: 'Grupos',
         help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',

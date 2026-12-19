@@ -375,6 +375,24 @@ const de: Messages = {
         usedBy: { one: 'Von {count} Gerät genutzt', other: 'Von {count} Geräten genutzt' },
       },
       functions: { dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', strobe: 'Stroboskop', pan: 'Pan', tilt: 'Tilt', pattern: 'Figur / Muster', speed: 'Geschwindigkeit', zoom: 'Größe / Zoom', rotation: 'Rotation', unassigned: 'Sonstiges (Standardwert)', fixed: 'Fester Wert' },
+      templates: {
+        title: 'Mit einer Vorlage starten',
+        add: 'Vorlage hinzufügen',
+        names: {
+          'tbar-pars-heads': '2 Pars + 2 Moving Heads am T-Bar',
+          'four-bar': '4-Bar-Par-System mit Stroboskop',
+          'booth-and-rear-heads': '2 + 2 Moving Heads (DJ-Pult und hinten)',
+          'totems-uplights': 'Totems mit Moving Heads + Uplights',
+          'effects-add-ons': 'Extras: Pinspot, Laser, Nebel',
+        },
+        help: {
+          'tbar-pars-heads': 'Zwei LED-Pars auf einem T-Bar-Stativ, je ein Moving Head links und rechts vom Pult, gespiegelt.',
+          'four-bar': 'Vier Pars einer All-in-one-Bar als eine Gruppe, dazu ihr Stroboskop für Drops.',
+          'booth-and-rear-heads': 'Beam-Köpfe am Pult (gespiegelt) und Wash-Köpfe hinten an der Tanzfläche.',
+          'totems-uplights': 'Links und rechts ein Totem mit Moving Head und Par, vier Akku-Uplights im Raum in warmen Farben.',
+          'effects-add-ons': 'Ein Pinspot für die Spiegelkugel, ein Laser über dem Pult und Nebel- oder Hazer-Maschinen.',
+        },
+      },
       groups: {
         title: 'Gruppen',
         help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',

@@ -77,6 +77,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "templates",
+      "icon": "🧰",
+      "title": "Rig templates",
+      "text": "Start from a typical mobile-DJ setup: pars and moving heads on a T-bar, a 4-bar system, heads at the booth and the back, totems with uplights, or add-ons like a pin spot, laser and fog. Fixtures come with placements and groups, so the show works right away.",
+      "status": "available"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",

@@ -375,6 +375,24 @@ const it: Messages = {
         usedBy: { one: 'Usato da {count} apparecchio', other: 'Usato da {count} apparecchi' },
       },
       functions: { dimmer: 'Dimmer', red: 'Rosso', green: 'Verde', blue: 'Blu', white: 'Bianco', amber: 'Ambra', uv: 'UV', strobe: 'Strobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / motivo', speed: 'Velocità', zoom: 'Dimensione / zoom', rotation: 'Rotazione', unassigned: 'Altro (valore predefinito)', fixed: 'Valore fisso' },
+      templates: {
+        title: 'Parti da un modello',
+        add: 'Aggiungi modello',
+        names: {
+          'tbar-pars-heads': '2 par + 2 teste mobili su barra a T',
+          'four-bar': 'Sistema a 4 par con strobo',
+          'booth-and-rear-heads': '2 + 2 teste mobili (consolle e fondo)',
+          'totems-uplights': 'Totem con teste mobili + uplight',
+          'effects-add-ons': 'Extra: pin spot, laser, nebbia',
+        },
+        help: {
+          'tbar-pars-heads': 'Due par LED su un supporto a T, una testa mobile a sinistra e a destra della consolle, a specchio.',
+          'four-bar': 'Quattro par di una barra tutto-in-uno come un gruppo, più il suo strobo per i drop.',
+          'booth-and-rear-heads': 'Teste beam alla consolle (a specchio) e teste wash in fondo alla pista.',
+          'totems-uplights': 'Un totem a sinistra e a destra con testa mobile e par, quattro uplight a batteria nella sala in colori caldi.',
+          'effects-add-ons': 'Un pin spot per la palla a specchi, un laser sopra la consolle e macchine del fumo o hazer.',
+        },
+      },
       groups: {
         title: 'Gruppi',
         help: 'Le luci di un gruppo eseguono gli effetti in sincronia; gruppi diversi eseguono effetti diversi allo stesso tempo. Le teste mobili di un gruppo girano insieme, a specchio o secondo l’atmosfera della canzone, e ogni gruppo colora la canzone a modo suo, per contrastare o accordarsi.',

@@ -389,6 +389,24 @@ const en = {
         usedBy: { one: 'Used by {count} fixture', other: 'Used by {count} fixtures' },
       },
       functions: { dimmer: 'Dimmer', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', amber: 'Amber', uv: 'UV', strobe: 'Strobe', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / pattern', speed: 'Speed', zoom: 'Size / zoom', rotation: 'Rotation', unassigned: 'Other (default value)', fixed: 'Fixed value' },
+      templates: {
+        title: 'Start from a template',
+        add: 'Add template',
+        names: {
+          'tbar-pars-heads': '2 pars + 2 moving heads on a T-bar',
+          'four-bar': '4-bar par system with strobe',
+          'booth-and-rear-heads': '2 + 2 moving heads (booth and rear)',
+          'totems-uplights': 'Totems with moving heads + uplights',
+          'effects-add-ons': 'Add-ons: pin spot, laser, fog',
+        },
+        help: {
+          'tbar-pars-heads': 'Two LED pars on a T-bar stand, a moving head left and right of the booth, mirrored.',
+          'four-bar': 'Four pars of an all-in-one bar playing as one group, plus its strobe for drops.',
+          'booth-and-rear-heads': 'Beam heads at the booth (mirrored) and wash heads at the back of the floor.',
+          'totems-uplights': 'A totem left and right with a moving head and a par, four battery uplights around the room in warm colours.',
+          'effects-add-ons': 'A pin spot for the mirror ball, a laser above the booth and fog or haze machines.',
+        },
+      },
       groups: {
         title: 'Groups',
         help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',

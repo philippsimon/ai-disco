@@ -90,6 +90,10 @@ export interface FixtureGroup {
   link?: GroupLink
 }
 
+/** Rig templates (crates/engine/src/lights/templates.rs). */
+export const RIG_TEMPLATES = ['tbar-pars-heads', 'four-bar', 'booth-and-rear-heads', 'totems-uplights', 'effects-add-ons'] as const
+export type RigTemplateId = (typeof RIG_TEMPLATES)[number]
+
 export type OutputConfig =
   | { kind: 'off' }
   | { kind: 'artNet'; target: string }

@@ -85,6 +85,26 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Ids of the rig templates (names come from the UI texts).
+#[tauri::command]
+fn lights_templates() -> Vec<&'static str> {
+    ai_disco_engine::lights::templates::templates()
+        .into_iter()
+        .map(|t| t.id)
+        .collect()
+}
+
+/// The config with a rig template's fixtures and groups added.
+#[tauri::command]
+fn lights_add_template(mut config: LightConfig, id: String) -> Result<LightConfig, String> {
+    let t = ai_disco_engine::lights::templates::templates()
+        .into_iter()
+        .find(|t| t.id == id)
+        .ok_or_else(|| format!("unknown template {id}"))?;
+    ai_disco_engine::lights::templates::add_to(&t, &mut config.patch, &mut config.groups);
+    Ok(config)
+}
+
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
@@ -627,6 +647,8 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_templates,
+            lights_add_template,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,

@@ -1154,6 +1154,7 @@
       ]
     },
     "lights_set_config": null,
+    "lights_templates": ["tbar-pars-heads", "four-bar", "booth-and-rear-heads", "totems-uplights", "effects-add-ons"],
     "lights_profiles": [
       {
         "name": "RGB PAR (3ch)",

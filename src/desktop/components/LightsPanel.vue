@@ -7,6 +7,7 @@ import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import ScenePanel from './ScenePanel.vue'
+import TemplatePicker from './TemplatePicker.vue'
 import StagePreview from './StagePreview.vue'
 
 const config = ref<LightConfig | null>(null)
@@ -229,6 +230,7 @@ async function importOfl() {
 
     <fieldset>
       <legend>{{ t('desktop.lights.fixtures') }}</legend>
+      <TemplatePicker :config="config" @apply="(c) => { config = c; save() }" />
       <div class="row">
         <select v-model="newProfile" :aria-label="t('desktop.lights.fixtureType')">
           <optgroup v-if="ownTypes.length" :label="t('desktop.lights.ownTypes')">

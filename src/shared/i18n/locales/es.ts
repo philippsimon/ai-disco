@@ -375,6 +375,24 @@ const es: Messages = {
         usedBy: { one: 'Usado por {count} equipo', other: 'Usado por {count} equipos' },
       },
       functions: { dimmer: 'Dimmer', red: 'Rojo', green: 'Verde', blue: 'Azul', white: 'Blanco', amber: 'Ámbar', uv: 'UV', strobe: 'Estroboscopio', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / patrón', speed: 'Velocidad', zoom: 'Tamaño / zoom', rotation: 'Rotación', unassigned: 'Otro (valor por defecto)', fixed: 'Valor fijo' },
+      templates: {
+        title: 'Empezar con una plantilla',
+        add: 'Añadir plantilla',
+        names: {
+          'tbar-pars-heads': '2 pars + 2 cabezas móviles en barra T',
+          'four-bar': 'Sistema de 4 pars con estroboscopio',
+          'booth-and-rear-heads': '2 + 2 cabezas móviles (cabina y fondo)',
+          'totems-uplights': 'Tótems con cabezas móviles + uplights',
+          'effects-add-ons': 'Extras: pin spot, láser, niebla',
+        },
+        help: {
+          'tbar-pars-heads': 'Dos pars LED en un soporte en T, una cabeza móvil a cada lado de la cabina, en espejo.',
+          'four-bar': 'Cuatro pars de una barra todo en uno como un grupo, más su estroboscopio para los drops.',
+          'booth-and-rear-heads': 'Cabezas beam en la cabina (en espejo) y cabezas wash al fondo de la pista.',
+          'totems-uplights': 'Un tótem a cada lado con cabeza móvil y par, cuatro uplights de batería por la sala en colores cálidos.',
+          'effects-add-ons': 'Un pin spot para la bola de espejos, un láser sobre la cabina y máquinas de niebla o haze.',
+        },
+      },
       groups: {
         title: 'Grupos',
         help: 'Las luces de un grupo hacen sus efectos sincronizadas; grupos distintos hacen efectos distintos a la vez. Las cabezas móviles de un grupo giran juntas, en espejo o según el ambiente de la canción, y cada grupo colorea la canción a su manera, para contrastar o combinar.',

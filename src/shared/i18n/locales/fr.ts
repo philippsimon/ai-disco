@@ -375,6 +375,24 @@ const fr: Messages = {
         usedBy: { one: 'Utilisé par {count} appareil', other: 'Utilisé par {count} appareils' },
       },
       functions: { dimmer: 'Gradateur', red: 'Rouge', green: 'Vert', blue: 'Bleu', white: 'Blanc', amber: 'Ambre', uv: 'UV', strobe: 'Stroboscope', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / motif', speed: 'Vitesse', zoom: 'Taille / zoom', rotation: 'Rotation', unassigned: 'Autre (valeur par défaut)', fixed: 'Valeur fixe' },
+      templates: {
+        title: 'Partir d’un modèle',
+        add: 'Ajouter le modèle',
+        names: {
+          'tbar-pars-heads': '2 pars + 2 lyres sur une barre en T',
+          'four-bar': 'Système 4 pars avec stroboscope',
+          'booth-and-rear-heads': '2 + 2 lyres (cabine et fond)',
+          'totems-uplights': 'Totems avec lyres + uplights',
+          'effects-add-ons': 'Extras : pinspot, laser, brouillard',
+        },
+        help: {
+          'tbar-pars-heads': 'Deux pars LED sur un pied en T, une lyre à gauche et à droite de la cabine, en miroir.',
+          'four-bar': 'Quatre pars d’une barre tout-en-un en un groupe, plus son stroboscope pour les drops.',
+          'booth-and-rear-heads': 'Lyres beam à la cabine (en miroir) et lyres wash au fond de la piste.',
+          'totems-uplights': 'Un totem à gauche et à droite avec lyre et par, quatre uplights sur batterie dans la salle en couleurs chaudes.',
+          'effects-add-ons': 'Un pinspot pour la boule à facettes, un laser au-dessus de la cabine et des machines à brouillard ou à brume.',
+        },
+      },
       groups: {
         title: 'Groupes',
         help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',

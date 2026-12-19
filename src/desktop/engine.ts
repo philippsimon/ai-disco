@@ -82,6 +82,10 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Ids of the rig templates. */
+export const lightsTemplates = () => invoke<string[]>('lights_templates')
+/** The config with a rig template's fixtures and groups added. */
+export const lightsAddTemplate = (config: LightConfig, id: string) => invoke<LightConfig>('lights_add_template', { config, id })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {
