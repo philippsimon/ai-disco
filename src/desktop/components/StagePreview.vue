@@ -3,7 +3,7 @@
 // that point where their pan and tilt send them, and lasers that project their
 // current figure on the back wall. Works without DMX hardware.
 import { computed } from 'vue'
-import type { ActiveFigure, Look, PatchedFixture } from '../../shared/types'
+import type { ActiveFigure, HueView, Look, PatchedFixture } from '../../shared/types'
 import { aim, drawsFigures, figureShape, lookColor, movesHead, pixelCount, type FigureShape } from '../../shared/lights'
 import { t } from '../../shared/i18n'
 
@@ -19,6 +19,8 @@ const props = defineProps<{
   haze?: number
   /** Looks per pixel of LED bars and matrices, by fixture index. */
   pixels?: Record<string, Look[]>
+  /** Philips Hue lamps in the room, left to right, with what they show. */
+  hue?: HueView[]
 }>()
 
 const W = 800
@@ -52,6 +54,22 @@ interface Laser {
   angle: number
   on: boolean
 }
+
+/** Room row with the Hue lamps below the stage. */
+const HUE_ROW = 46
+const height = computed(() => H + (props.hue?.length ? HUE_ROW : 0))
+const hueLamps = computed(() => {
+  const list = props.hue ?? []
+  const n = Math.max(list.length, 1)
+  return list.map((v, i) => ({
+    x: ((i + 0.5) / n) * W,
+    color: lookColor({ ...v.look, dimmer: 1 }),
+    on: Math.min(1, Math.max(0, v.look.dimmer)),
+    name: v.name.length > 14 ? `${v.name.slice(0, 13)}…` : v.name,
+    full: v.name,
+    fast: v.fast,
+  }))
+})
 
 const parts = computed(() => {
   const n = Math.max(props.patch.length, 1)
@@ -155,7 +173,7 @@ function shapePath(s: FigureShape, r: number): string {
 </script>
 
 <template>
-  <svg class="stage" :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="label">
+  <svg class="stage" :class="{ 'with-hue': hue?.length }" :viewBox="`0 0 ${W} ${height}`" role="img" :aria-label="label">
     <defs>
       <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
         <feGaussianBlur stdDeviation="3" result="b" />
@@ -216,6 +234,25 @@ function shapePath(s: FigureShape, r: number): string {
       <rect :x="z.x - 12" :y="TRUSS + 4" width="24" height="18" rx="3" :fill="z.on ? z.color : '#222'" stroke="#3a3352" stroke-width="2" />
       <title>{{ z.name }}</title>
     </g>
+    <!-- Philips Hue lamps in the room -->
+    <g v-if="hue?.length" data-testid="hue-row">
+      <rect class="room" x="0" :y="H" :width="W" :height="HUE_ROW" />
+      <g v-for="(h, i) in hueLamps" :key="`h${i}`" data-testid="hue-lamp">
+        <circle :cx="h.x" :cy="H + 15" r="16" :fill="h.color" :opacity="h.on * 0.35" filter="url(#glow)" />
+        <circle
+          :cx="h.x"
+          :cy="H + 15"
+          r="8"
+          :fill="h.color"
+          :opacity="0.2 + 0.8 * h.on"
+          stroke="#3a3352"
+          stroke-width="1.5"
+          :stroke-dasharray="h.fast ? undefined : '2 2'"
+        />
+        <text class="hue-name" :x="h.x" :y="H + 38" text-anchor="middle">{{ h.name }}</text>
+        <title>{{ h.full }}</title>
+      </g>
+    </g>
   </svg>
 </template>
 
@@ -226,6 +263,9 @@ function shapePath(s: FigureShape, r: number): string {
 .floor { fill: #110f1c; }
 .truss { fill: #2b2640; }
 .figure-name { fill: #cfc8e8; font-size: 13px; }
+.stage.with-hue { max-height: 366px; }
+.room { fill: #0a0911; }
+.hue-name { fill: #cfc8e8; font-size: 10px; }
 /* Direction of a moving head, visible even while it is dark. */
 .aim { stroke: #cfc8e8; stroke-width: 1; stroke-dasharray: 3 5; opacity: 0.3; }
 .pointer { stroke: #f4f0ff; stroke-width: 3; stroke-linecap: round; }

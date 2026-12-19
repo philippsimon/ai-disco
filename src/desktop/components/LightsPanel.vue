@@ -161,7 +161,7 @@ async function importOfl() {
       {{ t('desktop.lights.scenes.previewOnly') }}
     </p>
     <StagePreview
-      v-if="config.patch.length"
+      v-if="config.patch.length || status?.hueLamps?.length"
       :patch="config.patch"
       :looks="status?.looks ?? []"
       :figures="status?.figures ?? []"
@@ -169,6 +169,7 @@ async function importOfl() {
       :time="now"
       :haze="status?.fog ?? 0"
       :pixels="status?.pixels"
+      :hue="status?.hueLamps"
       :label="t('desktop.lights.preview')"
     />
     <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>

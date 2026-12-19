@@ -21,6 +21,9 @@ import type {
   KeyInfo,
   EventImage,
   HueArea,
+  HueChannel,
+  HueInventory,
+  HueLamp,
   DjFeedback,
   VoteSettings,
   EventSummary,
@@ -175,6 +178,9 @@ export const hueDiscover = () => invoke<string[]>('hue_discover')
 export const huePair = (bridge: string) => invoke<void>('hue_pair', { bridge })
 export const huePaired = () => invoke<boolean>('hue_paired')
 export const hueAreas = (bridge: string) => invoke<HueArea[]>('hue_areas', { bridge })
+export const hueInventory = (bridge: string) => invoke<HueInventory>('hue_inventory', { bridge })
+export const hueApply = (bridge: string, area: string, lamps: HueLamp[]) =>
+  invoke<[string, HueChannel[]]>('hue_apply', { bridge, area, lamps })
 /** Ids of the rig templates. */
 export const lightsTemplates = () => invoke<string[]>('lights_templates')
 /** The config with a rig template's fixtures and groups added. */
