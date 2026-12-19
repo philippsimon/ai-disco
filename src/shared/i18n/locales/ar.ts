@@ -135,6 +135,16 @@ const ar: Messages = {
       finish: "تم",
       again: "إعادة تشغيل الإعداد",
     },
+    updates: {
+      title: "التحديثات",
+      check: "أخبرني عند صدور إصدار جديد",
+      testChannel: "تضمين الإصدارات التجريبية (للمختبرين)",
+      hint: "يسأل GitHub Releases عند التشغيل ومرة يوميًا. لا يُنزَّل أو يُثبَّت شيء تلقائيًا.",
+      available: "الإصدار {version} من AI Disco متاح.",
+      availableTest: "الإصدار التجريبي {version} متاح.",
+      download: "تنزيل",
+      dismiss: "إخفاء هذا التنبيه",
+    },
     images: {
       title: "صور الحفل",
       add: "إضافة شعارات أو صور",

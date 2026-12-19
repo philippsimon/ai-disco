@@ -135,6 +135,16 @@ const es: Messages = {
       finish: "Listo",
       again: "Repetir la configuración",
     },
+    updates: {
+      title: "Actualizaciones",
+      check: "Avisarme cuando salga una versión nueva",
+      testChannel: "Incluir versiones de prueba (para testers)",
+      hint: "Consulta GitHub Releases al iniciar y una vez al día. No se descarga ni instala nada por sí solo.",
+      available: "AI Disco {version} está disponible.",
+      availableTest: "La versión de prueba {version} está disponible.",
+      download: "Descargar",
+      dismiss: "Ocultar este aviso",
+    },
     images: {
       title: "Imágenes del evento",
       add: "Añadir logos o fotos",
