@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { t } from '../shared/i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
+import type { LoopTags, Lyrics, Screen, ScreenMessage, ShowDeck, ShowFrame } from '../shared/types'
 import { defaultLyrics } from '../shared/screens'
 import { beatPulse, canvasBox, clockOffset, correction, positionNow, type ClockSample } from './sync'
 import { drawVisuals } from './visuals'
 import { imageUrl, placeImage } from './images'
 import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
+import OverlayLayer from './OverlayLayer.vue'
+import VjLayer from './VjLayer.vue'
+import CameraLayer from './CameraLayer.vue'
 import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
@@ -82,6 +85,8 @@ function sampleVideo(d: ShowDeck, v: HTMLVideoElement, now: number) {
   const colors = paletteFromPixels(px)
   if (colors.length >= 2) ws?.send(JSON.stringify({ videoPalette: { trackId: d.trackId, colors } }))
 }
+/** Reports what this screen saw in a VJ loop (#115). */
+const sendTags = (id: string, tags: LoopTags) => ws?.send(JSON.stringify({ loopTags: { id, ...tags } }))
 const videoUrl = (d: ShowDeck) => `/media/video/${encodeURIComponent(d.trackId)}?key=${encodeURIComponent(key)}`
 const serverNow = () => performance.now() + offset
 
@@ -186,6 +191,15 @@ onUnmounted(() => {
   <div class="screen">
     <div class="canvas" :style="box">
       <canvas ref="canvas" />
+      <VjLayer
+        v-if="frame?.vj && leadDeck"
+        :vj="frame.vj"
+        :deck="leadDeck"
+        :pos="lyricPos"
+        :playing="frame.playing"
+        :screen-key="key"
+        @tags="sendTags"
+      />
       <video
         v-for="d in videoDecks"
         :key="d.trackId"
@@ -195,6 +209,7 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <CameraLayer v-if="frame?.camera" :camera="frame.camera" :deck="leadDeck" :pulse="pulse" />
       <Transition name="fade">
         <img
           v-if="cue && placement"
@@ -214,6 +229,15 @@ onUnmounted(() => {
           opacity: flash,
           background: frame ? `rgb(${frame.color.map((c) => Math.round(c * 255)).join(',')})` : '#fff',
         }"
+      />
+      <OverlayLayer
+        v-if="frame?.overlays"
+        :overlays="frame.overlays"
+        :deck="leadDeck"
+        :pos="lyricPos"
+        :playing="frame.playing"
+        :screen-key="key"
+        :dedication="frame.dedication"
       />
     </div>
     <KaraokeLayer
