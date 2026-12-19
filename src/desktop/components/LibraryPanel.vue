@@ -241,7 +241,7 @@ onUnmounted(() => {
           </span>
         </span>
         <template v-if="isYouTube(track)">
-          <span class="yt">YouTube</span>
+          <span v-if="source !== 'youtube'" class="yt">YouTube</span>
           <span :class="['yt-state', ytState(track).kind]" data-testid="library-yt-state">{{ ytState(track).text }}</span>
         </template>
         <span v-if="isVideoFile(track.path)" class="video" :title="t('desktop.library.videoTitle')">{{ t('desktop.library.video') }}</span>
