@@ -6,9 +6,11 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  ContentRules,
   AiProvider,
   AiSettings,
   AiStatus,
+  AudioSettings,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
@@ -125,6 +127,9 @@ export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_sett
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
 
+export const rules = () => invoke<ContentRules>('rules_get')
+export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
+
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
@@ -162,6 +167,8 @@ export interface MonitorInfo {
   primary: boolean
 }
 
+export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
 export const videoNewKey = () => invoke<string>('video_new_key')

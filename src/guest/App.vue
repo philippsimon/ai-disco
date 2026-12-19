@@ -81,6 +81,8 @@ function status(w: GuestWish): string {
       return t('guest.notFound')
     case 'played':
       return t('guest.played')
+    case 'blocked':
+      return t('guest.blocked')
   }
 }
 </script>
@@ -133,7 +135,7 @@ function status(w: GuestWish): string {
           <div>
             <span>{{ w.songs.length === 1 && w.kind === 'song' ? w.songs[0] : w.text }}</span>
             <small v-if="w.kind === 'style' && w.songs.length">{{ w.songs.join(' · ') }}</small>
-            <small v-if="w.reason && w.status !== 'scheduled'">{{ w.reason }}</small>
+            <small v-if="w.reason && w.status !== 'scheduled' && w.status !== 'blocked'">{{ w.reason }}</small>
             <small v-if="w.dedication" data-testid="dedication">
               “{{ w.dedication }}” · {{ t(`guest.dedicationStatus.${w.dedicationStatus}`) }}
             </small>

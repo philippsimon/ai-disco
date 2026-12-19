@@ -255,6 +255,8 @@
     },
     "updates_set_settings": null,
     "updates_open": null,
+    "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
+    "rules_set": null,
     "demo_start": {
       "tracks": [],
       "rigAdded": true,
@@ -1471,6 +1473,13 @@
       "lightColors": true
     },
     "images_set_settings": null,
+    "audio_settings": {
+      "normalize": true,
+      "targetLufs": -14,
+      "limiter": true,
+      "ceilingDb": -1
+    },
+    "audio_set_settings": null,
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",
