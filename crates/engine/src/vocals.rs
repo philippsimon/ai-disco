@@ -45,7 +45,7 @@ impl VocalRemover {
             return;
         }
         let target = if self.enabled { 1.0 } else { 0.0 };
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             let (l, r) = (frame[0], frame[1]);
             let mid = 0.5 * (l + r);
             let side = 0.5 * (l - r);
