@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  DemoInfo,
   EventImage,
   AiProvider,
   AiSettings,
@@ -20,6 +21,7 @@ import type {
   PlayerState,
   PlaylistRequest,
   PreviewFrame,
+  PrepareReport,
   SceneInfo,
   Profile,
   Track,
@@ -51,6 +53,8 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
+export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
 export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
@@ -95,6 +99,11 @@ export const sceneRevise = (trackId: string, request: string) => invoke<void>('s
 export const sceneAdapt = (trackId: string) => invoke<void>('scene_adapt', { trackId })
 export const sceneApprove = (trackId: string, approved: boolean) => invoke<void>('scene_approve', { trackId, approved })
 export const scenesToAdapt = () => invoke<Track[]>('scenes_to_adapt')
+/** Pre-event check (crates/engine/src/prepare.rs). False if one is running. */
+export const prepareEvent = () => invoke<boolean>('prepare_event')
+export const prepareReport = () => invoke<PrepareReport>('prepare_report')
+/** Rig test: light only this fixture for a few seconds; null ends it. */
+export const identifyFixture = (index: number | null) => invoke<void>('lights_identify', { index })
 export const songsDir = () => invoke<string | null>('songs_dir')
 
 /** Reads an Open Fixture Library file: one fixture type per mode. */
