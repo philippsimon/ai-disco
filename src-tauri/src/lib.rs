@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::control::{Action, ControlSettings, MidiStatus};
 use ai_disco_engine::floor::FloorView;
 use ai_disco_engine::history::{EventSummary, HistorySettings, PlayRecord};
 use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
@@ -173,6 +174,26 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Ids of the rig templates (names come from the UI texts).
+#[tauri::command]
+fn lights_templates() -> Vec<&'static str> {
+    ai_disco_engine::lights::templates::templates()
+        .into_iter()
+        .map(|t| t.id)
+        .collect()
+}
+
+/// The config with a rig template's fixtures and groups added.
+#[tauri::command]
+fn lights_add_template(mut config: LightConfig, id: String) -> Result<LightConfig, String> {
+    let t = ai_disco_engine::lights::templates::templates()
+        .into_iter()
+        .find(|t| t.id == id)
+        .ok_or_else(|| format!("unknown template {id}"))?;
+    ai_disco_engine::lights::templates::add_to(&t, &mut config.patch, &mut config.groups);
+    Ok(config)
+}
+
 /// Hue Bridges on the LAN (IP addresses).
 #[tauri::command]
 async fn hue_discover() -> Result<Vec<String>, String> {
@@ -225,6 +246,39 @@ fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Foc
 #[tauri::command]
 fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
     engine.lights.live(fx);
+}
+
+#[tauri::command]
+fn control_settings(engine: Eng) -> ControlSettings {
+    engine.control_settings()
+}
+
+#[tauri::command]
+fn control_set_settings(engine: Eng, settings: ControlSettings) {
+    engine.inner().set_control_settings(settings);
+}
+
+/// Runs a live-control action (keyboard shortcut or button).
+#[tauri::command]
+fn control_run(engine: Eng, action: Action, value: Option<f32>) {
+    engine.inner().control(&action, value.unwrap_or(1.0));
+}
+
+#[tauri::command]
+fn midi_status(engine: Eng) -> MidiStatus {
+    engine.midi_status()
+}
+
+/// Learns the next MIDI control for a binding; `None` stops learning.
+#[tauri::command]
+fn midi_learn(engine: Eng, index: Option<usize>) {
+    engine.midi_learn(index);
+}
+
+/// Connects controllers plugged in after the start.
+#[tauri::command]
+fn midi_rescan(engine: Eng) {
+    engine.inner().start_midi();
 }
 
 #[tauri::command]
@@ -300,6 +354,15 @@ fn prepare_report(engine: Eng) -> ai_disco_engine::prepare::PrepareReport {
 #[tauri::command]
 fn lights_identify(engine: Eng, index: Option<usize>) {
     engine.identify_fixture(index);
+}
+
+/// Channel test: one channel of a fixture at a DMX value for a few seconds
+/// (sliders call it on every move); `None` ends it.
+#[tauri::command]
+fn lights_test_channel(engine: Eng, index: Option<usize>, channel: usize, value: u8) {
+    engine
+        .lights
+        .test_channel(index.map(|i| (i, channel, value)), Duration::from_secs(10));
 }
 
 #[tauri::command]
@@ -1055,6 +1118,7 @@ pub fn run() {
                 .map_err(|e| format!("Phone remote could not start on port {port}: {e}"));
             app.manage(Remote(Mutex::new(server)));
             app.manage(engine.clone());
+            engine.start_midi();
             {
                 // Adapts the playlist to the crowd when the DJ allows it.
                 let engine = engine.clone();
@@ -1130,12 +1194,20 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_templates,
+            lights_add_template,
             hue_discover,
             hue_pair,
             hue_paired,
             hue_areas,
             lights_focus,
             lights_live,
+            control_settings,
+            control_set_settings,
+            control_run,
+            midi_status,
+            midi_learn,
+            midi_rescan,
             lights_profiles,
             lights_serial_ports,
             lights_audio_inputs,
@@ -1150,6 +1222,7 @@ pub fn run() {
             prepare_event,
             prepare_report,
             lights_identify,
+            lights_test_channel,
             songs_dir,
             lights_status,
             ai_key_set,

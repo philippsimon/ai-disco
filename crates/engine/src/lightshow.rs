@@ -67,6 +67,8 @@ pub struct LightStatus {
     /// Fog output now (0..1) and whether the rig has a fog or haze machine.
     pub fog: f32,
     pub has_fog: bool,
+    /// Looks per pixel of LED bars and matrices, by fixture index.
+    pub pixels: std::collections::BTreeMap<usize, Vec<Look>>,
     /// The show follows beats detected live (unanalysed song or line-in).
     pub listening: bool,
     /// Tempo detected live, if any.
@@ -169,6 +171,17 @@ pub struct LightShow {
     /// and for the line-in.
     detectors: Mutex<HashMap<String, (Detector, usize)>>,
     line_in: Mutex<Option<LineIn>>,
+    /// Channel test: (fixture, channel, DMX value, until).
+    channel_test: Mutex<Option<ChannelTest>>,
+}
+
+/// A channel under test (see `LightShow::test_channel`).
+#[derive(Debug, Clone, Copy)]
+struct ChannelTest {
+    fixture: usize,
+    channel: usize,
+    value: u8,
+    until: Instant,
 }
 
 /// Track id the line-in plays under in the show.
@@ -202,6 +215,7 @@ impl LightShow {
             started: Instant::now(),
             fog: Mutex::new(Default::default()),
             identify: Mutex::new(None),
+            channel_test: Mutex::new(None),
             detectors: Mutex::new(HashMap::new()),
             line_in: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
@@ -484,6 +498,37 @@ impl LightShow {
     /// Rig test: lights only fixture `index` for `secs`; `None` ends it.
     pub fn identify(&self, index: Option<usize>, secs: Duration) {
         *lock(&self.identify) = index.map(|i| (i, Instant::now() + secs));
+    }
+
+    /// Channel test: sends `value` to one channel of fixture `index` for
+    /// `secs` (the fixture is lit like in the rig test, so its lamp opens);
+    /// `None` ends it. Sliders call it again on every move.
+    pub fn test_channel(&self, test: Option<(usize, usize, u8)>, secs: Duration) {
+        *lock(&self.channel_test) = test.map(|(fixture, channel, value)| ChannelTest {
+            fixture,
+            channel,
+            value,
+            until: Instant::now() + secs,
+        });
+        if let Some((i, _, _)) = test {
+            self.identify(Some(i), secs);
+        } else {
+            self.identify(None, secs);
+        }
+    }
+
+    /// Puts the tested channel's value into the frame.
+    fn apply_channel_test(&self, patch: &[crate::lights::PatchedFixture], u: &mut dmx::Universes) {
+        let test = *lock(&self.channel_test);
+        let Some(t) = test.filter(|t| Instant::now() < t.until) else {
+            return;
+        };
+        let Some(f) = patch.get(t.fixture).filter(|f| f.fits()) else {
+            return;
+        };
+        if t.channel < f.profile.channels.len() {
+            u.entry(f.universe).or_insert([0u8; 512])[f.address as usize - 1 + t.channel] = t.value;
+        }
     }
 
     /// The fixture the rig test lights now.
@@ -779,6 +824,18 @@ impl LightShow {
             let now = self.started.elapsed().as_secs_f64();
             lock(&self.flash_limit).apply(&mut looks, now);
         }
+        // Pixel bars and matrices: one look per pixel.
+        let mut sel = sel;
+        if cfg.patch.iter().any(|f| f.profile.cells() > 0) {
+            let a = lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t)));
+            let moment = crate::lights::pixels::Moment {
+                time: self.started.elapsed().as_secs_f64(),
+                beat: a.and_then(|(a, t)| a.beat_at(t)),
+                energy: a.map_or(0.0, |(a, t)| a.energy_at(t)),
+                section: a.and_then(|(a, t)| a.section_at(t)).map(|s| s.kind),
+            };
+            sel.pixels = crate::lights::pixels::render(&cfg.patch, &looks, &cfg.pixels, &moment);
+        }
         let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
         let fog = {
             let wanted = match lead {
@@ -840,6 +897,7 @@ impl LightShow {
         st.live = live_now;
         st.fog = fog;
         st.has_fog = has_fog;
+        st.pixels = sel.pixels.clone();
         st.listening = listen.0.is_some();
         st.live_bpm = listen.0;
         st.line_in = listen.1;
@@ -1079,7 +1137,9 @@ impl LightShow {
                         };
                         let patch = me.config().patch;
                         let sel = lock(&me.selection).clone();
-                        show::to_dmx_with(&patch, &looks, &sel)
+                        let mut u = show::to_dmx_with(&patch, &looks, &sel);
+                        me.apply_channel_test(&patch, &mut u);
+                        u
                     }));
                     me.hue_frame();
                     let universes = match frame {
@@ -1196,6 +1256,38 @@ pub fn seed(id: &str) -> u64 {
 mod tests {
     use super::*;
     use crate::lights::{builtin_profiles, PatchedFixture};
+
+    #[test]
+    fn channel_test_sends_the_value_to_one_channel() {
+        let par = PatchedFixture {
+            name: "par".into(),
+            profile: builtin_profiles()[2].clone(),
+            universe: 1,
+            address: 10,
+            ..Default::default()
+        };
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![par.clone()],
+                ..Default::default()
+            },
+            None,
+        );
+        let patch = vec![par];
+        let mut u = dmx::Universes::new();
+        show.test_channel(Some((0, 2, 77)), Duration::from_secs(5));
+        assert_eq!(show.identifying(), Some(0));
+        show.apply_channel_test(&patch, &mut u);
+        assert_eq!(u[&1][11], 77);
+        // Out of range and ended: nothing changes.
+        let mut u = dmx::Universes::new();
+        show.test_channel(Some((0, 9, 77)), Duration::from_secs(5));
+        show.apply_channel_test(&patch, &mut u);
+        assert!(u.is_empty());
+        show.test_channel(None, Duration::ZERO);
+        show.apply_channel_test(&patch, &mut u);
+        assert!(u.is_empty() && show.identifying().is_none());
+    }
 
     #[test]
     fn hue_lamps_take_the_picked_preset() {

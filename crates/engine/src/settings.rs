@@ -39,6 +39,8 @@ pub struct Settings {
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
+    /// MIDI controller and keyboard shortcuts.
+    pub control: crate::control::ControlSettings,
     pub mc: crate::announce::McSettings,
     pub mic: crate::mic::MicSettings,
     /// Headphone cue output.
@@ -194,6 +196,7 @@ impl Default for Settings {
             mic: crate::mic::MicSettings::default(),
             cue: crate::cue::CueSettings::default(),
             rules: crate::rules::ContentRules::default(),
+            control: crate::control::ControlSettings::default(),
         }
     }
 }

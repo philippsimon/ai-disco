@@ -93,6 +93,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "templates",
+      "icon": "🧰",
+      "title": "Rig templates",
+      "text": "Start from a typical mobile-DJ setup: pars and moving heads on a T-bar, a 4-bar system, heads at the booth and the back, totems with uplights, or add-ons like a pin spot, laser and fog. Fixtures come with placements and groups, so the show works right away.",
+      "status": "available"
+    },
+    {
       "id": "presets",
       "icon": "🎚️",
       "title": "Light presets for every moment",
@@ -115,6 +122,13 @@
       "status": "available"
     },
     {
+      "id": "control",
+      "icon": "🎛️",
+      "title": "MIDI controller and shortcuts",
+      "text": "Run the party with a cheap MIDI pad or the keyboard: next song, blackout, fog, blinder, strobe, looks and the light master on a fader. Press Learn, hit a pad, done.",
+      "status": "available"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",
@@ -122,10 +136,24 @@
       "status": "available"
     },
     {
+      "id": "channeltest",
+      "icon": "🎚️",
+      "title": "Channel test console",
+      "text": "Find out what every channel of a fixture does: pick it, move a slider per channel and watch the lamp, gobo or laser figure change, with the figure's name shown at each value.",
+      "status": "available"
+    },
+    {
       "id": "fog",
       "icon": "🌫️",
       "title": "Fog timed for lasers",
       "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
+      "id": "pixels",
+      "icon": "🌈",
+      "title": "Pixel effects on LED bars",
+      "text": "Cheap LED bars, pixel strips and matrices come alive: chases run across every bar once per bar of music, waves roll in the verses, level meters bounce with the loudness and sparkles flash on the beat, all in the colours of the show. OFL pixel fixtures import with their pixels.",
       "status": "available"
     },
     {

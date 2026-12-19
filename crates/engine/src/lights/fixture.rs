@@ -92,6 +92,14 @@ pub struct ChannelSpec {
     /// Named value ranges (figures, patterns, presets).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranges: Vec<ValueRange>,
+    /// Pixel (cell) of an LED bar, strip or matrix this channel belongs to,
+    /// from 1; 0 = the whole fixture (see `pixels`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cell: u16,
+}
+
+fn is_zero(v: &u16) -> bool {
+    *v == 0
 }
 
 impl From<Channel> for ChannelSpec {
@@ -101,6 +109,7 @@ impl From<Channel> for ChannelSpec {
             description: String::new(),
             default: 0,
             ranges: Vec::new(),
+            cell: 0,
         }
     }
 }
@@ -119,14 +128,40 @@ pub struct Profile {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     pub channels: Vec<ChannelSpec>,
+    /// Pixels per row of an LED matrix; 0 = the pixels form one line.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub columns: u16,
 }
 
 impl Profile {
+    /// Number of pixels (cells); 0 for ordinary fixtures.
+    pub fn cells(&self) -> u16 {
+        self.channels.iter().map(|c| c.cell).max().unwrap_or(0)
+    }
+
+    /// A fixture of `cells` pixels with `per_cell` channels each.
+    pub fn pixels(name: &str, cells: u16, columns: u16, per_cell: &[Channel]) -> Self {
+        Self {
+            name: name.into(),
+            description: "Pixels: the show plays chases, waves and level meters on them.".into(),
+            channels: (1..=cells)
+                .flat_map(|cell| {
+                    per_cell.iter().map(move |c| ChannelSpec {
+                        cell,
+                        ..(*c).into()
+                    })
+                })
+                .collect(),
+            columns,
+        }
+    }
+
     pub fn new(name: &str, channels: &[Channel]) -> Self {
         Self {
             name: name.into(),
             description: String::new(),
             channels: channels.iter().map(|c| (*c).into()).collect(),
+            columns: 0,
         }
     }
 
@@ -152,6 +187,7 @@ fn laser_template() -> Profile {
         description: description.into(),
         default,
         ranges,
+        cell: 0,
     };
     Profile {
         name: "Laser (template, 8 ch)".into(),
@@ -186,6 +222,7 @@ fn laser_template() -> Profile {
             ch(Other, "Colour", 0, vec![]),
             ch(Speed, "Drawing speed", 128, vec![]),
         ],
+        columns: 0,
     }
 }
 
@@ -216,6 +253,9 @@ pub fn builtin_profiles() -> Vec<Profile> {
             description: "Haze machine with fan: low, even haze for lasers and beams.".into(),
             ..p("Haze machine (2 ch)", &[Fog, Fan])
         },
+        Profile::pixels("LED bar, 8 pixels (24 ch)", 8, 0, &[Red, Green, Blue]),
+        Profile::pixels("Pixel strip, 16 pixels (48 ch)", 16, 0, &[Red, Green, Blue]),
+        Profile::pixels("LED matrix 5x5 (75 ch)", 25, 5, &[Red, Green, Blue]),
         // Last: tests and callers take the laser template with `pop()`.
         laser_template(),
     ]

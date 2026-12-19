@@ -4,6 +4,9 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  ControlAction,
+  ControlSettings,
+  MidiStatus,
   CueSettings,
   CueStatus,
   DemoInfo,
@@ -140,10 +143,23 @@ export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+
+export const controlSettings = () => invoke<ControlSettings>('control_settings')
+export const setControlSettings = (settings: ControlSettings) => invoke<void>('control_set_settings', { settings })
+/** Runs a live-control action; `value` 0..1 for the master. */
+export const controlRun = (action: ControlAction, value?: number) => invoke<void>('control_run', { action, value })
+export const midiStatus = () => invoke<MidiStatus>('midi_status')
+/** Learns the next MIDI control for binding `index`; null stops. */
+export const midiLearn = (index: number | null) => invoke<void>('midi_learn', { index })
+export const midiRescan = () => invoke<void>('midi_rescan')
 export const hueDiscover = () => invoke<string[]>('hue_discover')
 export const huePair = (bridge: string) => invoke<void>('hue_pair', { bridge })
 export const huePaired = () => invoke<boolean>('hue_paired')
 export const hueAreas = (bridge: string) => invoke<HueArea[]>('hue_areas', { bridge })
+/** Ids of the rig templates. */
+export const lightsTemplates = () => invoke<string[]>('lights_templates')
+/** The config with a rig template's fixtures and groups added. */
+export const lightsAddTemplate = (config: LightConfig, id: string) => invoke<LightConfig>('lights_add_template', { config, id })
 /** Aims a moving head by hand while calibrating a target; null ends it. */
 export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 /** Triggers a live light effect (snapped to the beat). */
@@ -166,6 +182,9 @@ export const prepareEvent = () => invoke<boolean>('prepare_event')
 export const prepareReport = () => invoke<PrepareReport>('prepare_report')
 /** Rig test: light only this fixture for a few seconds; null ends it. */
 export const identifyFixture = (index: number | null) => invoke<void>('lights_identify', { index })
+/** Channel test: one channel of fixture `index` at a DMX value; null ends it. */
+export const testChannel = (index: number | null, channel = 0, value = 0) =>
+  invoke<void>('lights_test_channel', { index, channel, value })
 export const songsDir = () => invoke<string | null>('songs_dir')
 
 /** Reads an Open Fixture Library file: one fixture type per mode. */

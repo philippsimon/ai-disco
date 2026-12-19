@@ -66,6 +66,8 @@ pub struct Engine {
     /// Dance-floor reading and what it learned per song (`floor.rs`).
     pub(crate) floor: Mutex<crate::floor::Floor>,
     audio_status: Mutex<AudioStatus>,
+    /// MIDI controllers for live control (`control.rs`).
+    pub(crate) midi: Arc<crate::control::Midi>,
     /// Text the MC speaks now.
     speaking: Mutex<Option<String>>,
     /// Microphone: talk button, input stream, voice detection.
@@ -257,6 +259,7 @@ impl Engine {
             speaking: Mutex::new(None),
             mic: Mutex::new(MicState::default()),
             prepare: Mutex::new(Default::default()),
+            midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
         });
         {
