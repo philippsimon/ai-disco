@@ -10,6 +10,10 @@
 * waveform of both decks with beat markers and background analysis ([#182](https://github.com/philippsimon/ai-disco/pull/182))
 * **lights:** find fixtures by RDM and patch them automatically ([#179](https://github.com/philippsimon/ai-disco/pull/179))
 
+### Bug fixes
+
+* keep the window responsive and quit cleanly when it closes ([#192](https://github.com/philippsimon/ai-disco/pull/192))
+
 ### Documentation
 
 * defer pro video output and stem separation ([#176](https://github.com/philippsimon/ai-disco/pull/176))
