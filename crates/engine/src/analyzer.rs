@@ -1,8 +1,8 @@
 //! Background analysis (#180): one worker builds the waveform and the beat
 //! analysis of every song that has none yet, most urgent first: the songs
-//! on the decks and the next song, then the rest of the playlist, then the
-//! library. A song that becomes urgent (pulled to the top of the playlist)
-//! interrupts a less urgent one. While a song is decoded its waveform grows
+//! on the decks, the next song and the song on the headphones, then the rest
+//! of the playlist, then the library. A song that becomes urgent (pulled to
+//! the top of the playlist) interrupts a less urgent one. While a song is decoded its waveform grows
 //! piece by piece, so the deck display fills in live.
 
 use std::collections::{HashMap, HashSet};
@@ -290,6 +290,12 @@ impl Engine {
                 }
             }
         }
+        // The song on the headphones (#203): the DJ looks at its waveform.
+        if let Some(t) = self.cue.track() {
+            if out.iter().all(|x| x.id != t.id) {
+                out.push(t);
+            }
+        }
         out
     }
 
@@ -546,6 +552,21 @@ mod tests {
         assert!(engine.urgent_waiting(&job.id));
         assert!(!engine.run_wave_job(&job, false));
         assert_eq!(engine.next_wave_job().unwrap().0.id, other.id);
+    }
+
+    #[test]
+    fn song_on_the_headphones_is_analysed_first() {
+        let (engine, tracks, _dir) = engine_with_songs(3);
+        engine.set_cue_settings(crate::cue::CueSettings {
+            device: Some("Headphones".into()),
+            volume_db: 0.0,
+        });
+        let last = tracks.last().unwrap();
+        engine.cue_play(&last.id, Some(0.0)).unwrap();
+        let (job, urgent) = engine.next_wave_job().unwrap();
+        assert_eq!(job.id, last.id);
+        assert!(urgent);
+        engine.cue_stop();
     }
 
     #[test]

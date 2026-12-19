@@ -417,6 +417,19 @@
       ]
     },
     {
+      "id": "desktop-library-preview",
+      "page": "index.html",
+      "viewport": "desktop",
+      "ipc": {
+        "cue_status": { "trackId": "t8", "title": "Last Slow Dance", "loading": false, "positionSecs": 44, "durationSecs": 110, "error": null }
+      },
+      "steps": [
+        { "click": "[data-testid=library-tab]" },
+        { "click": "#lib-t8 [data-testid=library-listen]" },
+        { "waitMs": 900 }
+      ]
+    },
+    {
       "id": "desktop-library",
       "page": "index.html",
       "viewport": "desktop",

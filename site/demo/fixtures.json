@@ -1650,6 +1650,7 @@
     "cue_stop": null,
     "cue_seek": null,
     "cue_status": { "trackId": null, "title": null, "loading": false, "positionSecs": 0, "durationSecs": 0, "error": null },
+    "cue_parts": { "bpm": 92, "key": { "camelot": "5A", "name": "Cm" }, "sections": [{ "start": 0, "end": 12, "kind": "intro", "energy": 0.3 }, { "start": 12, "end": 38, "kind": "verse", "energy": 0.5 }, { "start": 38, "end": 60, "kind": "chorus", "energy": 0.9 }, { "start": 60, "end": 80, "kind": "verse", "energy": 0.55 }, { "start": 80, "end": 98, "kind": "chorus", "energy": 0.95 }, { "start": 98, "end": 110, "kind": "outro", "energy": 0.3 }] },
     "mic_settings": { "mode": "pushToTalk", "thresholdDb": -35, "holdSecs": 1.5, "duckDb": -15 },
     "mic_set_settings": null,
     "mic_talk": null,

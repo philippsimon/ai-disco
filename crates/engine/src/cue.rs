@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
-use crate::analysis::SectionKind;
+use crate::analysis::{Section, SectionKind};
 use crate::engine::{lock, Engine};
+use crate::key::KeyInfo;
 use crate::library::Track;
 use crate::mixer::Mixer;
 use crate::output::{self, AudioOutput};
@@ -40,6 +41,16 @@ pub struct CueStatus {
     pub position_secs: f64,
     pub duration_secs: f64,
     pub error: Option<String>,
+}
+
+/// What the library's pre-listen player shows of a song (#203): tempo, key
+/// and its parts to jump to.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CueParts {
+    pub bpm: Option<f64>,
+    pub key: Option<KeyInfo>,
+    pub sections: Vec<Section>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -153,6 +164,11 @@ impl CuePlayer {
         m.master_gain = m.master_target;
     }
 
+    /// The song on the headphones (also while it loads).
+    pub(crate) fn track(&self) -> Option<Track> {
+        lock(&self.inner).track.clone()
+    }
+
     pub fn status(&self) -> CueStatus {
         let inner = lock(&self.inner);
         let m = lock(&self.mixer);
@@ -203,17 +219,7 @@ impl Engine {
     /// Pre-listens to a song: from `from` seconds, or else from its first
     /// chorus (the part that tells most about a song), or its cue-in point.
     pub fn cue_play(self: &Arc<Self>, track_id: &str, from: Option<f64>) -> Result<(), CueError> {
-        let track = self
-            .tracks_by_id(&[track_id.to_string()])
-            .pop()
-            .or_else(|| {
-                self.player
-                    .state()
-                    .playlist
-                    .into_iter()
-                    .find(|t| t.id == track_id)
-            })
-            .ok_or(CueError::UnknownTrack)?;
+        let track = self.cue_track(track_id).ok_or(CueError::UnknownTrack)?;
         let from = from.unwrap_or_else(|| {
             self.lights
                 .cached_analysis(&track)
@@ -226,7 +232,35 @@ impl Engine {
                 })
                 .unwrap_or(0.0)
         });
-        self.cue.play(track, from, &self.settings().cue)
+        self.cue.play(track, from, &self.settings().cue)?;
+        // The song on the headphones is analysed next, so its waveform and
+        // parts show up while the DJ listens (analyzer.rs).
+        self.waves.poke();
+        Ok(())
+    }
+
+    /// A library or playlist song by id.
+    fn cue_track(&self, track_id: &str) -> Option<Track> {
+        self.tracks_by_id(&[track_id.to_string()])
+            .pop()
+            .or_else(|| {
+                self.player
+                    .state()
+                    .playlist
+                    .into_iter()
+                    .find(|t| t.id == track_id)
+            })
+    }
+
+    /// Tempo, key and parts of a song; None until it is analysed.
+    pub fn cue_parts(&self, track_id: &str) -> Option<CueParts> {
+        let track = self.cue_track(track_id)?;
+        let a = self.lights.cached_analysis(&track)?;
+        Some(CueParts {
+            bpm: a.display_bpm(),
+            key: a.key.map(KeyInfo::from),
+            sections: a.sections.clone(),
+        })
     }
 
     pub fn cue_stop(&self) {
@@ -345,6 +379,16 @@ mod tests {
         let s = wait(&e.cue);
         assert_eq!(s.title.as_deref(), Some("Tone"));
         assert_eq!(e.player.state().current, None, "master untouched");
+        assert_eq!(e.cue.track().map(|t| t.id).as_deref(), Some("tone"));
         e.cue_stop();
+    }
+
+    #[test]
+    fn parts_wait_for_the_analysis() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::headless(Some(dir.path().join("settings.json")));
+        e.set_library_for_tests(vec![wav(dir.path())]);
+        assert_eq!(e.cue_parts("nope"), None);
+        assert_eq!(e.cue_parts("tone"), None, "not analysed yet");
     }
 }

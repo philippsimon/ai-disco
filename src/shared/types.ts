@@ -974,6 +974,13 @@ export interface CueSettings {
 }
 
 /** What the headphones play. */
+/** Tempo, key and parts of a song in the library's pre-listen player (#203). */
+export interface CueParts {
+  bpm: number | null
+  key: KeyInfo | null
+  sections: SectionSummary[]
+}
+
 export interface CueStatus {
   trackId: string | null
   title: string | null
