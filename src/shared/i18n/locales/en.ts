@@ -496,8 +496,7 @@ const en = {
       empty: 'Add songs from the library.',
       now: 'now',
       playNow: 'Play {track} now',
-      moveUp: 'Move {track} up',
-      moveDown: 'Move {track} down',
+      dragHandle: 'Move {track} (drag or arrow keys)',
       remove: 'Remove {track}',
     },
     waves: {

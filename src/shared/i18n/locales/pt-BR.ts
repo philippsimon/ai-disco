@@ -487,8 +487,7 @@ const ptBR: Messages = {
       empty: 'Adicione músicas da biblioteca.',
       now: 'agora',
       playNow: 'Tocar {track} agora',
-      moveUp: 'Mover {track} para cima',
-      moveDown: 'Mover {track} para baixo',
+      dragHandle: 'Mover {track} (arrastar ou teclas de seta)',
       remove: 'Remover {track}',
     },
     waves: {
