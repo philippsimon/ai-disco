@@ -403,11 +403,24 @@ export interface VideoSettings {
   screens: Screen[]
   key: string
   effects: boolean
+  /** Now-playing, wish and info overlays (crates/engine/src/video.rs). */
+  overlays: Overlays
+}
+
+export interface Overlays {
+  nowPlaying: boolean
+  wishQr: boolean
+  wifi: string
+  info: string
+  /** Local date and time, YYYY-MM-DDTHH:MM; empty = no countdown. */
+  countdownTo: string
+  countdownLabel: string
 }
 
 export interface ShowDeck {
   trackId: string
   title: string
+  artist: string | null
   position: number
   gain: number
   hasVideo: boolean
@@ -432,6 +445,7 @@ export interface ShowFrame {
   image: ImageCue | null
   /** Id of the permanent corner logo. */
   watermark: string | null
+  overlays: Overlays
 }
 
 export type ScreenMessage =

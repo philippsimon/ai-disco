@@ -587,6 +587,7 @@ impl Engine {
     /// Saves screens and the video folder; the screen key stays.
     pub fn set_video_settings(&self, mut v: VideoSettings) {
         v.key = self.video_settings().key;
+        v.overlays = v.overlays.cleaned();
         for sc in &mut v.screens {
             sc.crop = sc.crop.clamped();
         }
@@ -657,15 +658,19 @@ impl Engine {
                 d
             })
             .collect();
+        let video = self.video_settings();
+        let mut overlays = video.overlays;
+        overlays.wish_qr &= self.guest_settings().enabled;
         ShowFrame {
             at_ms,
             playing: !paused,
             decks,
             color: lights.color,
-            effects: self.video_settings().effects,
+            effects: video.effects,
             strobe_allowed: cfg.show.strobe_allowed,
             image: lights.image,
             watermark: crate::images::watermark(lock(&self.images).list()).map(|i| i.id.clone()),
+            overlays,
         }
     }
 

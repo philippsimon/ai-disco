@@ -31,6 +31,7 @@ onMounted(async () => {
     engine.videoLocalPort(),
     engine.remoteInfo(),
   ])
+  s.overlays ??= { nowPlaying: false, wishQr: false, wifi: '', info: '', countdownTo: '', countdownLabel: '' }
   settings.value = s
   monitors.value = m
   localBase.value = port ? `http://127.0.0.1:${port}/` : null
@@ -213,6 +214,33 @@ async function newKey() {
           {{ t('desktop.video.closeScreens', { count: openOn.length }) }}
         </button>
       </div>
+    </fieldset>
+
+    <fieldset class="overlays" data-testid="overlays">
+      <legend>{{ t('desktop.video.overlaysTitle') }}</legend>
+      <label class="check"><input v-model="settings.overlays.nowPlaying" type="checkbox" @change="save" /> {{ t('desktop.video.overlayNowPlaying') }}</label>
+      <label class="check"><input v-model="settings.overlays.wishQr" type="checkbox" @change="save" /> {{ t('desktop.video.overlayWishQr') }}</label>
+      <label class="grow">
+        {{ t('desktop.video.overlayWifi') }}
+        <input v-model="settings.overlays.wifi" maxlength="120" :placeholder="t('desktop.video.overlayWifiPlaceholder')" @change="save" />
+      </label>
+      <label class="grow">
+        {{ t('desktop.video.overlayInfo') }}
+        <input v-model="settings.overlays.info" maxlength="120" :placeholder="t('desktop.video.overlayInfoPlaceholder')" @change="save" />
+      </label>
+      <label>
+        {{ t('desktop.video.overlayCountdown') }}
+        <input v-model="settings.overlays.countdownTo" type="datetime-local" @change="save" />
+      </label>
+      <label class="grow">
+        {{ t('desktop.video.overlayCountdownLabel') }}
+        <input
+          v-model="settings.overlays.countdownLabel"
+          maxlength="120"
+          :placeholder="t('desktop.video.overlayCountdownLabelPlaceholder')"
+          @change="save"
+        />
+      </label>
     </fieldset>
 
     <fieldset v-if="shared">

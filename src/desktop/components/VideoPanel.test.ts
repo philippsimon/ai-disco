@@ -1,0 +1,36 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import VideoPanel from './VideoPanel.vue'
+import * as engine from '../engine'
+
+vi.mock('../engine', () => ({
+  videoSettings: vi.fn(async () => ({ videoDir: null, screens: [], key: 'k', effects: true })),
+  setVideoSettings: vi.fn(async () => {}),
+  videoMonitors: vi.fn(async () => []),
+  videoLocalPort: vi.fn(async () => 7333),
+  videoOpenMonitors: vi.fn(async () => []),
+  remoteInfo: vi.fn(async () => ({ url: 'http://192.168.0.2:7333/' })),
+}))
+
+describe('VideoPanel overlays', () => {
+  it('turns on overlays and saves their texts', async () => {
+    const w = mount(VideoPanel)
+    await flushPromises()
+    const box = w.get('[data-testid=overlays]')
+    expect(box.text()).toContain('Overlays on the screens')
+    await box.get('input[type=checkbox]').setValue(true)
+    const info = box.findAll('input').find((i) => i.attributes('placeholder') === 'Buffet opens at 19:00')!
+    await info.setValue('Cake at 22:00')
+    await info.trigger('change')
+    await box.get('input[type=datetime-local]').setValue('2026-12-31T23:59')
+    await box.get('input[type=datetime-local]').trigger('change')
+    const saved = vi.mocked(engine.setVideoSettings).mock.calls.at(-1)![0]
+    expect(saved.overlays).toEqual({
+      nowPlaying: true,
+      wishQr: false,
+      wifi: '',
+      info: 'Cake at 22:00',
+      countdownTo: '2026-12-31T23:59',
+      countdownLabel: '',
+    })
+  })
+})
