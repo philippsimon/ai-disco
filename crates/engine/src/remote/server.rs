@@ -103,6 +103,7 @@ pub fn start(
 fn router(state: AppState) -> Router {
     let protected = Router::new()
         .route("/api/state", get(get_state))
+        .route("/api/tempos", get(get_tempos))
         .route("/api/switch", post(switch))
         .route("/api/next", post(next))
         .route("/api/pause", post(pause))
@@ -215,6 +216,10 @@ async fn login(State(s): State<AppState>, Json(body): Json<Login>) -> Response {
 
 async fn get_state(State(s): State<AppState>) -> impl IntoResponse {
     Json(s.engine.player.state())
+}
+
+async fn get_tempos(State(s): State<AppState>) -> impl IntoResponse {
+    Json(s.engine.playlist_tempos())
 }
 
 #[derive(Deserialize)]
