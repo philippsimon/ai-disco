@@ -4,6 +4,7 @@
 
 ### Features
 
+* show song tempos in the playlist ([#68](https://github.com/philippsimon/ai-disco/pull/68))
 * preview all video screens in a closable window ([#109](https://github.com/philippsimon/ai-disco/pull/109))
 * plan an AI playlist without an occasion ([#78](https://github.com/philippsimon/ai-disco/pull/78))
 * group fixtures so each group plays its own synced effects ([#64](https://github.com/philippsimon/ai-disco/pull/64))
