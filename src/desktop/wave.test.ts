@@ -1,4 +1,4 @@
-import { bandColor, hexBytes, livePosition, mergeWave, needsMore, visibleBeats, zoom } from './wave'
+import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, mergeWave, needsMore, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -58,5 +58,38 @@ describe('deck waveforms', () => {
   it('colours bass, mids and highs differently', () => {
     expect(bandColor(255, 0, 0)).not.toEqual(bandColor(0, 0, 255))
     expect(bandColor(0, 0, 0)).toEqual(bandColor(0, 255, 0))
+  })
+})
+
+describe('decks A and B (#198)', () => {
+  it('keeps a song in its lane and loads the next one into the free lane', () => {
+    let s = assignDecks([null, null], 's1', 's2')
+    expect(s).toEqual(['s1', 's2'])
+    // Fade: s1 goes out in A, s2 comes in in B.
+    s = assignDecks(s, 's1', 's2')
+    expect(s).toEqual(['s1', 's2'])
+    // Fade done: s2 plays in B, the next song loads into A.
+    s = assignDecks(s, 's2', 's3')
+    expect(s).toEqual(['s3', 's2'])
+    // Next fade goes from B to A.
+    s = assignDecks(s, 's3', 's4')
+    expect(s).toEqual(['s3', 's4'])
+  })
+
+  it('names the lane state', () => {
+    const on = { playing: true, gain: 1 }
+    const off = { playing: false, gain: 0 }
+    expect(laneState(on, off, true)).toBe('playing')
+    expect(laneState(off, on, false)).toBe('next')
+    expect(laneState(on, on, true)).toBe('outgoing')
+    expect(laneState(on, on, false)).toBe('incoming')
+    expect(laneState(null, on, false)).toBe('empty')
+  })
+
+  it('puts the crossfader where the volumes are', () => {
+    expect(faderPosition(1, 0)).toBe(0)
+    expect(faderPosition(0, 1)).toBe(1)
+    expect(faderPosition(0.5, 0.5)).toBe(0.5)
+    expect(faderPosition(0, 0)).toBe(0)
   })
 })
