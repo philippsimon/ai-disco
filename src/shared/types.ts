@@ -155,6 +155,8 @@ export interface LightConfig {
   groups: FixtureGroup[]
   lyrics: LyricsSettings
   palette: PaletteSettings
+  /** Fog and haze machines; missing in older settings. */
+  fog?: FogSettings
   /** Philips Hue lamps; missing in older settings. */
   hue?: HueSettings
 }
@@ -177,8 +179,6 @@ export interface HueArea {
   id: string
   name: string
   channels: HueChannel[]
-  /** Fog and haze machines; missing in older settings. */
-  fog?: FogSettings
 }
 
 /** Fog and haze machines (crates/engine/src/lights/fog.rs). */
