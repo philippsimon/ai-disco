@@ -527,6 +527,18 @@ const it: Messages = {
         now: 'Nebbia ora: {percent} %',
         detectors: 'Controlla i rilevatori di fumo del locale prima di usare la nebbia.',
       },
+      safety: {
+        title: 'Sicurezza',
+        watchdog: 'Quando l’app si chiude, va in crash o un fotogramma luci fallisce, tutti i canali DMX vanno a zero: laser, strobo e nebbia si spengono.',
+        photosensitive: 'Protezione fotosensibilità: al massimo 3 lampi al secondo per luce, niente strobo',
+        zonesHelp: 'Le zone tengono laser e teste mobili lontano dal pubblico: pan e tilt in % (tilt 0 = verso il pavimento, 100 = verso l’alto).',
+        limit: 'Limita dove punta {name}',
+        panMin: 'Pan da',
+        panMax: 'Pan a',
+        tiltMin: 'Tilt da',
+        tiltMax: 'Tilt a',
+        limitOf: '{limit} di {name}',
+      },
       groups: {
         title: 'Gruppi',
         help: 'Le luci di un gruppo eseguono gli effetti in sincronia; gruppi diversi eseguono effetti diversi allo stesso tempo. Le teste mobili di un gruppo girano insieme, a specchio o secondo l’atmosfera della canzone, e ogni gruppo colora la canzone a modo suo, per contrastare o accordarsi.',
