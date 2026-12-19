@@ -6,6 +6,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  Focus,
   ContentRules,
   AiProvider,
   AiSettings,
@@ -106,6 +107,8 @@ export const lightsStatus = () => invoke<LightStatus>('lights_status')
 export const lightsTemplates = () => invoke<string[]>('lights_templates')
 /** The config with a rig template's fixtures and groups added. */
 export const lightsAddTemplate = (config: LightConfig, id: string) => invoke<LightConfig>('lights_add_template', { config, id })
+/** Aims a moving head by hand while calibrating a target; null ends it. */
+export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 /** Triggers a live light effect (snapped to the beat). */
 export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 

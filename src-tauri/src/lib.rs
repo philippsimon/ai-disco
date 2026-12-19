@@ -161,6 +161,12 @@ fn lights_add_template(mut config: LightConfig, id: String) -> Result<LightConfi
     Ok(config)
 }
 
+/// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
+#[tauri::command]
+fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
+    engine.lights.set_focus(focus);
+}
+
 /// Triggers a live light effect, snapped to the beat.
 #[tauri::command]
 fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
@@ -762,6 +768,7 @@ pub fn run() {
             lights_set_config,
             lights_templates,
             lights_add_template,
+            lights_focus,
             lights_live,
             lights_profiles,
             lights_serial_ports,

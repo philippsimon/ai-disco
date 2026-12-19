@@ -24,7 +24,7 @@
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",
-      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play.",
       "status": "available",
       "screenshot": "desktop-playlist"
     },
@@ -117,6 +117,13 @@
       "icon": "🎛️",
       "title": "Looks the pros use",
       "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song.",
+      "status": "available"
+    },
+    {
+      "id": "targets",
+      "icon": "🎯",
+      "title": "Beams that hit their mark",
+      "text": "Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus.",
       "status": "available"
     },
     {
