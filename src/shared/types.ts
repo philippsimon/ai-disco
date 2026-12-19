@@ -67,12 +67,16 @@ export type ChannelSpec = Channel & {
   description?: string
   default?: number
   ranges?: ValueRange[]
+  /** Pixel (from 1) of an LED bar, strip or matrix; missing = whole fixture. */
+  cell?: number
 }
 
 export interface Profile {
   name: string
   description?: string
   channels: ChannelSpec[]
+  /** Pixels per row of an LED matrix; missing = one line. */
+  columns?: number
 }
 
 export interface PatchedFixture {
@@ -130,6 +134,9 @@ export interface FixtureGroup {
   link?: GroupLink
 }
 
+/** Rig templates (crates/engine/src/lights/templates.rs). */
+export const RIG_TEMPLATES = ['tbar-pars-heads', 'four-bar', 'booth-and-rear-heads', 'totems-uplights', 'effects-add-ons'] as const
+export type RigTemplateId = (typeof RIG_TEMPLATES)[number]
 /** Live effects (crates/engine/src/lights/live.rs). */
 export type LiveFx =
   | { type: 'blinder' }
@@ -213,6 +220,8 @@ export interface LightConfig {
   palette: PaletteSettings
   /** Fog and haze machines; missing in older settings. */
   fog?: FogSettings
+  /** LED bars, strips and matrices; missing in older settings. */
+  pixels?: PixelSettings
   /** Sound-to-light; missing in older settings. */
   sound?: SoundSettings
   /** Philips Hue lamps; missing in older settings. */
@@ -328,6 +337,8 @@ export interface LightStatus {
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
+  /** Looks per pixel of LED bars and matrices, by fixture index. */
+  pixels?: Record<string, Look[]>
   /** The show follows beats detected live (unanalysed song or line-in). */
   listening?: boolean
   liveBpm?: number | null
@@ -843,6 +854,51 @@ export interface DemoInfo {
   tracks: Track[]
   rigAdded: boolean
   folder: string
+}
+
+/** Live control (crates/engine/src/control.rs). */
+export type ControlAction =
+  | { type: 'next' }
+  | { type: 'cut' }
+  | { type: 'playPause' }
+  | { type: 'blackout' }
+  | { type: 'fogOff' }
+  | { type: 'master' }
+  | { type: 'look'; look: string }
+  | { type: 'preset'; index: number }
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+export type ControlActionType = ControlAction['type']
+/** A MIDI note (pads, keys) or controller (knobs, faders) on a channel 0..15. */
+export interface MidiTrigger {
+  cc: boolean
+  channel: number
+  number: number
+}
+export interface ControlBinding {
+  action: ControlAction
+  /** `KeyboardEvent.code` with modifiers, e.g. "Shift+KeyB"; '' = none. */
+  key: string
+  midi: MidiTrigger | null
+}
+export interface ControlSettings {
+  midi: boolean
+  keys: boolean
+  bindings: ControlBinding[]
+}
+export interface MidiStatus {
+  ports: string[]
+  learning: number | null
+  last: MidiTrigger | null
+  error: string | null
+}
+
+/** Pixel effects (crates/engine/src/lights/pixels.rs). */
+export const PIXEL_EFFECTS = ['auto', 'solid', 'chase', 'wave', 'meter', 'sparkle'] as const
+export type PixelEffect = (typeof PIXEL_EFFECTS)[number]
+export interface PixelSettings {
+  effect: PixelEffect
 }
 
 /** A song's musical key as shown in the playlist (#81). */

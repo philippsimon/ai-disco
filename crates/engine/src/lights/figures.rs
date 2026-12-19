@@ -83,6 +83,8 @@ pub struct Selection {
     pub dark: BTreeSet<usize>,
     /// The AI idea for the current section.
     pub idea: Option<String>,
+    /// Looks per pixel of LED bars and matrices, by fixture (see `pixels`).
+    pub pixels: BTreeMap<usize, Vec<super::show::Look>>,
 }
 
 /// Bars between automatic figure changes (None = hold one figure).

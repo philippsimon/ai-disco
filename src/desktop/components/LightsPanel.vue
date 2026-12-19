@@ -6,6 +6,8 @@ import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import FogPanel from './FogPanel.vue'
+import PixelPanel from './PixelPanel.vue'
+import ChannelTest from './ChannelTest.vue'
 import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LightPresets from './LightPresets.vue'
@@ -15,6 +17,7 @@ import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
 import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
+import TemplatePicker from './TemplatePicker.vue'
 import TargetsPanel from './TargetsPanel.vue'
 import StagePreview from './StagePreview.vue'
 
@@ -159,6 +162,7 @@ async function importOfl() {
       :dark="status?.dark ?? []"
       :time="now"
       :haze="status?.fog ?? 0"
+      :pixels="status?.pixels"
       :label="t('desktop.lights.preview')"
     />
     <p v-else class="muted">{{ t('desktop.lights.previewEmpty') }}</p>
@@ -184,6 +188,8 @@ async function importOfl() {
     <LightPresets :config="config" @save="save" />
 
     <FogPanel :config="config" :status="status" @save="save" />
+    <PixelPanel :config="config" @save="save" />
+    <ChannelTest v-if="config.patch.length" :patch="config.patch" />
     <SoundPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />
@@ -248,6 +254,7 @@ async function importOfl() {
 
     <fieldset>
       <legend>{{ t('desktop.lights.fixtures') }}</legend>
+      <TemplatePicker :config="config" @apply="(c) => { config = c; save() }" />
       <div class="row">
         <select v-model="newProfile" :aria-label="t('desktop.lights.fixtureType')">
           <optgroup v-if="ownTypes.length" :label="t('desktop.lights.ownTypes')">

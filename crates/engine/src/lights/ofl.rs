@@ -141,6 +141,58 @@ fn channel_spec(
     spec
 }
 
+/// Pixel grid (columns, pixels) of an OFL `matrix` with `pixelCount`.
+fn matrix_size(v: &Value) -> Option<(u16, u16)> {
+    let count = v.get("matrix")?.get("pixelCount")?.as_array()?;
+    let n = |i: usize| count.get(i).and_then(Value::as_u64).unwrap_or(1).max(1) as u16;
+    Some((n(0), n(0).saturating_mul(n(1)).saturating_mul(n(2))))
+}
+
+/// Channels of an OFL `matrixChannels` insert: the template channels once
+/// per pixel (`perPixel`) or each template for all pixels (`perChannel`),
+/// each tagged with its pixel (cell).
+fn matrix_channels(
+    insert: &Value,
+    fixture: &Value,
+    wheels: Option<&Map<String, Value>>,
+) -> Vec<ChannelSpec> {
+    let templates: Vec<&str> = insert
+        .get("templateChannels")
+        .and_then(Value::as_array)
+        .map(|t| t.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let keys: Vec<String> = match insert.get("repeatFor") {
+        Some(Value::Array(keys)) => keys
+            .iter()
+            .filter_map(Value::as_str)
+            .map(String::from)
+            .collect(),
+        _ => (1..=matrix_size(fixture).map_or(0, |(_, n)| n))
+            .map(|i| i.to_string())
+            .collect(),
+    };
+    let defs = fixture.get("templateChannels").and_then(Value::as_object);
+    let spec = |cell: usize, template: &str| {
+        let name = template.replace("$pixelKey", &keys[cell]);
+        ChannelSpec {
+            cell: cell as u16 + 1,
+            ..channel_spec(&name, defs.and_then(|d| d.get(template)), wheels)
+        }
+    };
+    let per_channel = str_of(insert, "channelOrder") == Some("perChannel");
+    let mut out = Vec::new();
+    if per_channel {
+        for t in &templates {
+            out.extend((0..keys.len()).map(|cell| spec(cell, t)));
+        }
+    } else {
+        for cell in 0..keys.len() {
+            out.extend(templates.iter().map(|t| spec(cell, t)));
+        }
+    }
+    out
+}
+
 /// Reads an OFL fixture file; one profile per mode.
 pub fn parse(json: &str) -> Result<Vec<Profile>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("Not a JSON file: {e}"))?;
@@ -164,13 +216,20 @@ pub fn parse(json: &str) -> Result<Vec<Profile>, String> {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let specs: Vec<ChannelSpec> = list
-            .iter()
-            .map(|c| match c.as_str() {
-                Some(key) => channel_spec(key, channels.and_then(|ch| ch.get(key)), wheels),
-                None => channel_spec("Unused", None, wheels),
-            })
-            .collect();
+        let mut specs: Vec<ChannelSpec> = Vec::new();
+        for c in &list {
+            match c.as_str() {
+                Some(key) => specs.push(channel_spec(
+                    key,
+                    channels.and_then(|ch| ch.get(key)),
+                    wheels,
+                )),
+                None if str_of(c, "insert") == Some("matrixChannels") => {
+                    specs.extend(matrix_channels(c, &v, wheels));
+                }
+                None => specs.push(channel_spec("Unused", None, wheels)),
+            }
+        }
         let mode = str_of(m, "shortName")
             .or_else(|| str_of(m, "name"))
             .unwrap_or("mode");
@@ -178,6 +237,7 @@ pub fn parse(json: &str) -> Result<Vec<Profile>, String> {
             name: format!("{name} ({mode}, {} ch)", specs.len()),
             description: categories.join(", "),
             channels: specs,
+            columns: matrix_size(&v).map_or(0, |(x, _)| x),
         });
     }
     Ok(out)
@@ -238,5 +298,41 @@ mod tests {
     fn rejects_other_files() {
         assert!(parse("{}").is_err());
         assert!(parse("nope").is_err());
+    }
+
+    // A made-up 4-pixel bar in OFL matrix format.
+    const BAR: &str = r#"{
+      "name": "Party Bar",
+      "categories": ["Pixel Bar"],
+      "matrix": { "pixelCount": [4, 1, 1] },
+      "availableChannels": { "Dimmer": { "capability": { "type": "Intensity" } } },
+      "templateChannels": {
+        "Red $pixelKey": { "capability": { "type": "ColorIntensity", "color": "Red" } },
+        "Green $pixelKey": { "capability": { "type": "ColorIntensity", "color": "Green" } },
+        "Blue $pixelKey": { "capability": { "type": "ColorIntensity", "color": "Blue" } }
+      },
+      "modes": [
+        { "name": "13-channel", "channels": ["Dimmer", { "insert": "matrixChannels", "repeatFor": "eachPixelXYZ", "channelOrder": "perPixel", "templateChannels": ["Red $pixelKey", "Green $pixelKey", "Blue $pixelKey"] }] },
+        { "name": "3-channel", "channels": [{ "insert": "matrixChannels", "repeatFor": ["Master"], "channelOrder": "perPixel", "templateChannels": ["Red $pixelKey", "Green $pixelKey", "Blue $pixelKey"] }] }
+      ]
+    }"#;
+
+    #[test]
+    fn imports_matrix_pixels() {
+        let p = parse(BAR).unwrap();
+        let bar = &p[0];
+        assert_eq!(bar.channels.len(), 13);
+        assert_eq!(bar.cells(), 4);
+        assert_eq!(bar.columns, 4);
+        assert_eq!(bar.channels[0].function, Channel::Dimmer);
+        assert_eq!(
+            (bar.channels[1].function, bar.channels[1].cell),
+            (Channel::Red, 1)
+        );
+        assert_eq!(
+            (bar.channels[12].function, bar.channels[12].cell),
+            (Channel::Blue, 4)
+        );
+        assert_eq!(p[1].cells(), 1);
     }
 }
