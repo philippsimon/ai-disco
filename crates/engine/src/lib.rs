@@ -31,6 +31,7 @@ pub mod shortlist;
 pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod timeline;
 pub mod video;
 
 use serde::Serialize;

@@ -128,6 +128,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "timeline",
+      "icon": "🗓️",
+      "title": "The evening in phases",
+      "text": "Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time.",
+      "status": "in-progress",
+      "screenshot": "desktop-timeline"
     }
   ],
   "useCases": [

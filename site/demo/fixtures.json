@@ -242,6 +242,11 @@
     }
   },
   "ipc": {
+    "timeline_get": {"timeline": {"autoSwitch": true, "plan": [["t1"], ["t2", "t3"], ["t4", "t5", "t6", "t7"]], "phases": [{"name": "Dinner", "start": "18:00", "minutes": 90, "mood": "quiet, warm songs that do not disturb conversation", "energy": 1, "fixed": []}, {"name": "First dance", "start": "20:30", "minutes": 10, "mood": "the couple's song, romantic", "energy": 2, "fixed": ["t2"]}, {"name": "Party", "start": "20:40", "minutes": 200, "mood": "dance floor hits for all ages, building to peaks", "energy": 5, "fixed": []}]}, "current": 1},
+    "timeline_set": null,
+    "timeline_use": null,
+    "timeline_start_phase": null,
+    "timeline_tick": null,
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

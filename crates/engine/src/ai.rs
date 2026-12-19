@@ -117,7 +117,8 @@ pub fn resolve(plan: PlannedPlaylist, library: &[Track]) -> GeneratedPlaylist {
     }
 }
 
-const SYSTEM: &str = "You are an experienced party DJ. You plan playlists only from the \
+pub(crate) const SYSTEM: &str =
+    "You are an experienced party DJ. You plan playlists only from the \
 music catalogue you are given and refer to songs by their catalogue number. Shape the \
 energy of the set: warm up, build to peaks, give the crowd short breathers, and land the \
 ending the occasion needs. Respect what the host asks for (eras, genres, languages, songs \

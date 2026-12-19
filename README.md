@@ -58,6 +58,7 @@ control from yours.
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
+| 🗓️ | **The evening in phases.** Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time. | In development |
 <!-- features:end -->
 
 ## Made for your occasion
