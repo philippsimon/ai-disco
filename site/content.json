@@ -103,7 +103,7 @@
       "id": "videos",
       "icon": "🖥️",
       "title": "Videos on every screen",
-      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. Optional overlays show the song playing now, a QR code for guest wishes with the Wi-Fi, an info line and a countdown to midnight. An AI VJ mixes your royalty-free VJ loops for songs without a video, picked by colour and motion, cut on the beat.",
+      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. Optional overlays show the song playing now, a QR code for guest wishes with the Wi-Fi, an info line and a countdown to midnight. An AI VJ mixes your royalty-free VJ loops for songs without a video, picked by colour and motion, cut on the beat. Projection mapping fits the picture onto a wall or object by dragging its corners.",
       "status": "available",
       "screenshot": "desktop-video"
     },

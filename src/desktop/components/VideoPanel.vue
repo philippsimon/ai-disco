@@ -176,6 +176,7 @@ async function newKey() {
 
     <fieldset>
       <legend>{{ t('desktop.video.screens') }}</legend>
+      <p class="muted" data-testid="map-help">{{ t('desktop.video.mapHelp') }}</p>
       <table>
         <thead class="sr-only">
           <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.lyrics') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>

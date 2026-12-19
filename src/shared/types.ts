@@ -409,6 +409,8 @@ export interface Screen {
   crop: Crop
   content: ScreenContent
   lyrics: LyricsDisplay
+  /** Projection mapping: picture corners TL, TR, BR, BL as screen fractions. */
+  corners?: [number, number][] | null
 }
 
 export interface VideoSettings {
