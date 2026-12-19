@@ -355,6 +355,8 @@ impl Engine {
             .limiter
             .then(|| crate::loudness::Limiter::new(mix.rate, a.ceiling_db));
         drop(mix);
+        self.player
+            .set_beat_mix(a.beat_match.then_some(a.max_tempo_change_pct / 100.0));
         self.apply_volume_at(crate::volume::local_minute());
     }
 
@@ -415,7 +417,8 @@ impl Engine {
         crate::player::TrackHints {
             gain: self.track_gain(track_id),
             cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
-            cue_out: dj_out.or(a.and_then(|a| a.cue_out)),
+            cue_out: dj_out.or(a.as_ref().and_then(|a| a.cue_out)),
+            analysis: a,
         }
     }
 
