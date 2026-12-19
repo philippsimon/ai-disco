@@ -4,6 +4,7 @@
 
 ### Features
 
+* fixed decks A and B with level and crossfader ([#199](https://github.com/philippsimon/ai-disco/pull/199))
 * drag and drop in the playlist, no text selection, settings fixes ([#191](https://github.com/philippsimon/ai-disco/pull/191))
 * guests pick their wish from search suggestions, with a kiosk mode ([#186](https://github.com/philippsimon/ai-disco/pull/186))
 * find and buy links for guest wishes not in the library ([#178](https://github.com/philippsimon/ai-disco/pull/178))
