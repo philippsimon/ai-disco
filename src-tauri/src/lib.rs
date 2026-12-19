@@ -558,6 +558,12 @@ fn player_state(engine: Eng) -> PlayerState {
     engine.player.state()
 }
 
+/// Tempo to show per playlist song, by track id (analyses missing ones).
+#[tauri::command]
+fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
+    engine.playlist_tempos()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -605,6 +611,7 @@ pub fn run() {
             player_pause,
             player_crossfade,
             player_state,
+            playlist_tempos,
             remote_info,
             remote_set_password,
             lights_config,

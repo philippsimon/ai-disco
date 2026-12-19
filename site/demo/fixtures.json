@@ -230,7 +230,16 @@
           ]
         ]
       }
-    ]
+    ],
+    "tempos": {
+      "t1": 118,
+      "t2": 122,
+      "t3": 124,
+      "t4": 126,
+      "t5": 120,
+      "t6": 128,
+      "t7": 132
+    }
   },
   "ipc": {
     "engine_info": {
@@ -1874,7 +1883,8 @@
     "scene_approve": null,
     "video_preview": null,
     "video_preview_close": null,
-    "video_preview_open": false
+    "video_preview_open": false,
+    "playlist_tempos": "@tempos"
   },
   "http": {
     "GET /api/info": {
@@ -1947,7 +1957,8 @@
       }
     ],
     "POST /api/guest/wishes": null,
-    "GET /api/wishes": "@wishes"
+    "GET /api/wishes": "@wishes",
+    "GET /api/tempos": "@tempos"
   },
   "ws": "@playerState"
 }

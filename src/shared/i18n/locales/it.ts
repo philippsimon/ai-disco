@@ -11,6 +11,7 @@ const it: Messages = {
     cut: 'Stacco',
     loading: 'caricamento…',
     startsIn: 'tra {time}',
+    bpm: '{bpm} BPM',
     from: 'da {name}',
     fadeToTrack: 'Dissolvenza a {track}',
     sections: { intro: 'Intro', verse: 'Strofa', chorus: 'Ritornello', break: 'Break', outro: 'Outro' },
