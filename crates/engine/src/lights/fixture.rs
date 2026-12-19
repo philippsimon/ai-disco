@@ -209,7 +209,7 @@ pub fn builtin_profiles() -> Vec<Profile> {
 }
 
 /// One fixture in the rig.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PatchedFixture {
     pub name: String,
@@ -225,6 +225,9 @@ pub struct PatchedFixture {
     pub universe: u16,
     /// Start address 1..=512.
     pub address: u16,
+    /// Where a laser or moving head may point (see `safety`); none = anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<super::safety::Zone>,
 }
 
 impl PatchedFixture {

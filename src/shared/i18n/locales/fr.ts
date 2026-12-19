@@ -331,6 +331,18 @@ const fr: Messages = {
         usedBy: { one: 'Utilisé par {count} appareil', other: 'Utilisé par {count} appareils' },
       },
       functions: { dimmer: 'Gradateur', red: 'Rouge', green: 'Vert', blue: 'Bleu', white: 'Blanc', amber: 'Ambre', uv: 'UV', strobe: 'Stroboscope', pan: 'Pan', tilt: 'Tilt', pattern: 'Figure / motif', speed: 'Vitesse', zoom: 'Taille / zoom', rotation: 'Rotation', unassigned: 'Autre (valeur par défaut)', fixed: 'Valeur fixe' },
+      safety: {
+        title: 'Sécurité',
+        watchdog: 'Quand l’app se ferme, plante ou qu’une image lumière échoue, tous les canaux DMX passent à zéro : lasers, stroboscopes et brouillard s’éteignent.',
+        photosensitive: 'Protection photosensibilité : au plus 3 flashs par seconde par projecteur, pas de stroboscope',
+        zonesHelp: 'Les zones éloignent lasers et lyres du public : pan et tilt en % (tilt 0 = vers le sol, 100 = vers le haut).',
+        limit: 'Limiter où pointe {name}',
+        panMin: 'Pan de',
+        panMax: 'Pan à',
+        tiltMin: 'Tilt de',
+        tiltMax: 'Tilt à',
+        limitOf: '{limit} de {name}',
+      },
       groups: {
         title: 'Groupes',
         help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',

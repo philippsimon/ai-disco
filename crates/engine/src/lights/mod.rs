@@ -5,6 +5,7 @@ pub mod figures;
 pub mod fixture;
 pub mod groups;
 pub mod ofl;
+pub mod safety;
 pub mod show;
 
 pub use dmx::OutputConfig;

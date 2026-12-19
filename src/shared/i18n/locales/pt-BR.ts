@@ -331,6 +331,18 @@ const ptBR: Messages = {
         usedBy: { one: 'Usado por {count} aparelho', other: 'Usado por {count} aparelhos' },
       },
       functions: { dimmer: 'Dimmer', red: 'Vermelho', green: 'Verde', blue: 'Azul', white: 'Branco', amber: 'Âmbar', uv: 'UV', strobe: 'Estrobo', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / padrão', speed: 'Velocidade', zoom: 'Tamanho / zoom', rotation: 'Rotação', unassigned: 'Outro (valor padrão)', fixed: 'Valor fixo' },
+      safety: {
+        title: 'Segurança',
+        watchdog: 'Quando o app fecha, trava ou um quadro de luz falha, todos os canais DMX vão a zero: lasers, estrobos e fumaça desligam.',
+        photosensitive: 'Proteção fotossensível: no máximo 3 flashes por segundo por luz, sem estrobo',
+        zonesHelp: 'Zonas mantêm lasers e moving heads longe do público: pan e tilt em % (tilt 0 = para o chão, 100 = para cima).',
+        limit: 'Limitar para onde {name} aponta',
+        panMin: 'Pan de',
+        panMax: 'Pan até',
+        tiltMin: 'Tilt de',
+        tiltMax: 'Tilt até',
+        limitOf: '{limit} de {name}',
+      },
       groups: {
         title: 'Grupos',
         help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',

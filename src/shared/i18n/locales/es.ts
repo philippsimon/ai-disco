@@ -331,6 +331,18 @@ const es: Messages = {
         usedBy: { one: 'Usado por {count} equipo', other: 'Usado por {count} equipos' },
       },
       functions: { dimmer: 'Dimmer', red: 'Rojo', green: 'Verde', blue: 'Azul', white: 'Blanco', amber: 'Ámbar', uv: 'UV', strobe: 'Estroboscopio', pan: 'Pan', tilt: 'Tilt', pattern: 'Figura / patrón', speed: 'Velocidad', zoom: 'Tamaño / zoom', rotation: 'Rotación', unassigned: 'Otro (valor por defecto)', fixed: 'Valor fijo' },
+      safety: {
+        title: 'Seguridad',
+        watchdog: 'Si la app se cierra, falla o un fotograma de luz falla, todos los canales DMX pasan a cero: láseres, estroboscopios y niebla se apagan.',
+        photosensitive: 'Protección fotosensible: como máximo 3 destellos por segundo por foco, sin estroboscopio',
+        zonesHelp: 'Las zonas mantienen láseres y cabezas móviles lejos del público: pan y tilt en % (tilt 0 = hacia el suelo, 100 = hacia arriba).',
+        limit: 'Limitar hacia dónde apunta {name}',
+        panMin: 'Pan desde',
+        panMax: 'Pan hasta',
+        tiltMin: 'Tilt desde',
+        tiltMax: 'Tilt hasta',
+        limitOf: '{limit} de {name}',
+      },
       groups: {
         title: 'Grupos',
         help: 'Las luces de un grupo hacen sus efectos sincronizadas; grupos distintos hacen efectos distintos a la vez. Las cabezas móviles de un grupo giran juntas, en espejo o según el ambiente de la canción, y cada grupo colorea la canción a su manera, para contrastar o combinar.',

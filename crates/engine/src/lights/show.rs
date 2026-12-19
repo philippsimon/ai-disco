@@ -74,6 +74,9 @@ pub struct ShowSettings {
     pub blackout: bool,
     /// Let the AI plan figures per song (needs a Claude key).
     pub ai_plans: bool,
+    /// Photosensitivity protection: at most three flashes per second per
+    /// fixture and no strobe (see `safety`).
+    pub photosensitive: bool,
 }
 
 impl Default for ShowSettings {
@@ -83,6 +86,7 @@ impl Default for ShowSettings {
             strobe_allowed: false,
             blackout: false,
             ai_plans: true,
+            photosensitive: true,
         }
     }
 }
