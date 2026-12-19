@@ -24,9 +24,17 @@
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",
-      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts.",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play.",
       "status": "available",
       "screenshot": "desktop-playlist"
+    },
+    {
+      "id": "sound",
+      "icon": "🔊",
+      "title": "Even loudness, safe peaks",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached. Never silent: a lost audio device is restarted, unreadable songs are skipped, the library fills in when the playlist runs out, and you can record the whole set.",
+      "status": "in-progress",
+      "screenshot": "desktop-sound"
     },
     {
       "id": "desktop",
@@ -77,6 +85,41 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "live",
+      "icon": "🎹",
+      "title": "Live buttons for accents",
+      "text": "Add your own accents to the automatic show from the desktop or your phone: a blinder hit on the drop, a strobe burst, a colour hit, blackout while you hold the button, and a colour fader. Hits land on the next beat.",
+      "status": "available"
+    },
+    {
+      "id": "safety",
+      "icon": "🛡️",
+      "title": "Safe by default",
+      "text": "When the app closes or crashes, every DMX channel goes dark, so no laser or strobe stays on. Photosensitivity protection keeps flashes to three per second, and zones keep lasers and moving heads away from the audience, whatever the AI plans.",
+      "status": "available"
+    },
+    {
+      "id": "fog",
+      "icon": "🌫️",
+      "title": "Fog timed for lasers",
+      "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
+      "id": "looks",
+      "icon": "🎛️",
+      "title": "Looks the pros use",
+      "text": "A library of proven looks from lighting technicians: ballyhoo, fans, crossing beams, floor sweeps, colour chases, rainbow waves, blackout before the drop, build-ups, plus moments like reception, first dance, entrance and last song. They adapt to any rig; trigger one yourself, or let the AI light plan pick a look for each part of a song.",
+      "status": "available"
+    },
+    {
+      "id": "targets",
+      "icon": "🎯",
+      "title": "Beams that hit their mark",
+      "text": "Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus.",
+      "status": "available"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
@@ -116,6 +159,36 @@
       "screenshot": "desktop-video"
     },
     {
+      "id": "prepare",
+      "icon": "✅",
+      "title": "Ready before the doors open",
+      "text": "One click prepares the whole playlist ahead of the party: beats and song parts analysed, lyrics fetched, light scenes planned. A checklist shows what is still missing, sound, lights, AI, remote and screens are checked, and a rig test lights one fixture at a time, so the evening runs without internet.",
+      "status": "in-progress",
+      "screenshot": "desktop-prepare"
+    },
+    {
+      "id": "setup",
+      "icon": "🧭",
+      "title": "Set up in two minutes, or just try it",
+      "text": "A short first-run guide walks through your music folder, the AI, the phone remote and the lights. No music or lights yet? The demo adds generated songs with lyrics and a virtual rig, so you can try everything right away.",
+      "status": "in-progress",
+      "screenshot": "desktop-setup"
+    },
+    {
+      "id": "joining",
+      "icon": "📶",
+      "title": "Made for party Wi-Fi",
+      "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
+      "id": "updates",
+      "icon": "🔔",
+      "title": "Know when there is something new",
+      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
@@ -128,6 +201,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "rules",
+      "icon": "🚫",
+      "title": "Do-not-play list",
+      "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
+      "status": "in-progress",
+      "screenshot": "desktop-rules"
     }
   ],
   "useCases": [

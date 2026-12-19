@@ -351,10 +351,14 @@ impl Engine {
             gain: 1.0,
             seed: seed(track_id),
             palette: (palette.source != PaletteSource::Lights).then_some(palette.as_ref()),
+            look: crate::lights::looks::planned(plan.as_deref(), Some(&a), time),
         };
         let settings = ShowSettings {
             blackout: false,
             master: 1.0,
+            // The preview shows the song's scene, not the look the DJ triggered.
+            look: String::new(),
+            target: String::new(),
             ..cfg.show.clone()
         };
         let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
@@ -545,6 +549,8 @@ mod tests {
             ]
             .into_iter()
             .map(|kind| crate::lights::figures::SectionPlan {
+                look: String::new(),
+                target: String::new(),
                 kind,
                 cues: vec![crate::lights::figures::Cue {
                     fixture: 0,

@@ -33,7 +33,17 @@ struct AppState {
 /// Running server; dropping it stops the server.
 pub struct RemoteHandle {
     pub addr: SocketAddr,
+    /// Announces `ai-disco.local` while the server runs.
+    pub mdns: Option<mdns_sd::ServiceDaemon>,
     _stop: oneshot::Sender<()>,
+}
+
+impl Drop for RemoteHandle {
+    fn drop(&mut self) {
+        if let Some(d) = self.mdns.take() {
+            let _ = d.shutdown();
+        }
+    }
 }
 
 /// Starts the server on `0.0.0.0:port` in its own runtime thread.
@@ -80,6 +90,11 @@ pub fn start(
         .recv()
         .map_err(|e| std::io::Error::other(e.to_string()))??;
     Ok(RemoteHandle {
+        mdns: if cfg!(test) {
+            None
+        } else {
+            super::announce(addr.port())
+        },
         addr,
         _stop: stop_tx,
     })
@@ -93,6 +108,8 @@ fn router(state: AppState) -> Router {
         .route("/api/next", post(next))
         .route("/api/pause", post(pause))
         .route("/api/crossfade", post(crossfade))
+        .route("/api/lights/live", post(lights_live))
+        .route("/api/lights/live", get(lights_live_state))
         .route("/api/ws", get(ws))
         .route("/api/wishes", get(wishes))
         .route("/api/wishes/{id}/approve", post(approve_wish))
@@ -253,6 +270,28 @@ struct Crossfade {
 async fn crossfade(State(s): State<AppState>, Json(b): Json<Crossfade>) -> StatusCode {
     s.engine.set_crossfade(b.secs);
     StatusCode::NO_CONTENT
+}
+
+async fn lights_live(
+    State(s): State<AppState>,
+    Json(fx): Json<crate::lights::live::LiveFx>,
+) -> StatusCode {
+    s.engine.lights.live(fx);
+    StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveState {
+    active: Vec<&'static str>,
+    strobe_allowed: bool,
+}
+
+async fn lights_live_state(State(s): State<AppState>) -> Json<LiveState> {
+    Json(LiveState {
+        active: s.engine.lights.status().live,
+        strobe_allowed: s.engine.lights.config().show.strobe_allowed,
+    })
 }
 
 async fn guest_queue(State(s): State<AppState>) -> Response {

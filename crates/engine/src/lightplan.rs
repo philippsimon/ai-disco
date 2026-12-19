@@ -50,6 +50,10 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
         if !f.group.is_empty() {
             let _ = write!(out, ". Group: {} (plays in sync with its group)", f.group);
         }
+        if !f.positions.is_empty() {
+            let names: Vec<&str> = f.positions.iter().map(|p| p.target.as_str()).collect();
+            let _ = write!(out, ". Can point at targets: {}", names.join(", "));
+        }
         out.push('\n');
         for (ci, c) in f.profile.channels.iter().enumerate() {
             let _ = write!(out, "  Channel {}: {}", ci + 1, function_name(c.function));
@@ -76,12 +80,14 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
 
 /// Stable hash of the rig (FNV-1a over its JSON), part of the cache key.
 pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
-    // Groups change how the show plays, not which channels a scene uses:
-    // approved scenes stay valid when the DJ regroups.
+    // Groups and safety zones change how the show plays, not which channels
+    // a scene uses: approved scenes stay valid when the DJ changes them.
     let ungrouped: Vec<PatchedFixture> = patch
         .iter()
         .map(|f| PatchedFixture {
             group: String::new(),
+            positions: Vec::new(),
+            zone: None,
             ..f.clone()
         })
         .collect();
@@ -108,6 +114,10 @@ pub struct PlannedSection {
     pub change_every_bars: u32,
     /// Fixture numbers to keep dark in this section.
     pub dark_fixtures: Vec<u32>,
+    /// Look id from the look library, or empty for the generated show.
+    pub look: String,
+    /// Target name the moving heads point at, or empty.
+    pub target: String,
     pub cues: Vec<PlannedCue>,
 }
 
@@ -146,6 +156,13 @@ pub fn to_plan(p: PlannedLights, patch: &[PatchedFixture]) -> LightPlan {
                     change_every_bars: s.change_every_bars,
                     dark: s.dark_fixtures.into_iter().filter_map(index).collect(),
                     idea: s.idea,
+                    look: crate::lights::looks::find(&s.look)
+                        .map(|l| l.id.to_string())
+                        .unwrap_or_default(),
+                    target: crate::lights::targets::names(patch)
+                        .into_iter()
+                        .find(|n| n.eq_ignore_ascii_case(s.target.trim()))
+                        .unwrap_or_default(),
                     cues: s
                         .cues
                         .into_iter()
@@ -192,8 +209,19 @@ pub fn plan_description(plan: &LightPlan) -> String {
     for s in &plan.sections {
         let _ = write!(
             out,
-            "{:?} (change every {} bars; idea: {}):",
-            s.kind, s.change_every_bars, s.idea
+            "{:?} (change every {} bars; idea: {}{}):",
+            s.kind,
+            s.change_every_bars,
+            s.idea,
+            if s.look.is_empty() {
+                String::new()
+            } else {
+                format!("; look: {}", s.look)
+            } + &if s.target.is_empty() {
+                String::new()
+            } else {
+                format!("; target: {}", s.target)
+            }
         );
         for c in &s.cues {
             let ranges: Vec<String> = c.ranges.iter().map(|r| (r + 1).to_string()).collect();
@@ -222,7 +250,13 @@ ranges the fixtures show, how often they change, and which fixtures stay dark. U
 descriptions: match figures to the song's mood, energy and genre, build up towards the \
 choruses, keep intros and outros calm, and avoid showing everything all the time. Only \
 use fixture, channel and range numbers from the rig description. To switch off a fixture \
-without a dimmer, pick its off range if it has one.";
+without a dimmer, pick its off range if it has one. For each section you may also pick a \
+look from the look library (proven looks of lighting technicians: movement, colour and \
+intensity together) by its id, or leave it empty for the generated show. Pick looks whose \
+energy fits the section, calm looks for intros, outros and breaks, and strobe looks only \
+for the biggest moments. Moving heads that know targets (places in the room such as the \
+dance floor or the couple) can point at one target per section: name it, or leave it empty \
+for moving beams.";
 
 /// What to ask the AI for.
 pub enum PlanTask<'a> {
@@ -244,7 +278,11 @@ pub enum PlanTask<'a> {
 
 /// The stable part of every prompt (cached where the provider can).
 pub fn rig_prompt(patch: &[PatchedFixture]) -> String {
-    format!("Rig:\n{}", rig_description(patch))
+    format!(
+        "Rig:\n{}\nLook library:\n{}",
+        rig_description(patch),
+        crate::lights::looks::prompt_list()
+    )
 }
 
 /// The user prompt for a task (the rig comes with [`rig_prompt`]).
@@ -377,6 +415,8 @@ mod tests {
         let answer = PlannedLights {
             sections: vec![
                 PlannedSection {
+                    look: " ballyhoo".into(),
+                    target: String::new(),
                     section: "Chorus".into(),
                     idea: "Tunnel, then stars".into(),
                     change_every_bars: 4,
@@ -395,6 +435,8 @@ mod tests {
                     ],
                 },
                 PlannedSection {
+                    look: String::new(),
+                    target: String::new(),
                     section: "drop".into(),
                     idea: String::new(),
                     change_every_bars: 1,
@@ -408,6 +450,9 @@ mod tests {
         let s = &plan.sections[0];
         assert_eq!(s.kind, SectionKind::Chorus);
         assert_eq!(s.dark, vec![0]);
+        assert_eq!(s.look, "ballyhoo");
+        assert!(plan_description(&plan).contains("look: ballyhoo"));
+        assert!(rig_prompt(&patch).contains("- party-peak"));
         assert_eq!(
             s.cues,
             vec![Cue {
@@ -416,6 +461,31 @@ mod tests {
                 ranges: vec![1, 3]
             }]
         );
+    }
+
+    #[test]
+    fn plans_can_point_heads_at_known_targets() {
+        let mut patch = rig();
+        crate::lights::targets::calibrate(&mut patch[0], "Dance floor", 0.5, 0.2);
+        assert!(rig_description(&patch).contains("Can point at targets: Dance floor"));
+        let answer = |target: &str| PlannedLights {
+            sections: vec![PlannedSection {
+                look: String::new(),
+                target: target.into(),
+                section: "chorus".into(),
+                idea: String::new(),
+                change_every_bars: 4,
+                dark_fixtures: vec![],
+                cues: vec![],
+            }],
+        };
+        let plan = to_plan(answer(" dance FLOOR"), &patch);
+        assert_eq!(plan.sections[0].target, "Dance floor");
+        assert!(plan_description(&plan).contains("target: Dance floor"));
+        assert_eq!(to_plan(answer("Stage"), &patch).sections[0].target, "");
+        // Calibrating does not invalidate approved scenes.
+        let before = rig_hash(&rig());
+        assert_eq!(rig_hash(&patch), before);
     }
 
     #[test]
@@ -450,9 +520,12 @@ mod tests {
             energy: vec![],
             sections: vec![],
             duration: 60.0,
+            ..Default::default()
         };
         let plan = LightPlan {
             sections: vec![SectionPlan {
+                look: String::new(),
+                target: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,

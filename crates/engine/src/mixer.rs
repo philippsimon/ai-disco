@@ -1,26 +1,74 @@
-//! Two-deck mixer with equal-power crossfades. Pure and allocation-free in
-//! `render`, so it runs inside the audio callback and is unit-testable.
+//! Two-deck mixer with equal-power crossfades, per-deck loudness gain and a
+//! master limiter. Pure and allocation-free in `render`, so it runs inside
+//! the audio callback and is unit-testable.
 
 use std::sync::Arc;
 
 use crate::decode::Pcm;
+use crate::loudness::Limiter;
+
+/// Time a deck gain change takes, so corrections never click.
+const GAIN_GLIDE_SECS: f32 = 0.5;
+/// After a tempo-matched fade the new song returns to its own tempo by this
+/// much per second (1 %), too slow to notice.
+const SPEED_GLIDE_PER_SEC: f64 = 0.01;
 
 /// One deck: a loaded track and its play position.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct Deck {
     pub track_id: Option<String>,
     pub pcm: Option<Arc<Pcm>>,
     /// Position in frames.
     pub position: usize,
+    /// Loudness normalisation gain the deck glides to.
+    pub gain: f32,
+    /// Gain applied right now.
+    applied_gain: f32,
+    /// Playback speed (1.0 = original; tempo matching changes it).
+    pub speed: f64,
+    /// Fraction of a frame between `position` and the next one.
+    frac: f64,
+}
+
+impl Default for Deck {
+    fn default() -> Self {
+        Self {
+            track_id: None,
+            pcm: None,
+            position: 0,
+            gain: 1.0,
+            applied_gain: 1.0,
+            speed: 1.0,
+            frac: 0.0,
+        }
+    }
 }
 
 impl Deck {
+    fn new(track_id: String, pcm: Arc<Pcm>, position: usize) -> Self {
+        Self {
+            track_id: Some(track_id),
+            pcm: Some(pcm),
+            position,
+            ..Self::default()
+        }
+    }
+
     fn remaining_frames(&self) -> usize {
         self.pcm
             .as_ref()
             .map(|p| p.frames().saturating_sub(self.position))
             .unwrap_or(0)
     }
+}
+
+/// A crossfade that starts when the playing deck reaches `at` (frames),
+/// so it can start exactly on a downbeat.
+#[derive(Debug)]
+struct Pending {
+    deck: Deck,
+    at: usize,
+    length: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -39,10 +87,17 @@ pub struct Mixer {
     /// Deck that is (or becomes, after a fade) the audible one.
     active: usize,
     fade: Option<Fade>,
+    pending: Option<Pending>,
     pub paused: bool,
     pub master_gain: f32,
     /// Karaoke: lead vocals removed from the output (#100).
     pub vocals: crate::vocals::VocalRemover,
+    /// Master gain that `master_gain` glides to (volume rules).
+    pub master_target: f32,
+    /// Master peak limiter; None = off.
+    pub limiter: Option<Limiter>,
+    /// Set recording of the master output; None = off.
+    pub recorder: Option<crate::recorder::Recorder>,
 }
 
 impl Mixer {
@@ -52,10 +107,53 @@ impl Mixer {
             decks: [Deck::default(), Deck::default()],
             active: 0,
             fade: None,
+            pending: None,
             paused: false,
             master_gain: 1.0,
             vocals: crate::vocals::VocalRemover::new(rate),
+            master_target: 1.0,
+            limiter: None,
+            recorder: None,
         }
+    }
+
+    /// Hands a rendered buffer to the set recording, if one runs.
+    pub fn record(&self, buf: &[f32]) {
+        if let Some(r) = &self.recorder {
+            if !self.paused {
+                r.push(buf);
+            }
+        }
+    }
+
+    /// Sets the loudness gain of the deck playing `track_id`. With `glide`
+    /// the change is spread over half a second; without it (a deck that is
+    /// not audible yet) it applies at once.
+    pub fn set_track_gain(&mut self, track_id: &str, gain: f32, glide: bool) {
+        for d in &mut self.decks {
+            if d.track_id.as_deref() == Some(track_id) {
+                d.gain = gain;
+                if !glide {
+                    d.applied_gain = gain;
+                }
+            }
+        }
+    }
+
+    /// Current gain of each loaded deck, as (track id, gain).
+    pub fn deck_gains(&self) -> Vec<(String, f32)> {
+        self.decks
+            .iter()
+            .filter_map(|d| d.track_id.clone().map(|id| (id, d.gain)))
+            .collect()
+    }
+
+    /// Strongest limiter gain reduction in dB since the last call.
+    pub fn take_limiter_reduction_db(&mut self) -> f32 {
+        self.limiter
+            .as_mut()
+            .map(|l| l.take_reduction_db())
+            .unwrap_or(0.0)
     }
 
     pub fn active_deck(&self) -> &Deck {
@@ -105,32 +203,93 @@ impl Mixer {
         d.pcm.is_some() && d.remaining_frames() == 0 && self.fade.is_none()
     }
 
+    /// True while a crossfade waits for its start point.
+    pub fn has_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// Track id of the song waiting for a scheduled crossfade.
+    pub fn pending_track(&self) -> Option<&str> {
+        self.pending
+            .as_ref()
+            .and_then(|p| p.deck.track_id.as_deref())
+    }
+
+    /// Schedules a crossfade of `secs` that starts when the playing song
+    /// reaches `at_secs`, with the new song starting at `start_secs` and
+    /// playing at `speed` (tempo matching; it glides back to 1.0 after the
+    /// fade). Starts at once if that point has passed.
+    pub fn crossfade_at(
+        &mut self,
+        track_id: String,
+        pcm: Arc<Pcm>,
+        secs: f64,
+        start_secs: f64,
+        at_secs: f64,
+        speed: f64,
+    ) {
+        let rate = self.rate as f64;
+        let mut deck = Deck::new(track_id, pcm, (start_secs.max(0.0) * rate) as usize);
+        deck.speed = speed.clamp(0.5, 2.0);
+        let at = (at_secs.max(0.0) * rate) as usize;
+        self.pending = Some(Pending {
+            deck,
+            at,
+            length: ((secs * rate) as usize).max(1),
+        });
+        if self.decks[self.active].pcm.is_none() || self.active_deck().position >= at {
+            self.start_pending();
+        }
+    }
+
+    fn start_pending(&mut self) {
+        let Some(p) = self.pending.take() else { return };
+        if self.fade.is_some() {
+            self.complete_fade();
+        }
+        let next = 1 - self.active;
+        self.decks[next] = p.deck;
+        if self.decks[self.active].pcm.is_none() {
+            self.decks[self.active] = Deck::default();
+            self.active = next;
+            return;
+        }
+        self.active = next;
+        self.fade = Some(Fade {
+            length: p.length,
+            done: 0,
+        });
+    }
+
     /// Starts a track immediately on the active deck (hard cut).
     pub fn play_now(&mut self, track_id: String, pcm: Arc<Pcm>) {
         self.fade = None;
+        self.pending = None;
         let other = 1 - self.active;
         self.decks[other] = Deck::default();
-        self.decks[self.active] = Deck {
-            track_id: Some(track_id),
-            pcm: Some(pcm),
-            position: 0,
-        };
+        self.decks[self.active] = Deck::new(track_id, pcm, 0);
+    }
+
+    /// Moves the active deck to `secs` (e.g. past leading silence).
+    pub fn seek(&mut self, secs: f64) {
+        let rate = self.rate as f64;
+        let d = &mut self.decks[self.active];
+        if let Some(pcm) = &d.pcm {
+            d.position = ((secs.max(0.0) * rate) as usize).min(pcm.frames());
+        }
     }
 
     /// Loads a track on the idle deck and crossfades to it over `secs`.
     /// `start_secs` skips the track's intro if wanted.
     pub fn crossfade_to(&mut self, track_id: String, pcm: Arc<Pcm>, secs: f64, start_secs: f64) {
+        self.pending = None;
         if self.fade.is_some() {
             // A new fade during a fade: the incoming deck becomes the current one.
             self.complete_fade();
         }
         let start = (start_secs * self.rate as f64) as usize;
         let next = 1 - self.active;
-        self.decks[next] = Deck {
-            track_id: Some(track_id),
-            pcm: Some(pcm),
-            position: start,
-        };
+        self.decks[next] = Deck::new(track_id, pcm, start);
         if self.decks[self.active].pcm.is_none() || secs <= 0.0 {
             self.decks[self.active] = Deck::default();
             self.active = next;
@@ -155,9 +314,19 @@ impl Mixer {
             return;
         }
         let frames = out.len() / 2;
-        let incoming = self.active;
-        let outgoing = 1 - self.active;
+        let glide_step = 1.0 / (GAIN_GLIDE_SECS * self.rate.max(1) as f32);
+        let speed_step = SPEED_GLIDE_PER_SEC / self.rate.max(1) as f64;
         for f in 0..frames {
+            if self
+                .pending
+                .as_ref()
+                .is_some_and(|p| self.decks[self.active].position >= p.at)
+            {
+                self.start_pending();
+            }
+            let incoming = self.active;
+            let outgoing = 1 - self.active;
+            let fading = self.fade.is_some();
             let (g_in, g_out) = match &mut self.fade {
                 Some(fade) => {
                     let t = (fade.done as f32 / fade.length as f32).min(1.0);
@@ -171,12 +340,36 @@ impl Mixer {
             for (deck, gain) in [(incoming, g_in), (outgoing, g_out)] {
                 // Positions advance even at zero gain so both decks stay in time.
                 let d = &mut self.decks[deck];
+                if d.applied_gain != d.gain {
+                    let diff = d.gain - d.applied_gain;
+                    d.applied_gain += diff.clamp(-glide_step, glide_step);
+                }
+                let gain = gain * d.applied_gain;
+                if !fading && d.speed != 1.0 {
+                    d.speed += (1.0 - d.speed).clamp(-speed_step, speed_step);
+                }
                 if let Some(pcm) = &d.pcm {
                     if d.position < pcm.frames() {
                         let i = d.position * 2;
-                        out[f * 2] += pcm.samples[i] * gain;
-                        out[f * 2 + 1] += pcm.samples[i + 1] * gain;
-                        d.position += 1;
+                        let (l, r) = if d.frac == 0.0 || d.position + 1 >= pcm.frames() {
+                            (pcm.samples[i], pcm.samples[i + 1])
+                        } else {
+                            // Linear interpolation between two frames.
+                            let t = d.frac as f32;
+                            (
+                                pcm.samples[i] * (1.0 - t) + pcm.samples[i + 2] * t,
+                                pcm.samples[i + 1] * (1.0 - t) + pcm.samples[i + 3] * t,
+                            )
+                        };
+                        out[f * 2] += l * gain;
+                        out[f * 2 + 1] += r * gain;
+                        if d.speed == 1.0 && d.frac == 0.0 {
+                            d.position += 1;
+                        } else {
+                            let next = d.frac + d.speed;
+                            d.position += next.floor() as usize;
+                            d.frac = next.fract();
+                        }
                     }
                 }
             }
@@ -187,10 +380,23 @@ impl Mixer {
             }
         }
         self.vocals.process(out);
-        if self.master_gain != 1.0 {
+        if self.master_gain != self.master_target {
+            // Glide over about two seconds per full step, so a quiet-hours
+            // rule turns the music down smoothly.
+            let step = 1.0 / (2.0 * self.rate.max(1) as f32);
+            for frame in out.as_chunks_mut::<2>().0 {
+                let diff = self.master_target - self.master_gain;
+                self.master_gain += diff.clamp(-step, step);
+                frame[0] *= self.master_gain;
+                frame[1] *= self.master_gain;
+            }
+        } else if self.master_gain != 1.0 {
             for s in out.iter_mut() {
                 *s *= self.master_gain;
             }
+        }
+        if let Some(l) = &mut self.limiter {
+            l.process(out);
         }
     }
 }
@@ -249,6 +455,81 @@ mod tests {
         let mut m = Mixer::new(100);
         m.crossfade_to("b".into(), constant(1.0, 1000), 0.0, 2.0);
         assert_eq!(m.active_deck().position, 200);
+    }
+
+    #[test]
+    fn deck_gain_glides_to_target() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.set_track_gain("a", 0.5, true);
+        let mut out = vec![0.0; 2 * 100];
+        m.render(&mut out);
+        // A full step of 1.0 takes half a second (50 frames at 100 Hz).
+        assert!(out[0] > 0.95);
+        assert!((out[2 * 12] - 0.74).abs() < 0.011, "{}", out[2 * 12]);
+        assert!((out[2 * 99] - 0.5).abs() < 1e-4);
+        m.set_track_gain("a", 0.25, false);
+        m.render(&mut out);
+        assert!((out[0] - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn limiter_caps_the_master() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.set_track_gain("a", 2.0, false);
+        m.limiter = Some(Limiter::new(100, -1.0));
+        let mut out = vec![0.0; 2 * 50];
+        m.render(&mut out);
+        let ceiling = crate::loudness::db_to_gain(-1.0);
+        let max = out.iter().copied().fold(0f32, f32::max);
+        assert!(max <= ceiling + 1e-6, "{max} > {ceiling}");
+        assert!(m.take_limiter_reduction_db() > 6.0);
+    }
+
+    #[test]
+    fn master_glides_to_target() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.master_target = 0.5;
+        let mut out = vec![0.0; 2 * 200];
+        m.render(&mut out);
+        assert!(out[0] > 0.99);
+        assert!((out[2 * 199] - 0.5).abs() < 1e-4);
+        assert_eq!(m.master_gain, 0.5);
+    }
+
+    #[test]
+    fn scheduled_fade_starts_at_the_exact_frame() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.crossfade_at("b".into(), constant(1.0, 1000), 1.0, 0.5, 2.0, 1.0);
+        assert!(m.has_pending());
+        assert_eq!(m.pending_track(), Some("b"));
+        let mut out = vec![0.0; 2 * 200];
+        m.render(&mut out);
+        assert!(!m.is_fading());
+        assert_eq!(m.active_deck().position, 200);
+        let mut out = vec![0.0; 2];
+        m.render(&mut out);
+        assert!(m.is_fading(), "fade starts with frame 200");
+        assert_eq!(m.active_deck().track_id.as_deref(), Some("b"));
+        assert_eq!(m.active_deck().position, 51, "new song from 0.5 s");
+    }
+
+    #[test]
+    fn faster_deck_glides_back_after_the_fade() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 10_000));
+        m.crossfade_at("b".into(), constant(1.0, 10_000), 1.0, 0.0, 0.0, 1.04);
+        let mut out = vec![0.0; 2 * 100];
+        m.render(&mut out);
+        // 100 frames at 1.04 during the fade.
+        assert_eq!(m.active_deck().position, 104);
+        assert!(!m.is_fading());
+        let mut out = vec![0.0; 2 * 500];
+        m.render(&mut out);
+        assert!((m.active_deck().speed - 1.0).abs() < 1e-9);
     }
 
     #[test]

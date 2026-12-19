@@ -29,12 +29,15 @@ export interface PlayerState {
   loading: number | null
   upcoming: Upcoming[]
   error: string | null
+  /** Where the playing song starts and mixes out (detected or set by the DJ). */
+  cueInSecs?: number
+  cueOutSecs?: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)
 export const CHANNEL_FUNCTIONS = [
   'dimmer', 'red', 'green', 'blue', 'white', 'amber', 'uv', 'strobe', 'pan', 'tilt',
-  'pattern', 'speed', 'zoom', 'rotation', 'other', 'fixed',
+  'pattern', 'speed', 'zoom', 'rotation', 'fog', 'fan', 'other', 'fixed',
 ] as const
 export type ChannelFunction = (typeof CHANNEL_FUNCTIONS)[number]
 
@@ -69,6 +72,32 @@ export interface PatchedFixture {
   group?: string
   universe: number
   address: number
+  /** Calibrated positions of a moving head for named targets. */
+  positions?: AimPosition[]
+  /** Where a laser or moving head may point; missing = anywhere. */
+  zone?: Zone
+}
+
+/** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
+export interface AimPosition {
+  target: string
+  pan: number
+  tilt: number
+}
+
+/** A head aimed by hand while calibrating. */
+export interface Focus {
+  fixture: number
+  pan: number
+  tilt: number
+}
+
+/** Pan and tilt limits 0..1 (crates/engine/src/lights/safety.rs). */
+export interface Zone {
+  panMin: number
+  panMax: number
+  tiltMin: number
+  tiltMax: number
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
@@ -90,6 +119,14 @@ export interface FixtureGroup {
   link?: GroupLink
 }
 
+/** Live effects (crates/engine/src/lights/live.rs). */
+export type LiveFx =
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+  | { type: 'blackout'; on: boolean }
+  | { type: 'colour'; hue: number; amount: number }
+
 export type OutputConfig =
   | { kind: 'off' }
   | { kind: 'artNet'; target: string }
@@ -103,7 +140,22 @@ export interface ShowSettings {
   blackout: boolean
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+  /** At most three flashes per second and no strobe; missing = on. */
+  photosensitive?: boolean
+  /** Look from the library the DJ triggered; empty or missing = automatic. */
+  look?: string
+  /** Target the DJ sends the moving heads to; empty or missing = none. */
+  target?: string
 }
+
+/** The look library by kind (crates/engine/src/lights/looks.rs). */
+export const LOOKS = {
+  movement: ['ballyhoo', 'fan', 'crossing-beams', 'circles', 'floor-sweep', 'ceiling-bounce', 'drop-beams', 'ballad-drift', 'build-up'],
+  colour: ['colour-chase', 'rainbow-wave', 'two-colour', 'cool-uv', 'sunset', 'white-hit'],
+  intensity: ['blackout-drop', 'outro-fade'],
+  moments: ['reception', 'first-dance', 'entrance', 'party-peak', 'last-song', 'speech'],
+} as const
+export type LookId = (typeof LOOKS)[keyof typeof LOOKS][number]
 
 export interface LyricCue {
   word: string
@@ -132,6 +184,20 @@ export interface LightConfig {
   groups: FixtureGroup[]
   lyrics: LyricsSettings
   palette: PaletteSettings
+  /** Fog and haze machines; missing in older settings. */
+  fog?: FogSettings
+}
+
+/** Fog and haze machines (crates/engine/src/lights/fog.rs). */
+export type RoomSize = 'small' | 'medium' | 'large'
+export const ROOM_SIZES: RoomSize[] = ['small', 'medium', 'large']
+export interface FogSettings {
+  /** Global fog off switch. */
+  off: boolean
+  room: RoomSize
+  ventilated: boolean
+  /** Longest share of time the machine may fog (0..1). */
+  maxDuty: number
 }
 
 /** RGB, each 0..1. */
@@ -169,6 +235,8 @@ export interface Look {
   tilt: number
   speed?: number
   zoom?: number
+  /** Fog output (fog machines). */
+  fog?: number
 }
 
 export type SectionKind = 'intro' | 'verse' | 'chorus' | 'break' | 'outro'
@@ -188,6 +256,11 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Live effects playing now. */
+  live?: string[]
+  /** Fog output now and whether the rig has a fog or haze machine. */
+  fog?: number
+  hasFog?: boolean
 }
 
 export interface ActiveFigure {
@@ -242,7 +315,7 @@ export interface AiStatus {
 
 // Guest wishes (crates/engine/src/requests.rs)
 export type WishKind = 'song' | 'style'
-export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played'
+export type WishStatus = 'checking' | 'scheduled' | 'needsApproval' | 'rejected' | 'notFound' | 'played' | 'blocked'
 
 /** A wish as the DJ sees it. */
 export interface Wish {
@@ -321,6 +394,10 @@ export interface SceneSection {
   changeEveryBars: number
   dark: string[]
   cues: SceneCue[]
+  /** Look from the look library, if the scene uses one. */
+  look?: string
+  /** Target the moving heads point at in this section. */
+  target?: string
 }
 
 export interface LightScene {
@@ -411,6 +488,38 @@ export interface Screen {
   lyrics: LyricsDisplay
   /** Projection mapping: picture corners TL, TR, BR, BL as screen fractions. */
   corners?: [number, number][] | null
+}
+
+/** Sound settings: loudness normalisation and master limiter. */
+export interface AudioSettings {
+  normalize: boolean
+  targetLufs: number
+  limiter: boolean
+  ceilingDb: number
+  volumeDb: number
+  rules: VolumeRule[]
+  beatMatch: boolean
+  maxTempoChangePct: number
+  keepPlaying: boolean
+}
+
+/** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
+export interface VolumeRule {
+  name: string
+  from: string
+  to: string
+  levelDb: number
+  enabled: boolean
+}
+
+export interface AudioStatus {
+  masterDb: number
+  rule: string | null
+  limiterDb: number
+  outputRestarts: number
+  outputDown: boolean
+  emergencySongs: number
+  recording: string | null
 }
 
 export interface VideoSettings {
@@ -518,4 +627,60 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+}
+
+// Do-not-play list and content filters (crates/engine/src/rules.rs)
+export interface ContentRules {
+  songs: string[]
+  artists: string[]
+  genres: string[]
+  noExplicit: boolean
+}
+
+/** State of one preparation step of a song (crates/engine/src/prepare.rs). */
+export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
+export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
+
+export interface SongCheck {
+  id: string
+  title: string
+  artist: string | null
+  analysis: PrepareStep
+  lyrics: PrepareStep
+  scene: SceneCheck
+  video: boolean
+}
+
+export interface SetupCheck {
+  key: 'audio' | 'dmx' | 'ai' | 'remote' | 'screens'
+  ok: boolean
+  detail: string | null
+}
+
+/** What the pre-event check found. */
+export interface PrepareReport {
+  running: boolean
+  done: number
+  songs: SongCheck[]
+  checks: SetupCheck[]
+  identifying: number | null
+}
+
+/** New-version notice (crates/engine/src/updates.rs). */
+export interface UpdateSettings {
+  check: boolean
+  channel: 'stable' | 'test'
+}
+
+export interface UpdateInfo {
+  version: string
+  url: string
+  test: boolean
+}
+
+/** What starting the demo did (crates/engine/src/demo.rs). */
+export interface DemoInfo {
+  tracks: Track[]
+  rigAdded: boolean
+  folder: string
 }

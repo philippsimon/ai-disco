@@ -52,6 +52,12 @@ pub enum SceneOrigin {
 pub struct SceneSection {
     pub section: Option<SectionKind>,
     pub idea: String,
+    /// Look from the look library, if the scene uses one.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub look: String,
+    /// Target the moving heads point at in this section, if any.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub target: String,
     pub change_every_bars: u32,
     pub dark: Vec<String>,
     pub cues: Vec<SceneCue>,
@@ -94,6 +100,16 @@ pub struct SongRecord {
     pub duration_secs: f64,
     pub bpm: Option<f64>,
     pub sections: Vec<SectionSummary>,
+    /// Detected start of the music and mix-out point, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_cue_in: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_cue_out: Option<f64>,
+    /// The DJ's own start and mix-out points; they win over the detected ones.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue_in: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue_out: Option<f64>,
     /// Free notes by the DJ.
     pub notes: String,
     pub scenes: Vec<LightScene>,
@@ -142,6 +158,8 @@ pub fn scene_sections(plan: &LightPlan, patch: &[PatchedFixture]) -> Vec<SceneSe
         .map(|s| SceneSection {
             section: Some(s.kind),
             idea: s.idea.clone(),
+            look: s.look.clone(),
+            target: s.target.clone(),
             change_every_bars: s.change_every_bars,
             dark: s.dark.iter().map(|f| name(*f)).collect(),
             cues: s
@@ -180,6 +198,8 @@ pub fn scene_plan(sections: &[SceneSection], patch: &[PatchedFixture]) -> LightP
                 Some(SectionPlan {
                     kind: s.section?,
                     idea: s.idea.clone(),
+                    look: s.look.clone(),
+                    target: s.target.clone(),
                     change_every_bars: s.change_every_bars,
                     dark: s.dark.iter().filter_map(|n| fixture(n)).collect(),
                     cues: s
@@ -364,6 +384,8 @@ impl SongDb {
         r.duration_secs = round(t.duration_secs, 1);
         if let Some(a) = a {
             r.bpm = Some(round(a.bpm, 1));
+            r.detected_cue_in = Some(round(a.cue_in, 2));
+            r.detected_cue_out = a.cue_out.map(|v| round(v, 2));
             r.sections = a
                 .sections
                 .iter()
@@ -463,6 +485,7 @@ mod tests {
                 energy: 0.4567,
             }],
             duration: 251.2,
+            ..Default::default()
         }
     }
 
@@ -487,6 +510,8 @@ mod tests {
     fn plan() -> LightPlan {
         LightPlan {
             sections: vec![SectionPlan {
+                look: String::new(),
+                target: String::new(),
                 kind: SectionKind::Chorus,
                 cues: vec![Cue {
                     fixture: 1,
