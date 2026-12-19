@@ -211,12 +211,59 @@
       "status": "available"
     },
     {
+      "id": "votes",
+      "icon": "👍",
+      "title": "Guests vote and react",
+      "text": "Guests up-vote the songs coming up and react to the one playing: fire, love or too loud. Popular songs move up, bursts of fire flash the lights, and you see every reaction next to the wishes. No accounts, and every phone is rate limited.",
+      "status": "available",
+      "screenshot": "guest-wishes"
+    },
+    {
+      "id": "history",
+      "icon": "📈",
+      "title": "Learns from your parties",
+      "text": "Every event keeps its set list: when each song played, which ones you skipped, how the crowd moved and what guests wished. The AI favours your floor fillers next time, avoids what you always skip, and can skip repeats for the same guests. Export the set list as CSV or M3U.",
+      "status": "available",
+      "screenshot": "desktop-history"
+    },
+    {
+      "id": "saved",
+      "icon": "💾",
+      "title": "Save playlists and events",
+      "text": "Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back.",
+      "status": "available",
+      "screenshot": "desktop-saved"
+    },
+    {
+      "id": "timeline",
+      "icon": "🗓️",
+      "title": "The evening in phases",
+      "text": "Reception, dinner, first dance, party, late night: give each phase its mood, energy and fixed songs like the first dance. The AI plans the whole evening with one energy curve, and the app moves to the next phase by button or on time.",
+      "status": "available",
+      "screenshot": "desktop-timeline"
+    },
+    {
+      "id": "replan",
+      "icon": "🔄",
+      "title": "Live replanning",
+      "text": "Every few songs, or when you ask, the AI looks at the next songs again: for the crowd's mood, guest wishes and what has been played. You see what would change and apply it with one click. Lock songs you want to keep; guest wishes stay in place.",
+      "status": "available",
+      "screenshot": "desktop-replan"
+    },
+    {
       "id": "rules",
       "icon": "🚫",
       "title": "Do-not-play list",
       "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
-      "status": "in-progress",
+      "status": "available",
       "screenshot": "desktop-rules"
+    },
+    {
+      "id": "floor",
+      "icon": "🕺",
+      "title": "Reads the dance floor",
+      "text": "With the optional webcam, the app sees how full the floor is and how it reacts to every song change: filled, held or emptied. An emptying floor can be rescued with a song that filled this crowd's floor before, and the AI learns which songs work. Only movement numbers, no pictures are stored.",
+      "status": "available"
     }
   ],
   "useCases": [
