@@ -7,7 +7,7 @@ import type { CueParts, CueStatus, Track } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { cueParts, cueSeek, cueStatus, cueStop, waveform } from '../engine'
-import { livePosition, mergeWave, needsMore, type WaveData } from '../wave'
+import { livePosition, loadWave, needsMore, type WaveData } from '../wave'
 import { drawOverview, partIndex, partJump } from '../preview'
 
 const POLL_MS = 250
@@ -45,8 +45,8 @@ async function poll() {
   const now = performance.now()
   if (needsMore(wave.value) && now - fetchedAt > FETCH_MS) {
     fetchedAt = now
-    const v = await waveform(props.track.id, wave.value?.length ?? 0).catch(() => null)
-    if (v && gen === generation) wave.value = mergeWave(wave.value, v)
+    const merged = await loadWave((from) => waveform(props.track.id, from), wave.value).catch(() => null)
+    if (merged && gen === generation) wave.value = merged
   }
 }
 

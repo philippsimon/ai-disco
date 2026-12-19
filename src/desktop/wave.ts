@@ -13,6 +13,8 @@ export interface WaveData {
   bpm: number | null
   beats: number[]
   downbeats: number[]
+  /** Beats of the whole song (not those of the part analysed so far, #229). */
+  analysed: boolean
 }
 
 /** Decodes a hex lane (two digits per point). */
@@ -45,11 +47,23 @@ export function mergeWave(old: WaveData | undefined, v: WaveView): WaveData {
     bpm: v.bpm,
     beats: v.beats,
     downbeats: v.downbeats,
+    analysed: v.analysed ?? v.beats.length > 0,
   }
 }
 
-/** True while there is more to fetch: the waveform grows or beats are missing. */
-export const needsMore = (d: WaveData | undefined) => !d || !d.complete || d.beats.length === 0
+/** True while there is more to fetch: the waveform grows or the beats of the whole song are missing. */
+export const needsMore = (d: WaveData | undefined) => !d || !d.complete || !d.analysed
+
+/**
+ * Fetches what is new of a song's waveform and merges it. A waveform built
+ * from the part heard so far (#229) is fetched whole once it is complete,
+ * because parts that were missing may have been filled in since.
+ */
+export async function loadWave(get: (from: number) => Promise<WaveView | null>, known: WaveData | undefined): Promise<WaveData | null> {
+  let v = await get(known?.length ?? 0)
+  if (v && known && !known.complete && v.complete && v.from > 0) v = await get(0)
+  return v ? mergeWave(known, v) : null
+}
 
 /** The play position now, moving on from the last sample while playing. */
 export function livePosition(pos: number, playing: boolean, sampledAt: number, now: number, duration: number) {
