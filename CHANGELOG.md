@@ -4,6 +4,7 @@
 
 ### Features
 
+* now-playing, wish QR, info and countdown overlays on the screens ([#128](https://github.com/philippsimon/ai-disco/pull/128))
 * show song tempos in the playlist ([#68](https://github.com/philippsimon/ai-disco/pull/68))
 * preview all video screens in a closable window ([#109](https://github.com/philippsimon/ai-disco/pull/109))
 * plan an AI playlist without an occasion ([#78](https://github.com/philippsimon/ai-disco/pull/78))
