@@ -34,6 +34,18 @@ describe('AiPlaylistPanel', () => {
     expect(w.emitted('use')).toEqual([[['a', 'b'], 'replace']])
   })
 
+  it('plans without an occasion', async () => {
+    const eng = await import('../engine')
+    const w = mount(AiPlaylistPanel)
+    await flushPromises()
+    const plan = w.get('button[type=submit]')
+    expect(plan.attributes('disabled')).toBeUndefined()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(eng.aiPlanPlaylist).toHaveBeenLastCalledWith(expect.objectContaining({ occasion: '' }))
+    expect(w.text()).toContain('Birthday Bash')
+  })
+
 
   it('links to the AI settings when no provider is ready', async () => {
     const eng = await import('../engine')

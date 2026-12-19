@@ -42,7 +42,7 @@ control from yours.
 <!-- features:start (generated from site/content.json by scripts/site/readme.mjs) -->
 | | Feature | Status |
 | --- | --- | --- |
-| ✨ | **A playlist for the occasion.** Describe the event in your own words, like "40th birthday, 80s and 90s, slow songs at the end", and the AI picks and orders the songs from your library. | Available |
+| ✨ | **A playlist for the occasion.** Describe the event in your own words, like "40th birthday, 80s and 90s, slow songs at the end", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library. | Available |
 | 🧠 | **Your choice of AI.** Plan with Claude, with a free Gemini key, or with a local model through Ollama that runs offline on your computer. Guest wishes use the same AI. | Available |
 | 🎚️ | **Mixes like a DJ.** Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. | Available |
 | 🎛️ | **Everything at a glance.** The main screen shows only what matters during the party: the song playing now, the playlist and guest wishes. AI keys, phone remote, lights, video and images wait in one settings menu. The window fits any screen size. | In development |
