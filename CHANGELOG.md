@@ -4,6 +4,8 @@
 
 ### Features
 
+* start crossfades on a phrase and match the tempo ([#141](https://github.com/philippsimon/ai-disco/pull/141))
+* **lights:** point moving heads at calibrated targets ([#145](https://github.com/philippsimon/ai-disco/pull/145))
 * **lights:** live buttons for blinder, strobe, colour hits and blackout ([#161](https://github.com/philippsimon/ai-disco/pull/161))
 * notice when a new release is out ([#156](https://github.com/philippsimon/ai-disco/pull/156))
 * add venue volume rules with quiet hours and a level warning ([#137](https://github.com/philippsimon/ai-disco/pull/137))
