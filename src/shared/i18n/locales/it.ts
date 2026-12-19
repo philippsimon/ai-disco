@@ -291,6 +291,15 @@ const it: Messages = {
       all: 'Tutte le richieste',
       none: 'Ancora nessuna richiesta.',
       playAnyway: 'Riproduci comunque',
+      find: {
+        open: 'Cerca brano',
+        searching: 'Ricerca…',
+        youtube: 'YouTube',
+        portal: 'Acquista e ascolta',
+        store: 'iTunes Store',
+        found: 'Trovato: {song}',
+        hint: 'Non è nella tua libreria: trovalo, acquista il file e aggiungilo.',
+      },
       showDedication: "Mostra sugli schermi",
       hideDedication: "Non mostrare",
       dedicationStatus: {

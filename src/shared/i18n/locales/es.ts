@@ -291,6 +291,15 @@ const es: Messages = {
       all: 'Todas las peticiones',
       none: 'Aún no hay peticiones.',
       playAnyway: 'Ponerla igualmente',
+      find: {
+        open: 'Buscar canción',
+        searching: 'Buscando…',
+        youtube: 'YouTube',
+        portal: 'Comprar y escuchar',
+        store: 'iTunes Store',
+        found: 'Encontrada: {song}',
+        hint: 'No está en tu biblioteca: búscala, cómprala como archivo y añádela.',
+      },
       showDedication: "Mostrar en pantallas",
       hideDedication: "No mostrar",
       dedicationStatus: {

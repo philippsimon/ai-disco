@@ -1,6 +1,6 @@
 # 0009. Streaming sources besides Amazon Music
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 - Deciders: Philipp (owner)
 
@@ -53,18 +53,30 @@ performance, which is exactly a party.
 
 ## Decision
 
-Recommended: **A now, C as a small follow-up, revisit B only if the project
-gets a legal entity and a closed-source build channel.** Keep the "Later:
-Amazon Music" note on the roadmap reworded to "streaming services, when one
-offers an open API for mixing".
+Accepted by the owner on 2026-12-19: **Option A, stay local-only, plus
+find links instead of streaming** (a variant of C, issue #177).
 
-Waiting for the owner's decision; nothing in the code depends on it.
+A guest wish for a song that is not in the library gets, on the DJ's
+request:
+
+- a YouTube search link (built locally, no request);
+- a song.link page that lists shops (iTunes, Amazon, Bandcamp, ...) and
+  YouTube and streaming services for that song in one place, found through
+  the public iTunes Search API (no key, no account);
+- the iTunes Store page as a direct purchase link.
+
+The links open in the browser; the app opens only these hosts. Option B is
+revisited only if the project gets a legal entity and a closed-source build
+channel. The roadmap's "Later" entry now reads "streaming services such as
+Amazon Music, as soon as one offers an open API that allows mixing".
 
 ## Consequences
 
 - No streaming code or DRM in the repository; the light show and analysis
   stay reproducible from local files (AGENTS.md).
 - The website keeps saying "your music stays local".
+- The song.link public API is being retired, so the app only builds
+  song.link page URLs from the iTunes track id and never calls that API.
 - If a service opens a public DJ API later, it fits behind the same `Track`
   abstraction as local files; this ADR gets superseded then.
 

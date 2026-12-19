@@ -828,6 +828,14 @@ export interface UpdateInfo {
   test: boolean
 }
 
+/** Where the DJ can find a wished song that is not in the library (crates/engine/src/findsong.rs). */
+export interface FindLinks {
+  youtube: string
+  portal: string | null
+  store: string | null
+  found: string | null
+}
+
 /** Watched folders, metadata lookups, duplicates (crates/engine/src/catalog.rs). */
 export interface LibrarySettings {
   folders: string[]

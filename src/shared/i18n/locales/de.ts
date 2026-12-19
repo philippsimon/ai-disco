@@ -291,6 +291,15 @@ const de: Messages = {
       all: 'Alle Wünsche',
       none: 'Noch keine Wünsche.',
       playAnyway: 'Trotzdem spielen',
+      find: {
+        open: 'Song suchen',
+        searching: 'Suche läuft…',
+        youtube: 'YouTube',
+        portal: 'Kaufen & anhören',
+        store: 'iTunes Store',
+        found: 'Gefunden: {song}',
+        hint: 'Nicht in deiner Bibliothek: finden, als Datei kaufen, dann hinzufügen.',
+      },
       showDedication: "Auf Bildschirmen zeigen",
       hideDedication: "Nicht zeigen",
       dedicationStatus: {

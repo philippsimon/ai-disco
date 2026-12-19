@@ -10,6 +10,7 @@ import type {
   CueSettings,
   CueStatus,
   DemoInfo,
+  FindLinks,
   KeyInfo,
   EventImage,
   HueArea,
@@ -269,6 +270,9 @@ export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
 export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
 export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
+/** Find and buy links for a song wish that is not in the library (ADR-0009). */
+export const findLinks = (text: string) => invoke<FindLinks>('wish_find_links', { text })
+export const openSongLink = (url: string) => invoke<void>('wish_open_link', { url })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 

@@ -80,6 +80,7 @@
       "joining": { "title": "Pensato per il Wi-Fi della festa", "text": "I telefoni si riconnettono da soli e si aggiornano quando il Wi-Fi cade, mostrando intanto l’ultima playlist. Gli ospiti scansionano un grande codice QR sugli schermi video, e l’app risponde anche a ai-disco.local." },
       "updates": { "title": "Sapere quando c’è qualcosa di nuovo", "text": "L’app ti avvisa quando esce una nuova versione e porta al download, versioni stabili o, per i tester, anche di prova. Niente si installa da solo." },
       "library": { "title": "Una libreria che si riordina da sola", "text": "Osserva più cartelle e le nuove canzoni compaiono da sole. Genere e anno mancanti si possono cercare su MusicBrainz, così l’IA pianifica meglio, e le canzoni doppie compaiono una volta sola, dal file migliore." },
+      "findsong": { "title": "Trova i brani richiesti che ti mancano", "text": "Quando un ospite chiede un brano che non è nella tua libreria, un clic mostra una ricerca su YouTube e una pagina con negozi e servizi per quel brano, così lo acquisti come file e lo aggiungi. Niente streaming, la tua musica resta locale." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Un’unica app per ogni computer. La tua musica resta in locale; non viene caricato nulla." },
       "languages": { "title": "Parla la tua lingua", "text": "App, telecomando dal telefono e sito in inglese, tedesco, francese, spagnolo, portoghese brasiliano, italiano e arabo. Sceglie la tua lingua automaticamente; puoi cambiarla in qualsiasi momento." }
     },
@@ -103,6 +104,6 @@
       "0.3.0": { "title": "Gruppi di luci, un desktop più ordinato e un DJ che suona vero", "summary": "Raggruppa i tuoi fari con effetti sincronizzati, guarda dove puntano le teste mobili e usa il desktop ridisegnato. In più mixa come un vero DJ: volume uniforme, punti di taglio intelligenti, transizioni a tempo, regole sul volume e mai silenzio; playlist salvate, ripianificazione dal vivo, annunci parlati, lista di brani vietati, scaletta dell'evento, cronologia dei brani, voti degli ospiti e lettura della pista; fumo sincronizzato con i laser, libreria di look collaudati, modelli di impianto, uscita sicura e Philips Hue; sovrimpressioni, dediche, controllo prima dell'evento e un telecomando più robusto." },
       "0.4.0": { "title": "La crew DJ al completo", "summary": "Transizioni armoniche ricche di effetti, teste mobili che puntano a bersagli, pixel mapping, pulsanti live e MIDI per il light e video jockey, mix di clip VJ con l'IA e una telecamera dal vivo." }
     },
-    "later": { "title": "Più avanti", "summary": "Amazon Music, appena la sua API permetterà il mixaggio. Idee e richieste sono benvenute come issue su GitHub." }
+    "later": { "title": "Più avanti", "summary": "Servizi di streaming come Amazon Music, appena uno offrirà un’API aperta che permetta il mixaggio. Idee e richieste sono benvenute come issue su GitHub." }
   }
 }

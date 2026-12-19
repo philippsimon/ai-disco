@@ -300,6 +300,15 @@ const en = {
       all: 'All wishes',
       none: 'No wishes yet.',
       playAnyway: 'Play anyway',
+      find: {
+        open: 'Find song',
+        searching: 'Searching…',
+        youtube: 'YouTube',
+        portal: 'Buy & listen',
+        store: 'iTunes Store',
+        found: 'Found: {song}',
+        hint: 'Not in your library: find it, buy it as a file, then add it.',
+      },
       showDedication: "Show on screens",
       hideDedication: "Don't show",
       dedicationStatus: {

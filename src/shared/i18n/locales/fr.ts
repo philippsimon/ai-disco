@@ -291,6 +291,15 @@ const fr: Messages = {
       all: 'Toutes les envies',
       none: 'Aucune envie pour l’instant.',
       playAnyway: 'La jouer quand même',
+      find: {
+        open: 'Trouver le titre',
+        searching: 'Recherche…',
+        youtube: 'YouTube',
+        portal: 'Acheter et écouter',
+        store: 'iTunes Store',
+        found: 'Trouvé : {song}',
+        hint: 'Absent de ta bibliothèque : trouve-le, achète le fichier, puis ajoute-le.',
+      },
       showDedication: "Afficher sur les écrans",
       hideDedication: "Ne pas afficher",
       dedicationStatus: {

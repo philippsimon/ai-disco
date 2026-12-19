@@ -31,9 +31,9 @@ Group your lamps with synced effects, see where moving heads point, switch to na
 
 Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera.
 
-- Issues: to be filed
+- Issues: [#177](https://github.com/philippsimon/ai-disco/issues/177)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later
 
-Amazon Music, as soon as its API allows mixing. Ideas and wishes are welcome as GitHub issues.
+Streaming services such as Amazon Music, as soon as one offers an open API that allows mixing. Ideas and wishes are welcome as GitHub issues.

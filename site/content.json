@@ -255,6 +255,13 @@
       "screenshot": "desktop-library"
     },
     {
+      "id": "findsong",
+      "icon": "🔎",
+      "title": "Find wished songs you don't have",
+      "text": "When a guest wishes a song that is not in your library, one click shows a YouTube search and a page with shops and services for that song, so you can buy it as a file and add it. No streaming, your music stays local.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
