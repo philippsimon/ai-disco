@@ -70,6 +70,23 @@ async function save() {
         @change="save"
       />
     </label>
+    <h3>{{ t('desktop.sound.transitions') }}</h3>
+    <label class="check">
+      <input v-model="settings.beatMatch" type="checkbox" data-testid="beat-match" @change="save" />
+      {{ t('desktop.sound.beatMatch') }}
+    </label>
+    <label class="field">
+      {{ t('desktop.sound.maxTempo', { pct: settings.maxTempoChangePct.toFixed(0) }) }}
+      <input
+        v-model.number="settings.maxTempoChangePct"
+        type="range"
+        min="0"
+        max="16"
+        step="1"
+        :disabled="!settings.beatMatch"
+        @change="save"
+      />
+    </label>
     <h3>{{ t('desktop.sound.venue') }}</h3>
     <label class="field">
       {{ t('desktop.sound.volume', { db: settings.volumeDb.toFixed(0) }) }}

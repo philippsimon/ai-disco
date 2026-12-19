@@ -1481,6 +1481,8 @@
       "limiter": true,
       "ceilingDb": -1,
       "volumeDb": 0,
+      "beatMatch": true,
+      "maxTempoChangePct": 8,
       "rules": [
         { "name": "Dinner", "from": "18:00", "to": "20:30", "levelDb": -12, "enabled": true },
         { "name": "Quiet hours", "from": "22:00", "to": "06:00", "levelDb": -6, "enabled": true }

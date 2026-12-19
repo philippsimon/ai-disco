@@ -56,7 +56,7 @@ type Decoder = dyn Fn(&Track, u32) -> Result<Pcm> + Send + Sync;
 /// Called after a track was decoded (e.g. to analyse it).
 pub type OnLoaded = Arc<dyn Fn(&Track, Arc<Pcm>) + Send + Sync>;
 /// What the analysis and the DJ say about how to play a track.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TrackHints {
     /// Loudness normalisation gain (1.0 = unchanged).
     pub gain: f32,
@@ -64,6 +64,8 @@ pub struct TrackHints {
     pub cue_in: f64,
     /// Mix out here instead of at the file end (fade-outs, hidden tracks).
     pub cue_out: Option<f64>,
+    /// Beat grid and tempo for beat-matched transitions.
+    pub analysis: Option<Arc<crate::analysis::Analysis>>,
 }
 
 impl Default for TrackHints {
@@ -72,9 +74,14 @@ impl Default for TrackHints {
             gain: 1.0,
             cue_in: 0.0,
             cue_out: None,
+            analysis: None,
         }
     }
 }
+
+/// Schedule a planned fade when its start is this close (the control loop
+/// ticks every 100 ms; the mixer then starts it on the exact frame).
+const SCHEDULE_AHEAD_SECS: f64 = 0.3;
 
 /// Hints for a track id.
 pub type HintSource = Arc<dyn Fn(&str) -> TrackHints + Send + Sync>;
@@ -84,6 +91,8 @@ struct Inner {
     playlist: Vec<Track>,
     current: Option<usize>,
     crossfade_secs: f64,
+    /// Largest tempo change for beat-matched transitions; None = off.
+    beat_mix: Option<f64>,
     loading: Option<usize>,
     /// Bumped by every user switch, so stale background decodes are ignored.
     generation: u64,
@@ -119,6 +128,7 @@ impl Player {
                 playlist: Vec::new(),
                 current: None,
                 crossfade_secs: 8.0,
+                beat_mix: Some(0.08),
                 loading: None,
                 generation: 0,
                 cache: HashMap::new(),
@@ -233,6 +243,12 @@ impl Player {
         self.inner().crossfade_secs = secs.clamp(0.0, 30.0);
     }
 
+    /// Beat-matched transitions with at most `max_tempo_change` (0.08 =
+    /// 8 %) speed change; None = plain crossfades.
+    pub fn set_beat_mix(&self, max_tempo_change: Option<f64>) {
+        self.inner().beat_mix = max_tempo_change.map(|v| v.clamp(0.0, 0.16));
+    }
+
     pub fn set_paused(&self, paused: bool) {
         self.mix().paused = paused;
     }
@@ -322,6 +338,9 @@ impl Player {
         self.update_gains();
         let (mut remaining, fading, mut finished, playing_id, position) = {
             let m = self.mix();
+            if m.has_pending() {
+                return;
+            }
             (
                 m.remaining_secs(),
                 m.is_fading(),
@@ -331,10 +350,11 @@ impl Player {
             )
         };
         // Mix out at the cue-out point, not at the end of the file.
-        if let Some(out) = playing_id
+        let out_hints = playing_id
             .as_deref()
-            .and_then(|id| self.hints_for(id).cue_out)
-        {
+            .map(|id| self.hints_for(id))
+            .unwrap_or_default();
+        if let Some(out) = out_hints.cue_out {
             remaining = remaining.min((out - position).max(0.0));
             finished |= remaining <= 0.0;
         }
@@ -364,14 +384,35 @@ impl Player {
             }
             Some(pcm) => {
                 let secs = inner.crossfade_secs;
-                if finished || remaining <= secs {
+                let beat_mix = inner.beat_mix;
+                let hints = self.hints_for(&next.id);
+                let out_end = position + remaining;
+                let plan = crate::transition::plan(
+                    out_hints.analysis.as_deref(),
+                    out_end,
+                    hints.analysis.as_deref(),
+                    hints.cue_in,
+                    secs,
+                    beat_mix,
+                );
+                if finished || plan.at - position <= SCHEDULE_AHEAD_SECS {
                     inner.current = Some(cur + 1);
                     inner.generation += 1;
                     drop(inner);
-                    let hints = self.hints_for(&next.id);
                     let mut mix = self.mix();
-                    let fade = if finished { 0.0 } else { remaining.min(secs) };
-                    mix.crossfade_to(next.id.clone(), pcm, fade, hints.cue_in);
+                    if finished {
+                        mix.crossfade_to(next.id.clone(), pcm, 0.0, hints.cue_in);
+                    } else {
+                        let fade = plan.fade.min(out_end - plan.at.max(position)).max(0.0);
+                        mix.crossfade_at(
+                            next.id.clone(),
+                            pcm,
+                            fade,
+                            plan.start,
+                            plan.at,
+                            plan.speed,
+                        );
+                    }
                     mix.set_track_gain(&next.id, hints.gain, false);
                 }
             }
@@ -551,12 +592,20 @@ mod tests {
         assert!((s.upcoming[1].starts_in_secs - 23.0).abs() < 0.1);
         p.tick();
         wait_until(&p, |_| p.inner().cache.contains_key("b"));
-        render_secs(&p, 10.5);
+        render_secs(&p, 9.8);
         p.tick();
         let s = p.state();
-        assert_eq!(s.current, Some(1), "fade starts at cue-out minus crossfade");
+        assert_eq!(
+            s.current,
+            Some(1),
+            "fade scheduled for cue-out minus crossfade"
+        );
+        render_secs(&p, 0.2);
+        assert!(p.mixer().lock().unwrap().has_pending());
+        render_secs(&p, 0.01);
+        assert!(p.state().fading);
         let pos = p.mixer().lock().unwrap().active_deck().position;
-        assert_eq!(pos, 200, "next song starts at its cue-in");
+        assert_eq!(pos, 201, "next song starts at its cue-in");
     }
 
     #[test]

@@ -498,6 +498,8 @@ export interface AudioSettings {
   ceilingDb: number
   volumeDb: number
   rules: VolumeRule[]
+  beatMatch: boolean
+  maxTempoChangePct: number
 }
 
 /** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
