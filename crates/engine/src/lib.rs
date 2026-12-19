@@ -8,6 +8,7 @@
 pub mod ai;
 pub mod analysis;
 pub mod decode;
+pub mod demo;
 pub mod engine;
 pub mod error;
 pub mod images;
