@@ -549,6 +549,18 @@ const en = {
         now: 'Fog now: {percent} %',
         detectors: 'Check the smoke detectors at the venue before using fog.',
       },
+      safety: {
+        title: 'Safety',
+        watchdog: 'When the app closes, crashes or a light frame fails, every DMX channel goes to zero: lasers, strobes and fog switch off.',
+        photosensitive: 'Photosensitivity protection: at most 3 flashes per second per lamp, no strobe',
+        zonesHelp: 'Zones keep lasers and moving heads away from the audience: pan and tilt in % (tilt 0 = down at the floor, 100 = up).',
+        limit: 'Limit where {name} points',
+        panMin: 'Pan from',
+        panMax: 'Pan to',
+        tiltMin: 'Tilt from',
+        tiltMax: 'Tilt to',
+        limitOf: '{limit} of {name}',
+      },
       groups: {
         title: 'Groups',
         help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',
