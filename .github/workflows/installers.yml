@@ -4,6 +4,11 @@ name: Installers
 # them to an existing GitHub release. Called by release.yml (final release),
 # release-train.yml (vX.Y.Z-test) and main-build.yml (main-latest).
 # docs/releasing.md.
+#
+# In-app updates (#101, ADR-0011): with the TAURI_SIGNING_PRIVATE_KEY secret,
+# the Windows and Linux builds also create signed update packages and
+# tauri-action adds them to the release's latest.json. macOS gets none until
+# the app is signed (#201). Without the secret (forks) nothing changes.
 
 on:
   workflow_call:
@@ -16,6 +21,11 @@ on:
         description: Id of the release that gets the installers
         required: true
         type: string
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
 
 permissions:
   contents: write
@@ -41,9 +51,22 @@ jobs:
       - if: runner.os == 'macOS'
         shell: bash
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Signed update packages (Windows, Linux)
+        id: updater
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = true ] && [ "$RUNNER_OS" != macOS ]; then
+            echo "args=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "No updater packages on $RUNNER_OS (key present: $HAS_KEY)"
+          fi
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.updater.outputs.args && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.updater.outputs.args && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           releaseId: ${{ inputs.release_id }}
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ steps.updater.outputs.args }}

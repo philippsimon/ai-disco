@@ -26,6 +26,7 @@ use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod updater;
 mod youtube;
 
 /// The running phone-remote server, or why it is not running.
@@ -1240,6 +1241,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(youtube::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::Pending::default())
         .setup(|app| {
             let settings = app
                 .path()
@@ -1315,6 +1318,9 @@ pub fn run() {
             updates_set_settings,
             updates_check,
             updates_open,
+            updater::updates_can_install,
+            updater::updates_download,
+            updater::updates_install,
             wish_find_links,
             wish_open_link,
             youtube_key_status,

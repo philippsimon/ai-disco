@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  UpdateProgress,
   YouTubeSettings,
   YouTubeStatus,
   WaveDecks,
@@ -109,6 +110,13 @@ export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
 export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
 export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
 export const openRelease = (url: string) => invoke<void>('updates_open', { url })
+/** In-app install (#101): Windows and Linux AppImage only, src-tauri/src/updater.rs. */
+export const canInstallUpdate = () => invoke<boolean>('updates_can_install')
+export const downloadUpdate = (version: string) => invoke<void>('updates_download', { version })
+/** Installs the downloaded update and restarts the app; only after the DJ confirmed. */
+export const installUpdate = () => invoke<void>('updates_install')
+export const onUpdateProgress = (cb: (p: UpdateProgress) => void) =>
+  listen<UpdateProgress>('updates://progress', (e) => cb(e.payload))
 /** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
 export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
