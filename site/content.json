@@ -273,7 +273,7 @@
       "id": "library",
       "icon": "📚",
       "title": "A library that tidies itself",
-      "text": "Watch several music folders and new songs show up by themselves. Missing genre and year can be looked up on MusicBrainz, so the AI plans better playlists, and songs you have twice show once, from the best file.",
+      "text": "Watch several music folders and new songs show up by themselves. Missing genre and year can be looked up on MusicBrainz, so the AI plans better playlists, and songs you have twice show once, from the best file. Pre-listen to any song on the headphones right in the library, with its whole waveform and a jump to every part, while the party plays on.",
       "status": "in-progress",
       "screenshot": "desktop-library"
     },

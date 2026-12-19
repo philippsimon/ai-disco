@@ -223,7 +223,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <div class="add">
         <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
-          <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'library'" data-testid="library-tab" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'youtube'" data-testid="youtube-tab" @click="source = 'youtube'">{{ t('desktop.youtube.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'saved'" data-testid="saved-tab" @click="source = 'saved'">{{ t('desktop.saved.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
@@ -242,6 +242,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           :in-playlist="inPlaylist"
           @choose-folder="chooseFolder"
           @add="add"
+          @open-sound="openSettings('audio')"
         />
       </div>
       <PlaylistPanel

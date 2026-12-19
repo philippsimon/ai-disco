@@ -938,6 +938,11 @@ fn cue_seek(engine: Eng, secs: f64) {
 }
 
 #[tauri::command(async)]
+fn cue_parts(engine: Eng, track_id: String) -> Option<ai_disco_engine::cue::CueParts> {
+    engine.cue_parts(&track_id)
+}
+
+#[tauri::command(async)]
 fn cue_status(engine: Eng) -> ai_disco_engine::cue::CueStatus {
     engine.cue_status()
 }
@@ -1344,6 +1349,7 @@ pub fn run() {
             cue_devices,
             cue_settings,
             cue_set_settings,
+            cue_parts,
             cue_play,
             cue_stop,
             cue_seek,
