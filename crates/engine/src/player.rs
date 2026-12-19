@@ -52,6 +52,8 @@ const CACHE_SIZE: usize = 4;
 type Decoder = dyn Fn(&Track, u32) -> Result<Pcm> + Send + Sync;
 /// Called after a track was decoded (e.g. to analyse it).
 pub type OnLoaded = Arc<dyn Fn(&Track, Arc<Pcm>) + Send + Sync>;
+/// Loudness normalisation gain for a track id (1.0 = unchanged).
+pub type GainSource = Arc<dyn Fn(&str) -> f32 + Send + Sync>;
 
 #[derive(Debug)]
 struct Inner {
@@ -74,6 +76,7 @@ pub struct Player {
     inner: Arc<Mutex<Inner>>,
     decoder: Arc<Decoder>,
     on_loaded: Arc<Mutex<Option<OnLoaded>>>,
+    gain_source: Arc<Mutex<Option<GainSource>>>,
 }
 
 impl Player {
@@ -101,6 +104,33 @@ impl Player {
             })),
             decoder: Arc::new(decoder),
             on_loaded: Arc::new(Mutex::new(None)),
+            gain_source: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Sets where loudness normalisation gains come from.
+    pub fn set_gain_source(&self, f: GainSource) {
+        *self.gain_source.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+    }
+
+    fn gain_for(&self, track_id: &str) -> f32 {
+        let source = self
+            .gain_source
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        source.map(|f| f(track_id)).unwrap_or(1.0)
+    }
+
+    /// Brings every loaded deck to its current normalisation gain (e.g.
+    /// after the analysis finished or the target level changed).
+    fn update_gains(&self) {
+        let decks = self.mix().deck_gains();
+        for (id, current) in decks {
+            let gain = self.gain_for(&id);
+            if (gain - current).abs() > 1e-3 {
+                self.mix().set_track_gain(&id, gain, true);
+            }
         }
     }
 
@@ -211,12 +241,14 @@ impl Player {
                     inner.current = Some(index);
                     let secs = inner.crossfade_secs;
                     drop(inner);
+                    let gain = me.gain_for(&track.id);
                     let mut mix = me.mix();
                     mix.paused = false;
                     match transition {
                         Transition::Cut => mix.play_now(track.id.clone(), pcm),
                         Transition::Fade => mix.crossfade_to(track.id.clone(), pcm, secs, 0.0),
                     }
+                    mix.set_track_gain(&track.id, gain, false);
                 }
                 Err(e) => inner.error = Some(e.to_string()),
             }
@@ -258,6 +290,7 @@ impl Player {
     /// Called about ten times a second: preloads the next song and starts
     /// the automatic crossfade before the current song ends.
     pub fn tick(&self) {
+        self.update_gains();
         let (remaining, fading, finished, playing_id) = {
             let m = self.mix();
             (
@@ -297,8 +330,10 @@ impl Player {
                     inner.current = Some(cur + 1);
                     inner.generation += 1;
                     drop(inner);
-                    self.mix()
-                        .crossfade_to(next.id.clone(), pcm, remaining.min(secs), 0.0);
+                    let gain = self.gain_for(&next.id);
+                    let mut mix = self.mix();
+                    mix.crossfade_to(next.id.clone(), pcm, remaining.min(secs), 0.0);
+                    mix.set_track_gain(&next.id, gain, false);
                 }
             }
         }
@@ -423,6 +458,22 @@ mod tests {
         let s = p.state();
         assert_eq!(s.current, Some(1));
         assert!(s.fading);
+    }
+
+    #[test]
+    fn songs_play_at_their_normalisation_gain() {
+        let p = player();
+        p.set_gain_source(Arc::new(|id| if id == "a" { 0.5 } else { 1.0 }));
+        p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
+        p.switch_to(0, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(0));
+        let mut buf = vec![0.0; 4];
+        p.mixer().lock().unwrap().render(&mut buf);
+        assert!((buf[0] - 0.25).abs() < 1e-6, "{}", buf[0]);
+        // A changed gain (e.g. new target level) glides in on the next tick.
+        p.set_gain_source(Arc::new(|_| 1.0));
+        p.tick();
+        assert_eq!(p.mixer().lock().unwrap().deck_gains()[0].1, 1.0);
     }
 
     #[test]

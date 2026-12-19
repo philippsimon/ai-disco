@@ -16,6 +16,22 @@
       "viewport": "desktop"
     },
     {
+      "id": "desktop-sound",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=audio]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-remote",
       "page": "index.html",
       "viewport": "desktop",
@@ -266,6 +282,25 @@
       "steps": [
         {
           "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-rules",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=guests]"
+        },
+        {
+          "scrollTo": "#rules-heading"
+        },
+        {
+          "waitMs": 300
         }
       ]
     },

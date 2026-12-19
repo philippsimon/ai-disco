@@ -3,14 +3,17 @@
 pub mod dmx;
 pub mod figures;
 pub mod fixture;
+pub mod fog;
 pub mod groups;
 pub mod looks;
 pub mod ofl;
+pub mod safety;
 pub mod show;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
 pub use fixture::{builtin_profiles, Channel, ChannelSpec, PatchedFixture, Profile, ValueRange};
+pub use fog::{FogSettings, RoomSize};
 pub use groups::{FixtureGroup, GroupColours, GroupMotion};
 pub use show::{Look, ShowSettings};
 
@@ -29,6 +32,8 @@ pub struct LightConfig {
     pub groups: Vec<FixtureGroup>,
     pub lyrics: LyricsSettings,
     pub palette: PaletteSettings,
+    /// Fog and haze machines.
+    pub fog: FogSettings,
 }
 
 /// Where song colour palettes come from (see `crate::palette`).

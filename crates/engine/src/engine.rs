@@ -193,6 +193,14 @@ impl Engine {
                 weak.upgrade()?.palette_from_lyrics(t, l)
             }));
         }
+        {
+            let weak = Arc::downgrade(&engine);
+            engine.player.set_gain_source(Arc::new(move |id| {
+                weak.upgrade().map(|e| e.track_gain(id)).unwrap_or(1.0)
+            }));
+            let audio = engine.audio_settings();
+            engine.apply_audio(&audio);
+        }
         spawn_control_loop(Arc::downgrade(&engine));
         crate::playlists::start_session(&engine);
         engine
@@ -298,10 +306,14 @@ impl Engine {
         let llm = self.llm()?;
         // Remember the occasion: guest wishes are judged against it.
         self.update_settings(|s| s.guests.occasion = req.occasion.trim().to_string());
-        let library = self.library();
+        let library = self.allowed_library();
         let analyses = self.lights.analyses();
         let shortlist = self.shortlist_size(&llm);
-        crate::ai::plan_playlist(&llm, &library, &analyses, req, shortlist).await
+        let req = crate::ai::PlaylistRequest {
+            rules: self.settings().rules.prompt_line(),
+            ..req.clone()
+        };
+        crate::ai::plan_playlist(&llm, &library, &analyses, &req, shortlist).await
     }
 
     /// Changes the AI settings and saves them.
@@ -325,6 +337,40 @@ impl Engine {
             if let Some(a) = self.lights.analysis(&t.id) {
                 self.request_light_plan(&t, a);
             }
+        }
+    }
+
+    /// Sound settings (loudness normalisation, limiter).
+    pub fn audio_settings(&self) -> crate::settings::AudioSettings {
+        self.settings().audio
+    }
+
+    /// Changes the sound settings, applies them at once and saves them.
+    pub fn set_audio_settings(&self, a: crate::settings::AudioSettings) {
+        let a = a.clamped();
+        self.apply_audio(&a);
+        self.update_settings(|s| s.audio = a);
+    }
+
+    fn apply_audio(&self, a: &crate::settings::AudioSettings) {
+        let mut mix = lock(self.player.mixer());
+        mix.limiter = a
+            .limiter
+            .then(|| crate::loudness::Limiter::new(mix.rate, a.ceiling_db));
+    }
+
+    /// Measured loudness of a track in LUFS, once it was analysed.
+    pub fn track_loudness(&self, track_id: &str) -> Option<f64> {
+        self.lights.analysis(track_id).and_then(|a| a.loudness)
+    }
+
+    /// Normalisation gain for a track: 1.0 when switched off or not yet
+    /// measured.
+    pub fn track_gain(&self, track_id: &str) -> f32 {
+        let a = lock(&self.settings).audio.clone();
+        match (a.normalize, self.track_loudness(track_id)) {
+            (true, Some(lufs)) => crate::loudness::normalisation_gain(lufs, a.target_lufs),
+            _ => 1.0,
         }
     }
 
@@ -460,7 +506,7 @@ impl Engine {
                 .take(5)
                 .cloned()
                 .collect();
-            let occasion = self.guest_settings().occasion;
+            let occasion = self.with_rules(&self.guest_settings().occasion);
             let ctx = crate::ai::WishContext {
                 occasion: &occasion,
                 recent: &recent,
@@ -480,7 +526,16 @@ impl Engine {
         }
         let verdict = verdict
             .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
-        self.apply_verdict(id, verdict);
+        match self.screen_verdict(verdict) {
+            Ok(v) => self.apply_verdict(id, v),
+            Err((tracks, reason)) => {
+                if let Some(w) = lock(&self.wishes).get_mut(id) {
+                    w.status = WishStatus::Blocked;
+                    w.reason = reason;
+                    w.tracks = tracks;
+                }
+            }
+        }
     }
 
     /// Schedules a judged wish or parks it for the DJ.
@@ -514,7 +569,10 @@ impl Engine {
         if w.tracks.is_empty() {
             return Err("No song found for this wish.".into());
         }
-        if !matches!(w.status, WishStatus::NeedsApproval | WishStatus::Rejected) {
+        if !matches!(
+            w.status,
+            WishStatus::NeedsApproval | WishStatus::Rejected | WishStatus::Blocked
+        ) {
             return Err("This wish is not waiting for approval.".into());
         }
         w.reason = "Approved by the DJ.".into();
@@ -819,7 +877,7 @@ impl Engine {
         let llm = self.llm()?;
         let mood = self.mood();
         let state = self.player.state();
-        let library = self.library();
+        let library = self.allowed_library();
         let recent: Vec<_> = state
             .current
             .and_then(|c| state.playlist.get(c.saturating_sub(8)..=c))
@@ -832,7 +890,7 @@ impl Engine {
             .take(6)
             .cloned()
             .collect();
-        let occasion = self.guest_settings().occasion;
+        let occasion = self.with_rules(&self.guest_settings().occasion);
         let ctx = crate::ai::WishContext {
             occasion: &occasion,
             recent: &recent,
@@ -920,5 +978,23 @@ mod tests {
         assert_eq!(e.mood().unwrap().level, MoodLevel::Wild);
         e.set_mood_settings(MoodSettings::default());
         assert!(e.mood().is_none());
+    }
+
+    #[test]
+    fn audio_settings_are_clamped_and_drive_the_limiter() {
+        let e = Engine::headless(None);
+        assert!(
+            lock(e.player.mixer()).limiter.is_some(),
+            "limiter on by default"
+        );
+        e.set_audio_settings(crate::settings::AudioSettings {
+            limiter: false,
+            target_lufs: 3.0,
+            ..Default::default()
+        });
+        assert!(lock(e.player.mixer()).limiter.is_none());
+        assert_eq!(e.audio_settings().target_lufs, -6.0);
+        // Unknown tracks are not changed.
+        assert_eq!(e.track_gain("nope"), 1.0);
     }
 }
