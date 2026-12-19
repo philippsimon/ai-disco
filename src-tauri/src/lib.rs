@@ -421,6 +421,11 @@ fn audio_settings(engine: Eng) -> AudioSettings {
 }
 
 #[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
@@ -731,6 +736,7 @@ pub fn run() {
             images_set_settings,
             audio_settings,
             audio_set_settings,
+            audio_status,
             video_settings,
             video_set_settings,
             video_new_key,

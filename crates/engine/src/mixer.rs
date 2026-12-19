@@ -71,6 +71,8 @@ pub struct Mixer {
     fade: Option<Fade>,
     pub paused: bool,
     pub master_gain: f32,
+    /// Master gain that `master_gain` glides to (volume rules).
+    pub master_target: f32,
     /// Master peak limiter; None = off.
     pub limiter: Option<Limiter>,
 }
@@ -84,6 +86,7 @@ impl Mixer {
             fade: None,
             paused: false,
             master_gain: 1.0,
+            master_target: 1.0,
             limiter: None,
         }
     }
@@ -253,7 +256,17 @@ impl Mixer {
                 }
             }
         }
-        if self.master_gain != 1.0 {
+        if self.master_gain != self.master_target {
+            // Glide over about two seconds per full step, so a quiet-hours
+            // rule turns the music down smoothly.
+            let step = 1.0 / (2.0 * self.rate.max(1) as f32);
+            for frame in out.as_chunks_mut::<2>().0 {
+                let diff = self.master_target - self.master_gain;
+                self.master_gain += diff.clamp(-step, step);
+                frame[0] *= self.master_gain;
+                frame[1] *= self.master_gain;
+            }
+        } else if self.master_gain != 1.0 {
             for s in out.iter_mut() {
                 *s *= self.master_gain;
             }
@@ -348,6 +361,18 @@ mod tests {
         let max = out.iter().copied().fold(0f32, f32::max);
         assert!(max <= ceiling + 1e-6, "{max} > {ceiling}");
         assert!(m.take_limiter_reduction_db() > 6.0);
+    }
+
+    #[test]
+    fn master_glides_to_target() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.master_target = 0.5;
+        let mut out = vec![0.0; 2 * 200];
+        m.render(&mut out);
+        assert!(out[0] > 0.99);
+        assert!((out[2 * 199] - 0.5).abs() < 1e-4);
+        assert_eq!(m.master_gain, 0.5);
     }
 
     #[test]
