@@ -165,6 +165,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @toggle-pause="engine.setPaused(!state.paused)"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
+      @cues="engine.setCuePoints"
     />
   </div>
 </template>

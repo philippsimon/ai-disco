@@ -13,6 +13,8 @@ import type {
   AiProvider,
   AiSettings,
   AiStatus,
+  AudioSettings,
+  AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
@@ -64,6 +66,9 @@ export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
 export const next = (transition: Transition) => invoke<void>('player_next', { transition })
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+/** Sets the DJ's start and mix-out point of a song; null = detected. */
+export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
+  invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
@@ -170,6 +175,9 @@ export interface MonitorInfo {
   primary: boolean
 }
 
+export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
 export const videoNewKey = () => invoke<string>('video_new_key')

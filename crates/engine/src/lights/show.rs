@@ -78,6 +78,9 @@ pub struct ShowSettings {
     pub blackout: bool,
     /// Let the AI plan figures per song (needs a Claude key).
     pub ai_plans: bool,
+    /// Photosensitivity protection: at most three flashes per second per
+    /// fixture and no strobe (see `safety`).
+    pub photosensitive: bool,
     /// Look from the library the DJ triggered (see `looks`); empty =
     /// automatic (the AI plan's look or the generated show).
     pub look: String,
@@ -90,6 +93,7 @@ impl Default for ShowSettings {
             strobe_allowed: false,
             blackout: false,
             ai_plans: true,
+            photosensitive: true,
             look: String::new(),
         }
     }
@@ -408,6 +412,7 @@ mod tests {
                 energy: 1.0,
             }],
             duration: 200.0,
+            ..Default::default()
         }
     }
 

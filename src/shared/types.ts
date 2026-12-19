@@ -29,6 +29,9 @@ export interface PlayerState {
   loading: number | null
   upcoming: Upcoming[]
   error: string | null
+  /** Where the playing song starts and mixes out (detected or set by the DJ). */
+  cueInSecs?: number
+  cueOutSecs?: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)
@@ -69,6 +72,16 @@ export interface PatchedFixture {
   group?: string
   universe: number
   address: number
+  /** Where a laser or moving head may point; missing = anywhere. */
+  zone?: Zone
+}
+
+/** Pan and tilt limits 0..1 (crates/engine/src/lights/safety.rs). */
+export interface Zone {
+  panMin: number
+  panMax: number
+  tiltMin: number
+  tiltMax: number
 }
 
 /** Fixtures of a group play in sync (crates/engine/src/lights/groups.rs). */
@@ -103,6 +116,8 @@ export interface ShowSettings {
   blackout: boolean
   /** Let the AI plan figures per song (needs a Claude key). */
   aiPlans: boolean
+  /** At most three flashes per second and no strobe; missing = on. */
+  photosensitive?: boolean
   /** Look from the library the DJ triggered; empty or missing = automatic. */
   look?: string
 }
@@ -443,6 +458,31 @@ export interface Screen {
   lyrics: LyricsDisplay
   /** Projection mapping: picture corners TL, TR, BR, BL as screen fractions. */
   corners?: [number, number][] | null
+}
+
+/** Sound settings: loudness normalisation and master limiter. */
+export interface AudioSettings {
+  normalize: boolean
+  targetLufs: number
+  limiter: boolean
+  ceilingDb: number
+  volumeDb: number
+  rules: VolumeRule[]
+}
+
+/** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
+export interface VolumeRule {
+  name: string
+  from: string
+  to: string
+  levelDb: number
+  enabled: boolean
+}
+
+export interface AudioStatus {
+  masterDb: number
+  rule: string | null
+  limiterDb: number
 }
 
 export interface VideoSettings {

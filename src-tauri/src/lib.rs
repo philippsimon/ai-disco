@@ -14,7 +14,7 @@ use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandl
 use ai_disco_engine::replan::{Proposal, ReplanSettings, ReplanView};
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::rules::ContentRules;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -88,6 +88,11 @@ fn player_next(engine: Eng, transition: Transition) -> Result<(), String> {
 #[tauri::command]
 fn player_pause(engine: Eng, paused: bool) {
     engine.player.set_paused(paused);
+}
+
+#[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
 }
 
 #[tauri::command]
@@ -443,6 +448,21 @@ fn images_set_settings(engine: Eng, settings: ImageSettings) {
 }
 
 #[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
+}
+
+#[tauri::command]
 fn video_settings(engine: Eng) -> VideoSettings {
     engine.video_settings()
 }
@@ -712,6 +732,7 @@ pub fn run() {
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
@@ -764,6 +785,9 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
+            audio_status,
             video_settings,
             video_set_settings,
             video_new_key,
@@ -781,6 +805,14 @@ pub fn run() {
             mood_report,
             mood_steer,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running AI Disco");
+        .build(tauri::generate_context!())
+        .expect("error while building AI Disco")
+        .run(|app, event| {
+            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.lights.shutdown();
+                }
+            }
+        });
 }

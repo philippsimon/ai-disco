@@ -17,6 +17,7 @@ pub mod lightplan;
 pub mod lights;
 pub mod lightshow;
 pub mod llm;
+pub mod loudness;
 pub mod lyrics;
 pub mod mixer;
 pub mod mood;
@@ -37,6 +38,7 @@ pub mod songdb;
 pub(crate) mod testutil;
 pub mod video;
 pub mod vj;
+pub mod volume;
 
 use serde::Serialize;
 
