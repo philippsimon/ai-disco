@@ -285,6 +285,13 @@
       "status": "in-progress"
     },
     {
+      "id": "guestsearch",
+      "icon": "🎯",
+      "title": "Guests pick the exact song",
+      "text": "While guests type a wish they get suggestions: songs from your library first, then YouTube videos or the music catalogue. They watch the video or hear a preview before they send it. A computer at the party can run the wish page in kiosk mode.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",

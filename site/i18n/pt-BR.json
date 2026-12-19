@@ -84,6 +84,7 @@
       "updates": { "title": "Saiba quando há novidades", "text": "O app avisa quando sai uma versão nova e leva ao download, versões estáveis ou, para testadores, também de teste. Nada se instala sozinho." },
       "library": { "title": "Uma biblioteca que se organiza sozinha", "text": "Observe várias pastas e as músicas novas aparecem sozinhas. Gênero e ano que faltam podem ser buscados no MusicBrainz para a IA planejar melhor, e músicas repetidas aparecem uma vez só, do melhor arquivo." },
       "findsong": { "title": "Encontre músicas pedidas que você não tem", "text": "Quando um convidado pede uma música que não está na sua biblioteca, um clique mostra uma busca no YouTube e uma página com lojas e serviços para essa música, para comprar o arquivo e adicioná-lo. Sem streaming, sua música continua local." },
+      "guestsearch": { "title": "Convidados escolhem a música certa", "text": "Enquanto digitam, os convidados recebem sugestões: primeiro músicas da sua biblioteca, depois vídeos do YouTube ou o catálogo musical. Eles veem o vídeo ou ouvem uma prévia antes de enviar. Um computador na festa pode mostrar a página no modo quiosque." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Um app para qualquer computador. Sua música fica no seu computador; nada é enviado." },
       "languages": { "title": "Fala a sua língua", "text": "App, controle pelo celular e site em inglês, alemão, francês, espanhol, português do Brasil, italiano e árabe. Escolhe seu idioma automaticamente; troque quando quiser." }
     },

@@ -64,7 +64,7 @@ describe('WishesPanel find links', () => {
     await flushPromises()
     await w.get('[data-testid=find-song]').trigger('click')
     await flushPromises()
-    expect(engine.findLinks).toHaveBeenCalledWith('Dancing Queen')
+    expect(engine.findLinks).toHaveBeenCalledWith('Dancing Queen', 'en', null)
     const f = w.get('[data-testid=find-links]')
     expect(f.text()).toContain('ABBA – Dancing Queen')
     await w.get('[data-testid=find-portal]').trigger('click')

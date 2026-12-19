@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import type { GuestQueue, GuestVotes, GuestWish, Reaction, VoteSong, WishKind } from '../shared/types'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import type { GuestQueue, GuestVotes, GuestWish, Reaction, SongPick, VoteSong, WishKind } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import { backoffDelay, onWake, recall, remember } from '../shared/reconnect'
 import LanguageSelect from '../shared/LanguageSelect.vue'
+import SongSearch from './SongSearch.vue'
 import { locale, setLocale, t } from '../shared/i18n'
+import { LOCALES, type Locale } from '../shared/i18n/core'
 
 const queue = ref<GuestQueue | null>(null)
 const mine = ref<GuestWish[]>([])
@@ -14,7 +16,37 @@ const reacted = ref<Reaction | null>(null)
 const kind = ref<WishKind>('song')
 const text = ref('')
 const dedication = ref('')
-const name = ref(localStorage.getItem('ai-disco-guest-name') ?? '')
+const pick = ref<SongPick | null>(null)
+const kiosk = api.kiosk
+const kioskLangs = api.kioskLangs
+// Kiosk start screen: the next guest picks a language first.
+const choosing = ref(kiosk && kioskLangs.length > 1)
+const startLangs = LOCALES.filter((l) => kioskLangs.includes(l.code))
+if (kiosk && kioskLangs.length && !kioskLangs.includes(locale.value)) setLocale(kioskLangs[0]!)
+
+function start(l: Locale) {
+  setLocale(l)
+  choosing.value = false
+}
+
+/** Kiosk cart: several songs, sent together. */
+interface CartItem {
+  text: string
+  pick: SongPick | null
+  dedication: string
+}
+const cart = ref<CartItem[]>([])
+const MAX_CART = 5
+const useCart = kiosk
+// On a shared kiosk computer nobody's name is remembered.
+const name = ref(kiosk ? '' : (localStorage.getItem('ai-disco-guest-name') ?? ''))
+let kioskReset: ReturnType<typeof setTimeout> | undefined
+
+// The picked song names the wish.
+watch(pick, (p) => {
+  if (p) text.value = p.artist ? `${p.artist} – ${p.title}` : p.title
+})
+watch(kind, () => (pick.value = null))
 const message = ref('')
 const error = ref('')
 const sending = ref(false)
@@ -47,20 +79,72 @@ onMounted(() => {
 })
 onUnmounted(() => {
   clearTimeout(timer)
+  clearTimeout(kioskReset)
   stopWake?.()
 })
+
+function addToCart() {
+  message.value = ''
+  error.value = ''
+  if (cart.value.length >= MAX_CART) {
+    error.value = t('guest.cart.full', { count: MAX_CART })
+    return
+  }
+  cart.value.push({ text: text.value.trim(), pick: pick.value, dedication: dedication.value })
+  text.value = ''
+  dedication.value = ''
+  pick.value = null
+}
+
+async function sendCart() {
+  message.value = ''
+  error.value = ''
+  sending.value = true
+  try {
+    await api.sendCart(cart.value, name.value)
+    cart.value = []
+    message.value = t('guest.cart.thanks')
+    await refresh()
+    nextGuestSoon()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    sending.value = false
+  }
+}
+
+/** Kiosk: ready for the next guest after a moment. */
+function nextGuestSoon() {
+  if (!kiosk) return
+  clearTimeout(kioskReset)
+  kioskReset = setTimeout(() => {
+    api.newGuest()
+    name.value = ''
+    message.value = ''
+    mine.value = []
+    cart.value = []
+    choosing.value = kioskLangs.length > 1
+  }, 8000)
+}
+
+async function submit() {
+  if (useCart && kind.value === 'song') addToCart()
+  else await send()
+}
 
 async function send() {
   message.value = ''
   error.value = ''
   sending.value = true
   try {
-    localStorage.setItem('ai-disco-guest-name', name.value)
-    await api.wish(kind.value, text.value, name.value, dedication.value)
+    if (!kiosk) localStorage.setItem('ai-disco-guest-name', name.value)
+    await api.wish(kind.value, text.value, name.value, dedication.value, kind.value === 'song' ? pick.value : null)
     text.value = ''
     dedication.value = ''
+    pick.value = null
     message.value = t('guest.thanks')
     await refresh()
+    nextGuestSoon()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -124,10 +208,23 @@ function status(w: GuestWish): string {
 </script>
 
 <template>
-  <main>
+  <main v-if="choosing" class="kiosk start" data-testid="kiosk-start">
+    <h1>{{ t('guest.title') }}</h1>
+    <div class="langs">
+      <button v-for="l in startLangs" :key="l.code" type="button" :lang="l.code" :dir="l.dir" :data-testid="`start-${l.code}`" @click="start(l.code)">
+        {{ l.name }}
+      </button>
+    </div>
+  </main>
+  <main v-else :class="{ kiosk }">
     <header>
       <h1>{{ t('guest.title') }}</h1>
-      <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
+      <LanguageSelect
+        :model-value="locale"
+        :label="t('common.language')"
+        :only="kiosk ? kioskLangs : undefined"
+        @update:model-value="setLocale"
+      />
     </header>
 
     <section v-if="queue?.now" class="now" :aria-label="t('guest.nowPlaying')">
@@ -149,7 +246,7 @@ function status(w: GuestWish): string {
       </div>
     </section>
 
-    <form v-if="!queue || queue.open" @submit.prevent="send">
+    <form v-if="!queue || queue.open" @submit.prevent="submit">
       <fieldset class="kind">
         <legend>{{ t('guest.wishFor') }}</legend>
         <label><input v-model="kind" type="radio" value="song" /> {{ t('guest.aSong') }}</label>
@@ -161,8 +258,10 @@ function status(w: GuestWish): string {
         :placeholder="kind === 'song' ? t('guest.songPlaceholder') : t('guest.stylePlaceholder')"
         minlength="2"
         maxlength="120"
+        autocomplete="off"
         required
       />
+      <SongSearch v-if="kind === 'song'" v-model:pick="pick" :query="text" />
       <input v-model="name" :aria-label="t('guest.name')" :placeholder="t('guest.name')" maxlength="40" />
       <input
         v-model="dedication"
@@ -171,13 +270,27 @@ function status(w: GuestWish): string {
         maxlength="80"
       />
       <small class="hint">{{ t('guest.dedicationHint') }}</small>
-      <button type="submit" :disabled="sending">{{ t('guest.send') }}</button>
+      <button type="submit" :disabled="sending" data-testid="submit">
+        {{ useCart && kind === 'song' ? t('guest.cart.add') : t('guest.send') }}
+      </button>
+      <section v-if="useCart && cart.length" class="cart" :aria-label="t('guest.cart.title')" data-testid="cart">
+        <h2>{{ t('guest.cart.title') }} ({{ cart.length }}/{{ MAX_CART }})</h2>
+        <ul class="list">
+          <li v-for="(c, i) in cart" :key="i">
+            <span>{{ c.text }}<small v-if="c.dedication"> · “{{ c.dedication }}”</small></span>
+            <button type="button" class="remove" :aria-label="t('guest.cart.remove', { song: c.text })" @click="cart.splice(i, 1)">✕</button>
+          </li>
+        </ul>
+        <button type="button" class="primary" :disabled="sending" data-testid="send-cart" @click="sendCart">
+          {{ t('guest.cart.send', { count: cart.length }) }}
+        </button>
+      </section>
     </form>
     <p v-else role="status">{{ t('guest.closed') }}</p>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
 
-    <section v-if="mine.length" :aria-label="t('guest.yours')">
+    <section v-if="mine.length && !kiosk" :aria-label="t('guest.yours')">
       <h2>{{ t('guest.yours') }}</h2>
       <ul class="list">
         <li v-for="w in mine" :key="w.id" :class="w.status">
@@ -221,6 +334,28 @@ function status(w: GuestWish): string {
 
 <style scoped>
 main { padding: 1rem; max-width: 640px; margin: 0 auto; display: grid; gap: 1rem; }
+/* Big screens (a laptop, a kiosk computer, a tablet held sideways): wish
+   form beside the playlist. Tablets held upright use the single column. */
+@media (min-width: 900px) {
+  main { max-width: 1200px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; column-gap: 2rem; }
+  main > header { grid-column: 1 / -1; }
+  /* The form spans the rows the right column needs, so those stay compact. */
+  main > form { grid-column: 1; grid-row: 2 / span 6; }
+  main > p { grid-column: 1; }
+  main > section { grid-column: 2; }
+}
+main.kiosk { font-size: 1.15rem; }
+@media (min-width: 700px) and (max-width: 899px) {
+  main.kiosk { max-width: 860px; }
+}
+.start h1 { font-size: 2rem; }
+main.kiosk button, main.kiosk input { min-height: 2.75rem; }
+.start { min-height: 100dvh; display: grid; place-content: center; text-align: center; gap: 2rem; }
+.langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; width: min(90vw, 48rem); }
+.langs button { font-size: 1.4rem; padding: 1.2rem; border-radius: 14px; }
+.cart { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: 12px; background: var(--surface); }
+.cart h2 { margin: 0; }
+.remove { padding: 0.2rem 0.6rem; border-radius: 999px; flex: none; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 h1 { color: var(--accent); font-size: 1.3rem; margin: 0; }
 h2 { font-size: 1rem; color: var(--muted); margin: 0 0 0.4rem; }

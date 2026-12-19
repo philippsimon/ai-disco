@@ -106,11 +106,27 @@ fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
 async fn wish_find_links(
     engine: Eng<'_>,
     text: String,
+    lang: String,
+    video_id: Option<String>,
 ) -> Result<ai_disco_engine::findsong::FindLinks, String> {
     let engine = engine.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || engine.find_song_links(&text))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.find_song_links(&text, &lang, video_id.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Whether a YouTube Data API key is set for guest song search.
+#[tauri::command]
+fn youtube_key_status(engine: Eng) -> bool {
+    engine.youtube_search_ready()
+}
+
+/// Saves the YouTube Data API key in the OS keychain (empty deletes it).
+#[tauri::command]
+fn youtube_key_set(key: String) -> Result<(), String> {
+    ai_disco_engine::secrets::set_youtube_api_key(&key)
 }
 
 /// Opens one of the find links in the browser (known hosts only).
@@ -1283,6 +1299,8 @@ pub fn run() {
             updates_open,
             wish_find_links,
             wish_open_link,
+            youtube_key_status,
+            youtube_key_set,
             demo_start,
             playlist_set,
             player_switch,

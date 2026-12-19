@@ -4,7 +4,7 @@ import type { FindLinks, Wish, WishStatus } from '../../shared/types'
 import { trackLabel } from '../../shared/format'
 import * as engine from '../engine'
 import GuestFeedback from './GuestFeedback.vue'
-import { t } from '../../shared/i18n'
+import { locale, t } from '../../shared/i18n'
 
 const emit = defineEmits<{ waiting: [count: number]; openSettings: [] }>()
 
@@ -58,7 +58,7 @@ async function find(w: Wish) {
   error.value = ''
   finds.value = { ...finds.value, [w.id]: null }
   try {
-    finds.value = { ...finds.value, [w.id]: await engine.findLinks(w.text) }
+    finds.value = { ...finds.value, [w.id]: await engine.findLinks(w.text, locale.value, w.pick?.videoId ?? null) }
   } catch (e) {
     const { [w.id]: _, ...rest } = finds.value
     finds.value = rest
@@ -135,6 +135,7 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
               </button>
             </div>
             <div class="muted">{{ w.tracks.map(trackLabel).join(' · ') || w.reason }}</div>
+            <div v-if="w.pick" class="muted" data-testid="picked">{{ t('desktop.wishes.picked', { source: t(`guest.search.source.${w.pick.source}`) }) }}</div>
             <div v-if="canFind(w) && w.id in finds" class="find" data-testid="find-links">
               <span v-if="finds[w.id] === null" class="muted">{{ t('desktop.wishes.find.searching') }}</span>
               <template v-else-if="finds[w.id]">
@@ -148,6 +149,9 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
                 </button>
                 <button type="button" class="small" data-testid="find-youtube" @click="openLink(finds[w.id]!.youtube)">
                   {{ t('desktop.wishes.find.youtube') }}
+                </button>
+                <button type="button" class="small" data-testid="find-amazon" @click="openLink(finds[w.id]!.amazon)">
+                  {{ t('desktop.wishes.find.amazon') }}
                 </button>
               </template>
             </div>
