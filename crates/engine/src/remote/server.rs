@@ -137,6 +137,7 @@ fn router(state: AppState) -> Router {
         )
         .route("/api/guest/queue", get(guest_queue))
         .route("/api/guest/wishes", get(guest_wishes).post(add_wish))
+        .route("/api/guest/search", get(guest_search))
         .route("/api/guest/votes", get(guest_votes).post(vote))
         .route("/api/guest/react", post(react))
         .merge(protected)
@@ -326,6 +327,24 @@ struct GuestQuery {
 
 async fn guest_wishes(State(s): State<AppState>, Query(q): Query<GuestQuery>) -> Response {
     Json(s.engine.guest_wishes(&q.guest)).into_response()
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: String,
+}
+
+/// Song suggestions for a guest's wish (library first, then YouTube or the
+/// iTunes catalogue), see `songsearch.rs`.
+async fn guest_search(State(s): State<AppState>, Query(q): Query<SearchQuery>) -> Response {
+    if !s.engine.guest_settings().enabled {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let engine = s.engine.clone();
+    match tokio::task::spawn_blocking(move || engine.search_songs(&q.q)).await {
+        Ok(hits) => Json(hits).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 async fn guest_votes(State(s): State<AppState>, Query(q): Query<GuestQuery>) -> Response {
@@ -1226,6 +1245,7 @@ mod tests {
                 kind: crate::requests::WishKind::Song,
                 text: "Song x".into(),
                 dedication: "For Anna!".into(),
+                pick: None,
             })
             .unwrap();
         e.apply_verdict(

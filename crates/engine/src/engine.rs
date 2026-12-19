@@ -890,10 +890,16 @@ impl Engine {
     }
 
     /// Stores a guest wish; judge it next with [`Engine::judge_wish`].
-    pub fn add_wish(&self, w: NewWish) -> Result<Wish, WishError> {
+    pub fn add_wish(&self, mut w: NewWish) -> Result<Wish, WishError> {
         if !self.guest_settings().enabled {
             return Err(WishError::Closed);
         }
+        // A picked song names the wish exactly; drop picks that do not check out.
+        w.pick = w
+            .pick
+            .take()
+            .filter(|_| w.kind == requests::WishKind::Song)
+            .and_then(|p| p.sanitize(&self.library()));
         lock(&self.wishes).add(w, std::time::Instant::now())
     }
 
@@ -938,8 +944,17 @@ impl Engine {
                 Err(e) => tracing::warn!("wish judge failed, using local match: {e}"),
             }
         }
-        let verdict = verdict
+        let mut verdict = verdict
             .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
+        // The guest picked a library song: that is the song, whatever matched.
+        let picked = wish
+            .pick
+            .as_ref()
+            .and_then(|p| p.track_id.as_deref())
+            .and_then(|id| library.iter().find(|t| t.id == id));
+        if let Some(t) = picked {
+            verdict.tracks = vec![t.clone()];
+        }
         match self.screen_verdict(verdict) {
             Ok(v) => self.apply_verdict(id, v),
             Err((tracks, reason)) => {

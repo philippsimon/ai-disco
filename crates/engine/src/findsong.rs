@@ -16,20 +16,28 @@ const ITUNES_SEARCH: &str = "https://itunes.apple.com/search";
 const TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Hosts the desktop may open from these links; anything else is refused.
-pub const LINK_HOSTS: [&str; 5] = [
+pub const LINK_HOSTS: [&str; 11] = [
     "www.youtube.com",
     "song.link",
     "music.apple.com",
     "itunes.apple.com",
     "geo.music.apple.com",
+    "www.amazon.com",
+    "www.amazon.de",
+    "www.amazon.fr",
+    "www.amazon.es",
+    "www.amazon.it",
+    "www.amazon.com.br",
 ];
 
 /// Where the DJ can find a song.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FindLinks {
-    /// YouTube search for the wish text.
+    /// YouTube search for the wish text, or the video the guest picked.
     pub youtube: String,
+    /// Amazon digital music (MP3 download) search in the DJ's market.
+    pub amazon: String,
     /// song.link page with shops and services, if the song was found.
     pub portal: Option<String>,
     /// iTunes Store page to buy the song, if found.
@@ -77,6 +85,27 @@ pub fn youtube_search(text: &str) -> String {
     )
 }
 
+/// Amazon store for the app language.
+fn amazon_host(lang: &str) -> &'static str {
+    match lang {
+        "de" => "www.amazon.de",
+        "fr" => "www.amazon.fr",
+        "es" => "www.amazon.es",
+        "it" => "www.amazon.it",
+        "pt-BR" => "www.amazon.com.br",
+        _ => "www.amazon.com",
+    }
+}
+
+/// Amazon digital music search (songs to buy as MP3 download).
+pub fn amazon_search(text: &str, lang: &str) -> String {
+    format!(
+        "https://{}/s?k={}&i=digital-music",
+        amazon_host(lang),
+        encode(text)
+    )
+}
+
 /// Builds the links from an iTunes Search API answer.
 pub fn links_from_search(text: &str, json: &str) -> FindLinks {
     let hit = serde_json::from_str::<SearchResult>(json)
@@ -99,6 +128,7 @@ pub fn links_from_search(text: &str, json: &str) -> FindLinks {
         });
     FindLinks {
         youtube: youtube_search(text),
+        amazon: amazon_search(text, "en"),
         portal,
         store,
         found,
@@ -116,7 +146,9 @@ pub fn allowed(url: &str) -> bool {
 
 impl Engine {
     /// Find links for a song wish; the store lookup is skipped when offline.
-    pub fn find_song_links(&self, text: &str) -> FindLinks {
+    /// `lang` picks the Amazon store; a picked YouTube video replaces the
+    /// YouTube search.
+    pub fn find_song_links(&self, text: &str, lang: &str, video_id: Option<&str>) -> FindLinks {
         let json = reqwest::blocking::Client::builder()
             .timeout(TIMEOUT)
             .build()
@@ -130,7 +162,17 @@ impl Engine {
             .filter(|r| r.status().is_success())
             .and_then(|r| r.text().ok())
             .unwrap_or_default();
-        links_from_search(text, &json)
+        let mut links = links_from_search(text, &json);
+        links.amazon = amazon_search(text, lang);
+        if let Some(id) = video_id.filter(|id| {
+            id.len() == 11
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        }) {
+            links.youtube = format!("https://www.youtube.com/watch?v={id}");
+        }
+        links
     }
 }
 
@@ -167,6 +209,16 @@ mod tests {
             assert_eq!(l.store, None);
             assert!(l.youtube.starts_with("https://www.youtube.com/"));
         }
+    }
+
+    #[test]
+    fn amazon_link_follows_the_language() {
+        assert_eq!(
+            amazon_search("Dancing Queen", "de"),
+            "https://www.amazon.de/s?k=Dancing+Queen&i=digital-music"
+        );
+        assert!(amazon_search("x", "ar").starts_with("https://www.amazon.com/"));
+        assert!(allowed(&amazon_search("x", "pt-BR")));
     }
 
     #[test]

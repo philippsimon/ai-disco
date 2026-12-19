@@ -413,6 +413,8 @@ export interface Wish {
   /** Optional dedication for the screens, shown after DJ approval. */
   dedication: string
   dedicationStatus: DedicationStatus
+  /** The song the guest picked from the search suggestions, if any. */
+  pick?: SongPick | null
   ageSecs: number
 }
 
@@ -831,6 +833,7 @@ export interface UpdateInfo {
 /** Where the DJ can find a wished song that is not in the library (crates/engine/src/findsong.rs). */
 export interface FindLinks {
   youtube: string
+  amazon: string
   portal: string | null
   store: string | null
   found: string | null
@@ -1078,4 +1081,22 @@ export interface GuestVotes {
 export interface DjFeedback {
   reactions: ReactionCounts
   voted: VoteSong[]
+}
+
+/** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */
+export type PickSource = 'library' | 'youtube' | 'catalog'
+
+/** A song a guest can pick for a wish. */
+export interface SongPick {
+  source: PickSource
+  title: string
+  artist: string | null
+  trackId: string | null
+  videoId: string | null
+  thumbnail: string | null
+  album: string | null
+  year: number | null
+  durationSecs: number | null
+  previewUrl: string | null
+  description: string | null
 }

@@ -31,7 +31,7 @@ Group your lamps with synced effects, see where moving heads point, switch to na
 
 Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera.
 
-- Issues: [#177](https://github.com/philippsimon/ai-disco/issues/177)
+- Issues: [#177](https://github.com/philippsimon/ai-disco/issues/177), [#184](https://github.com/philippsimon/ai-disco/issues/184)
 - Milestone: [v0.4.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.4.0)
 
 ## Later

@@ -68,6 +68,8 @@ pub struct Wish {
     /// Optional dedication for the screens.
     pub dedication: String,
     pub dedication_status: DedicationStatus,
+    /// The song the guest picked from the search suggestions, if any.
+    pub pick: Option<crate::songsearch::SongPick>,
     /// Seconds since the wish was made.
     pub age_secs: u64,
     #[serde(skip)]
@@ -107,6 +109,9 @@ pub struct NewWish {
     /// Optional dedication for the screens, shown after DJ approval.
     #[serde(default)]
     pub dedication: String,
+    /// The song the guest picked from the search suggestions (#184).
+    #[serde(default)]
+    pub pick: Option<crate::songsearch::SongPick>,
 }
 
 /// Result of judging a wish.
@@ -158,7 +163,10 @@ pub struct Wishes {
 impl Wishes {
     /// Validates and stores a wish in state `Checking`.
     pub fn add(&mut self, w: NewWish, now: Instant) -> Result<Wish, WishError> {
-        let text = w.text.trim().to_string();
+        let text = match &w.pick {
+            Some(p) => p.label().chars().take(MAX_TEXT).collect(),
+            None => w.text.trim().to_string(),
+        };
         let len = text.chars().count();
         if !(MIN_TEXT..=MAX_TEXT).contains(&len) || w.guest.is_empty() || w.guest.len() > 64 {
             return Err(WishError::Length);
@@ -192,6 +200,7 @@ impl Wishes {
                 .take(MAX_DEDICATION)
                 .collect(),
             dedication_status: DedicationStatus::Pending,
+            pick: w.pick,
             age_secs: 0,
             created: now,
         };
@@ -505,6 +514,7 @@ mod tests {
             kind: WishKind::Song,
             text: text.into(),
             dedication: String::new(),
+            pick: None,
         }
     }
 

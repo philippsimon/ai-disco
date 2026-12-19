@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import type { GuestQueue, GuestVotes, GuestWish, Reaction, VoteSong, WishKind } from '../shared/types'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import type { GuestQueue, GuestVotes, GuestWish, Reaction, SongPick, VoteSong, WishKind } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import { backoffDelay, onWake, recall, remember } from '../shared/reconnect'
 import LanguageSelect from '../shared/LanguageSelect.vue'
+import SongSearch from './SongSearch.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
 const queue = ref<GuestQueue | null>(null)
@@ -14,7 +15,17 @@ const reacted = ref<Reaction | null>(null)
 const kind = ref<WishKind>('song')
 const text = ref('')
 const dedication = ref('')
-const name = ref(localStorage.getItem('ai-disco-guest-name') ?? '')
+const pick = ref<SongPick | null>(null)
+const kiosk = api.kiosk
+// On a shared kiosk computer nobody's name is remembered.
+const name = ref(kiosk ? '' : (localStorage.getItem('ai-disco-guest-name') ?? ''))
+let kioskReset: ReturnType<typeof setTimeout> | undefined
+
+// The picked song names the wish.
+watch(pick, (p) => {
+  if (p) text.value = p.artist ? `${p.artist} – ${p.title}` : p.title
+})
+watch(kind, () => (pick.value = null))
 const message = ref('')
 const error = ref('')
 const sending = ref(false)
@@ -47,6 +58,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   clearTimeout(timer)
+  clearTimeout(kioskReset)
   stopWake?.()
 })
 
@@ -55,12 +67,23 @@ async function send() {
   error.value = ''
   sending.value = true
   try {
-    localStorage.setItem('ai-disco-guest-name', name.value)
-    await api.wish(kind.value, text.value, name.value, dedication.value)
+    if (!kiosk) localStorage.setItem('ai-disco-guest-name', name.value)
+    await api.wish(kind.value, text.value, name.value, dedication.value, kind.value === 'song' ? pick.value : null)
     text.value = ''
     dedication.value = ''
+    pick.value = null
     message.value = t('guest.thanks')
     await refresh()
+    if (kiosk) {
+      // Ready for the next guest after a moment.
+      clearTimeout(kioskReset)
+      kioskReset = setTimeout(() => {
+        api.newGuest()
+        name.value = ''
+        message.value = ''
+        mine.value = []
+      }, 8000)
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -124,7 +147,7 @@ function status(w: GuestWish): string {
 </script>
 
 <template>
-  <main>
+  <main :class="{ kiosk }">
     <header>
       <h1>{{ t('guest.title') }}</h1>
       <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
@@ -161,8 +184,10 @@ function status(w: GuestWish): string {
         :placeholder="kind === 'song' ? t('guest.songPlaceholder') : t('guest.stylePlaceholder')"
         minlength="2"
         maxlength="120"
+        autocomplete="off"
         required
       />
+      <SongSearch v-if="kind === 'song'" v-model:pick="pick" :query="text" />
       <input v-model="name" :aria-label="t('guest.name')" :placeholder="t('guest.name')" maxlength="40" />
       <input
         v-model="dedication"
@@ -177,7 +202,7 @@ function status(w: GuestWish): string {
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
 
-    <section v-if="mine.length" :aria-label="t('guest.yours')">
+    <section v-if="mine.length && !kiosk" :aria-label="t('guest.yours')">
       <h2>{{ t('guest.yours') }}</h2>
       <ul class="list">
         <li v-for="w in mine" :key="w.id" :class="w.status">
@@ -221,6 +246,15 @@ function status(w: GuestWish): string {
 
 <style scoped>
 main { padding: 1rem; max-width: 640px; margin: 0 auto; display: grid; gap: 1rem; }
+/* Big screens (a laptop or a kiosk computer): wish form beside the playlist. */
+@media (min-width: 900px) {
+  main { max-width: 1200px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; column-gap: 2rem; }
+  main > header { grid-column: 1 / -1; }
+  main > form, main > p { grid-column: 1; }
+  main > section { grid-column: 2; }
+  main > .now { grid-row: 2; }
+}
+main.kiosk { font-size: 1.15rem; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 h1 { color: var(--accent); font-size: 1.3rem; margin: 0; }
 h2 { font-size: 1rem; color: var(--muted); margin: 0 0 0.4rem; }

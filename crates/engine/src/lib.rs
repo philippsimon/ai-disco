@@ -46,6 +46,7 @@ pub mod secrets;
 pub mod settings;
 pub mod shortlist;
 pub mod songdb;
+pub mod songsearch;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod timeline;
