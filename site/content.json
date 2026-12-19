@@ -333,7 +333,7 @@
       "id": "saved",
       "icon": "💾",
       "title": "Save playlists and events",
-      "text": "Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back.",
+      "text": "Save a carefully prepared playlist, load it again or add it to the current one, and exchange playlists with other players as M3U. Save your event setup as a template to start the next wedding or birthday in seconds. After a crash or restart the last playlist is back, with the song that was playing paused where it stopped: press Play to continue.",
       "status": "available",
       "screenshot": "desktop-saved"
     },
