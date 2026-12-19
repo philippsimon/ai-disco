@@ -9,6 +9,7 @@ import type {
   ReplanProposal,
   ReplanSettings,
   ReplanView,
+  Focus,
   ContentRules,
   AiProvider,
   AiSettings,
@@ -105,6 +106,8 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Aims a moving head by hand while calibrating a target; null ends it. */
+export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 /** Triggers a live light effect (snapped to the beat). */
 export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
@@ -187,6 +190,7 @@ export interface MonitorInfo {
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
 export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })

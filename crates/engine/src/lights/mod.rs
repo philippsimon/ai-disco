@@ -10,6 +10,7 @@ pub mod looks;
 pub mod ofl;
 pub mod safety;
 pub mod show;
+pub mod targets;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};

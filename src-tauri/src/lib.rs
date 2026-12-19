@@ -142,6 +142,12 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
+#[tauri::command]
+fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
+    engine.lights.set_focus(focus);
+}
+
 /// Triggers a live light effect, snapped to the beat.
 #[tauri::command]
 fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
@@ -496,6 +502,13 @@ fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
 }
 
 #[tauri::command]
+fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
+    engine
+        .set_recording(on)
+        .map(|p| p.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
@@ -785,6 +798,7 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            lights_focus,
             lights_live,
             lights_profiles,
             lights_serial_ports,
@@ -832,6 +846,7 @@ pub fn run() {
             audio_settings,
             audio_set_settings,
             audio_status,
+            audio_record,
             video_settings,
             video_set_settings,
             video_new_key,
