@@ -489,8 +489,7 @@ const fr: Messages = {
       empty: 'Ajoutez des morceaux depuis la bibliothèque.',
       now: 'maintenant',
       playNow: 'Jouer {track} maintenant',
-      moveUp: 'Monter {track}',
-      moveDown: 'Descendre {track}',
+      dragHandle: 'Déplacer {track} (glisser ou touches fléchées)',
       remove: 'Retirer {track}',
     },
     waves: {

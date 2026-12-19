@@ -489,8 +489,7 @@ const es: Messages = {
       empty: 'Añade canciones desde la biblioteca.',
       now: 'ahora',
       playNow: 'Reproducir {track} ahora',
-      moveUp: 'Subir {track}',
-      moveDown: 'Bajar {track}',
+      dragHandle: 'Mover {track} (arrastrar o teclas de flecha)',
       remove: 'Quitar {track}',
     },
     waves: {

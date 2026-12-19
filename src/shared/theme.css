@@ -62,3 +62,6 @@ input[type='checkbox'], input[type='range'] { accent-color: var(--accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+/* App pages (not the website) behave like an app: the UI cannot be selected as text. */
+.app-ui { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.app-ui :is(input, textarea, [contenteditable]:not([contenteditable='false'])) { -webkit-user-select: text; user-select: text; }
