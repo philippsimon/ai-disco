@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0](https://github.com/philippsimon/ai-disco/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+### Features
+
+* **waveform:** use partial analysis results live in the deck waveform and the lights ([#234](https://github.com/philippsimon/ai-disco/pull/234))
+* **playlist:** allow a song more than once in the playlist ([#232](https://github.com/philippsimon/ai-disco/pull/232))
+* **lights:** slider per lamp and group from in time to ambience ([#233](https://github.com/philippsimon/ai-disco/pull/233))
+* **desktop:** search the library by tags like youtube or video ([#231](https://github.com/philippsimon/ai-disco/pull/231))
+* **youtube:** YouTube songs in the library, YouTube sign-in, and YouTube playback fixes ([#224](https://github.com/philippsimon/ai-disco/pull/224))
+* **library:** choose the music folder in Settings > Library ([#211](https://github.com/philippsimon/ai-disco/pull/211))
+* **library:** pre-listen to library songs on the headphones ([#204](https://github.com/philippsimon/ai-disco/pull/204))
+* install updates in the app on Windows and Linux after confirmation ([#202](https://github.com/philippsimon/ai-disco/pull/202))
+* fixed decks A and B with level and crossfader ([#199](https://github.com/philippsimon/ai-disco/pull/199))
+* drag and drop in the playlist, no text selection, settings fixes ([#191](https://github.com/philippsimon/ai-disco/pull/191))
+* guests pick their wish from search suggestions, with a kiosk mode ([#186](https://github.com/philippsimon/ai-disco/pull/186))
+* find and buy links for guest wishes not in the library ([#178](https://github.com/philippsimon/ai-disco/pull/178))
+* **youtube:** YouTube links as songs with tapped beats and ahead-of-time analysis ([#185](https://github.com/philippsimon/ai-disco/pull/185))
+* waveform of both decks with beat markers and background analysis ([#182](https://github.com/philippsimon/ai-disco/pull/182))
+* **lights:** find fixtures by RDM and patch them automatically ([#179](https://github.com/philippsimon/ai-disco/pull/179))
+
+### Bug fixes
+
+* **lights:** group editor below the device table, Hue lamps as members ([#226](https://github.com/philippsimon/ai-disco/pull/226))
+* **lights:** Lights tab with live/preview, pick Hue lamps, soft style and Hue fades ([#215](https://github.com/philippsimon/ai-disco/pull/215))
+* **desktop:** guest wishes as a tab, icon tabs with tooltips ([#213](https://github.com/philippsimon/ai-disco/pull/213))
+* deck waveforms are always shown ([#209](https://github.com/philippsimon/ai-disco/pull/209))
+* **ui:** hide the hold-for-the-moment button for now ([#210](https://github.com/philippsimon/ai-disco/pull/210))
+* beats follow tempo changes instead of one even grid ([#200](https://github.com/philippsimon/ai-disco/pull/200))
+* keep the window responsive and quit cleanly when it closes ([#192](https://github.com/philippsimon/ai-disco/pull/192))
+
+### Documentation
+
+* **roadmap:** add library pre-listening to v0.4.0 ([#205](https://github.com/philippsimon/ai-disco/pull/205))
+* defer pro video output and stem separation ([#176](https://github.com/philippsimon/ai-disco/pull/176))
+
 ## [0.3.0](https://github.com/philippsimon/ai-disco/compare/v0.2.0...v0.3.0) (2026-12-19)
 
 ### Features
