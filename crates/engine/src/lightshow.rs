@@ -316,9 +316,33 @@ impl LightShow {
         if let Some(a) = self.analysis(&track.id) {
             return Some(a);
         }
-        let a = Arc::new(self.cache.as_ref()?.get(&track.id, &track.path)?);
+        let a = Arc::new(self.cache.as_ref()?.get(&track.path)?);
         lock(&self.analyses).insert(track.id.clone(), a.clone());
         Some(a)
+    }
+
+    /// True when the song's analysis is in memory or on disk.
+    pub fn has_analysis(&self, track: &Track) -> bool {
+        lock(&self.analyses).contains_key(&track.id)
+            || self.cache.as_ref().is_some_and(|c| c.has(&track.path))
+    }
+
+    /// True while the show analyses the song after it was loaded.
+    pub fn is_analyzing(&self, track_id: &str) -> bool {
+        lock(&self.analyzing).iter().any(|id| id == track_id)
+    }
+
+    /// Stores an analysis made in the background (#180) on disk; `keep`
+    /// also holds it in memory (songs of the playlist).
+    pub fn store_analysis(&self, track: &Track, a: Analysis, keep: bool) {
+        if let Some(c) = &self.cache {
+            c.put(&track.path, &a);
+        }
+        if keep || self.cache.is_none() {
+            lock(&self.analyses)
+                .entry(track.id.clone())
+                .or_insert(Arc::new(a));
+        }
     }
 
     /// Sets the event images the show picks from.
@@ -488,11 +512,7 @@ impl LightShow {
             self.request_plan(track, a);
             return true;
         }
-        let Some(a) = self
-            .cache
-            .as_ref()
-            .and_then(|c| c.get(&track.id, &track.path))
-        else {
+        let Some(a) = self.cache.as_ref().and_then(|c| c.get(&track.path)) else {
             return false;
         };
         let a = Arc::new(a);
@@ -645,11 +665,7 @@ impl LightShow {
         if lock(&self.analyzing).contains(&track.id) {
             return;
         }
-        if let Some(a) = self
-            .cache
-            .as_ref()
-            .and_then(|c| c.get(&track.id, &track.path))
-        {
+        if let Some(a) = self.cache.as_ref().and_then(|c| c.get(&track.path)) {
             let a = Arc::new(a);
             lock(&self.analyses).insert(track.id.clone(), a.clone());
             self.request_plan(track, a);
@@ -663,7 +679,7 @@ impl LightShow {
             .spawn(move || {
                 let a = analyze(&pcm);
                 if let Some(c) = &me.cache {
-                    c.put(&track.id, &track.path, &a);
+                    c.put(&track.path, &a);
                 }
                 let a = Arc::new(a);
                 lock(&me.analyses).insert(track.id.clone(), a.clone());

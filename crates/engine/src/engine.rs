@@ -65,6 +65,8 @@ pub struct Engine {
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
     /// Dance-floor reading and what it learned per song (`floor.rs`).
     pub(crate) floor: Mutex<crate::floor::Floor>,
+    /// Background waveform and beat analysis (`analyzer.rs`, #180).
+    pub(crate) waves: Arc<crate::analyzer::Analyzer>,
     audio_status: Mutex<AudioStatus>,
     /// MIDI controllers for live control (`control.rs`).
     pub(crate) midi: Arc<crate::control::Midi>,
@@ -261,6 +263,11 @@ impl Engine {
             prepare: Mutex::new(Default::default()),
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
+            waves: Arc::new(crate::analyzer::Analyzer::new(
+                settings_dir
+                    .as_ref()
+                    .map(|d| crate::waveform::WaveCache::new(d.join("waveforms"))),
+            )),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -293,6 +300,10 @@ impl Engine {
         // Tests drive the library themselves (`refresh_library`).
         if !cfg!(test) {
             crate::catalog::spawn_watcher(Arc::downgrade(&engine));
+        }
+        // Tests run analysis jobs themselves (`analyzer.rs`).
+        if !cfg!(test) {
+            crate::analyzer::spawn_worker(Arc::downgrade(&engine));
         }
         crate::history::start_recording(&engine);
         crate::playlists::start_session(&engine);

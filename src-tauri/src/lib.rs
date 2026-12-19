@@ -838,6 +838,32 @@ async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<Str
     engine.write_announcement(&what, &language).await
 }
 
+/// Both deck lanes of the waveform display (#180).
+#[tauri::command]
+fn wave_decks(engine: Eng) -> ai_disco_engine::analyzer::WaveDecks {
+    engine.wave_decks()
+}
+
+/// Waveform and beats of a song from point `from` on.
+#[tauri::command]
+fn waveform(
+    engine: Eng,
+    track_id: String,
+    from: usize,
+) -> Option<ai_disco_engine::analyzer::WaveView> {
+    engine.waveform(&track_id, from)
+}
+
+#[tauri::command]
+fn wave_settings(engine: Eng) -> ai_disco_engine::waveform::WaveSettings {
+    engine.wave_settings()
+}
+
+#[tauri::command]
+fn wave_set_settings(engine: Eng, settings: ai_disco_engine::waveform::WaveSettings) {
+    engine.set_wave_settings(settings);
+}
+
 #[tauri::command]
 fn cue_devices(engine: Eng) -> Vec<String> {
     engine.cue_devices()
@@ -1215,6 +1241,10 @@ pub fn run() {
             player_state,
             playlist_tempos,
             playlist_keys,
+            wave_decks,
+            waveform,
+            wave_settings,
+            wave_set_settings,
             cue_devices,
             cue_settings,
             cue_set_settings,
