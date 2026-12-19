@@ -106,6 +106,13 @@
       "status": "available"
     },
     {
+      "id": "pixels",
+      "icon": "🌈",
+      "title": "Pixel effects on LED bars",
+      "text": "Cheap LED bars, pixel strips and matrices come alive: chases run across every bar once per bar of music, waves roll in the verses, level meters bounce with the loudness and sparkles flash on the beat, all in the colours of the show. OFL pixel fixtures import with their pixels.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",

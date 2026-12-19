@@ -54,8 +54,19 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
             let names: Vec<&str> = f.positions.iter().map(|p| p.target.as_str()).collect();
             let _ = write!(out, ". Can point at targets: {}", names.join(", "));
         }
+        if f.profile.cells() > 0 {
+            let _ = write!(
+                out,
+                ". LED pixels: {} (chases, waves and level meters play on them by themselves)",
+                f.profile.cells()
+            );
+        }
         out.push('\n');
         for (ci, c) in f.profile.channels.iter().enumerate() {
+            // Pixel channels follow the fixture's look; the plan does not cue them.
+            if c.cell > 0 {
+                continue;
+            }
             let _ = write!(out, "  Channel {}: {}", ci + 1, function_name(c.function));
             if !c.description.is_empty() {
                 let _ = write!(out, " - {}", c.description);

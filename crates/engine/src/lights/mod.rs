@@ -8,6 +8,7 @@ pub mod groups;
 pub mod live;
 pub mod looks;
 pub mod ofl;
+pub mod pixels;
 pub mod safety;
 pub mod show;
 pub mod targets;
@@ -36,6 +37,8 @@ pub struct LightConfig {
     pub palette: PaletteSettings,
     /// Fog and haze machines.
     pub fog: FogSettings,
+    /// LED bars, strips and matrices.
+    pub pixels: pixels::PixelSettings,
 }
 
 /// Where song colour palettes come from (see `crate::palette`).

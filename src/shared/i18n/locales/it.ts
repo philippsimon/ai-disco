@@ -576,6 +576,13 @@ const it: Messages = {
         cancel: 'Annulla',
         done: 'Fatto',
       },
+      pixels: {
+        title: 'Barre LED e pixel',
+        help: '{count} pixel: inseguimenti, onde, VU meter o scintillii a tempo, nei colori dello show.',
+        none: 'Aggiungi una barra LED, una striscia di pixel o una matrice LED (tipi con pixel o importati dall’Open Fixture Library) per gli effetti pixel.',
+        effect: 'Effetto pixel',
+        effects: { auto: 'Automatico (per parte del brano)', solid: 'Colore unico', chase: 'Inseguimento', wave: 'Onda', meter: 'VU meter', sparkle: 'Scintillio' },
+      },
       groups: {
         title: 'Gruppi',
         help: 'Le luci di un gruppo eseguono gli effetti in sincronia; gruppi diversi eseguono effetti diversi allo stesso tempo. Le teste mobili di un gruppo girano insieme, a specchio o secondo l’atmosfera della canzone, e ogni gruppo colora la canzone a modo suo, per contrastare o accordarsi.',

@@ -590,6 +590,13 @@ const en = {
         cancel: 'Cancel',
         done: 'Done',
       },
+      pixels: {
+        title: 'LED bars and pixels',
+        help: '{count} pixels: they play chases, waves, level meters or sparkles on the beat, in the colours of the show.',
+        none: 'Add an LED bar, pixel strip or LED matrix (fixture types with pixels, or import one from the Open Fixture Library) for pixel effects.',
+        effect: 'Pixel effect',
+        effects: { auto: 'Automatic (by song part)', solid: 'Solid colour', chase: 'Chase', wave: 'Wave', meter: 'Level meter', sparkle: 'Sparkle' },
+      },
       groups: {
         title: 'Groups',
         help: 'Lamps of a group play their effects in sync; different groups play different effects at the same time. Moving heads of a group turn together, mirrored, or by the mood of the song, and each group colours the song in its own way, so groups can contrast or match.',

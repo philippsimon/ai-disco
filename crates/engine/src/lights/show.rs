@@ -342,9 +342,28 @@ pub fn to_dmx_with(
             l.strobe = 0.0;
         }
         let has_dimmer = f.profile.has(Channel::Dimmer);
-        let k = if has_dimmer { 1.0 } else { l.dimmer };
+        let whole = l;
+        let pixels = sel.pixels.get(&fi);
         let uni = out.entry(f.universe).or_insert([0u8; 512]);
         for (c, spec) in f.profile.channels.iter().enumerate() {
+            // Pixel channels take their pixel's look (see `pixels`).
+            let mut l = match (spec.cell, pixels) {
+                (cell @ 1.., Some(px)) => px.get(cell as usize - 1).copied().unwrap_or(whole),
+                _ => whole,
+            };
+            if sel.dark.contains(&fi) {
+                l.dimmer = 0.0;
+                l.strobe = 0.0;
+            }
+            // A fixture dimmer channel dims all pixels; without one the
+            // colours carry the brightness.
+            let k = if has_dimmer && (spec.cell == 0 || pixels.is_none()) {
+                1.0
+            } else if has_dimmer {
+                l.dimmer / whole.dimmer.max(1e-6)
+            } else {
+                l.dimmer
+            };
             let driver = match spec.function {
                 Channel::Speed | Channel::Rotation => l.speed,
                 Channel::Zoom => l.zoom,
@@ -717,5 +736,33 @@ mod tests {
         )[0];
         assert!(l.r > 0.99 && l.g < 0.01 && l.b < 0.01);
         assert_eq!(l.dimmer, 1.0);
+    }
+
+    #[test]
+    fn pixel_channels_take_their_pixel_look() {
+        let bar = PatchedFixture {
+            name: "bar".into(),
+            profile: crate::lights::fixture::Profile::pixels(
+                "bar",
+                3,
+                0,
+                &[Channel::Red, Channel::Green, Channel::Blue],
+            ),
+            universe: 0,
+            address: 1,
+            ..Default::default()
+        };
+        let red = |dimmer| Look {
+            dimmer,
+            r: 1.0,
+            ..Default::default()
+        };
+        let mut sel = Selection::default();
+        sel.pixels.insert(0, vec![red(1.0), red(0.5), red(0.0)]);
+        let dmx = to_dmx_with(std::slice::from_ref(&bar), &[red(1.0)], &sel);
+        assert_eq!(&dmx[&0][0..9], &[255, 0, 0, 128, 0, 0, 0, 0, 0]);
+        // Without pixel looks every pixel shows the fixture look.
+        let dmx = to_dmx(&[bar], &[red(1.0)]);
+        assert_eq!(&dmx[&0][0..9], &[255, 0, 0, 255, 0, 0, 255, 0, 0]);
     }
 }

@@ -204,3 +204,6 @@ export const defaultFog = (): FogSettings => ({ off: false, room: 'medium', vent
 
 /** Whether the rig has a fog or haze machine (a fixture with a fog channel). */
 export const hasFogMachine = (patch: PatchedFixture[]) => patch.some((f) => f.profile.channels.some((c) => c.type === 'fog'))
+
+/** Number of pixels of an LED bar, strip or matrix; 0 for other fixtures. */
+export const pixelCount = (f: PatchedFixture) => Math.max(0, ...f.profile.channels.map((c) => c.cell ?? 0))
