@@ -1,6 +1,6 @@
 # 0002. Scrum workflow with worktrees, PR gates and GitHub Projects
 
-- Status: Accepted (taken over from the owner's AI project setup, iq-test ADR-0007 and ADR-0010)
+- Status: Accepted (taken over from the owner's AI project setup, iq-test ADR-0007 and ADR-0011)
 - Date: 2026-12-18
 - Deciders: Philipp (owner), Claude
 

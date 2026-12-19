@@ -186,6 +186,16 @@ const ptBR: Messages = {
       finish: "Concluir",
       again: "Refazer a configuração",
     },
+    updates: {
+      title: "Atualizações",
+      check: "Avisar quando sair uma versão nova",
+      testChannel: "Incluir versões de teste (para testadores)",
+      hint: "Consulta o GitHub Releases ao iniciar e uma vez por dia. Nada é baixado ou instalado sozinho.",
+      available: "AI Disco {version} está disponível.",
+      availableTest: "A versão de teste {version} está disponível.",
+      download: "Baixar",
+      dismiss: "Ocultar este aviso",
+    },
     images: {
       title: "Imagens do evento",
       add: "Adicionar logos ou fotos",
@@ -683,6 +693,16 @@ const ptBR: Messages = {
     nowPlaying: "Tocando agora",
     wishSong: "Peça uma música",
     waiting: 'Aguardando o AI Disco…',
+  },
+  live: {
+    title: 'Ao vivo',
+    blinder: 'Blinder',
+    strobe: 'Estrobo',
+    strobeOff: 'Efeitos de estrobo estão desligados nas configurações de luz',
+    colourHit: 'Batida de cor',
+    blackout: 'Blackout',
+    colour: 'Cor',
+    override: 'Forçar cor',
   },
   remote: {
     title: 'AI Disco · DJ',
