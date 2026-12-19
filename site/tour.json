@@ -329,6 +329,19 @@
           "waitMs": 300
         }
       ]
+    },
+    {
+      "id": "desktop-saved",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=saved-tab]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }

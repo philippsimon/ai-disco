@@ -24,6 +24,7 @@ pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod playlists;
 pub mod prepare;
 pub mod recorder;
 pub mod remote;

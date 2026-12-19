@@ -239,7 +239,13 @@ impl Engine {
             engine.apply_audio(&audio);
         }
         spawn_control_loop(Arc::downgrade(&engine));
+        crate::playlists::start_session(&engine);
         engine
+    }
+
+    /// The app's data folder (next to the settings file), if any.
+    pub(crate) fn data_dir(&self) -> Option<&Path> {
+        self.settings_path.as_deref().and_then(Path::parent)
     }
 
     /// Why there is no sound, if there is none.

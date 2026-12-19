@@ -248,6 +248,8 @@
     }
   },
   "ipc": {
+    "playlists_list": [{"id": "anna-ben-wedding", "name": "Anna & Ben's wedding", "songs": 64, "minutes": 251.5}, {"id": "summer-garden-party", "name": "Summer garden party", "songs": 38, "minutes": 142.2}],
+    "templates_list": [{"id": "wedding", "name": "Wedding", "occasion": "Wedding, reception from 6 pm, first dance at 9, party until 2"}, {"id": "birthday", "name": "40th birthday", "occasion": "40th birthday, 80s and 90s, slow songs at the end"}],
     "timeline_get": {"timeline": {"autoSwitch": true, "plan": [["t1"], ["t2", "t3"], ["t4", "t5", "t6", "t7"]], "phases": [{"name": "Dinner", "start": "18:00", "minutes": 90, "mood": "quiet, warm songs that do not disturb conversation", "energy": 1, "fixed": []}, {"name": "First dance", "start": "20:30", "minutes": 10, "mood": "the couple's song, romantic", "energy": 2, "fixed": ["t2"]}, {"name": "Party", "start": "20:40", "minutes": 200, "mood": "dance floor hits for all ages, building to peaks", "energy": 5, "fixed": []}]}, "current": 1},
     "timeline_set": null,
     "timeline_use": null,

@@ -8,6 +8,7 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import SavedPanel from './components/SavedPanel.vue'
 import TimelinePanel from './components/TimelinePanel.vue'
 import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
@@ -43,7 +44,7 @@ function finishSetup() {
   showSetup.value = false
 }
 /** Which way of adding music the side card shows. */
-const source = ref<'ai' | 'library' | 'timeline'>('ai')
+const source = ref<'ai' | 'library' | 'saved' | 'timeline'>('ai')
 const openSettings = (s: SettingsSection) => {
   section.value = s
   view.value = 'settings'
@@ -143,12 +144,14 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'saved'" data-testid="saved-tab" @click="source = 'saved'">{{ t('desktop.saved.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
         </div>
         <div v-if="source === 'ai' && info" class="ai-stack">
           <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
           <ReplanPanel :state="state" />
         </div>
+        <SavedPanel v-else-if="source === 'saved' && info" :playlist-ids="state.playlist.map((x) => x.id)" @use="useAi" />
         <TimelinePanel v-else-if="source === 'timeline' && info" :library="library" />
         <LibraryPanel
           v-else
