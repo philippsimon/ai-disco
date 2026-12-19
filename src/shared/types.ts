@@ -103,6 +103,14 @@ export interface FixtureGroup {
   link?: GroupLink
 }
 
+/** Live effects (crates/engine/src/lights/live.rs). */
+export type LiveFx =
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+  | { type: 'blackout'; on: boolean }
+  | { type: 'colour'; hue: number; amount: number }
+
 export type OutputConfig =
   | { kind: 'off' }
   | { kind: 'artNet'; target: string }
@@ -230,6 +238,8 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Live effects playing now. */
+  live?: string[]
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
@@ -629,6 +639,17 @@ export interface PrepareReport {
   identifying: number | null
 }
 
+/** New-version notice (crates/engine/src/updates.rs). */
+export interface UpdateSettings {
+  check: boolean
+  channel: 'stable' | 'test'
+}
+
+export interface UpdateInfo {
+  version: string
+  url: string
+  test: boolean
+}
 
 /** What starting the demo did (crates/engine/src/demo.rs). */
 export interface DemoInfo {

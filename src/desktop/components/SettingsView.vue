@@ -10,6 +10,7 @@ import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
 import VideoPanel from './VideoPanel.vue'
 import ImagesPanel from './ImagesPanel.vue'
+import UpdateSettings from './UpdateSettings.vue'
 import PreparePanel from './PreparePanel.vue'
 import LanguageSelect from '../../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../../shared/i18n'
@@ -66,6 +67,7 @@ const current = computed(() => props.section)
           {{ t('common.language') }}
           <LanguageSelect :model-value="locale" :label="t('common.language')" @update:model-value="setLocale" />
         </label>
+        <UpdateSettings v-if="info" />
         <button type="button" data-testid="run-setup" @click="emit('setup')">{{ t('desktop.setup.again') }}</button>
         <p class="muted" data-testid="engine-version">
           {{ info ? t('desktop.engineInfo', { name: info.name, version: info.version }) : t('desktop.engineMissing') }}

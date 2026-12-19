@@ -26,6 +26,8 @@ pub struct Settings {
     pub mood: MoodSettings,
     pub ai: AiSettings,
     pub replan: crate::replan::ReplanSettings,
+    /// New-version notice (`updates.rs`).
+    pub updates: crate::updates::UpdateSettings,
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
@@ -154,6 +156,7 @@ impl Default for Settings {
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
             replan: crate::replan::ReplanSettings::default(),
+            updates: crate::updates::UpdateSettings::default(),
             audio: AudioSettings::default(),
             rules: crate::rules::ContentRules::default(),
         }

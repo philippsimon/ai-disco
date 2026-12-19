@@ -254,6 +254,13 @@
     "replan_apply": null,
     "replan_dismiss": null,
     "replan_set_settings": null,
+    "updates_check": null,
+    "updates_settings": {
+      "check": true,
+      "channel": "stable"
+    },
+    "updates_set_settings": null,
+    "updates_open": null,
     "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
     "rules_set": null,
     "demo_start": {
@@ -1240,6 +1247,7 @@
       ]
     },
     "lights_set_config": null,
+    "lights_live": null,
     "lights_profiles": [
       {
         "name": "RGB PAR (3ch)",
