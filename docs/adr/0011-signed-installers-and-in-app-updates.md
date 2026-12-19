@@ -1,4 +1,4 @@
-# 0010. Signed installers and in-app updates
+# 0011. Signed installers and in-app updates
 
 - Status: Proposed
 - Date: 2026-12-19

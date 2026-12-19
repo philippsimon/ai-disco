@@ -1,6 +1,6 @@
 //! Update notice: checks GitHub Releases for a newer version and tells the
 //! DJ, with a link to the download page. Nothing is downloaded or installed
-//! (signed in-app updates need certificates, see ADR-0010).
+//! (signed in-app updates need certificates, see ADR-0011).
 
 use std::time::Duration;
 

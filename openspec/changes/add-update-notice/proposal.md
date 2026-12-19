@@ -4,7 +4,7 @@
 
 Users learn about new versions only by visiting GitHub Releases (#101).
 Signed installers and in-app installation need certificates and an owner
-decision (ADR-0010); a notice works without any secret.
+decision (ADR-0011); a notice works without any secret.
 
 ## What Changes
 
@@ -25,4 +25,4 @@ decision (ADR-0010); a notice works without any secret.
 
 - Engine `updates.rs`, `Settings.updates`. Tauri: `updates_*` commands,
   plugin `tauri-plugin-opener` (MIT/Apache-2.0, official) to open the page.
-- ADR-0010 (Proposed) for signing and the Tauri updater.
+- ADR-0011 (Proposed) for signing and the Tauri updater.
