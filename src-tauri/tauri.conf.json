@@ -12,7 +12,9 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "AI Disco",
+        "maximized": true,
         "width": 1200,
         "height": 800,
         "minWidth": 800,

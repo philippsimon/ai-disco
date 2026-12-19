@@ -31,6 +31,8 @@ const en = {
   desktop: {
     engineInfo: '{name} engine {version}',
     engineMissing: 'Engine not connected',
+    fullscreen: 'Full screen (F11)',
+    exitFullscreen: 'Leave full screen (F11)',
     views: 'Views',
     wishesView: 'Wishes',
     imagesView: "Images",

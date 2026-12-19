@@ -22,6 +22,8 @@ const ptBR: Messages = {
   desktop: {
     engineInfo: 'Motor {name} {version}',
     engineMissing: 'Motor não conectado',
+    fullscreen: 'Tela cheia (F11)',
+    exitFullscreen: 'Sair da tela cheia (F11)',
     views: 'Visualizações',
     wishesView: 'Pedidos',
     imagesView: "Imagens",

@@ -77,6 +77,17 @@ async function countWishes() {
 
 let stopShortcuts: (() => void) | undefined
 
+/** Real full screen without title and task bar, also on F11 (#188). */
+const fullscreen = ref(false)
+async function toggleFullscreen() {
+  fullscreen.value = await engine.toggleFullscreen()
+}
+function onF11(e: KeyboardEvent) {
+  if (e.key !== 'F11') return
+  e.preventDefault()
+  void toggleFullscreen()
+}
+
 onMounted(async () => {
   info.value = await engine.engineInfo()
   if (!engine.inApp()) return
@@ -91,12 +102,14 @@ onMounted(async () => {
   // Keyboard shortcuts for live control (MIDI runs in the engine).
   controlSettings.value = await engine.controlSettings().catch(() => null)
   stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
+  window.addEventListener('keydown', onF11)
   mcTimer = setInterval(() => void checkAnnouncements(), 5000)
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
 onUnmounted(() => {
   stopShortcuts?.()
+  window.removeEventListener('keydown', onF11)
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)
@@ -118,6 +131,12 @@ async function chooseFolder() {
 async function updatePlaylist(ids: string[]) {
   await engine.setPlaylist(ids)
   state.value = await engine.playerState()
+}
+
+/** Play before anything played: start the first song, or the one loading (#189). */
+async function startPlaylist() {
+  await engine.setPaused(false)
+  if (state.value.loading === null) await engine.switchTo(0, 'cut')
 }
 
 const ids = () => state.value.playlist.map((t) => t.id)
@@ -151,6 +170,21 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <div class="status">
         <span v-if="!info" class="chip warn-chip" data-testid="engine-info">{{ t('desktop.engineMissing') }}</span>
         <CrowdPanel v-if="info" />
+        <button
+          v-if="info"
+          type="button"
+          class="fullscreen"
+          data-testid="fullscreen"
+          :aria-pressed="fullscreen"
+          :aria-label="fullscreen ? t('desktop.exitFullscreen') : t('desktop.fullscreen')"
+          :title="fullscreen ? t('desktop.exitFullscreen') : t('desktop.fullscreen')"
+          @click="toggleFullscreen"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-if="fullscreen" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+            <path v-else d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+        </button>
       </div>
     </header>
     <UpdateNotice v-if="info" />
@@ -209,6 +243,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       v-show="view === 'music'"
       :state="state"
       @toggle-pause="engine.setPaused(!state.paused)"
+      @start="startPlaylist"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
       @cues="engine.setCuePoints"
@@ -232,6 +267,8 @@ h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.02em; background: var(--gr
 .views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.4rem 1rem; color: var(--muted); }
 .views button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .status { margin-inline-start: auto; display: flex; align-items: center; gap: 0.5rem; }
+.fullscreen { width: 2.2rem; height: 2.2rem; padding: 0; display: grid; place-items: center; }
+.fullscreen svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chip { padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; background: var(--surface-2); }
 .warn-chip { color: var(--danger); }
 .badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }

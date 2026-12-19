@@ -31,4 +31,21 @@ describe('TransportBar', () => {
     const off = mount(TransportBar, { props: { state } })
     expect(off.find('[data-testid=continue]').exists()).toBe(false)
   })
+
+  it('starts the playlist with play when nothing played yet (#189)', async () => {
+    const w = mount(TransportBar, { props: { state: { ...state, current: null, paused: true } } })
+    const play = w.get('[data-testid=play]')
+    expect(play.attributes('disabled')).toBeUndefined()
+    await play.trigger('click')
+    expect(w.emitted('start')).toHaveLength(1)
+    expect(w.emitted('togglePause')).toBeUndefined()
+    const empty = mount(TransportBar, { props: { state: { ...state, current: null, playlist: [] } } })
+    expect(empty.get('[data-testid=play]').attributes('disabled')).toBeDefined()
+  })
+
+  it('pauses the playing song with play (#189)', async () => {
+    const w = mount(TransportBar, { props: { state } })
+    await w.get('[data-testid=play]').trigger('click')
+    expect(w.emitted('togglePause')).toHaveLength(1)
+  })
 })
