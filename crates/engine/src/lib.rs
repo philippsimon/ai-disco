@@ -13,6 +13,7 @@ pub mod catalog;
 pub mod control;
 pub mod controller;
 pub mod cue;
+pub mod decks;
 pub mod decode;
 pub mod demo;
 pub mod engine;

@@ -143,6 +143,67 @@ impl CuePlayer {
         Ok(())
     }
 
+    /// Plays an already decoded deck on the headphones from `from` seconds
+    /// at `rate` (#240); [`CuePlayer::follow_step`] keeps it in time.
+    pub fn follow(
+        &self,
+        track: Track,
+        pcm: Arc<crate::decode::Pcm>,
+        from: f64,
+        rate: f64,
+        settings: &CueSettings,
+    ) -> Result<(), CueError> {
+        let device = settings.device.clone().ok_or(CueError::NoDevice)?;
+        let mut inner = lock(&self.inner);
+        if self.audio && inner.output.as_ref().map(|(d, _)| d) != Some(&device) {
+            inner.output = None;
+            let out = output::start_on(self.mixer.clone(), Some(device.clone()))
+                .map_err(|e| CueError::Output(e.to_string()))?;
+            inner.output = Some((device, out));
+        }
+        inner.generation += 1;
+        inner.track = Some(track.clone());
+        inner.loading = false;
+        inner.error = None;
+        let mut m = lock(&self.mixer);
+        m.stop();
+        m.master_target = crate::loudness::db_to_gain(settings.volume_db);
+        m.master_gain = m.master_target;
+        m.paused = false;
+        m.play_now(track.id.clone(), pcm);
+        m.seek(from);
+        m.set_controls(
+            &track.id,
+            crate::mixer::DeckControl {
+                tempo: rate,
+                trim_db: 0.0,
+            },
+        );
+        Ok(())
+    }
+
+    /// Keeps the followed deck in time: same tempo, paused with it, and
+    /// moved when it is more than 40 ms off.
+    pub fn follow_step(&self, track_id: &str, position: f64, rate: f64, paused: bool) {
+        let mut m = lock(&self.mixer);
+        if m.active_deck().track_id.as_deref() != Some(track_id) {
+            return;
+        }
+        m.paused = paused;
+        if (m.active_deck().tempo - rate).abs() > 1e-6 {
+            m.set_controls(
+                track_id,
+                crate::mixer::DeckControl {
+                    tempo: rate,
+                    trim_db: 0.0,
+                },
+            );
+        }
+        if (m.position_secs() - position).abs() > 0.04 {
+            m.seek(position);
+        }
+    }
+
     /// Stops the headphones and releases the device.
     pub fn stop(&self) {
         let mut inner = lock(&self.inner);

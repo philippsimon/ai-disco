@@ -1,0 +1,424 @@
+//! Manual deck controls (#240): tempo, gain trim, sync, headphone cue per
+//! deck and an early start of the next song on the idle deck. The mixer
+//! holds the per-song tempo and trim; this module checks the DJ's input,
+//! keeps synced decks locked and the headphones in time with a deck.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+
+use crate::analysis::Analysis;
+use crate::cue::CueError;
+use crate::engine::{lock, Engine};
+use crate::mixer::{DeckControl, RunningDeck};
+
+/// Deck settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DeckSettings {
+    /// Largest tempo change of the tempo control, in percent (±).
+    pub tempo_range_pct: f64,
+}
+
+pub const DEFAULT_TEMPO_RANGE_PCT: f64 = 8.0;
+pub const MIN_TEMPO_RANGE_PCT: f64 = 2.0;
+pub const MAX_TEMPO_RANGE_PCT: f64 = 50.0;
+/// Gain trim range in dB (±).
+pub const TRIM_RANGE_DB: f32 = 12.0;
+
+impl Default for DeckSettings {
+    fn default() -> Self {
+        Self {
+            tempo_range_pct: DEFAULT_TEMPO_RANGE_PCT,
+        }
+    }
+}
+
+impl DeckSettings {
+    pub fn clamped(mut self) -> Self {
+        self.tempo_range_pct = if self.tempo_range_pct.is_finite() {
+            self.tempo_range_pct
+                .clamp(MIN_TEMPO_RANGE_PCT, MAX_TEMPO_RANGE_PCT)
+        } else {
+            DEFAULT_TEMPO_RANGE_PCT
+        };
+        self
+    }
+}
+
+/// Sync locks and the deck the headphones follow.
+#[derive(Debug, Default)]
+pub struct DjState {
+    /// Songs whose deck follows the other deck's tempo and beats.
+    synced: HashSet<String>,
+    /// Song whose deck the headphones play in time.
+    cue: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq)]
+pub enum DeckError {
+    #[error("YouTube songs can't change tempo, sync or play on the headphones.")]
+    YouTube,
+    #[error("Sync needs a second deck that plays.")]
+    NoPartner,
+    #[error("Sync needs the beats of both songs; wait for the analysis.")]
+    NoBeats,
+    #[error("The tempos are too far apart for the tempo range.")]
+    TooFar,
+    #[error("Song not found.")]
+    UnknownTrack,
+    #[error("Start the playlist first.")]
+    NothingPlays,
+    #[error("Start the other deck first, then mix it in with the crossfader.")]
+    NotRunning,
+    #[error(transparent)]
+    Cue(#[from] CueError),
+}
+
+/// Phase error below which a synced deck is left alone (seconds).
+const PHASE_OK_SECS: f64 = 0.004;
+/// An early started deck further off than this jumps into phase.
+const PHASE_JUMP_SECS: f64 = 0.03;
+/// Largest tempo bend that pulls a deck into phase: small on the master
+/// so the pitch wobble is not heard, larger on a silent deck.
+const BEND_ON_AIR: f64 = 0.01;
+const BEND_SILENT: f64 = 0.03;
+/// Time a phase error is corrected in.
+const BEND_SECS: f64 = 0.5;
+
+fn is_youtube(track_id: &str) -> bool {
+    crate::youtube::video_of_track(track_id).is_some()
+}
+
+/// Tempo factor that makes `bpm` run at `target` BPM, also at half or
+/// double time when that needs less change.
+pub fn sync_ratio(bpm: f64, target: f64) -> Option<f64> {
+    if bpm <= 0.0 || target <= 0.0 {
+        return None;
+    }
+    let r = target / bpm;
+    [r, r * 2.0, r / 2.0]
+        .into_iter()
+        .min_by(|a, b| a.ln().abs().total_cmp(&b.ln().abs()))
+}
+
+/// Seconds (of the song on deck `me`) to move it so its beats fall on the
+/// beats of `other`: positive = move ahead. Within half a beat.
+pub fn phase_offset(me: &Analysis, me_pos: f64, other: &Analysis, other_pos: f64) -> Option<f64> {
+    let (_, pm) = me.beat_at(me_pos)?;
+    let (_, po) = other.beat_at(other_pos)?;
+    let mut d = po - pm;
+    if d > 0.5 {
+        d -= 1.0;
+    } else if d <= -0.5 {
+        d += 1.0;
+    }
+    Some(d * 60.0 / me.tempo_at(me_pos).max(1.0))
+}
+
+impl Engine {
+    pub fn deck_settings(&self) -> DeckSettings {
+        self.settings().decks
+    }
+
+    pub fn set_deck_settings(&self, s: DeckSettings) {
+        let s = s.clamped();
+        self.update_settings(|x| x.decks = s.clone());
+        // Tempos beyond a smaller range come back into it.
+        let max = s.tempo_range_pct / 100.0;
+        let mut mix = lock(self.player.mixer());
+        for d in mix.running() {
+            let mut c = mix.controls(&d.track_id);
+            if (c.tempo - 1.0).abs() > max {
+                c.tempo = 1.0 + (c.tempo - 1.0).clamp(-max, max);
+                mix.set_controls(&d.track_id, c);
+            }
+        }
+    }
+
+    /// Beats of a song: its analysis, or the part analysed so far.
+    fn deck_beats(&self, track_id: &str) -> Option<Arc<Analysis>> {
+        self.lights
+            .analysis(track_id)
+            .or_else(|| self.lights.partial(track_id).map(|p| p.0))
+            .filter(|a| a.beats.len() >= 2)
+    }
+
+    /// Sets a deck's tempo in percent (within the tempo range); ends its sync.
+    pub fn deck_tempo(&self, track_id: &str, pct: f64) -> Result<(), DeckError> {
+        if is_youtube(track_id) {
+            return Err(DeckError::YouTube);
+        }
+        let range = self.deck_settings().tempo_range_pct;
+        let pct = if pct.is_finite() { pct } else { 0.0 };
+        lock(&self.dj).synced.remove(track_id);
+        let mut mix = lock(self.player.mixer());
+        let mut c = mix.controls(track_id);
+        c.tempo = 1.0 + pct.clamp(-range, range) / 100.0;
+        mix.set_controls(track_id, c);
+        mix.set_bend(track_id, 0.0);
+        Ok(())
+    }
+
+    /// Sets a deck's gain trim in dB (±12).
+    pub fn deck_trim(&self, track_id: &str, db: f32) {
+        let db = if db.is_finite() { db } else { 0.0 };
+        let mut mix = lock(self.player.mixer());
+        let mut c = mix.controls(track_id);
+        c.trim_db = db.clamp(-TRIM_RANGE_DB, TRIM_RANGE_DB);
+        mix.set_controls(track_id, c);
+    }
+
+    /// Locks (or releases) a deck to the other deck's tempo and beats.
+    pub fn deck_sync(&self, track_id: &str, on: bool) -> Result<(), DeckError> {
+        if !on {
+            lock(&self.dj).synced.remove(track_id);
+            lock(self.player.mixer()).set_bend(track_id, 0.0);
+            return Ok(());
+        }
+        if is_youtube(track_id) {
+            return Err(DeckError::YouTube);
+        }
+        self.sync_step(track_id)?;
+        let mut dj = lock(&self.dj);
+        // One leader: the other deck stops following this one.
+        dj.synced.clear();
+        dj.synced.insert(track_id.to_string());
+        Ok(())
+    }
+
+    /// One sync correction: tempo to the other deck's, bend (or jump) into
+    /// phase while the deck runs.
+    fn sync_step(&self, track_id: &str) -> Result<(), DeckError> {
+        let running = lock(self.player.mixer()).running();
+        let me = running.iter().find(|d| d.track_id == track_id);
+        // The partner: the deck on the master that is not this one.
+        let other: &RunningDeck = running
+            .iter()
+            .filter(|d| d.track_id != track_id)
+            .max_by_key(|d| d.on_air)
+            .ok_or(DeckError::NoPartner)?;
+        if is_youtube(&other.track_id) {
+            return Err(DeckError::YouTube);
+        }
+        let a_other = self.deck_beats(&other.track_id).ok_or(DeckError::NoBeats)?;
+        let a_me = self.deck_beats(track_id).ok_or(DeckError::NoBeats)?;
+        let me_pos = me
+            .map(|d| d.position)
+            .unwrap_or_else(|| self.track_hints(track_id).cue_in);
+        // The partner's tempo as heard, without its own phase bend.
+        let target = a_other.tempo_at(other.position) * other.rate / (1.0 + other.bend);
+        let ratio = sync_ratio(a_me.tempo_at(me_pos), target).ok_or(DeckError::NoBeats)?;
+        let speed = me.map(|d| d.speed).unwrap_or(1.0).max(0.1);
+        let tempo = ratio / speed;
+        let range = self.deck_settings().tempo_range_pct / 100.0;
+        if (tempo - 1.0).abs() > range + 1e-6 {
+            return Err(DeckError::TooFar);
+        }
+        let mut mix = lock(self.player.mixer());
+        let c = mix.controls(track_id);
+        if (c.tempo - tempo).abs() > 1e-6 {
+            mix.set_controls(track_id, DeckControl { tempo, ..c });
+        }
+        let Some(me) = me.filter(|d| !d.held) else {
+            return Ok(());
+        };
+        let Some(delta) = phase_offset(&a_me, me.position, &a_other, other.position) else {
+            mix.set_bend(track_id, 0.0);
+            return Ok(());
+        };
+        if me.early && delta.abs() > PHASE_JUMP_SECS {
+            mix.seek_track(track_id, me.position + delta);
+            mix.set_bend(track_id, 0.0);
+        } else if delta.abs() > PHASE_OK_SECS {
+            let max = if me.on_air { BEND_ON_AIR } else { BEND_SILENT };
+            mix.set_bend(track_id, (delta / BEND_SECS).clamp(-max, max));
+        } else {
+            mix.set_bend(track_id, 0.0);
+        }
+        Ok(())
+    }
+
+    /// Play or pause a deck: the deck on the master pauses the music; the
+    /// next song starts early on the idle deck (silent on the master).
+    pub fn deck_play(&self, track_id: &str, play: bool) -> Result<(), DeckError> {
+        let running = lock(self.player.mixer()).running();
+        match running.iter().find(|d| d.track_id == track_id) {
+            Some(d) if d.on_air => self.player.set_paused(!play),
+            Some(_) => lock(self.player.mixer()).hold_early(!play),
+            None if play => {
+                if !running.iter().any(|d| d.on_air) {
+                    return Err(DeckError::NothingPlays);
+                }
+                let track = self
+                    .player
+                    .state()
+                    .playlist
+                    .into_iter()
+                    .find(|t| t.id == track_id)
+                    .ok_or(DeckError::UnknownTrack)?;
+                self.player.start_early(track);
+            }
+            None => {}
+        }
+        Ok(())
+    }
+
+    /// Puts a deck on the headphones (or takes it off): in time with the
+    /// deck while it runs, else from where the deck would start.
+    pub fn deck_cue(self: &Arc<Self>, track_id: &str, on: bool) -> Result<(), DeckError> {
+        if !on {
+            let mut dj = lock(&self.dj);
+            if dj.cue.as_deref() == Some(track_id) {
+                dj.cue = None;
+                drop(dj);
+                self.cue.stop();
+            }
+            return Ok(());
+        }
+        if is_youtube(track_id) {
+            return Err(DeckError::YouTube);
+        }
+        let (running, audio) = {
+            let mix = lock(self.player.mixer());
+            (
+                mix.running().into_iter().find(|d| d.track_id == track_id),
+                mix.deck_audio(track_id),
+            )
+        };
+        match (running, audio) {
+            (Some(d), Some((pcm, _))) => {
+                let track = self.cue_track_by_id(track_id)?;
+                self.cue
+                    .follow(track, pcm, d.position, d.rate, &self.settings().cue)?;
+            }
+            _ => {
+                let from = self.track_hints(track_id).cue_in;
+                self.cue_play(track_id, Some(from))?;
+            }
+        }
+        lock(&self.dj).cue = Some(track_id.to_string());
+        Ok(())
+    }
+
+    fn cue_track_by_id(&self, track_id: &str) -> Result<crate::library::Track, DeckError> {
+        self.player
+            .state()
+            .playlist
+            .into_iter()
+            .find(|t| t.id == track_id)
+            .or_else(|| self.tracks_by_id(&[track_id.to_string()]).pop())
+            .ok_or(DeckError::UnknownTrack)
+    }
+
+    /// The crossfader by hand: `amount` (0..1) of the way to the deck of
+    /// `track_id` (an early started deck or one side of a running fade).
+    pub fn deck_crossfade(&self, track_id: &str, amount: f64) -> Result<(), DeckError> {
+        let amount = if amount.is_finite() { amount } else { 0.0 };
+        let on_master = lock(self.player.mixer())
+            .crossfade_manual(track_id, amount)
+            .ok_or(DeckError::NotRunning)?;
+        self.player.set_current_track(&on_master);
+        Ok(())
+    }
+
+    /// Sync state and headphones of a song's deck: (synced, on the headphones).
+    pub fn deck_flags(&self, track_id: &str) -> (bool, bool) {
+        let dj = lock(&self.dj);
+        (
+            dj.synced.contains(track_id),
+            dj.cue.as_deref() == Some(track_id),
+        )
+    }
+
+    /// Ten times a second: keeps synced decks locked and the headphones in
+    /// time with their deck.
+    pub(crate) fn decks_tick(&self) {
+        let synced: Vec<String> = lock(&self.dj).synced.iter().cloned().collect();
+        for id in synced {
+            if let Err(e) = self.sync_step(&id) {
+                // The partner left (end of a fade) or the tempos drifted
+                // too far apart: the deck keeps its tempo and runs free.
+                tracing::debug!("sync of {id} ended: {e}");
+                lock(&self.dj).synced.remove(&id);
+                lock(self.player.mixer()).set_bend(&id, 0.0);
+            }
+        }
+        let Some(cue) = lock(&self.dj).cue.clone() else {
+            return;
+        };
+        // The DJ cued another song in the library: stop following.
+        if self.cue.track().map(|t| t.id) != Some(cue.clone()) {
+            lock(&self.dj).cue = None;
+            return;
+        }
+        // A song cued before its deck started plays from the same file, so
+        // following its deck from now on works the same way.
+        let (deck, paused) = {
+            let mix = lock(self.player.mixer());
+            let deck = mix.running().into_iter().find(|d| d.track_id == cue);
+            (deck, mix.paused)
+        };
+        let Some(d) = deck else { return };
+        self.cue
+            .follow_step(&cue, d.position, d.rate, paused || d.held);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grid(bpm: f64, offset: f64, secs: f64) -> Analysis {
+        let step = 60.0 / bpm;
+        let beats: Vec<f64> = (0..)
+            .map(|i| offset + i as f64 * step)
+            .take_while(|t| *t < secs)
+            .collect();
+        Analysis {
+            bpm,
+            beats,
+            duration: secs,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn ratio_takes_half_or_double_time_when_closer() {
+        assert!((sync_ratio(120.0, 124.0).unwrap() - 124.0 / 120.0).abs() < 1e-9);
+        assert!((sync_ratio(62.0, 124.0).unwrap() - 1.0).abs() < 1e-9);
+        assert!((sync_ratio(250.0, 124.0).unwrap() - 248.0 / 250.0).abs() < 1e-9);
+        assert_eq!(sync_ratio(0.0, 124.0), None);
+    }
+
+    #[test]
+    fn phase_offset_moves_within_half_a_beat() {
+        let a = grid(120.0, 0.0, 60.0); // beats every 0.5 s
+        let b = grid(120.0, 0.1, 60.0); // 0.1 s later
+                                        // Same time in both songs: b's beat phase lags 0.2 of a beat.
+        let d = phase_offset(&a, 10.0, &b, 10.0).unwrap();
+        assert!((d - (-0.1)).abs() < 1e-6, "{d}");
+        // Moving a by d brings its phase onto b's.
+        assert!(phase_offset(&a, 10.0 + d, &b, 10.0).unwrap().abs() < 1e-6);
+        // 0.4 s off is closer the other way round (-0.1 s).
+        let c = grid(120.0, 0.4, 60.0);
+        let d = phase_offset(&a, 10.0, &c, 10.0).unwrap();
+        assert!((d - 0.1).abs() < 1e-6, "{d}");
+    }
+
+    #[test]
+    fn settings_keep_the_range_sane() {
+        let s = DeckSettings {
+            tempo_range_pct: 200.0,
+        }
+        .clamped();
+        assert_eq!(s.tempo_range_pct, MAX_TEMPO_RANGE_PCT);
+        let s = DeckSettings {
+            tempo_range_pct: f64::NAN,
+        }
+        .clamped();
+        assert_eq!(s.tempo_range_pct, DEFAULT_TEMPO_RANGE_PCT);
+        assert_eq!(DeckSettings::default().tempo_range_pct, 8.0);
+    }
+}

@@ -474,8 +474,9 @@ impl Player {
                     mix.paused = false;
                     match transition {
                         Transition::Cut => {
-                            mix.play_now(track.id.clone(), pcm);
-                            mix.seek(hints.cue_in);
+                            if !mix.play_now(track.id.clone(), pcm) {
+                                mix.seek(hints.cue_in);
+                            }
                         }
                         Transition::Fade => {
                             mix.crossfade_to(track.id.clone(), pcm, secs, hints.cue_in)
@@ -487,6 +488,46 @@ impl Player {
             }
         });
         Ok(())
+    }
+
+    /// Starts `track` early on the idle deck, silent on the master until a
+    /// fade brings it in (#240). Decoding runs in the background.
+    pub fn start_early(&self, track: Track) {
+        let me = self.clone();
+        std::thread::spawn(move || match me.load(&track) {
+            Ok(pcm) => {
+                let hints = me.hints_for(&track.id);
+                let mut mix = me.mix();
+                if mix.start_early(track.id.clone(), pcm, hints.cue_in) {
+                    mix.set_track_gain(&track.id, hints.gain, false);
+                }
+            }
+            Err(e) => me.inner().error = Some(e.to_string()),
+        });
+    }
+
+    /// Marks `track_id` as the playing song after the DJ mixed it in by
+    /// hand (#240): the playlist entry after the current one if it is that
+    /// song, else its first entry.
+    pub fn set_current_track(&self, track_id: &str) {
+        let mut inner = self.inner();
+        let cur = inner.current;
+        if cur
+            .and_then(|c| inner.playlist.get(c))
+            .is_some_and(|t| t.id == track_id)
+        {
+            return;
+        }
+        let after = cur.map_or(0, |c| c + 1);
+        let found = (after..inner.playlist.len())
+            .chain(0..after)
+            .find(|i| inner.playlist[*i].id == track_id);
+        if let Some(i) = found {
+            inner.current = Some(i);
+            inner.generation += 1;
+            inner.loading = None;
+            inner.released = None;
+        }
     }
 
     /// Fades to the next song in the playlist.
@@ -524,7 +565,7 @@ impl Player {
     /// the automatic crossfade before the current song ends.
     pub fn tick(&self) {
         self.update_gains();
-        let (mut remaining, fading, mut finished, playing_id, position) = {
+        let (mut remaining, fading, mut finished, playing_id, position, out_rate) = {
             let m = self.mix();
             if m.has_pending() {
                 return;
@@ -535,6 +576,7 @@ impl Player {
                 m.finished(),
                 m.active_deck().track_id.clone(),
                 m.position_secs(),
+                m.active_deck().rate(),
             )
         };
         // Mix out at the cue-out point, not at the end of the file.
@@ -643,13 +685,15 @@ impl Player {
                         mix.crossfade_to(next.id.clone(), pcm, 0.0, hints.cue_in);
                     } else {
                         let fade = plan.fade.min(out_end - plan.at.max(position)).max(0.0);
+                        let in_tempo = mix.controls(&next.id).tempo.max(0.1);
                         mix.crossfade_at(
                             next.id.clone(),
                             pcm,
                             fade,
                             plan.start,
                             plan.at,
-                            plan.speed,
+                            // The DJ's tempo on both decks (#240).
+                            plan.speed * out_rate / in_tempo,
                             plan.style,
                             plan.beat,
                         );

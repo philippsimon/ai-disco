@@ -24,8 +24,19 @@ pub struct Deck {
     pub gain: f32,
     /// Gain applied right now.
     applied_gain: f32,
-    /// Playback speed (1.0 = original; tempo matching changes it).
+    /// Playback speed (1.0 = original; tempo matching changes it and it
+    /// glides back to 1.0 after a fade).
     pub speed: f64,
+    /// The DJ's tempo fader (1.0 = original, #240); multiplies `speed`.
+    pub tempo: f64,
+    /// Short tempo bend that pulls a synced deck into phase (0 = none).
+    pub bend: f64,
+    /// The DJ's gain trim (linear, #240); multiplies the loudness gain.
+    pub trim: f32,
+    /// Runs on the idle deck before it is mixed in (#240).
+    pub early: bool,
+    /// Stands still (an early started deck the DJ paused).
+    pub held: bool,
     /// Fraction of a frame between `position` and the next one.
     frac: f64,
     /// Loop from the first to the second frame (a held moment).
@@ -44,6 +55,11 @@ impl Default for Deck {
             gain: 1.0,
             applied_gain: 1.0,
             speed: 1.0,
+            tempo: 1.0,
+            bend: 0.0,
+            trim: 1.0,
+            early: false,
+            held: false,
             frac: 0.0,
             loop_frames: None,
             bass_lp: [0.0; 2],
@@ -60,6 +76,11 @@ impl Deck {
             position,
             ..Self::default()
         }
+    }
+
+    /// Frames the deck advances per output frame.
+    pub fn rate(&self) -> f64 {
+        self.speed * self.tempo * (1.0 + self.bend)
     }
 
     fn remaining_frames(&self) -> usize {
@@ -137,12 +158,54 @@ pub struct LoadedDeck {
     pub track_id: String,
     /// Play position in seconds.
     pub position: f64,
-    /// Gain of the transition (0..1), without loudness and master gain.
+    /// Gain of the transition (0..1) with the DJ's trim, without loudness
+    /// and master gain.
     pub gain: f32,
     pub speed: f64,
     /// Waits for a scheduled crossfade to start.
     pub waiting: bool,
 }
+
+/// The DJ's controls of one song's deck (#240).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DeckControl {
+    /// Tempo factor (1.0 = original).
+    pub tempo: f64,
+    /// Gain trim in dB.
+    pub trim_db: f32,
+}
+
+impl Default for DeckControl {
+    fn default() -> Self {
+        Self {
+            tempo: 1.0,
+            trim_db: 0.0,
+        }
+    }
+}
+
+/// A running deck as [`Mixer::running`] reports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunningDeck {
+    pub track_id: String,
+    /// Play position in seconds.
+    pub position: f64,
+    /// Frames per output frame (speed × tempo × bend).
+    pub rate: f64,
+    /// Automix tempo matching part of `rate` (see [`Deck::speed`]).
+    pub speed: f64,
+    pub bend: f64,
+    /// On the master: the active deck or the outgoing one of a fade.
+    pub on_air: bool,
+    /// Started early on the idle deck and not mixed in yet.
+    pub early: bool,
+    pub held: bool,
+    pub duration: f64,
+}
+
+/// Songs whose controls the mixer remembers (both decks plus a few that
+/// were set before their song loaded).
+const KEEP_CONTROLS: usize = 8;
 
 /// A crossfade that starts when the playing deck reaches `at` (frames),
 /// so it can start exactly on a downbeat.
@@ -163,7 +226,12 @@ struct Fade {
     /// Frames already rendered.
     done: usize,
     style: TransitionStyle,
+    /// The DJ moves the crossfader: progress only changes by hand (#240).
+    manual: bool,
 }
+
+/// Length of a hand-made fade in frames: only its progress matters.
+const MANUAL_FADE_FRAMES: usize = 1 << 20;
 
 /// The mixer state shared between the control side and the audio callback.
 #[derive(Debug)]
@@ -198,6 +266,9 @@ pub struct Mixer {
     /// light show can react to a cut.
     pub transitions: u64,
     pub last_style: TransitionStyle,
+    /// The DJ's tempo and gain per song (#240), applied whenever the song
+    /// loads into a deck. Only touched on the control side.
+    controls: Vec<(String, DeckControl)>,
 }
 
 impl Mixer {
@@ -222,7 +293,197 @@ impl Mixer {
             echo_left: 0,
             transitions: 0,
             last_style: TransitionStyle::Blend,
+            controls: Vec::new(),
         }
+    }
+
+    /// The DJ's controls of a song (defaults when none were set).
+    pub fn controls(&self, track_id: &str) -> DeckControl {
+        self.controls
+            .iter()
+            .find(|(id, _)| id == track_id)
+            .map(|(_, c)| *c)
+            .unwrap_or_default()
+    }
+
+    /// Sets the DJ's tempo and gain of a song, on its deck if it is loaded
+    /// and for when it loads later.
+    pub fn set_controls(&mut self, track_id: &str, c: DeckControl) {
+        self.controls.retain(|(id, _)| id != track_id);
+        self.controls.push((track_id.to_string(), c));
+        if self.controls.len() > KEEP_CONTROLS {
+            self.controls.remove(0);
+        }
+        let mut decks: Vec<&mut Deck> = self.decks.iter_mut().collect();
+        if let Some(p) = &mut self.pending {
+            decks.push(&mut p.deck);
+        }
+        for d in decks {
+            if d.track_id.as_deref() == Some(track_id) {
+                d.tempo = c.tempo;
+                d.trim = crate::loudness::db_to_gain(c.trim_db as f64) as f32;
+            }
+        }
+    }
+
+    /// Sets the phase bend of the deck playing `track_id`.
+    pub fn set_bend(&mut self, track_id: &str, bend: f64) {
+        for d in &mut self.decks {
+            if d.track_id.as_deref() == Some(track_id) {
+                d.bend = bend.clamp(-0.05, 0.05);
+            }
+        }
+    }
+
+    /// A new deck for `track_id` with the DJ's controls applied.
+    fn new_deck(&self, track_id: String, pcm: Arc<Pcm>, position: usize) -> Deck {
+        let c = self.controls(&track_id);
+        let mut d = Deck::new(track_id, pcm, position);
+        d.tempo = c.tempo;
+        d.trim = crate::loudness::db_to_gain(c.trim_db as f64) as f32;
+        d.applied_gain = d.gain * d.trim;
+        d
+    }
+
+    /// Decks that hold a song and move (or are held): the active deck, the
+    /// outgoing one during a fade and an early started idle deck.
+    pub fn running(&self) -> Vec<RunningDeck> {
+        let rate = self.rate.max(1) as f64;
+        let mut out = Vec::new();
+        for (i, d) in self.decks.iter().enumerate() {
+            let (Some(id), Some(pcm)) = (&d.track_id, &d.pcm) else {
+                continue;
+            };
+            let on_air = i == self.active || self.fade.is_some();
+            if !on_air && !d.early {
+                continue;
+            }
+            out.push(RunningDeck {
+                track_id: id.clone(),
+                position: d.position as f64 / rate,
+                rate: d.rate(),
+                speed: d.speed,
+                bend: d.bend,
+                on_air,
+                early: d.early,
+                held: d.held,
+                duration: pcm.duration_secs(),
+            });
+        }
+        out
+    }
+
+    /// Starts `track_id` early on the idle deck from `start_secs`: it runs
+    /// silent on the master until a fade brings it in (#240). Refused
+    /// (false) during a fade, while a fade waits, or when nothing plays.
+    pub fn start_early(&mut self, track_id: String, pcm: Arc<Pcm>, start_secs: f64) -> bool {
+        if self.fade.is_some() || self.pending.is_some() || self.active_deck().pcm.is_none() {
+            return false;
+        }
+        let idle = 1 - self.active;
+        if self.decks[idle].early && self.decks[idle].track_id.as_deref() == Some(&track_id) {
+            self.decks[idle].held = false;
+            return true;
+        }
+        let start = (start_secs.max(0.0) * self.rate as f64) as usize;
+        let mut d = self.new_deck(track_id, pcm, start);
+        d.early = true;
+        self.decks[idle] = d;
+        true
+    }
+
+    /// Pauses (true) or continues the early started idle deck.
+    pub fn hold_early(&mut self, held: bool) {
+        let idle = 1 - self.active;
+        if self.decks[idle].early {
+            self.decks[idle].held = held;
+        }
+    }
+
+    /// Takes the early started deck away again.
+    pub fn stop_early(&mut self) {
+        let idle = 1 - self.active;
+        if self.decks[idle].early && self.fade.is_none() {
+            self.decks[idle] = Deck::default();
+        }
+    }
+
+    /// The crossfader by hand (#240): `amount` (0..1) of the way from the
+    /// other deck to the deck of `track_id`. Starts a fade into an early
+    /// started deck, takes over a running fade, completes it at 1 and goes
+    /// back to the outgoing song at 0 (the other song then runs on as an
+    /// early start). Returns the song on the master afterwards (the
+    /// incoming one while fading), or None when `track_id` is on no deck
+    /// that can be faded to.
+    pub fn crossfade_manual(&mut self, track_id: &str, amount: f64) -> Option<String> {
+        let amount = amount.clamp(0.0, 1.0);
+        let id = Some(track_id);
+        let idle = 1 - self.active;
+        let fading = self.fade.is_some();
+        if fading && self.decks[self.active].track_id.as_deref() == id {
+            self.set_manual(amount);
+        } else if fading && self.decks[idle].track_id.as_deref() == id {
+            self.set_manual(1.0 - amount);
+        } else if !fading && self.takes_early(id) {
+            if amount <= 0.0 {
+                return self.active_deck().track_id.clone();
+            }
+            self.pending = None;
+            let d = &mut self.decks[idle];
+            d.early = false;
+            d.held = false;
+            self.active = idle;
+            self.transitions += 1;
+            self.last_style = TransitionStyle::Blend;
+            self.fade = Some(Fade {
+                length: MANUAL_FADE_FRAMES,
+                done: 0,
+                style: TransitionStyle::Blend,
+                manual: true,
+            });
+            self.set_manual(amount);
+        } else {
+            return None;
+        }
+        match self.fade {
+            Some(f) if f.done >= f.length => self.complete_fade(),
+            Some(f) if f.done == 0 => {
+                // All the way back: the incoming song keeps running silently.
+                self.fade = None;
+                self.decks[self.active].early = true;
+                self.active = 1 - self.active;
+            }
+            _ => {}
+        }
+        self.active_deck().track_id.clone()
+    }
+
+    /// Sets the progress (0..1) of the running fade and hands it to the DJ.
+    fn set_manual(&mut self, progress: f64) {
+        if let Some(f) = &mut self.fade {
+            f.done = (progress.clamp(0.0, 1.0) * f.length as f64).round() as usize;
+            f.manual = true;
+        }
+    }
+
+    /// Moves the deck playing `track_id` to `secs`.
+    pub fn seek_track(&mut self, track_id: &str, secs: f64) {
+        let rate = self.rate as f64;
+        for d in &mut self.decks {
+            if d.track_id.as_deref() == Some(track_id) {
+                if let Some(pcm) = &d.pcm {
+                    d.position = ((secs.max(0.0) * rate) as usize).min(pcm.frames());
+                    d.frac = 0.0;
+                }
+            }
+        }
+    }
+
+    /// True when the idle deck runs `track_id` early; it then becomes the
+    /// incoming deck as it is.
+    fn takes_early(&self, track_id: Option<&str>) -> bool {
+        let d = &self.decks[1 - self.active];
+        d.early && track_id.is_some() && d.track_id.as_deref() == track_id
     }
 
     /// Progress 0..1 of the running crossfade and its style.
@@ -253,7 +514,7 @@ impl Mixer {
             if d.track_id.as_deref() == Some(track_id) {
                 d.gain = gain;
                 if !glide {
-                    d.applied_gain = gain;
+                    d.applied_gain = gain * d.trim;
                 }
             }
         }
@@ -325,8 +586,8 @@ impl Mixer {
                 out.push(LoadedDeck {
                     track_id: id.clone(),
                     position: d.position as f64 / rate,
-                    gain,
-                    speed: d.speed,
+                    gain: gain * d.trim,
+                    speed: d.rate(),
                     waiting,
                 });
             }
@@ -337,6 +598,9 @@ impl Mixer {
         }
         if let Some(p) = &self.pending {
             push(&p.deck, 0.0, true);
+        } else if self.fade.is_none() && self.decks[1 - self.active].early {
+            let d = &self.decks[1 - self.active];
+            push(d, 0.0, d.held);
         }
         out
     }
@@ -346,7 +610,7 @@ impl Mixer {
         self.decks
             .iter()
             .find(|d| d.track_id.as_deref() == Some(track_id))
-            .map(|d| d.speed)
+            .map(|d| d.rate())
     }
 
     /// The decoded audio of a loaded track and its play position (frames),
@@ -415,7 +679,7 @@ impl Mixer {
         beat_secs: f64,
     ) {
         let rate = self.rate as f64;
-        let mut deck = Deck::new(track_id, pcm, (start_secs.max(0.0) * rate) as usize);
+        let mut deck = self.new_deck(track_id, pcm, (start_secs.max(0.0) * rate) as usize);
         deck.speed = speed.clamp(0.5, 2.0);
         let at = (at_secs.max(0.0) * rate) as usize;
         self.pending = Some(Pending {
@@ -436,7 +700,14 @@ impl Mixer {
             self.complete_fade();
         }
         let next = 1 - self.active;
-        self.decks[next] = p.deck;
+        if self.takes_early(p.deck.track_id.as_deref()) {
+            // The early started deck comes in where it is.
+            let d = &mut self.decks[next];
+            d.early = false;
+            d.held = false;
+        } else {
+            self.decks[next] = p.deck;
+        }
         if self.decks[self.active].pcm.is_none() {
             self.decks[self.active] = Deck::default();
             self.active = next;
@@ -455,16 +726,29 @@ impl Mixer {
             length: p.length,
             done: 0,
             style: p.style,
+            manual: false,
         });
     }
 
-    /// Starts a track immediately on the active deck (hard cut).
-    pub fn play_now(&mut self, track_id: String, pcm: Arc<Pcm>) {
+    /// Starts a track immediately on the active deck (hard cut). Returns
+    /// true when it took over the early started deck where it is (the
+    /// caller must not seek it back to the song's start).
+    pub fn play_now(&mut self, track_id: String, pcm: Arc<Pcm>) -> bool {
         self.fade = None;
         self.pending = None;
         let other = 1 - self.active;
+        if self.takes_early(Some(&track_id)) {
+            // Cut to the early started deck where it is.
+            self.decks[self.active] = Deck::default();
+            self.active = other;
+            let d = &mut self.decks[other];
+            d.early = false;
+            d.held = false;
+            return true;
+        }
         self.decks[other] = Deck::default();
-        self.decks[self.active] = Deck::new(track_id, pcm, 0);
+        self.decks[self.active] = self.new_deck(track_id, pcm, 0);
+        false
     }
 
     /// Empties both decks (silence).
@@ -493,7 +777,13 @@ impl Mixer {
         }
         let start = (start_secs * self.rate as f64) as usize;
         let next = 1 - self.active;
-        self.decks[next] = Deck::new(track_id, pcm, start);
+        if self.takes_early(Some(&track_id)) {
+            let d = &mut self.decks[next];
+            d.early = false;
+            d.held = false;
+        } else {
+            self.decks[next] = self.new_deck(track_id, pcm, start);
+        }
         if self.decks[self.active].pcm.is_none() || secs <= 0.0 {
             self.decks[self.active] = Deck::default();
             self.active = next;
@@ -504,6 +794,7 @@ impl Mixer {
             length: ((secs * self.rate as f64) as usize).max(1),
             done: 0,
             style: TransitionStyle::Blend,
+            manual: false,
         });
     }
 
@@ -536,7 +827,9 @@ impl Mixer {
             let (style, t) = match &mut self.fade {
                 Some(fade) => {
                     let t = (fade.done as f32 / fade.length as f32).min(1.0);
-                    fade.done += 1;
+                    if !fade.manual {
+                        fade.done += 1;
+                    }
                     (fade.style, t)
                 }
                 None => (TransitionStyle::Blend, 1.0),
@@ -559,8 +852,12 @@ impl Mixer {
             for (deck, style_gain) in [(incoming, g_in), (outgoing, g_out)] {
                 // Positions advance even at zero gain so both decks stay in time.
                 let d = &mut self.decks[deck];
-                if d.applied_gain != d.gain {
-                    let diff = d.gain - d.applied_gain;
+                if d.held {
+                    continue;
+                }
+                let target = d.gain * d.trim;
+                if d.applied_gain != target {
+                    let diff = target - d.applied_gain;
                     d.applied_gain += diff.clamp(-glide_step, glide_step);
                 }
                 let gain = style_gain * d.applied_gain;
@@ -603,10 +900,11 @@ impl Mixer {
                         }
                         out[f * 2] += lr[0] * gain;
                         out[f * 2 + 1] += lr[1] * gain;
-                        if d.speed == 1.0 && d.frac == 0.0 {
+                        let step = d.rate();
+                        if step == 1.0 && d.frac == 0.0 {
                             d.position += 1;
                         } else {
-                            let next = d.frac + d.speed;
+                            let next = d.frac + step;
                             d.position += next.floor() as usize;
                             d.frac = next.fract();
                         }
@@ -630,7 +928,9 @@ impl Mixer {
                 self.echo_pos = (self.echo_pos + 1) % len;
             }
             if let Some(fade) = self.fade {
-                if fade.done >= fade.length {
+                // A hand-made fade also ends when the outgoing song does.
+                let out_done = fade.manual && self.decks[1 - self.active].remaining_frames() == 0;
+                if fade.done >= fade.length || out_done {
                     self.complete_fade();
                 }
             }
@@ -966,5 +1266,140 @@ mod tests {
         m.render(&mut out);
         assert!(out.iter().all(|s| *s == 0.0));
         assert_eq!(m.active_deck().position, 0);
+    }
+
+    fn render_frames(m: &mut Mixer, frames: usize) -> Vec<f32> {
+        let mut out = vec![0.0; 2 * frames];
+        m.render(&mut out);
+        out
+    }
+
+    #[test]
+    fn tempo_control_speeds_a_deck_up_and_survives_reloads() {
+        let mut m = Mixer::new(100);
+        m.set_controls(
+            "a",
+            DeckControl {
+                tempo: 1.08,
+                trim_db: 0.0,
+            },
+        );
+        // Set before the song loads: applied when it does.
+        m.play_now("a".into(), constant(1.0, 1000));
+        render_frames(&mut m, 100);
+        assert_eq!(m.active_deck().position, 108);
+        assert!((m.running()[0].rate - 1.08).abs() < 1e-9);
+    }
+
+    #[test]
+    fn trim_glides_to_its_gain() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.set_controls(
+            "a",
+            DeckControl {
+                tempo: 1.0,
+                trim_db: -6.0,
+            },
+        );
+        let out = render_frames(&mut m, 100);
+        // Gliding, never a jump.
+        assert!(out[0] > 0.97 && out[2] < out[0]);
+        assert!((out[2 * 99] - 0.501).abs() < 0.01, "{}", out[2 * 99]);
+    }
+
+    #[test]
+    fn early_deck_runs_silently_and_fades_in_where_it_is() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(0.5, 10_000));
+        assert!(m.start_early("b".into(), constant(0.25, 10_000), 1.0));
+        let out = render_frames(&mut m, 200);
+        // Only deck A on the master.
+        assert_eq!(out[2 * 199], 0.5);
+        let early = m.running().into_iter().find(|d| d.track_id == "b").unwrap();
+        assert!(early.early && !early.on_air);
+        assert!((early.position - 3.0).abs() < 1e-9);
+        assert_eq!(m.loaded().len(), 2);
+        // Paused: it stands still.
+        m.hold_early(true);
+        render_frames(&mut m, 100);
+        assert!((m.running()[1].position - 3.0).abs() < 1e-9);
+        m.hold_early(false);
+        // A fade (as the automix or "fade to next" starts it) keeps going
+        // from where the early deck is.
+        m.crossfade_to("b".into(), constant(0.25, 10_000), 1.0, 0.0);
+        render_frames(&mut m, 200);
+        assert_eq!(m.active_deck().track_id.as_deref(), Some("b"));
+        assert_eq!(m.active_deck().position, 500);
+        assert!(!m.active_deck().early);
+    }
+
+    #[test]
+    fn scheduled_fade_takes_the_early_deck() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(0.5, 10_000));
+        m.start_early("b".into(), constant(0.25, 10_000), 0.0);
+        render_frames(&mut m, 100);
+        m.crossfade_at(
+            "b".into(),
+            constant(0.25, 10_000),
+            0.5,
+            30.0,
+            1.5,
+            1.0,
+            TransitionStyle::Blend,
+            0.5,
+        );
+        render_frames(&mut m, 200);
+        assert_eq!(m.active_deck().track_id.as_deref(), Some("b"));
+        assert_eq!(m.active_deck().position, 300);
+    }
+
+    #[test]
+    fn cut_takes_the_early_deck_where_it_is() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(0.5, 10_000));
+        m.start_early("b".into(), constant(0.25, 10_000), 0.0);
+        render_frames(&mut m, 100);
+        assert!(m.play_now("b".into(), constant(0.25, 10_000)));
+        assert_eq!(m.active_deck().position, 100);
+        assert_eq!(m.running().len(), 1);
+    }
+
+    #[test]
+    fn crossfader_by_hand_mixes_in_and_back() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 10_000));
+        // Nothing runs early: nothing to fade to.
+        assert_eq!(m.crossfade_manual("b", 0.5), None);
+        m.start_early("b".into(), constant(1.0, 10_000), 0.0);
+        assert_eq!(m.crossfade_manual("b", 0.5).as_deref(), Some("b"));
+        let out = render_frames(&mut m, 300);
+        // Half way stays half way (no automatic progress).
+        assert!((out[2 * 299] - 0.5f32.sqrt() * 2.0).abs() < 0.01);
+        assert!(m.is_fading());
+        // Back to A: B runs on silently as an early start.
+        assert_eq!(m.crossfade_manual("b", 0.0).as_deref(), Some("a"));
+        assert!(!m.is_fading());
+        let b = m.running().into_iter().find(|d| d.track_id == "b").unwrap();
+        assert!(b.early && b.position > 2.9);
+        // All the way to B ends the fade.
+        assert_eq!(m.crossfade_manual("b", 1.0).as_deref(), Some("b"));
+        assert!(!m.is_fading());
+        assert_eq!(m.running().len(), 1);
+    }
+
+    #[test]
+    fn crossfader_takes_over_an_automatic_fade() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 10_000));
+        m.crossfade_to("b".into(), constant(1.0, 10_000), 1.0, 0.0);
+        render_frames(&mut m, 20);
+        // Pulled back towards A (a in the fade = 0.8 of the way to A).
+        assert_eq!(m.crossfade_manual("a", 0.8).as_deref(), Some("b"));
+        let p = m.fade_progress().unwrap();
+        assert!((p - 0.2).abs() < 0.01, "{p}");
+        render_frames(&mut m, 500);
+        assert!((m.fade_progress().unwrap() - 0.2).abs() < 0.01);
     }
 }
