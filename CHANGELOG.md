@@ -4,6 +4,7 @@
 
 ### Features
 
+* **youtube:** YouTube songs in the library, YouTube sign-in, and YouTube playback fixes ([#224](https://github.com/philippsimon/ai-disco/pull/224))
 * **library:** choose the music folder in Settings > Library ([#211](https://github.com/philippsimon/ai-disco/pull/211))
 * **library:** pre-listen to library songs on the headphones ([#204](https://github.com/philippsimon/ai-disco/pull/204))
 * install updates in the app on Windows and Linux after confirmation ([#202](https://github.com/philippsimon/ai-disco/pull/202))
