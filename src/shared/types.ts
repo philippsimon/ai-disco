@@ -1166,8 +1166,6 @@ export interface YouTubeStatus {
 
 // Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)
 export interface WaveSettings {
-  /** Show the waveforms of both decks above the music view. */
-  show: boolean
   /** Seconds of audio visible around the play position. */
   windowSecs: number
   /** Also analyse library songs that are not in the playlist. */

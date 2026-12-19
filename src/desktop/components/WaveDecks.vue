@@ -113,12 +113,6 @@ async function setZoom(dir: 1 | -1) {
   await engine.setWaveSettings(settings.value)
 }
 
-async function hide() {
-  if (!settings.value) return
-  settings.value = { ...settings.value, show: false }
-  await engine.setWaveSettings(settings.value)
-}
-
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
   settings.value = await engine.waveSettings().catch(() => null)
@@ -135,7 +129,7 @@ defineExpose({ settings })
 </script>
 
 <template>
-  <section v-if="settings?.show" class="waves" data-testid="waves" :aria-label="t('desktop.waves.label')">
+  <section class="waves" data-testid="waves" :aria-label="t('desktop.waves.label')">
     <div
       v-for="(lane, i) in lanes"
       :key="lane.key"
@@ -168,11 +162,8 @@ defineExpose({ settings })
           <span v-else class="state">{{ t('desktop.waves.empty') }}</span>
           <div v-if="i === 0" class="tools">
             <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
-            <span class="window">{{ t('desktop.waves.window', { secs: settings.windowSecs }) }}</span>
+            <span class="window">{{ t('desktop.waves.window', { secs: settings?.windowSecs ?? 12 }) }}</span>
             <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
-            <button type="button" class="hide" data-testid="wave-hide" :title="t('desktop.waves.hideHint')" @click="hide">
-              {{ t('desktop.waves.hide') }}
-            </button>
           </div>
         </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
