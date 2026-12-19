@@ -25,6 +25,13 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// Guest votes and reactions.
+    pub votes: crate::votes::VoteSettings,
+    /// Played history and how the planner uses it.
+    pub history: crate::history::HistorySettings,
+    /// Event timeline with phases.
+    pub timeline: crate::timeline::Timeline,
+    pub replan: crate::replan::ReplanSettings,
     /// New-version notice (`updates.rs`).
     pub updates: crate::updates::UpdateSettings,
     /// Do-not-play list and content filters.
@@ -52,6 +59,8 @@ pub struct AudioSettings {
     pub beat_match: bool,
     /// Largest tempo change for matching, in percent.
     pub max_tempo_change_pct: f64,
+    /// Add library songs when the playlist runs out.
+    pub keep_playing: bool,
 }
 
 impl Default for AudioSettings {
@@ -65,6 +74,7 @@ impl Default for AudioSettings {
             rules: Vec::new(),
             beat_match: true,
             max_tempo_change_pct: 8.0,
+            keep_playing: true,
         }
     }
 }
@@ -114,6 +124,8 @@ pub struct MoodSettings {
     pub lights: bool,
     /// Let the AI adapt the next songs when the mood changes.
     pub steer: bool,
+    /// What to do when the dance floor empties after a song change.
+    pub rescue: crate::floor::Rescue,
 }
 
 impl Default for MoodSettings {
@@ -122,6 +134,7 @@ impl Default for MoodSettings {
             enabled: false,
             lights: true,
             steer: false,
+            rescue: crate::floor::Rescue::Next,
         }
     }
 }
@@ -161,6 +174,10 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            votes: crate::votes::VoteSettings::default(),
+            history: crate::history::HistorySettings::default(),
+            timeline: crate::timeline::Timeline::default(),
+            replan: crate::replan::ReplanSettings::default(),
             updates: crate::updates::UpdateSettings::default(),
             audio: AudioSettings::default(),
             rules: crate::rules::ContentRules::default(),

@@ -248,6 +248,29 @@
     }
   },
   "ipc": {
+    "floor_view": {"fill": 0.64, "fillers": 3, "rescue": null, "rescueSecsAgo": null, "reactions": [{"trackId": "t3", "title": "Midnight Groove", "artist": "Demo Collective", "before": 0.42, "after": 0.71, "verdict": "filled"}, {"trackId": "t2", "title": "Slow Lights", "artist": "Demo Collective", "before": 0.55, "after": 0.48, "verdict": "held"}]},
+    "floor_reset": null,
+    "votes_feedback": {"reactions": {"fire": 7, "love": 3, "tooLoud": 1}, "voted": [{"id": "t5", "title": "Satellite Hearts", "artist": "Echo Avenue", "votes": 5, "mine": false}, {"id": "t4", "title": "Midnight Roller", "artist": "Velvet Engine", "votes": 2, "mine": true}]},
+    "votes_settings": {"enabled": true, "promoteAt": 3, "flash": true},
+    "votes_set_settings": null,
+    "history_settings": {"enabled": true, "useInPlanning": true, "avoidLastEvent": false},
+    "history_set_settings": null,
+    "history_events": [{"id": "2026-12-19T19-00", "startedAt": 1766170800, "songs": 6, "skipped": 1}, {"id": "2026-11-28T18-30", "startedAt": 1764354600, "songs": 58, "skipped": 4}],
+    "history_event": [{"trackId": "t1", "path": "/Music/The Night Shifts/Neon Skyline.flac", "title": "Neon Skyline", "artist": "The Night Shifts", "startedAt": 1766170800, "playedSecs": 224, "durationSecs": 224, "skipped": false, "crowd": 0.35, "wished": false}, {"trackId": "t2", "path": "/Music/Lena & The Lights/Golden Hour Groove.flac", "title": "Golden Hour Groove", "artist": "Lena & The Lights", "startedAt": 1766171030, "playedSecs": 251, "durationSecs": 251, "skipped": false, "crowd": 0.52, "wished": false}, {"trackId": "t3", "path": "/Music/Pixel Parade/Dance Floor Fever.flac", "title": "Dance Floor Fever", "artist": "Pixel Parade", "startedAt": 1766171260, "playedSecs": 208, "durationSecs": 208, "skipped": false, "crowd": 0.78, "wished": false}, {"trackId": "t4", "path": "/Music/Velvet Engine/Midnight Roller.flac", "title": "Midnight Roller", "artist": "Velvet Engine", "startedAt": 1766171490, "playedSecs": 41, "durationSecs": 236, "skipped": true, "crowd": null, "wished": false}, {"trackId": "t5", "path": "/Music/Echo Avenue/Satellite Hearts.flac", "title": "Satellite Hearts", "artist": "Echo Avenue", "startedAt": 1766171720, "playedSecs": 199, "durationSecs": 199, "skipped": false, "crowd": 0.83, "wished": true}, {"trackId": "t6", "path": "/Music/DJ Orbit/Bassline Boulevard.flac", "title": "Bassline Boulevard", "artist": "DJ Orbit", "startedAt": 1766171950, "playedSecs": 312, "durationSecs": 312, "skipped": false, "crowd": 0.66, "wished": false}],
+    "history_export": null,
+    "playlists_list": [{"id": "anna-ben-wedding", "name": "Anna & Ben's wedding", "songs": 64, "minutes": 251.5}, {"id": "summer-garden-party", "name": "Summer garden party", "songs": 38, "minutes": 142.2}],
+    "templates_list": [{"id": "wedding", "name": "Wedding", "occasion": "Wedding, reception from 6 pm, first dance at 9, party until 2"}, {"id": "birthday", "name": "40th birthday", "occasion": "40th birthday, 80s and 90s, slow songs at the end"}],
+    "timeline_get": {"timeline": {"autoSwitch": true, "plan": [["t1"], ["t2", "t3"], ["t4", "t5", "t6", "t7"]], "phases": [{"name": "Dinner", "start": "18:00", "minutes": 90, "mood": "quiet, warm songs that do not disturb conversation", "energy": 1, "fixed": []}, {"name": "First dance", "start": "20:30", "minutes": 10, "mood": "the couple's song, romantic", "energy": 2, "fixed": ["t2"]}, {"name": "Party", "start": "20:40", "minutes": 200, "mood": "dance floor hits for all ages, building to peaks", "energy": 5, "fixed": []}]}, "current": 1},
+    "timeline_set": null,
+    "timeline_use": null,
+    "timeline_start_phase": null,
+    "timeline_tick": null,
+    "replan_view": {"settings": {"enabled": true, "everySongs": 3, "window": 6, "autoApply": false}, "locked": ["t3"], "proposal": {"before": [{"id": "t3", "path": "/Music/Pixel Parade/Dance Floor Fever.flac", "title": "Dance Floor Fever", "artist": "Pixel Parade", "album": null, "genre": "Dance", "year": 1994, "durationSecs": 208}, {"id": "t4", "path": "/Music/Velvet Engine/Midnight Roller.flac", "title": "Midnight Roller", "artist": "Velvet Engine", "album": null, "genre": "Funk", "year": 1983, "durationSecs": 236}], "after": [{"id": "t3", "path": "/Music/Pixel Parade/Dance Floor Fever.flac", "title": "Dance Floor Fever", "artist": "Pixel Parade", "album": null, "genre": "Dance", "year": 1994, "durationSecs": 208}, {"id": "t2", "path": "/Music/Lena & The Lights/Golden Hour Groove.flac", "title": "Golden Hour Groove", "artist": "Lena & The Lights", "album": null, "genre": "Disco", "year": 1979, "durationSecs": 251}], "reason": "The floor is full: keep the disco energy before the breather.", "automatic": true}, "songsSince": 0},
+    "replan_now": null,
+    "replan_lock": null,
+    "replan_apply": null,
+    "replan_dismiss": null,
+    "replan_set_settings": null,
     "updates_check": null,
     "updates_settings": {
       "check": true,
@@ -1484,12 +1507,14 @@
       "volumeDb": 0,
       "beatMatch": true,
       "maxTempoChangePct": 8,
+      "keepPlaying": true,
       "rules": [
         { "name": "Dinner", "from": "18:00", "to": "20:30", "levelDb": -12, "enabled": true },
         { "name": "Quiet hours", "from": "22:00", "to": "06:00", "levelDb": -6, "enabled": true }
       ]
     },
-    "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0 },
+    "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0, "outputRestarts": 0, "outputDown": false, "emergencySongs": 0, "recording": null },
+    "audio_record": "/Users/demo/AI Disco/recordings/set-2026-12-19-2130.wav",
     "audio_set_settings": null,
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",
