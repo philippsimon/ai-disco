@@ -249,6 +249,7 @@ const en = {
     remote: {
       button: 'Phone remote',
       openOnPhone: 'Open on a phone in the same Wi-Fi:',
+      orName: "or by name:",
       changePassword: 'Change DJ password',
       setPassword: 'Set a DJ password (required)',
       save: 'Save',
@@ -607,10 +608,13 @@ const en = {
     play: 'Play',
     no: 'No',
     connecting: 'Connecting…',
+    reconnectingLast: "Connection lost. Reconnecting… The playlist below is the last one seen.",
+    reconnecting: "Connection lost. Reconnecting…",
   },
   guest: {
     title: 'AI Disco · Wishes',
     unreachable: 'Cannot reach the DJ. Are you in the party Wi-Fi?',
+    offlineLast: "Connection lost. Showing the last songs seen; trying again…",
     thanks: 'Thanks! The DJ is checking your wish.',
     checking: 'Checking…',
     playing: 'Playing now!',

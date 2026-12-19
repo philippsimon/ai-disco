@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import type { GuestQueue, GuestWish, WishKind } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
+import { backoffDelay, onWake, recall, remember } from '../shared/reconnect'
 import LanguageSelect from '../shared/LanguageSelect.vue'
 import { locale, setLocale, t } from '../shared/i18n'
 
@@ -15,22 +16,36 @@ const name = ref(localStorage.getItem('ai-disco-guest-name') ?? '')
 const message = ref('')
 const error = ref('')
 const sending = ref(false)
-let timer: ReturnType<typeof setInterval> | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+const QUEUE_KEY = 'ai-disco-guest-queue'
 
+let failures = 0
+let stopWake: (() => void) | undefined
+
+/** Polls every 5 s; backs off while the Wi-Fi is gone, at once when it is back. */
 async function refresh() {
+  clearTimeout(timer)
   try {
     ;[queue.value, mine.value] = await Promise.all([api.queue(), api.myWishes()])
+    remember(QUEUE_KEY, queue.value)
     error.value = ''
+    failures = 0
   } catch {
-    error.value = t('guest.unreachable')
+    error.value = queue.value ? t('guest.offlineLast') : t('guest.unreachable')
+    failures++
   }
+  timer = setTimeout(refresh, failures ? backoffDelay(failures) : 5000)
 }
 
 onMounted(() => {
+  queue.value = recall<GuestQueue>(QUEUE_KEY) ?? queue.value
   void refresh()
-  timer = setInterval(refresh, 5000)
+  stopWake = onWake(() => void refresh())
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  clearTimeout(timer)
+  stopWake?.()
+})
 
 async function send() {
   message.value = ''

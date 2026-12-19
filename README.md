@@ -60,6 +60,7 @@ control from yours.
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
 | ✅ | **Ready before the doors open.** One click prepares the whole playlist ahead of the party: beats and song parts analysed, lyrics fetched, light scenes planned. A checklist shows what is still missing, sound, lights, AI, remote and screens are checked, and a rig test lights one fixture at a time, so the evening runs without internet. | In development |
 | 🧭 | **Set up in two minutes, or just try it.** A short first-run guide walks through your music folder, the AI, the phone remote and the lights. No music or lights yet? The demo adds generated songs with lyrics and a virtual rig, so you can try everything right away. | In development |
+| 📶 | **Made for party Wi-Fi.** Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local. | In development |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
 <!-- features:end -->

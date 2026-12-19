@@ -235,6 +235,7 @@ const fr: Messages = {
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',
+      orName: "ou par son nom :",
       changePassword: 'Changer le mot de passe DJ',
       setPassword: 'Définir un mot de passe DJ (obligatoire)',
       save: 'Enregistrer',
@@ -593,10 +594,13 @@ const fr: Messages = {
     play: 'Jouer',
     no: 'Non',
     connecting: 'Connexion…',
+    reconnectingLast: "Connexion perdue. Reconnexion… La playlist ci-dessous est la dernière reçue.",
+    reconnecting: "Connexion perdue. Reconnexion…",
   },
   guest: {
     title: 'AI Disco · Envies',
     unreachable: 'Impossible de joindre le DJ. Êtes-vous sur le Wi-Fi de la fête ?',
+    offlineLast: "Connexion perdue. Dernières chansons connues affichées ; nouvel essai…",
     thanks: 'Merci ! Le DJ examine votre envie.',
     checking: 'Vérification…',
     playing: 'En cours de lecture !',
