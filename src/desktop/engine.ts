@@ -6,6 +6,8 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  DjFeedback,
+  VoteSettings,
   EventSummary,
   HistorySettings,
   PlayRecord,
@@ -149,6 +151,10 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const votesFeedback = () => invoke<DjFeedback>('votes_feedback')
+export const voteSettings = () => invoke<VoteSettings>('votes_settings')
+export const setVoteSettings = (settings: VoteSettings) => invoke<void>('votes_set_settings', { settings })
 
 export const historySettings = () => invoke<HistorySettings>('history_settings')
 export const setHistorySettings = (settings: HistorySettings) => invoke<void>('history_set_settings', { settings })
