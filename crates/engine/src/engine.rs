@@ -51,6 +51,19 @@ pub struct Engine {
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
     /// Pre-event check running in the background (`prepare.rs`).
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
+    audio_status: Mutex<AudioStatus>,
+}
+
+/// Live sound state for the settings view.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioStatus {
+    /// Master level in dB after volume and rules.
+    pub master_db: f64,
+    /// Name of the volume rule that turns the music down now.
+    pub rule: Option<String>,
+    /// Recent limiter gain reduction in dB (warning above 3 dB).
+    pub limiter_db: f32,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -174,6 +187,7 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            audio_status: Mutex::new(AudioStatus::default()),
             prepare: Mutex::new(Default::default()),
         });
         {
@@ -195,8 +209,10 @@ impl Engine {
         }
         {
             let weak = Arc::downgrade(&engine);
-            engine.player.set_gain_source(Arc::new(move |id| {
-                weak.upgrade().map(|e| e.track_gain(id)).unwrap_or(1.0)
+            engine.player.set_hint_source(Arc::new(move |id| {
+                weak.upgrade()
+                    .map(|e| e.track_hints(id))
+                    .unwrap_or_default()
             }));
             let audio = engine.audio_settings();
             engine.apply_audio(&audio);
@@ -351,6 +367,39 @@ impl Engine {
         mix.limiter = a
             .limiter
             .then(|| crate::loudness::Limiter::new(mix.rate, a.ceiling_db));
+        drop(mix);
+        self.apply_volume_at(crate::volume::local_minute());
+    }
+
+    /// Sets the master level from the volume and the rules active at
+    /// `minute` after local midnight.
+    fn apply_volume_at(&self, minute: u32) {
+        let a = lock(&self.settings).audio.clone();
+        let rule_db = crate::volume::level_at(&a.rules, minute);
+        let target = crate::loudness::db_to_gain(a.volume_db + rule_db);
+        let mut mix = lock(self.player.mixer());
+        mix.master_target = target;
+        let reduction = mix.take_limiter_reduction_db();
+        drop(mix);
+        let mut st = lock(&self.audio_status);
+        st.master_db = ((a.volume_db + rule_db) * 10.0).round() / 10.0;
+        st.rule = a
+            .rules
+            .iter()
+            .find(|r| r.active_at(minute) && r.level_db < 0.0)
+            .map(|r| r.name.clone());
+        // Remember the strongest reduction of the last seconds.
+        st.limiter_db = (st.limiter_db * 0.8).max(reduction);
+    }
+
+    /// Master level, active rule and how hard the limiter works.
+    pub fn audio_status(&self) -> AudioStatus {
+        lock(&self.audio_status).clone()
+    }
+
+    /// Called once a second by the control loop.
+    fn audio_tick(&self) {
+        self.apply_volume_at(crate::volume::local_minute());
     }
 
     /// Measured loudness of a track in LUFS, once it was analysed.
@@ -365,6 +414,32 @@ impl Engine {
         match (a.normalize, self.track_loudness(track_id)) {
             (true, Some(lufs)) => crate::loudness::normalisation_gain(lufs, a.target_lufs),
             _ => 1.0,
+        }
+    }
+
+    /// Gain and cue points for a track: the DJ's cue points from the song
+    /// file win over the detected ones.
+    pub fn track_hints(&self, track_id: &str) -> crate::player::TrackHints {
+        let a = self.lights.analysis(track_id);
+        let (dj_in, dj_out) = lock(&self.songs)
+            .get(track_id)
+            .map(|r| (r.cue_in, r.cue_out))
+            .unwrap_or_default();
+        crate::player::TrackHints {
+            gain: self.track_gain(track_id),
+            cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
+            cue_out: dj_out.or(a.and_then(|a| a.cue_out)),
+        }
+    }
+
+    /// Sets the DJ's cue points of a song (None = detected) and saves them
+    /// in its song file.
+    pub fn set_cue_points(&self, track_id: &str, cue_in: Option<f64>, cue_out: Option<f64>) {
+        let mut songs = lock(&self.songs);
+        if let Some(mut r) = songs.get(track_id).cloned() {
+            r.cue_in = cue_in.map(|v| v.max(0.0));
+            r.cue_out = cue_out.map(|v| v.max(0.0));
+            songs.save(r);
         }
     }
 
@@ -941,11 +1016,18 @@ impl Engine {
 fn spawn_control_loop(engine: Weak<Engine>) {
     std::thread::Builder::new()
         .name("engine-control".into())
-        .spawn(move || loop {
-            let Some(e) = engine.upgrade() else { break };
-            e.player.tick();
-            drop(e);
-            std::thread::sleep(Duration::from_millis(100));
+        .spawn(move || {
+            let mut n: u64 = 0;
+            loop {
+                let Some(e) = engine.upgrade() else { break };
+                e.player.tick();
+                if n.is_multiple_of(10) {
+                    e.audio_tick();
+                }
+                drop(e);
+                n += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
         })
         .expect("spawn control loop");
 }
@@ -990,5 +1072,27 @@ mod tests {
         assert_eq!(e.audio_settings().target_lufs, -6.0);
         // Unknown tracks are not changed.
         assert_eq!(e.track_gain("nope"), 1.0);
+    }
+
+    #[test]
+    fn volume_rules_turn_the_master_down() {
+        let e = Engine::headless(None);
+        e.set_audio_settings(crate::settings::AudioSettings {
+            volume_db: -3.0,
+            rules: vec![crate::volume::VolumeRule {
+                name: "Quiet hours".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        e.apply_volume_at(23 * 60);
+        let s = e.audio_status();
+        assert_eq!(s.master_db, -9.0);
+        assert_eq!(s.rule.as_deref(), Some("Quiet hours"));
+        let target = lock(e.player.mixer()).master_target;
+        assert!((target - crate::loudness::db_to_gain(-9.0)).abs() < 1e-6);
+        e.apply_volume_at(12 * 60);
+        assert_eq!(e.audio_status().master_db, -3.0);
+        assert_eq!(e.audio_status().rule, None);
     }
 }

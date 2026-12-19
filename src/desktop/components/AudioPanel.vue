@@ -1,17 +1,36 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import type { AudioSettings } from '../../shared/types'
+import { onMounted, onUnmounted, ref } from 'vue'
+import type { AudioSettings, AudioStatus } from '../../shared/types'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
 const settings = ref<AudioSettings | null>(null)
+const status = ref<AudioStatus | null>(null)
+let timer: ReturnType<typeof setInterval> | undefined
+
+async function refreshStatus() {
+  status.value = await engine.audioStatus()
+}
 
 onMounted(async () => {
   settings.value = await engine.audioSettings()
+  await refreshStatus()
+  timer = setInterval(() => void refreshStatus(), 1000)
 })
+onUnmounted(() => clearInterval(timer))
+
+function addRule() {
+  settings.value?.rules.push({ name: t('desktop.sound.quietHours'), from: '22:00', to: '06:00', levelDb: -6, enabled: true })
+  void save()
+}
+
+function removeRule(i: number) {
+  settings.value?.rules.splice(i, 1)
+  void save()
+}
 
 async function save() {
-  if (settings.value) await engine.setAudioSettings({ ...settings.value })
+  if (settings.value) await engine.setAudioSettings({ ...settings.value, rules: settings.value.rules.map((r) => ({ ...r })) })
 }
 </script>
 
@@ -51,6 +70,33 @@ async function save() {
         @change="save"
       />
     </label>
+    <h3>{{ t('desktop.sound.venue') }}</h3>
+    <label class="field">
+      {{ t('desktop.sound.volume', { db: settings.volumeDb.toFixed(0) }) }}
+      <input v-model.number="settings.volumeDb" type="range" min="-30" max="0" step="1" @change="save" />
+    </label>
+    <ul class="rules">
+      <li v-for="(r, i) in settings.rules" :key="i" data-testid="volume-rule">
+        <input v-model="r.enabled" type="checkbox" :aria-label="t('desktop.sound.ruleOn')" @change="save" />
+        <input v-model="r.name" class="name" :aria-label="t('desktop.sound.ruleName')" @change="save" />
+        <input v-model="r.from" type="time" :aria-label="t('desktop.sound.from')" @change="save" />
+        <span aria-hidden="true">–</span>
+        <input v-model="r.to" type="time" :aria-label="t('desktop.sound.to')" @change="save" />
+        <label class="level">
+          {{ t('desktop.sound.level', { db: r.levelDb.toFixed(0) }) }}
+          <input v-model.number="r.levelDb" type="range" min="-30" max="0" step="1" @change="save" />
+        </label>
+        <button type="button" class="small" @click="removeRule(i)">{{ t('desktop.sound.removeRule') }}</button>
+      </li>
+    </ul>
+    <button type="button" class="add" data-testid="add-volume-rule" @click="addRule">{{ t('desktop.sound.addRule') }}</button>
+    <p v-if="status" class="muted" data-testid="audio-status">
+      {{ t('desktop.sound.status', { db: status.masterDb.toFixed(0) }) }}
+      <span v-if="status.rule">· {{ t('desktop.sound.ruleActive', { name: status.rule }) }}</span>
+    </p>
+    <p v-if="status && status.limiterDb > 3" class="warn" role="status" data-testid="limit-warning">
+      {{ t('desktop.sound.limitReached', { db: status.limiterDb.toFixed(0) }) }}
+    </p>
   </section>
 </template>
 
@@ -59,5 +105,12 @@ async function save() {
 h2 { margin: 0; font-size: 1.15rem; }
 .muted { color: var(--muted); margin: 0; font-size: 0.9rem; }
 .check { display: flex; gap: 0.5rem; align-items: center; }
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.rules li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.rules .name { inline-size: 10rem; }
+.level { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); }
+.add { align-self: flex-start; }
+h3 { margin: 0.5rem 0 0; font-size: 1rem; }
+.warn { margin: 0; color: var(--warning, #ffb020); font-weight: 600; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.85rem; max-inline-size: 24rem; }
 </style>

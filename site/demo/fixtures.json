@@ -248,6 +248,13 @@
     }
   },
   "ipc": {
+    "updates_check": null,
+    "updates_settings": {
+      "check": true,
+      "channel": "stable"
+    },
+    "updates_set_settings": null,
+    "updates_open": null,
     "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
     "rules_set": null,
     "demo_start": {
@@ -1235,6 +1242,7 @@
     },
     "lights_set_config": null,
     "lights_templates": ["tbar-pars-heads", "four-bar", "booth-and-rear-heads", "totems-uplights", "effects-add-ons"],
+    "lights_live": null,
     "lights_profiles": [
       {
         "name": "RGB PAR (3ch)",
@@ -1471,8 +1479,14 @@
       "normalize": true,
       "targetLufs": -14,
       "limiter": true,
-      "ceilingDb": -1
+      "ceilingDb": -1,
+      "volumeDb": 0,
+      "rules": [
+        { "name": "Dinner", "from": "18:00", "to": "20:30", "levelDb": -12, "enabled": true },
+        { "name": "Quiet hours", "from": "22:00", "to": "06:00", "levelDb": -6, "enabled": true }
+      ]
     },
+    "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0 },
     "audio_set_settings": null,
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",

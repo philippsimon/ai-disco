@@ -29,6 +29,9 @@ export interface PlayerState {
   loading: number | null
   upcoming: Upcoming[]
   error: string | null
+  /** Where the playing song starts and mixes out (detected or set by the DJ). */
+  cueInSecs?: number
+  cueOutSecs?: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)
@@ -103,6 +106,13 @@ export interface FixtureGroup {
 /** Rig templates (crates/engine/src/lights/templates.rs). */
 export const RIG_TEMPLATES = ['tbar-pars-heads', 'four-bar', 'booth-and-rear-heads', 'totems-uplights', 'effects-add-ons'] as const
 export type RigTemplateId = (typeof RIG_TEMPLATES)[number]
+/** Live effects (crates/engine/src/lights/live.rs). */
+export type LiveFx =
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+  | { type: 'blackout'; on: boolean }
+  | { type: 'colour'; hue: number; amount: number }
 
 export type OutputConfig =
   | { kind: 'off' }
@@ -231,6 +241,8 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Live effects playing now. */
+  live?: string[]
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
@@ -467,6 +479,23 @@ export interface AudioSettings {
   targetLufs: number
   limiter: boolean
   ceilingDb: number
+  volumeDb: number
+  rules: VolumeRule[]
+}
+
+/** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
+export interface VolumeRule {
+  name: string
+  from: string
+  to: string
+  levelDb: number
+  enabled: boolean
+}
+
+export interface AudioStatus {
+  masterDb: number
+  rule: string | null
+  limiterDb: number
 }
 
 export interface VideoSettings {
@@ -613,6 +642,17 @@ export interface PrepareReport {
   identifying: number | null
 }
 
+/** New-version notice (crates/engine/src/updates.rs). */
+export interface UpdateSettings {
+  check: boolean
+  channel: 'stable' | 'test'
+}
+
+export interface UpdateInfo {
+  version: string
+  url: string
+  test: boolean
+}
 
 /** What starting the demo did (crates/engine/src/demo.rs). */
 export interface DemoInfo {
