@@ -899,20 +899,6 @@ mod tests {
     #[test]
     fn dj_target_and_focus_aim_the_heads() {
         let mut head = PatchedFixture {
-    fn shutdown_stops_the_loop_after_a_blackout() {
-        let show = LightShow::new(LightConfig::default(), None);
-        show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
-        show.shutdown();
-        assert!(show.stopped.load(Ordering::SeqCst));
-        let mut u = dmx::Universes::new();
-        u.insert(3, [255u8; 512]);
-        assert_eq!(blackout_like(&u)[&3], [0u8; 512]);
-    }
-
-    #[test]
-    fn zones_and_flash_limit_apply_to_live_frames() {
-        use crate::lights::safety::Zone;
-        let head = PatchedFixture {
             name: "Head".into(),
             profile: builtin_profiles()
                 .into_iter()
@@ -938,6 +924,29 @@ mod tests {
         }));
         let l = show.frame(&mixer);
         assert_eq!((l[1].pan, l[1].tilt, l[1].dimmer), (0.9, 0.1, 1.0));
+    }
+
+    #[test]
+    fn shutdown_stops_the_loop_after_a_blackout() {
+        let show = LightShow::new(LightConfig::default(), None);
+        show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
+        show.shutdown();
+        assert!(show.stopped.load(Ordering::SeqCst));
+        let mut u = dmx::Universes::new();
+        u.insert(3, [255u8; 512]);
+        assert_eq!(blackout_like(&u)[&3], [0u8; 512]);
+    }
+
+    #[test]
+    fn zones_and_flash_limit_apply_to_live_frames() {
+        use crate::lights::safety::Zone;
+        let head = PatchedFixture {
+            name: "Head".into(),
+            profile: builtin_profiles()
+                .into_iter()
+                .find(|p| p.name.starts_with("Moving head"))
+                .unwrap(),
+            address: 1,
             zone: Some(Zone {
                 tilt_min: 0.9,
                 ..Default::default()
