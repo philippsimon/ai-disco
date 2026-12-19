@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
+import type { CameraEffect, CameraMode, LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
 import { column, cropLabel, defaultLyrics, nextScreenId, previewUrl, screenUrl, videoWall } from '../../shared/screens'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
 const LYRICS_STYLES: LyricsStyle[] = ['classic', 'neon', 'kinetic', 'flow', 'poster']
 const WORD_HIGHLIGHTS: WordHighlight[] = ['none', 'glow', 'underline', 'ball']
+const CAMERA_MODES: CameraMode[] = ['pip', 'full', 'chorus']
+const CAMERA_EFFECTS: CameraEffect[] = ['none', 'mirror', 'kaleidoscope', 'palette']
 
 const settings = ref<VideoSettings | null>(null)
 const monitors = ref<engine.MonitorInfo[]>([])
@@ -39,6 +41,7 @@ onMounted(async () => {
   s.overlays ??= { nowPlaying: false, wishQr: false, wifi: '', info: '', countdownTo: '', countdownLabel: '' }
   s.loopsDir ??= null
   s.clipMix ??= false
+  s.camera ??= { enabled: false, mode: 'pip', effect: 'mirror' }
   settings.value = s
   monitors.value = m
   void countLoops()
@@ -264,6 +267,24 @@ async function newKey() {
       </span>
       <label class="check">
         <input v-model="settings.clipMix" type="checkbox" :disabled="!settings.loopsDir" @change="save" /> {{ t('desktop.video.vjOn') }}
+      </label>
+    </fieldset>
+
+    <fieldset class="camera" data-testid="camera">
+      <legend>{{ t('desktop.video.cameraTitle') }}</legend>
+      <p class="muted">{{ t('desktop.video.cameraIntro') }}</p>
+      <label class="check"><input v-model="settings.camera.enabled" type="checkbox" @change="save" /> {{ t('desktop.video.cameraOn') }}</label>
+      <label>
+        {{ t('desktop.video.cameraMode') }}
+        <select v-model="settings.camera.mode" @change="save">
+          <option v-for="m in CAMERA_MODES" :key="m" :value="m">{{ t(`desktop.video.cameraModes.${m}`) }}</option>
+        </select>
+      </label>
+      <label>
+        {{ t('desktop.video.cameraEffect') }}
+        <select v-model="settings.camera.effect" @change="save">
+          <option v-for="e in CAMERA_EFFECTS" :key="e" :value="e">{{ t(`desktop.video.cameraEffects.${e}`) }}</option>
+        </select>
       </label>
     </fieldset>
 
