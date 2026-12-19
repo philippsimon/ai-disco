@@ -4,6 +4,8 @@
 
 ### Features
 
+* guests pick their wish from search suggestions, with a kiosk mode ([#186](https://github.com/philippsimon/ai-disco/pull/186))
+* find and buy links for guest wishes not in the library ([#178](https://github.com/philippsimon/ai-disco/pull/178))
 * **youtube:** YouTube links as songs with tapped beats and ahead-of-time analysis ([#185](https://github.com/philippsimon/ai-disco/pull/185))
 * waveform of both decks with beat markers and background analysis ([#182](https://github.com/philippsimon/ai-disco/pull/182))
 * **lights:** find fixtures by RDM and patch them automatically ([#179](https://github.com/philippsimon/ai-disco/pull/179))
