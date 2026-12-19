@@ -420,15 +420,66 @@ fn video_open(app: AppHandle, url: String, monitor: usize) -> Result<(), String>
     let scale = m.scale_factor();
     let pos = m.position().to_logical::<f64>(scale);
     let size = m.size().to_logical::<f64>(scale);
-    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
-        .title("AI Disco screen")
-        .position(pos.x, pos.y)
-        .inner_size(size.width, size.height)
-        .decorations(false)
-        .fullscreen(true)
+    let builder =
+        tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
+            .title("AI Disco screen");
+    // Fullscreen on the app's own monitor would cover the app with no way to
+    // close the screen: use a normal window there (the DJ can maximise it).
+    let builder = if shows_app(&app, m) {
+        builder
+            .position(pos.x + size.width * 0.2, pos.y + size.height * 0.2)
+            .inner_size(size.width * 0.6, size.height * 0.6)
+    } else {
+        builder
+            .position(pos.x, pos.y)
+            .inner_size(size.width, size.height)
+            .decorations(false)
+            .fullscreen(true)
+    };
+    builder.build().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// True when the main window is on monitor `m`.
+fn shows_app(app: &AppHandle, m: &tauri::Monitor) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .is_some_and(|a| a.position() == m.position() && a.size() == m.size())
+}
+
+const PREVIEW_LABEL: &str = "video-preview";
+
+/// Opens (or brings back) a normal, closable window that shows all screens
+/// scaled: `url` is the preview page served by the engine.
+#[tauri::command]
+fn video_preview(app: AppHandle, url: String) -> Result<(), String> {
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("Bad preview URL: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Preview URLs start with http://".into());
+    }
+    if let Some(w) = app.get_webview_window(PREVIEW_LABEL) {
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(&app, PREVIEW_LABEL, tauri::WebviewUrl::External(parsed))
+        .title("AI Disco preview")
+        .inner_size(1100.0, 520.0)
+        .min_inner_size(320.0, 200.0)
         .build()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+fn video_preview_close(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(PREVIEW_LABEL) {
+        let _ = w.destroy();
+    }
+}
+
+#[tauri::command]
+fn video_preview_open(app: AppHandle) -> bool {
+    app.get_webview_window(PREVIEW_LABEL).is_some()
 }
 
 #[tauri::command]
@@ -602,6 +653,9 @@ pub fn run() {
             video_monitors,
             video_open,
             video_close_all,
+            video_preview,
+            video_preview_close,
+            video_preview_open,
             video_open_monitors,
             qr_svg,
             mood_settings,

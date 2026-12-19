@@ -1873,6 +1873,9 @@
     "scene_revise": null,
     "scene_adapt": null,
     "scene_approve": null,
+    "video_preview": null,
+    "video_preview_close": null,
+    "video_preview_open": false,
     "playlist_tempos": "@tempos"
   },
   "http": {
