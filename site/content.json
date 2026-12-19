@@ -116,6 +116,14 @@
       "screenshot": "desktop-video"
     },
     {
+      "id": "prepare",
+      "icon": "✅",
+      "title": "Ready before the doors open",
+      "text": "One click prepares the whole playlist ahead of the party: beats and song parts analysed, lyrics fetched, light scenes planned. A checklist shows what is still missing, sound, lights, AI, remote and screens are checked, and a rig test lights one fixture at a time, so the evening runs without internet.",
+      "status": "in-progress",
+      "screenshot": "desktop-prepare"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
