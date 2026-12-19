@@ -2,6 +2,7 @@
 
 pub mod dmx;
 pub mod fade;
+pub mod feel;
 pub mod figures;
 pub mod fixture;
 pub mod fog;
