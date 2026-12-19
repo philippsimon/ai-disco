@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// Watched folders, metadata lookups, duplicates (`catalog.rs`).
+    pub library: crate::catalog::LibrarySettings,
     /// Guest votes and reactions.
     pub votes: crate::votes::VoteSettings,
     /// Played history and how the planner uses it.
@@ -176,6 +178,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            library: crate::catalog::LibrarySettings::default(),
             votes: crate::votes::VoteSettings::default(),
             history: crate::history::HistorySettings::default(),
             timeline: crate::timeline::Timeline::default(),

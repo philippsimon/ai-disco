@@ -85,6 +85,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "hue",
+      "icon": "💡",
+      "title": "Philips Hue joins the party",
+      "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once, pick an entertainment area, and the lamps follow beats, sections and lyrics in real time through the Hue Entertainment API, alone or together with DMX lights and in your groups.",
+      "status": "available"
+    },
+    {
       "id": "live",
       "icon": "🎹",
       "title": "Live buttons for accents",
@@ -110,6 +117,13 @@
       "icon": "🌫️",
       "title": "Fog timed for lasers",
       "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
+      "status": "available"
+    },
+    {
+      "id": "soundlight",
+      "icon": "🎙️",
+      "title": "Sound-to-light",
+      "text": "Lights never wait: a song that is still being analysed follows the beats heard live, and with nothing playing in the app a line-in or microphone drives the show, for a live band or another DJ.",
       "status": "available"
     },
     {
@@ -161,7 +175,7 @@
       "id": "karaoke",
       "icon": "🎤",
       "title": "Sing along",
-      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics.",
+      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. Switch the lead vocals off to make any song real karaoke.",
       "status": "available",
       "screenshot": "desktop-video"
     },
@@ -194,6 +208,14 @@
       "title": "Know when there is something new",
       "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
       "status": "in-progress"
+    },
+    {
+      "id": "library",
+      "icon": "📚",
+      "title": "A library that tidies itself",
+      "text": "Watch several music folders and new songs show up by themselves. Missing genre and year can be looked up on MusicBrainz, so the AI plans better playlists, and songs you have twice show once, from the best file.",
+      "status": "in-progress",
+      "screenshot": "desktop-library"
     },
     {
       "id": "platforms",

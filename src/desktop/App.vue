@@ -53,6 +53,7 @@ const openSettings = (s: SettingsSection) => {
 const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
+let unlistenLibrary: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
 let phaseTimer: ReturnType<typeof setInterval> | undefined
 
@@ -70,6 +71,7 @@ onMounted(async () => {
   showSetup.value = !localStorage.getItem(SETUP_KEY)
   state.value = await engine.playerState()
   unlisten = await engine.onPlayerState((s) => (state.value = s))
+  unlistenLibrary = await engine.onLibraryChanged(async () => (library.value = await engine.getLibrary()))
   // Show waiting guest wishes on the music tab while the settings are open.
   wishTimer = setInterval(countWishes, 5000)
   // Keyboard shortcuts for live control (MIDI runs in the engine).
@@ -81,6 +83,7 @@ onMounted(async () => {
 onUnmounted(() => {
   stopShortcuts?.()
   unlisten?.()
+  unlistenLibrary?.()
   clearInterval(wishTimer)
   clearInterval(phaseTimer)
 })
