@@ -41,6 +41,24 @@ async fn library_scan(engine: Eng<'_>, dir: PathBuf) -> Result<Vec<Track>, Strin
         .map_err(|e| e.to_string())
 }
 
+/// Demo mode: generated songs in the app data folder and a virtual rig.
+#[tauri::command]
+async fn demo_start(
+    app: AppHandle,
+    engine: Eng<'_>,
+) -> Result<ai_disco_engine::demo::DemoInfo, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("demo-songs");
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.start_demo(&dir))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
@@ -149,6 +167,21 @@ fn scene_approve(engine: Eng, track_id: String, approved: bool) -> Result<(), St
 #[tauri::command]
 fn scenes_to_adapt(engine: Eng) -> Vec<Track> {
     engine.scenes_to_adapt()
+}
+
+#[tauri::command]
+fn prepare_event(engine: Eng) -> bool {
+    engine.prepare_event()
+}
+
+#[tauri::command]
+fn prepare_report(engine: Eng) -> ai_disco_engine::prepare::PrepareReport {
+    engine.prepare_report()
+}
+
+#[tauri::command]
+fn lights_identify(engine: Eng, index: Option<usize>) {
+    engine.identify_fixture(index);
 }
 
 #[tauri::command]
@@ -281,6 +314,17 @@ fn wishes_list(engine: Eng) -> Vec<Wish> {
 #[tauri::command]
 fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
     engine.approve_wish(id)
+}
+
+/// VJ loops in the visuals folder.
+#[tauri::command]
+fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
+    engine.vj_loops().as_ref().clone()
+}
+
+#[tauri::command]
+fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
+    engine.decide_dedication(id, show)
 }
 
 #[tauri::command]
@@ -611,6 +655,7 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            demo_start,
             playlist_set,
             player_switch,
             player_next,
@@ -633,6 +678,9 @@ pub fn run() {
             scene_adapt,
             scene_approve,
             scenes_to_adapt,
+            prepare_event,
+            prepare_report,
+            lights_identify,
             songs_dir,
             lights_status,
             ai_key_set,
@@ -644,6 +692,8 @@ pub fn run() {
             wishes_list,
             wishes_approve,
             wishes_reject,
+            wishes_dedication,
+            video_loops,
             guests_settings,
             guests_set_settings,
             images_list,

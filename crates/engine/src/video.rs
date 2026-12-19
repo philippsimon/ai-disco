@@ -125,6 +125,23 @@ pub struct Screen {
     pub content: ScreenContent,
     #[serde(default)]
     pub lyrics: LyricsDisplay,
+    /// Projection mapping (#117): where the picture's corners go on the
+    /// screen, top-left, top-right, bottom-right, bottom-left, as fractions
+    /// of the screen. `None` fills the screen.
+    #[serde(default)]
+    pub corners: Option<Corners>,
+}
+
+/// Four corner points `[x, y]`, fractions of the screen.
+pub type Corners = [[f64; 2]; 4];
+
+/// Corners kept near the screen (a corner may reach half a screen past
+/// the edge); `None` for non-numbers.
+pub fn clamp_corners(c: Corners) -> Option<Corners> {
+    if c.iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some(c.map(|p| p.map(|v| v.clamp(-0.5, 1.5))))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,6 +154,89 @@ pub struct VideoSettings {
     pub key: String,
     /// Beat flashes over videos and visuals.
     pub effects: bool,
+    /// Now-playing, wish and info overlays on every screen.
+    pub overlays: Overlays,
+    /// Folder of royalty-free VJ loops for the clip mix (#115).
+    pub loops_dir: Option<PathBuf>,
+    /// AI VJ: screens without a music video cut loops on the beat instead
+    /// of drawing generated visuals.
+    pub clip_mix: bool,
+    /// Live camera on the screens (#116), off by default.
+    pub camera: Camera,
+}
+
+/// Where the live camera appears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraMode {
+    /// Small picture in a corner.
+    #[default]
+    Pip,
+    /// The whole canvas.
+    Full,
+    /// The whole canvas during choruses, hidden otherwise.
+    Chorus,
+}
+
+/// Beat-synced camera effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraEffect {
+    None,
+    /// Left half mirrored to the right.
+    #[default]
+    Mirror,
+    /// Four mirrored quarters turning with the beat.
+    Kaleidoscope,
+    /// Two-tone picture in the song colours.
+    Palette,
+}
+
+/// Live camera (a webcam of the computer that shows the screen). Screens
+/// show a visible "live" mark while the camera is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Camera {
+    pub enabled: bool,
+    pub mode: CameraMode,
+    pub effect: CameraEffect,
+}
+
+/// Overlays on the screens: a lower third with the song at its start, a QR
+/// code for guest wishes, an info line and a countdown. All off by default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Overlays {
+    /// Title and artist for a few seconds when a song starts.
+    pub now_playing: bool,
+    /// QR code of the guest wish page in a corner (only while guest wishes
+    /// are open).
+    pub wish_qr: bool,
+    /// Wi-Fi hint under the QR code, e.g. "Wi-Fi: Party · Password: disco".
+    pub wifi: String,
+    /// Info line, e.g. "Buffet opens at 19:00". Empty = off.
+    pub info: String,
+    /// Local date and time to count down to, `YYYY-MM-DDTHH:MM`. Empty = off.
+    pub countdown_to: String,
+    /// Shown when the countdown reaches zero, e.g. "Happy New Year!".
+    pub countdown_label: String,
+}
+
+impl Overlays {
+    pub const MAX_TEXT: usize = 120;
+
+    /// Trims texts and cuts them to [`Self::MAX_TEXT`] characters.
+    pub fn cleaned(mut self) -> Self {
+        for t in [
+            &mut self.wifi,
+            &mut self.info,
+            &mut self.countdown_to,
+            &mut self.countdown_label,
+        ] {
+            *t = t.trim().chars().take(Self::MAX_TEXT).collect();
+        }
+        self
+    }
 }
 
 impl Default for VideoSettings {
@@ -149,9 +249,14 @@ impl Default for VideoSettings {
                 crop: Crop::default(),
                 content: ScreenContent::VideoOrVisuals,
                 lyrics: LyricsDisplay::default(),
+                corners: None,
             }],
             key: String::new(),
             effects: true,
+            overlays: Overlays::default(),
+            loops_dir: None,
+            clip_mix: false,
+            camera: Camera::default(),
         }
     }
 }
@@ -185,6 +290,7 @@ pub fn find_video(track: &Track, video_dir: Option<&Path>) -> Option<PathBuf> {
 pub struct ShowDeck {
     pub track_id: String,
     pub title: String,
+    pub artist: Option<String>,
     /// Song position in seconds at `ShowFrame::at_ms`.
     pub position: f64,
     /// Mix gain 0..1; screens blend videos with it.
@@ -219,6 +325,15 @@ pub struct ShowFrame {
     pub image: Option<crate::images::ImageCue>,
     /// Id of the permanent corner logo, if any.
     pub watermark: Option<String>,
+    /// Overlays to show; `wish_qr` is only on while guest wishes are open.
+    pub overlays: Overlays,
+    /// A guest's approved dedication for the song that just started.
+    pub dedication: Option<crate::requests::Dedication>,
+    /// Clip mix for the lead song's section, when the AI VJ is on and the
+    /// song has no music video.
+    pub vj: Option<crate::vj::VjFrame>,
+    /// Live camera, when it is on.
+    pub camera: Option<Camera>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.
@@ -237,6 +352,7 @@ pub fn show_deck(
     ShowDeck {
         track_id: id.to_string(),
         title: track.map(|t| t.title.clone()).unwrap_or_default(),
+        artist: track.and_then(|t| t.artist.clone()),
         position,
         gain,
         has_video,
@@ -354,6 +470,35 @@ mod tests {
         assert_eq!(d.bpm, Some(120.0));
         let d = show_deck(None, "x", 0.1, 1.0, Some(&a), false);
         assert_eq!(d.last_beat, None);
+    }
+
+    #[test]
+    fn overlay_texts_are_trimmed_and_cut() {
+        let o = Overlays {
+            info: format!("  {}  ", "x".repeat(200)),
+            wifi: " Wi-Fi: Party ".into(),
+            ..Default::default()
+        }
+        .cleaned();
+        assert_eq!(o.info.len(), Overlays::MAX_TEXT);
+        assert_eq!(o.wifi, "Wi-Fi: Party");
+        // Older settings files without overlays still load.
+        let v: VideoSettings = serde_json::from_str(r#"{"screens":[],"key":"k"}"#).unwrap();
+        assert_eq!(v.overlays, Overlays::default());
+        assert!(!v.overlays.now_playing);
+        assert!(!v.camera.enabled, "the camera is off by default");
+    }
+
+    #[test]
+    fn corners_are_clamped() {
+        let c = clamp_corners([[-2.0, 0.0], [1.0, 0.1], [0.9, 3.0], [0.0, 1.0]]).unwrap();
+        assert_eq!(c, [[-0.5, 0.0], [1.0, 0.1], [0.9, 1.5], [0.0, 1.0]]);
+        assert_eq!(clamp_corners([[f64::NAN, 0.0]; 4]), None);
+        let s: Screen = serde_json::from_str(
+            r#"{"id":"1","name":"S","crop":{"x":0,"y":0,"w":1,"h":1},"content":"visuals"}"#,
+        )
+        .unwrap();
+        assert_eq!(s.corners, None, "older settings load without mapping");
     }
 
     #[test]

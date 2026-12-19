@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  DemoInfo,
   EventImage,
   Focus,
   AiProvider,
@@ -15,11 +16,13 @@ import type {
   GuestSettings,
   LightConfig,
   LightStatus,
+  LoopClip,
   Mood,
   MoodSettings,
   PlayerState,
   PlaylistRequest,
   PreviewFrame,
+  PrepareReport,
   SceneInfo,
   Profile,
   Track,
@@ -51,6 +54,8 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
+export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
 export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
@@ -97,6 +102,11 @@ export const sceneRevise = (trackId: string, request: string) => invoke<void>('s
 export const sceneAdapt = (trackId: string) => invoke<void>('scene_adapt', { trackId })
 export const sceneApprove = (trackId: string, approved: boolean) => invoke<void>('scene_approve', { trackId, approved })
 export const scenesToAdapt = () => invoke<Track[]>('scenes_to_adapt')
+/** Pre-event check (crates/engine/src/prepare.rs). False if one is running. */
+export const prepareEvent = () => invoke<boolean>('prepare_event')
+export const prepareReport = () => invoke<PrepareReport>('prepare_report')
+/** Rig test: light only this fixture for a few seconds; null ends it. */
+export const identifyFixture = (index: number | null) => invoke<void>('lights_identify', { index })
 export const songsDir = () => invoke<string | null>('songs_dir')
 
 /** Reads an Open Fixture Library file: one fixture type per mode. */
@@ -112,6 +122,7 @@ export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlay
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 
@@ -159,6 +170,12 @@ export const videoPreviewOpen = () => invoke<boolean>('video_preview_open')
 export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
 
 /** Lets the user pick the music video folder; null if cancelled. */
+export const videoLoops = () => invoke<LoopClip[]>('video_loops')
+export async function pickLoopsFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your VJ loops folder' })
+  return typeof dir === 'string' ? dir : null
+}
+
 export async function pickVideoFolder(): Promise<string | null> {
   const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
   return typeof dir === 'string' ? dir : null

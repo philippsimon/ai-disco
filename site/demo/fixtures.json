@@ -129,6 +129,8 @@
             "durationSecs": 312
           }
         ],
+        "dedication": "For Jonas, happy 30th birthday!",
+        "dedicationStatus": "pending",
         "ageSecs": 42
       },
       {
@@ -139,6 +141,8 @@
         "status": "needsApproval",
         "reason": "No French songs in the plan so far; this would change the genre for a while.",
         "tracks": [],
+        "dedication": "",
+        "dedicationStatus": "pending",
         "ageSecs": 95
       },
       {
@@ -160,6 +164,8 @@
             "durationSecs": 199
           }
         ],
+        "dedication": "",
+        "dedicationStatus": "pending",
         "ageSecs": 310
       }
     ],
@@ -242,6 +248,83 @@
     }
   },
   "ipc": {
+    "demo_start": {
+      "tracks": [],
+      "rigAdded": true,
+      "folder": "~/.local/share/ai-disco/demo-songs"
+    },
+    "prepare_event": true,
+    "lights_identify": null,
+    "prepare_report": {
+      "running": true,
+      "done": 3,
+      "identifying": null,
+      "songs": [
+        {
+          "id": "t1",
+          "title": "Neon Skyline",
+          "artist": "The Night Shifts",
+          "analysis": "ready",
+          "lyrics": "ready",
+          "scene": "approved",
+          "video": true
+        },
+        {
+          "id": "t2",
+          "title": "Golden Hour Groove",
+          "artist": "Lena & The Lights",
+          "analysis": "ready",
+          "lyrics": "ready",
+          "scene": "draft",
+          "video": false
+        },
+        {
+          "id": "t3",
+          "title": "Dance Floor Fever",
+          "artist": "Pixel Parade",
+          "analysis": "ready",
+          "lyrics": "missing",
+          "scene": "approved",
+          "video": true
+        },
+        {
+          "id": "t4",
+          "title": "Midnight Roller",
+          "artist": "Velvet Engine",
+          "analysis": "working",
+          "lyrics": "working",
+          "scene": "planning",
+          "video": false
+        }
+      ],
+      "checks": [
+        {
+          "key": "audio",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "dmx",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "ai",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "remote",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "key": "screens",
+          "ok": false,
+          "detail": null
+        }
+      ]
+    },
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"
@@ -1334,6 +1417,7 @@
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
+    "wishes_dedication": null,
     "wishes_reject": null,
     "guests_settings": {
       "enabled": true,
@@ -1371,6 +1455,11 @@
     },
     "images_remove": null,
     "images_file": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\"><rect width=\"200\" height=\"120\" rx=\"16\" fill=\"#1b1033\"/><circle cx=\"60\" cy=\"60\" r=\"36\" fill=\"#ff2d95\"/><circle cx=\"90\" cy=\"60\" r=\"36\" fill=\"#2d7bff\" opacity=\"0.85\"/><text x=\"135\" y=\"72\" font-family=\"sans-serif\" font-size=\"30\" font-weight=\"700\" fill=\"#fff\">L&amp;M</text></svg>",
+    "video_loops": [
+      { "id": "l1", "name": "Neon Tunnel" },
+      { "id": "l2", "name": "Laser Grid" },
+      { "id": "l3", "name": "Liquid Chrome" }
+    ],
     "images_settings": {
       "lightColors": true
     },
@@ -1379,6 +1468,17 @@
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",
       "effects": true,
+      "overlays": {
+        "nowPlaying": true,
+        "wishQr": true,
+        "wifi": "Wi-Fi: Garden Party · Password: dancefloor",
+        "info": "Cake at 22:00 on the terrace",
+        "countdownTo": "",
+        "countdownLabel": ""
+      },
+      "loopsDir": "/Users/demo/VJ Loops",
+      "clipMix": true,
+      "camera": { "enabled": false, "mode": "pip", "effect": "mirror" },
       "screens": [
         {
           "id": "s1",
@@ -1936,7 +2036,9 @@
           "Satellite Hearts – Echo Avenue"
         ],
         "startsInSecs": 131,
-        "playing": false
+        "playing": false,
+        "dedication": "For Lena and Max!",
+        "dedicationStatus": "approved"
       },
       {
         "id": 4,
@@ -1946,7 +2048,9 @@
         "reason": "",
         "songs": [],
         "startsInSecs": null,
-        "playing": false
+        "playing": false,
+        "dedication": "",
+        "dedicationStatus": "pending"
       }
     ],
     "POST /api/guest/wishes": null,

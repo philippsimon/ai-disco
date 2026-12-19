@@ -8,6 +8,7 @@
 pub mod ai;
 pub mod analysis;
 pub mod decode;
+pub mod demo;
 pub mod engine;
 pub mod error;
 pub mod images;
@@ -22,6 +23,7 @@ pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod prepare;
 pub mod remote;
 pub mod requests;
 pub mod scenes;
@@ -32,6 +34,7 @@ pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod video;
+pub mod vj;
 
 use serde::Serialize;
 

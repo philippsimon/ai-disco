@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
+import type { CameraEffect, CameraMode, LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
 import { column, cropLabel, defaultLyrics, nextScreenId, previewUrl, screenUrl, videoWall } from '../../shared/screens'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
 const LYRICS_STYLES: LyricsStyle[] = ['classic', 'neon', 'kinetic', 'flow', 'poster']
 const WORD_HIGHLIGHTS: WordHighlight[] = ['none', 'glow', 'underline', 'ball']
+const CAMERA_MODES: CameraMode[] = ['pip', 'full', 'chorus']
+const CAMERA_EFFECTS: CameraEffect[] = ['none', 'mirror', 'kaleidoscope', 'palette']
 
 const settings = ref<VideoSettings | null>(null)
 const monitors = ref<engine.MonitorInfo[]>([])
@@ -21,6 +23,7 @@ const wallSize = ref(3)
 const followUrl = ref('')
 const followMonitor = ref(0)
 const message = ref('')
+const loopCount = ref(0)
 
 async function refreshWindows() {
   const [monitors, preview] = await Promise.all([engine.videoOpenMonitors(), engine.videoPreviewOpen()])
@@ -35,8 +38,13 @@ onMounted(async () => {
     engine.videoLocalPort(),
     engine.remoteInfo(),
   ])
+  s.overlays ??= { nowPlaying: false, wishQr: false, wifi: '', info: '', countdownTo: '', countdownLabel: '' }
+  s.loopsDir ??= null
+  s.clipMix ??= false
+  s.camera ??= { enabled: false, mode: 'pip', effect: 'mirror' }
   settings.value = s
   monitors.value = m
+  void countLoops()
   localBase.value = port ? `http://127.0.0.1:${port}/` : null
   lanBase.value = remote.url
   s.screens.forEach((sc, i) => {
@@ -129,6 +137,19 @@ async function share(sc: Screen) {
   shared.value = { id: sc.id, url, qr: await engine.qrSvg(url) }
 }
 
+async function countLoops() {
+  loopCount.value = settings.value?.loopsDir ? (await engine.videoLoops()).length : 0
+}
+
+async function chooseLoopsFolder() {
+  const dir = await engine.pickLoopsFolder()
+  if (dir && settings.value) {
+    settings.value.loopsDir = dir
+    await save()
+    await countLoops()
+  }
+}
+
 async function chooseFolder() {
   const dir = await engine.pickVideoFolder()
   if (dir && settings.value) {
@@ -158,6 +179,7 @@ async function newKey() {
 
     <fieldset>
       <legend>{{ t('desktop.video.screens') }}</legend>
+      <p class="muted" data-testid="map-help">{{ t('desktop.video.mapHelp') }}</p>
       <table>
         <thead class="sr-only">
           <tr><th>{{ t('desktop.video.name') }}</th><th>{{ t('desktop.video.part') }}</th><th>{{ t('desktop.video.shows') }}</th><th>{{ t('desktop.video.lyrics') }}</th><th>{{ t('desktop.video.thisComputer') }}</th><th /></tr>
@@ -235,6 +257,63 @@ async function newKey() {
         </button>
         <span class="muted">{{ t('desktop.video.previewHelp') }}</span>
       </div>
+    </fieldset>
+
+    <fieldset class="vj" data-testid="vj">
+      <legend>{{ t('desktop.video.vjTitle') }}</legend>
+      <p class="muted">{{ t('desktop.video.vjIntro') }}</p>
+      <button type="button" @click="chooseLoopsFolder">{{ t('desktop.video.vjFolder') }}</button>
+      <span class="muted" data-testid="vj-folder">
+        {{ settings.loopsDir ? t('desktop.video.vjLoops', { count: loopCount, dir: settings.loopsDir }) : t('desktop.video.vjNoFolder') }}
+      </span>
+      <label class="check">
+        <input v-model="settings.clipMix" type="checkbox" :disabled="!settings.loopsDir" @change="save" /> {{ t('desktop.video.vjOn') }}
+      </label>
+    </fieldset>
+
+    <fieldset class="camera" data-testid="camera">
+      <legend>{{ t('desktop.video.cameraTitle') }}</legend>
+      <p class="muted">{{ t('desktop.video.cameraIntro') }}</p>
+      <label class="check"><input v-model="settings.camera.enabled" type="checkbox" @change="save" /> {{ t('desktop.video.cameraOn') }}</label>
+      <label>
+        {{ t('desktop.video.cameraMode') }}
+        <select v-model="settings.camera.mode" @change="save">
+          <option v-for="m in CAMERA_MODES" :key="m" :value="m">{{ t(`desktop.video.cameraModes.${m}`) }}</option>
+        </select>
+      </label>
+      <label>
+        {{ t('desktop.video.cameraEffect') }}
+        <select v-model="settings.camera.effect" @change="save">
+          <option v-for="e in CAMERA_EFFECTS" :key="e" :value="e">{{ t(`desktop.video.cameraEffects.${e}`) }}</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <fieldset class="overlays" data-testid="overlays">
+      <legend>{{ t('desktop.video.overlaysTitle') }}</legend>
+      <label class="check"><input v-model="settings.overlays.nowPlaying" type="checkbox" @change="save" /> {{ t('desktop.video.overlayNowPlaying') }}</label>
+      <label class="check"><input v-model="settings.overlays.wishQr" type="checkbox" @change="save" /> {{ t('desktop.video.overlayWishQr') }}</label>
+      <label class="grow">
+        {{ t('desktop.video.overlayWifi') }}
+        <input v-model="settings.overlays.wifi" maxlength="120" :placeholder="t('desktop.video.overlayWifiPlaceholder')" @change="save" />
+      </label>
+      <label class="grow">
+        {{ t('desktop.video.overlayInfo') }}
+        <input v-model="settings.overlays.info" maxlength="120" :placeholder="t('desktop.video.overlayInfoPlaceholder')" @change="save" />
+      </label>
+      <label>
+        {{ t('desktop.video.overlayCountdown') }}
+        <input v-model="settings.overlays.countdownTo" type="datetime-local" @change="save" />
+      </label>
+      <label class="grow">
+        {{ t('desktop.video.overlayCountdownLabel') }}
+        <input
+          v-model="settings.overlays.countdownLabel"
+          maxlength="120"
+          :placeholder="t('desktop.video.overlayCountdownLabelPlaceholder')"
+          @change="save"
+        />
+      </label>
     </fieldset>
 
     <fieldset v-if="shared">

@@ -282,7 +282,18 @@ export interface Wish {
   status: WishStatus
   reason: string
   tracks: Track[]
+  /** Optional dedication for the screens, shown after DJ approval. */
+  dedication: string
+  dedicationStatus: DedicationStatus
   ageSecs: number
+}
+
+export type DedicationStatus = 'pending' | 'approved' | 'rejected'
+
+/** A dedication on the screens (crates/engine/src/requests.rs). */
+export interface Dedication {
+  text: string
+  name: string
 }
 
 /** A wish as its guest sees it. */
@@ -290,6 +301,8 @@ export interface GuestWish {
   id: number
   kind: WishKind
   text: string
+  dedication: string
+  dedicationStatus: DedicationStatus
   status: WishStatus
   reason: string
   songs: string[]
@@ -429,6 +442,8 @@ export interface Screen {
   crop: Crop
   content: ScreenContent
   lyrics: LyricsDisplay
+  /** Projection mapping: picture corners TL, TR, BR, BL as screen fractions. */
+  corners?: [number, number][] | null
 }
 
 export interface VideoSettings {
@@ -436,11 +451,56 @@ export interface VideoSettings {
   screens: Screen[]
   key: string
   effects: boolean
+  /** Now-playing, wish and info overlays (crates/engine/src/video.rs). */
+  overlays: Overlays
+  /** Folder of VJ loops for the AI VJ clip mix. */
+  loopsDir: string | null
+  clipMix: boolean
+  /** Live camera on the screens, off by default. */
+  camera: CameraSettings
+}
+
+export type CameraMode = 'pip' | 'full' | 'chorus'
+export type CameraEffect = 'none' | 'mirror' | 'kaleidoscope' | 'palette'
+
+export interface CameraSettings {
+  enabled: boolean
+  mode: CameraMode
+  effect: CameraEffect
+}
+
+/** A VJ loop in the visuals folder (crates/engine/src/vj.rs). */
+export interface LoopClip {
+  id: string
+  name: string
+}
+
+export interface VjFrame {
+  clips: { id: string; tagged: boolean }[]
+  beatsPerCut: number
+}
+
+/** What a screen saw in a few frames of a loop. */
+export interface LoopTags {
+  colors: Rgb[]
+  brightness: number
+  motion: number
+}
+
+export interface Overlays {
+  nowPlaying: boolean
+  wishQr: boolean
+  wifi: string
+  info: string
+  /** Local date and time, YYYY-MM-DDTHH:MM; empty = no countdown. */
+  countdownTo: string
+  countdownLabel: string
 }
 
 export interface ShowDeck {
   trackId: string
   title: string
+  artist: string | null
   position: number
   gain: number
   hasVideo: boolean
@@ -465,6 +525,13 @@ export interface ShowFrame {
   image: ImageCue | null
   /** Id of the permanent corner logo. */
   watermark: string | null
+  overlays: Overlays
+  /** A guest's approved dedication for the song that just started. */
+  dedication: Dedication | null
+  /** AI VJ clip mix for the lead song's section. */
+  vj: VjFrame | null
+  /** Live camera, when the DJ turned it on. */
+  camera: CameraSettings | null
 }
 
 export type ScreenMessage =
@@ -484,4 +551,41 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+}
+
+/** State of one preparation step of a song (crates/engine/src/prepare.rs). */
+export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
+export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
+
+export interface SongCheck {
+  id: string
+  title: string
+  artist: string | null
+  analysis: PrepareStep
+  lyrics: PrepareStep
+  scene: SceneCheck
+  video: boolean
+}
+
+export interface SetupCheck {
+  key: 'audio' | 'dmx' | 'ai' | 'remote' | 'screens'
+  ok: boolean
+  detail: string | null
+}
+
+/** What the pre-event check found. */
+export interface PrepareReport {
+  running: boolean
+  done: number
+  songs: SongCheck[]
+  checks: SetupCheck[]
+  identifying: number | null
+}
+
+
+/** What starting the demo did (crates/engine/src/demo.rs). */
+export interface DemoInfo {
+  tracks: Track[]
+  rigAdded: boolean
+  folder: string
 }
