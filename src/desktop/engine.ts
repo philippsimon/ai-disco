@@ -154,6 +154,9 @@ export const videoMonitors = () => invoke<MonitorInfo[]>('video_monitors')
 export const videoOpen = (url: string, monitor: number) => invoke<void>('video_open', { url, monitor })
 export const videoCloseAll = () => invoke<void>('video_close_all')
 export const videoOpenMonitors = () => invoke<number[]>('video_open_monitors')
+export const videoPreview = (url: string) => invoke<void>('video_preview', { url })
+export const videoPreviewClose = () => invoke<void>('video_preview_close')
+export const videoPreviewOpen = () => invoke<boolean>('video_preview_open')
 export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
 
 /** Lets the user pick the music video folder; null if cancelled. */
