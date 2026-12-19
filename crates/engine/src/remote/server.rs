@@ -1076,6 +1076,15 @@ mod tests {
         let e = Engine::headless(None);
         let f = e.show_frame();
         assert!(f.decks.is_empty());
+        assert_eq!(f.camera, None, "no camera unless the DJ turns it on");
+        let mut v = e.video_settings();
+        v.camera.enabled = true;
+        v.camera.mode = crate::video::CameraMode::Chorus;
+        e.set_video_settings(v);
+        assert_eq!(
+            e.show_frame().camera.map(|c| c.mode),
+            Some(crate::video::CameraMode::Chorus)
+        );
         let pcm = std::sync::Arc::new(crate::decode::Pcm {
             rate: 48_000,
             samples: vec![0.0; 48_000 * 2],

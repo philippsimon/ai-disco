@@ -423,6 +423,17 @@ export interface VideoSettings {
   /** Folder of VJ loops for the AI VJ clip mix. */
   loopsDir: string | null
   clipMix: boolean
+  /** Live camera on the screens, off by default. */
+  camera: CameraSettings
+}
+
+export type CameraMode = 'pip' | 'full' | 'chorus'
+export type CameraEffect = 'none' | 'mirror' | 'kaleidoscope' | 'palette'
+
+export interface CameraSettings {
+  enabled: boolean
+  mode: CameraMode
+  effect: CameraEffect
 }
 
 /** A VJ loop in the visuals folder (crates/engine/src/vj.rs). */
@@ -486,6 +497,8 @@ export interface ShowFrame {
   dedication: Dedication | null
   /** AI VJ clip mix for the lead song's section. */
   vj: VjFrame | null
+  /** Live camera, when the DJ turned it on. */
+  camera: CameraSettings | null
 }
 
 export type ScreenMessage =

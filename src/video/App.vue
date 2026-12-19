@@ -10,6 +10,7 @@ import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
 import OverlayLayer from './OverlayLayer.vue'
 import VjLayer from './VjLayer.vue'
+import CameraLayer from './CameraLayer.vue'
 import MappingEditor from './MappingEditor.vue'
 import { isFull, quadMatrix, toPixels, type Corners } from './mapping'
 import { paletteFromPixels } from './palette'
@@ -236,6 +237,7 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <CameraLayer v-if="frame?.camera" :camera="frame.camera" :deck="leadDeck" :pulse="pulse" />
       <Transition name="fade">
         <img
           v-if="cue && placement"
