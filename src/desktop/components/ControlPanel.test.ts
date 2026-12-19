@@ -5,7 +5,7 @@ import { controlSettings } from '../shortcuts'
 
 const state = vi.hoisted(() => ({
   settings: null as unknown as ControlSettings,
-  status: { ports: ['Pad 1'], learning: null, last: null, error: null } as MidiStatus,
+  status: { ports: ['Pad 1'], learning: null, last: null, error: null, controller: null, fixed: [] } as MidiStatus,
 }))
 
 vi.mock('../engine', () => ({
@@ -28,7 +28,7 @@ describe('ControlPanel', () => {
       bindings: [
         { action: { type: 'next' }, key: 'KeyN', midi: null },
         { action: { type: 'blackout' }, key: 'KeyB', midi: { cc: false, channel: 0, number: 36 } },
-      ],
+      ],      pads: [],
     }
     state.status.learning = null
   })

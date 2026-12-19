@@ -21,7 +21,7 @@ describe('shortcuts', () => {
       bindings: [
         { action: { type: 'blackout' }, key: 'KeyB', midi: null },
         { action: { type: 'next' }, key: 'Shift+KeyN', midi: null },
-      ],
+      ],      pads: [],
     }
     const run = vi.fn()
     const stop = installShortcuts(run)
