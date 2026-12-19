@@ -28,6 +28,10 @@ pub enum Channel {
     Zoom,
     /// Rotation of a figure or gobo.
     Rotation,
+    /// Fog or haze output of a fog/haze machine (0 = no fog).
+    Fog,
+    /// Fan of a fog/haze machine; runs while it makes fog.
+    Fan,
     /// Anything else; holds its default value unless a plan picks a range.
     Other,
 }
@@ -204,12 +208,21 @@ pub fn builtin_profiles() -> Vec<Profile> {
             "Moving head, simple (7 ch)",
             &[Pan, Tilt, Dimmer, Red, Green, Blue, Strobe],
         ),
+        Profile {
+            description: "Fog machine: the show fogs ahead of laser and beam moments.".into(),
+            ..p("Fog machine (1 ch)", &[Fog])
+        },
+        Profile {
+            description: "Haze machine with fan: low, even haze for lasers and beams.".into(),
+            ..p("Haze machine (2 ch)", &[Fog, Fan])
+        },
+        // Last: tests and callers take the laser template with `pop()`.
         laser_template(),
     ]
 }
 
 /// One fixture in the rig.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PatchedFixture {
     pub name: String,
@@ -225,6 +238,9 @@ pub struct PatchedFixture {
     pub universe: u16,
     /// Start address 1..=512.
     pub address: u16,
+    /// Where a laser or moving head may point (see `safety`); none = anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<super::safety::Zone>,
 }
 
 impl PatchedFixture {

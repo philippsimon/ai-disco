@@ -9,9 +9,11 @@ import type {
   PlannedEvening,
   Timeline,
   TimelineView,
+  ContentRules,
   AiProvider,
   AiSettings,
   AiStatus,
+  AudioSettings,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
@@ -79,6 +81,8 @@ export interface RemoteInfo {
   error: string | null
   guestUrl: string | null
   guestQrSvg: string | null
+  /** mDNS address (`http://ai-disco.local:port/`), when it is announced. */
+  localUrl: string | null
 }
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
@@ -130,6 +134,9 @@ export function timelineTick(): Promise<number | null> {
   return invoke<number | null>('timeline_tick', { minutes: now.getHours() * 60 + now.getMinutes() })
 }
 
+export const rules = () => invoke<ContentRules>('rules_get')
+export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
+
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
@@ -167,6 +174,8 @@ export interface MonitorInfo {
   primary: boolean
 }
 
+export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
 export const videoNewKey = () => invoke<string>('video_new_key')
