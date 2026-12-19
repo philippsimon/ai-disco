@@ -132,6 +132,28 @@ export interface LightConfig {
   groups: FixtureGroup[]
   lyrics: LyricsSettings
   palette: PaletteSettings
+  /** Philips Hue lamps; missing in older settings. */
+  hue?: HueSettings
+}
+
+/** Philips Hue (crates/engine/src/lights/hue.rs). */
+export interface HueChannel {
+  id: number
+  name: string
+  x: number
+  y: number
+  group: string
+}
+export interface HueSettings {
+  enabled: boolean
+  bridge: string
+  area: string
+  channels: HueChannel[]
+}
+export interface HueArea {
+  id: string
+  name: string
+  channels: HueChannel[]
 }
 
 /** RGB, each 0..1. */
@@ -188,6 +210,10 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Looks of the Hue channels (left to right) and the Hue output state. */
+  hueLooks?: Look[]
+  hueStreaming?: boolean
+  hueError?: string | null
 }
 
 export interface ActiveFigure {

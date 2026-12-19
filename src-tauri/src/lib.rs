@@ -85,6 +85,48 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
+/// Hue Bridges on the LAN (IP addresses).
+#[tauri::command]
+async fn hue_discover() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        ai_disco_engine::lights::hue::discover().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pairs with the bridge (link button pressed) and keeps the keys in the keychain.
+#[tauri::command]
+async fn hue_pair(bridge: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.pair())
+            .map_err(|e| e.to_string())?;
+        ai_disco_engine::secrets::set_hue_keys(&keys)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Whether a bridge is paired.
+#[tauri::command]
+fn hue_paired() -> bool {
+    ai_disco_engine::secrets::hue_keys().is_some()
+}
+
+/// Entertainment areas of the paired bridge.
+#[tauri::command]
+async fn hue_areas(bridge: String) -> Result<Vec<ai_disco_engine::lights::hue::HueArea>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keys = ai_disco_engine::secrets::hue_keys().ok_or("pair the Hue Bridge first")?;
+        ai_disco_engine::lights::hue::Bridge::new(&bridge)
+            .and_then(|b| b.areas(&keys))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
@@ -627,6 +669,10 @@ pub fn run() {
             remote_set_password,
             lights_config,
             lights_set_config,
+            hue_discover,
+            hue_pair,
+            hue_paired,
+            hue_areas,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,

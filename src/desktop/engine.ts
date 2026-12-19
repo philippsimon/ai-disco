@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  HueArea,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -82,6 +83,10 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+export const hueDiscover = () => invoke<string[]>('hue_discover')
+export const huePair = (bridge: string) => invoke<void>('hue_pair', { bridge })
+export const huePaired = () => invoke<boolean>('hue_paired')
+export const hueAreas = (bridge: string) => invoke<HueArea[]>('hue_areas', { bridge })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {

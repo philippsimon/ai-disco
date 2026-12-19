@@ -1154,6 +1154,9 @@
       ]
     },
     "lights_set_config": null,
+    "hue_discover": [],
+    "hue_paired": false,
+    "hue_areas": [],
     "lights_profiles": [
       {
         "name": "RGB PAR (3ch)",

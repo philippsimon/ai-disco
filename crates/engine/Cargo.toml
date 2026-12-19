@@ -31,6 +31,10 @@ tower-http = { version = "0.7", features = ["fs"] }
 tower = { version = "0.5", features = ["util"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "query", "rustls"] }
 serde-saphyr = "3.1"
+# Philips Hue Entertainment streaming (DTLS-PSK); MIT OR Apache-2.0.
+webrtc-dtls = "0.12"
+webrtc-util = { version = "0.11", default-features = false, features = ["conn"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 
 [dev-dependencies]
 tempfile = "3"

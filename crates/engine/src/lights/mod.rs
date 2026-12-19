@@ -4,6 +4,7 @@ pub mod dmx;
 pub mod figures;
 pub mod fixture;
 pub mod groups;
+pub mod hue;
 pub mod ofl;
 pub mod show;
 
@@ -28,6 +29,8 @@ pub struct LightConfig {
     pub groups: Vec<FixtureGroup>,
     pub lyrics: LyricsSettings,
     pub palette: PaletteSettings,
+    /// Philips Hue lamps in the show (see `hue`).
+    pub hue: hue::HueSettings,
 }
 
 /// Where song colour palettes come from (see `crate::palette`).

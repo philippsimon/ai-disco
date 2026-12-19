@@ -6,6 +6,7 @@ import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import GroupsEditor from './GroupsEditor.vue'
+import HuePanel from './HuePanel.vue'
 import ScenePanel from './ScenePanel.vue'
 import StagePreview from './StagePreview.vue'
 
@@ -306,6 +307,8 @@ async function importOfl() {
     </fieldset>
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
+
+    <HuePanel :config="config" :status="status" @save="save" />
   </section>
 </template>
 
