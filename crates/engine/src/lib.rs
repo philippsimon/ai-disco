@@ -25,6 +25,7 @@ pub mod output;
 pub mod palette;
 pub mod player;
 pub mod prepare;
+pub mod recorder;
 pub mod remote;
 pub mod requests;
 pub mod rules;
@@ -35,6 +36,7 @@ pub mod shortlist;
 pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
+pub mod transition;
 pub mod updates;
 pub mod video;
 pub mod vj;

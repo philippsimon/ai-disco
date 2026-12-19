@@ -84,6 +84,9 @@ pub struct ShowSettings {
     /// Look from the library the DJ triggered (see `looks`); empty =
     /// automatic (the AI plan's look or the generated show).
     pub look: String,
+    /// Target the DJ sends the moving heads to (see `targets`); empty =
+    /// the AI plan's target or none.
+    pub target: String,
 }
 
 impl Default for ShowSettings {
@@ -95,6 +98,7 @@ impl Default for ShowSettings {
             ai_plans: true,
             photosensitive: true,
             look: String::new(),
+            target: String::new(),
         }
     }
 }

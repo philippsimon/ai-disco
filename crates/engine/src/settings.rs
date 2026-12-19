@@ -48,6 +48,12 @@ pub struct AudioSettings {
     pub volume_db: f64,
     /// Quieter times of day (quiet hours, dinner background).
     pub rules: Vec<crate::volume::VolumeRule>,
+    /// Start crossfades on a phrase boundary and match tempos.
+    pub beat_match: bool,
+    /// Largest tempo change for matching, in percent.
+    pub max_tempo_change_pct: f64,
+    /// Add library songs when the playlist runs out.
+    pub keep_playing: bool,
 }
 
 impl Default for AudioSettings {
@@ -59,6 +65,9 @@ impl Default for AudioSettings {
             ceiling_db: -1.0,
             volume_db: 0.0,
             rules: Vec::new(),
+            beat_match: true,
+            max_tempo_change_pct: 8.0,
+            keep_playing: true,
         }
     }
 }
@@ -69,6 +78,7 @@ impl AudioSettings {
         self.target_lufs = self.target_lufs.clamp(-30.0, -6.0);
         self.ceiling_db = self.ceiling_db.clamp(-12.0, 0.0);
         self.volume_db = self.volume_db.clamp(-60.0, 0.0);
+        self.max_tempo_change_pct = self.max_tempo_change_pct.clamp(0.0, 16.0);
         self
     }
 }
