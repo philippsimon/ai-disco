@@ -114,6 +114,13 @@
       "status": "available"
     },
     {
+      "id": "soundlight",
+      "icon": "🎙️",
+      "title": "Sound-to-light",
+      "text": "Lights never wait: a song that is still being analysed follows the beats heard live, and with nothing playing in the app a line-in or microphone drives the show, for a live band or another DJ.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",
@@ -162,7 +169,7 @@
       "id": "karaoke",
       "icon": "🎤",
       "title": "Sing along",
-      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics.",
+      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. Switch the lead vocals off to make any song real karaoke.",
       "status": "available",
       "screenshot": "desktop-video"
     },
@@ -195,6 +202,14 @@
       "title": "Know when there is something new",
       "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
       "status": "in-progress"
+    },
+    {
+      "id": "library",
+      "icon": "📚",
+      "title": "A library that tidies itself",
+      "text": "Watch several music folders and new songs show up by themselves. Missing genre and year can be looked up on MusicBrainz, so the AI plans better playlists, and songs you have twice show once, from the best file.",
+      "status": "in-progress",
+      "screenshot": "desktop-library"
     },
     {
       "id": "platforms",

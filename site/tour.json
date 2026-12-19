@@ -386,6 +386,22 @@
           "waitMs": 300
         }
       ]
+    },
+    {
+      "id": "desktop-library",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=library]"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }

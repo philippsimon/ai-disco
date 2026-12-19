@@ -33,6 +33,8 @@ import type {
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LibrarySettings,
+  LibraryStatus,
   LiveFx,
   LightStatus,
   LoopClip,
@@ -76,6 +78,10 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+export const libraryStatus = () => invoke<LibraryStatus>('library_status')
+export const setLibrarySettings = (settings: LibrarySettings) => invoke<void>('library_set_settings', { settings })
+/** Fires when watched folders changed or metadata was found. */
+export const onLibraryChanged = (cb: () => void): Promise<UnlistenFn> => listen('library-changed', () => cb())
 /** New-version notice (crates/engine/src/updates.rs). */
 export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
 export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
@@ -118,6 +124,7 @@ export const lightsConfig = () => invoke<LightConfig>('lights_config')
 export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set_config', { config })
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
+export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 /** Aims a moving head by hand while calibrating a target; null ends it. */
 export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
@@ -222,6 +229,8 @@ export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rul
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
+export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
