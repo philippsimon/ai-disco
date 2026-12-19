@@ -1638,7 +1638,7 @@
     "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0, "outputRestarts": 0, "outputDown": false, "emergencySongs": 0, "recording": null },
     "audio_record": "/Users/demo/AI Disco/recordings/set-2026-12-19-2130.wav",
     "audio_set_settings": null,
-    "wave_settings": { "show": true, "windowSecs": 12, "library": true },
+    "wave_settings": { "windowSecs": 12, "library": true },
     "wave_set_settings": null,
     "youtube_settings": { "prefetch": true, "prefetchSpeed": 2, "loopback": true, "showVideo": true },
     "youtube_set_settings": null,

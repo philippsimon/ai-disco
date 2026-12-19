@@ -571,7 +571,6 @@ const de: Messages = {
       title: "Wellenformen",
       label: "Wellenformen beider Decks",
       help: "Zeigt das Audiosignal des laufenden und des nächsten Lieds über der Musikansicht, mit den erkannten Beats, nach denen sich auch die Lichtshow und die beatgenauen Übergänge richten. Lieder werden im Hintergrund analysiert, die nächsten zuerst; die Ergebnisse liegen im Einstellungsordner der App.",
-      show: "Wellenformen über der Musikansicht zeigen",
       library: "Auch Lieder der Bibliothek im Hintergrund analysieren",
       window: "{secs} s",
       now: "Jetzt",
@@ -588,8 +587,6 @@ const de: Messages = {
       beats: "Suche Beats …",
       zoomIn: "Weniger Sekunden zeigen",
       zoomOut: "Mehr Sekunden zeigen",
-      hide: "Ausblenden",
-      hideHint: "Unter Einstellungen → Sound wieder einblenden",
     },
     transport: { mixOutHere: 'Hier ausblenden', autoCues: 'Automatische Cue-Punkte', cueOutAt: 'Blendet bei {time} aus', crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}", vocalsOff: "Gesang aus", vocalsBack: "Gesang an", vocalsOffHint: "Karaoke: entfernt die Leadstimme aus der Mitte des Stereomixes und behält den Bass. Klappt am besten bei Studiomixen mit mittiger Stimme." },
     remote: {

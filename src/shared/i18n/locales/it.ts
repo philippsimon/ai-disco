@@ -571,7 +571,6 @@ const it: Messages = {
       title: "Forme d'onda",
       label: "Forme d'onda di entrambi i deck",
       help: "Mostra il segnale audio del brano in riproduzione e del successivo sopra la vista musica, con i beat rilevati che guidano anche lo show luci e i mix a tempo. I brani vengono analizzati in background, prima i prossimi; i risultati restano nella cartella delle impostazioni dell'app.",
-      show: "Mostra le forme d'onda sopra la vista musica",
       library: "Analizza in background anche i brani della libreria",
       window: "{secs} s",
       now: "Ora",
@@ -588,8 +587,6 @@ const it: Messages = {
       beats: "Cerco i beat…",
       zoomIn: "Mostra meno secondi",
       zoomOut: "Mostra più secondi",
-      hide: "Nascondi",
-      hideHint: "Mostrale di nuovo in Impostazioni → Audio",
     },
     transport: { mixOutHere: 'Mixa da qui', autoCues: 'Punti cue automatici', cueOutAt: 'Mixa da {time}', crossfading: 'in dissolvenza', crossfade: 'Crossfade {secs} s', label: "In riproduzione", upNext: "Prossimo: {track}", vocalsOff: "Voce off", vocalsBack: "Voce on", vocalsOffHint: "Karaoke: toglie la voce principale dal centro del mix stereo e mantiene il basso. Funziona meglio con mix da studio con la voce al centro." },
     remote: {

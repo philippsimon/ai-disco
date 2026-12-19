@@ -14,7 +14,7 @@ const deck = (trackId: string, title: string, playing: boolean) => ({
 })
 
 vi.mock('../engine', () => ({
-  waveSettings: vi.fn(async () => ({ show: true, windowSecs: 12, library: true })),
+  waveSettings: vi.fn(async () => ({ windowSecs: 12, library: true })),
   setWaveSettings: vi.fn(async () => undefined),
   waveDecks: vi.fn(async () => ({
     now: deck('a', 'Neon Skyline', true),
@@ -43,16 +43,14 @@ describe('WaveDecks', () => {
     w.unmount()
   })
 
-  it('zooms and hides', async () => {
+  it('zooms and cannot be hidden', async () => {
     const w = mount(WaveDecks)
     await flushPromises()
     await w.get('[data-testid=wave-zoom-in]').trigger('click')
-    expect(engine.setWaveSettings).toHaveBeenCalledWith({ show: true, windowSecs: 8, library: true })
+    expect(engine.setWaveSettings).toHaveBeenCalledWith({ windowSecs: 8, library: true })
     expect(w.text()).toContain('8 s')
-    await w.get('[data-testid=wave-hide]').trigger('click')
-    await flushPromises()
-    expect(engine.setWaveSettings).toHaveBeenLastCalledWith({ show: false, windowSecs: 8, library: true })
-    expect(w.find('[data-testid=waves]').exists()).toBe(false)
+    expect(w.find('[data-testid=wave-hide]').exists()).toBe(false)
+    expect(w.find('[data-testid=waves]').exists()).toBe(true)
     w.unmount()
   })
 

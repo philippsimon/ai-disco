@@ -571,7 +571,6 @@ const ptBR: Messages = {
       title: "Formas de onda",
       label: "Formas de onda dos dois decks",
       help: "Mostra o sinal de áudio da música atual e da próxima acima da visão de música, com as batidas detectadas que também guiam o show de luzes e as mixagens no tempo. As músicas são analisadas em segundo plano, as próximas primeiro; os resultados ficam na pasta de configurações do app.",
-      show: "Mostrar formas de onda acima da visão de música",
       library: "Analisar também as músicas da biblioteca em segundo plano",
       window: "{secs} s",
       now: "Agora",
@@ -588,8 +587,6 @@ const ptBR: Messages = {
       beats: "Procurando batidas…",
       zoomIn: "Mostrar menos segundos",
       zoomOut: "Mostrar mais segundos",
-      hide: "Ocultar",
-      hideHint: "Mostre de novo em Configurações → Som",
     },
     transport: { mixOutHere: 'Mixar a partir daqui', autoCues: 'Pontos de cue automáticos', cueOutAt: 'Mixa a partir de {time}', crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}", vocalsOff: "Sem voz", vocalsBack: "Com voz", vocalsOffHint: "Karaokê: remove a voz principal do centro da mixagem estéreo e mantém o grave. Funciona melhor em mixagens de estúdio com a voz centralizada." },
     remote: {
