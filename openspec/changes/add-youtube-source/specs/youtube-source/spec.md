@@ -65,3 +65,17 @@ A YouTube song SHALL get synced lyrics from LRCLIB by the artist and song name t
 #### Scenario: Subtitles as lyrics
 - **WHEN** LRCLIB has no lyrics for a YouTube song and its window reads the video's subtitles
 - **THEN** the subtitles become the song's lyrics; lyrics already found are kept
+
+### Requirement: YouTube songs in the library
+Every YouTube song that is added SHALL stay in the library across restarts, with the title and length its window reported and its cached analysis. When the library has YouTube songs, a filter SHALL show all songs, only music files or only YouTube songs; YouTube rows SHALL show a YouTube badge and whether the song is analysed (with its tempo), being analysed (with progress) or not analysed.
+
+#### Scenario: Added song stays
+- **WHEN** a YouTube link is added and the app is restarted
+- **THEN** the song is in the library, under the YouTube filter, with its title and length
+
+### Requirement: Sign in to YouTube
+The YouTube settings SHALL show whether the app's YouTube windows are signed in and offer to sign in (in an app window whose cookies the video windows share, so YouTube Premium plays without ads) or to sign out. When an ad ran while signed out, the YouTube tab SHALL show a hint to sign in until it is dismissed.
+
+#### Scenario: Ad while signed out
+- **WHEN** a YouTube window reports an ad and the app is not signed in
+- **THEN** the YouTube tab names the song before which the ad ran and offers to sign in; signing in or closing the hint removes it

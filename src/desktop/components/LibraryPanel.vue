@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref } from 'vue'
-import type { Track } from '../../shared/types'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import type { Track, YouTubeSong } from '../../shared/types'
 import { formatTime, isVideoFile, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { cuePlay, cueSettings, cueStop } from '../engine'
+import { cuePlay, cueSettings, cueStop, youtubeSongs } from '../engine'
 import { isTyping } from '../shortcuts'
 import { dragEnd, dragOver, songDrag } from '../songDrag'
 import LibraryPreview from './LibraryPreview.vue'
@@ -13,13 +13,55 @@ const props = defineProps<{ tracks: Track[]; inPlaylist: Set<string> }>()
 const emit = defineEmits<{ add: [ids: string[]]; openSound: []; openLibrarySettings: [] }>()
 
 const query = ref('')
+// Added YouTube songs are part of the library (#222): a filter shows all
+// songs, only the music files or only the YouTube songs.
+type Source = 'all' | 'files' | 'youtube'
+const source = ref<Source>('all')
+const isYouTube = (x: Track) => x.path.startsWith('youtube:')
+const youtubeCount = computed(() => props.tracks.filter(isYouTube).length)
+const counts = computed<Record<Source, number>>(() => ({
+  all: props.tracks.length,
+  files: props.tracks.length - youtubeCount.value,
+  youtube: youtubeCount.value,
+}))
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return props.tracks
-  return props.tracks.filter((x) =>
+  const shown = youtubeCount.value === 0 || source.value === 'all'
+    ? props.tracks
+    : props.tracks.filter((x) => isYouTube(x) === (source.value === 'youtube'))
+  if (!q) return shown
+  return shown.filter((x) =>
     [x.title, x.artist, x.album, x.genre].some((v) => v?.toLowerCase().includes(q)),
   )
 })
+
+// Analysis state of the YouTube songs, refreshed while there are some.
+const ytSongs = ref(new Map<string, YouTubeSong>())
+let ytTimer: ReturnType<typeof setInterval> | undefined
+async function refreshYouTube() {
+  const list = await youtubeSongs().catch(() => [])
+  ytSongs.value = new Map(list.map((x) => [x.trackId, x]))
+}
+watch(
+  youtubeCount,
+  (n) => {
+    clearInterval(ytTimer)
+    ytTimer = undefined
+    if (n > 0) {
+      void refreshYouTube()
+      ytTimer = setInterval(refreshYouTube, 2000)
+    } else if (source.value !== 'all') source.value = 'all'
+  },
+  { immediate: true },
+)
+onUnmounted(() => clearInterval(ytTimer))
+
+function ytState(x: Track): { text: string; kind: 'ok' | 'busy' | 'none' } {
+  const s = ytSongs.value.get(x.id)
+  if (s?.analysed) return { text: t('desktop.library.yt.analysed'), kind: 'ok' }
+  if (s?.progress != null) return { text: t('desktop.library.yt.analysing', { pct: Math.round(s.progress * 100) }), kind: 'busy' }
+  return { text: t('desktop.library.yt.notAnalysed'), kind: 'none' }
+}
 
 // Pre-listening on the headphones (#203): the play button of a row, or
 // Space on the selected row, plays the song in the player below the list.
@@ -146,6 +188,20 @@ onUnmounted(() => {
         {{ t('desktop.library.addAll') }}
       </button>
     </div>
+    <div v-if="youtubeCount > 0" class="sources" role="radiogroup" :aria-label="t('desktop.library.yt.filter')" data-testid="library-source">
+      <button
+        v-for="s in (['all', 'files', 'youtube'] as const)"
+        :key="s"
+        type="button"
+        role="radio"
+        :aria-checked="source === s"
+        :class="{ on: source === s }"
+        :data-testid="`library-source-${s}`"
+        @click="source = s"
+      >
+        {{ t(`desktop.library.yt.${s}`) }} {{ counts[s] }}
+      </button>
+    </div>
     <div v-if="tracks.length === 0" class="empty">
       <p>{{ t('desktop.library.empty') }}</p>
       <button type="button" class="primary" data-testid="library-choose-folder" @click="emit('openLibrarySettings')">{{ t('desktop.library.openSettings') }}</button>
@@ -165,7 +221,9 @@ onUnmounted(() => {
         @pointerdown="onPointerDown($event, track)"
         @click="selected = track.id"
       >
+        <span v-if="isYouTube(track)" class="listen" aria-hidden="true" />
         <button
+          v-else
           type="button"
           class="listen"
           data-testid="library-listen"
@@ -178,8 +236,14 @@ onUnmounted(() => {
         </button>
         <span class="label" :title="trackLabel(track)">
           <span class="title">{{ track.title }}</span>
-          <span v-if="track.artist" class="artist">{{ track.artist }}</span>
+          <span v-if="track.artist || ytSongs.get(track.id)?.bpm" class="artist">
+            {{ [track.artist, ytSongs.get(track.id)?.bpm ? t('common.bpm', { bpm: Math.round(ytSongs.get(track.id)!.bpm!) }) : null].filter(Boolean).join(' · ') }}
+          </span>
         </span>
+        <template v-if="isYouTube(track)">
+          <span class="yt">YouTube</span>
+          <span :class="['yt-state', ytState(track).kind]" data-testid="library-yt-state">{{ ytState(track).text }}</span>
+        </template>
         <span v-if="isVideoFile(track.path)" class="video" :title="t('desktop.library.videoTitle')">{{ t('desktop.library.video') }}</span>
         <span v-if="track.genre" class="genre">{{ track.genre }}</span>
         <span class="meta">{{ formatTime(track.durationSecs) }}</span>
@@ -260,5 +324,12 @@ li.dragged { opacity: 0.35; }
 .empty p { margin: 0; }
 header .link { background: none; border: 0; padding: 0; color: var(--accent-2); font-size: 0.85rem; cursor: pointer; }
 header .link:hover { text-decoration: underline; }
+.sources { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.sources button { border-radius: 999px; font-size: 0.8rem; padding: 0.2rem 0.7rem; }
+.sources button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.yt { flex: none; font-size: 0.68rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 4px; background: #ff3355; color: #fff; }
+.yt-state { flex: none; font-size: 0.7rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.yt-state.ok { color: var(--ok, #4ade9b); }
+.yt-state.busy { color: #ffb14a; }
 .video { flex: none; font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--accent-2); color: var(--bg); }
 </style>

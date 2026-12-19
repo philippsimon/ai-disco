@@ -236,6 +236,9 @@ pub struct TapReport {
     pub duration: Option<f64>,
     pub title: Option<String>,
     pub detail: Option<String>,
+    /// The page is signed in to YouTube (#223).
+    #[serde(default)]
+    pub signed_in: Option<bool>,
 }
 
 /// The subtitles of a video, as its window reads them (#221).
@@ -259,6 +262,17 @@ pub struct CaptionLine {
     #[serde(default)]
     pub d: f64,
     pub text: String,
+}
+
+/// A YouTube song of the library and how far its analysis is (#222).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YouTubeSong {
+    pub track_id: String,
+    pub analysed: bool,
+    pub bpm: Option<f64>,
+    /// Share heard so far while it is being analysed (0..1).
+    pub progress: Option<f64>,
 }
 
 /// At most this many captions are taken from a window.
@@ -303,6 +317,12 @@ pub struct YouTubeStatus {
     /// blocked (autoplay blocked), error.
     pub notice: Option<String>,
     pub detail: Option<String>,
+    /// Signed in to YouTube in the app's windows (None = not known yet:
+    /// no video window reported since the start, #223).
+    pub signed_in: Option<bool>,
+    /// Song before which an ad ran while not signed in (the hint to sign
+    /// in, until dismissed).
+    pub ad_before: Option<String>,
 }
 
 // ---------------------------------------------------------------- live tap
@@ -479,6 +499,11 @@ struct State {
     /// YouTube songs seen this session (added, loaded from a saved
     /// playlist), so they can be found by id like library songs (#220).
     known: HashMap<String, Track>,
+    /// Sign-in state the windows last reported (#223).
+    signed_in: Option<bool>,
+    /// Video before which an ad ran while signed out; the hint was dismissed.
+    ad_before: Option<String>,
+    ad_hint_dismissed: bool,
 }
 
 impl State {
@@ -656,6 +681,12 @@ impl Engine {
                     changed = true;
                 }
             }
+            if let Some(s) = r.signed_in {
+                st.signed_in = Some(s);
+            }
+            if r.state == "ad" && st.signed_in != Some(true) && !st.ad_hint_dismissed {
+                st.ad_before = Some(id.clone());
+            }
             match r.state.as_str() {
                 "consent" | "blocked" | "error" => {
                     st.notice = Some((r.state.clone(), r.detail.clone(), Instant::now()));
@@ -700,7 +731,7 @@ impl Engine {
         };
         let tid = track_id(video_id);
         let placeholder = format!("YouTube {video_id}");
-        self.player.update_track(&tid, |t| {
+        let update = |t: &mut Track| {
             if let Some(d) = duration {
                 t.duration_secs = d;
             }
@@ -709,16 +740,98 @@ impl Engine {
                     t.title = title.clone();
                 }
             }
-        });
+        };
+        self.player.update_track(&tid, update);
+        let known = {
+            let mut st = lock(&self.youtube.state);
+            st.known.get_mut(&tid).map(update).is_some()
+        };
+        if known {
+            self.youtube_save_songs();
+            self.rebuild_library_view();
+        }
     }
 
     /// Remembers YouTube songs (from a link or a saved playlist), so the
-    /// playlist can be set by their ids like library songs (#220).
+    /// playlist can be set by their ids like library songs (#220). They
+    /// stay in the library, saved in `youtube-songs.json` (#222).
     pub(crate) fn youtube_remember(&self, tracks: &[Track]) {
-        let mut st = lock(&self.youtube.state);
-        for t in tracks.iter().filter(|t| is_youtube(t)) {
-            st.known.insert(t.id.clone(), t.clone());
+        let added = {
+            let mut st = lock(&self.youtube.state);
+            let mut added = false;
+            for t in tracks.iter().filter(|t| is_youtube(t)) {
+                added |= st.known.insert(t.id.clone(), t.clone()).is_none();
+            }
+            added
+        };
+        if added {
+            self.youtube_save_songs();
+            self.rebuild_library_view();
         }
+    }
+
+    fn youtube_songs_path(&self) -> Option<PathBuf> {
+        self.data_dir().map(|d| d.join("youtube-songs.json"))
+    }
+
+    /// Writes the remembered YouTube songs (with what their windows
+    /// reported) for the next start.
+    fn youtube_save_songs(&self) {
+        let Some(path) = self.youtube_songs_path() else {
+            return;
+        };
+        let songs: Vec<crate::playlists::SavedTrack> = self
+            .youtube_library()
+            .iter()
+            .map(crate::playlists::SavedTrack::from)
+            .collect();
+        let write = || -> std::io::Result<()> {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let json = serde_json::to_vec_pretty(&songs).map_err(std::io::Error::other)?;
+            let tmp = path.with_extension("json.tmp");
+            std::fs::write(&tmp, json)?;
+            std::fs::rename(&tmp, &path)
+        };
+        if let Err(e) = write() {
+            tracing::warn!("cannot save YouTube songs: {e}");
+        }
+    }
+
+    /// The YouTube songs of the library (added ones), oldest first.
+    pub(crate) fn youtube_library(&self) -> Vec<Track> {
+        let ids: Vec<String> = {
+            let st = lock(&self.youtube.state);
+            let mut v: Vec<(&String, &Track)> = st.known.iter().collect();
+            v.sort_by_key(|a| a.1.title.to_lowercase());
+            v.into_iter().map(|(id, _)| id.clone()).collect()
+        };
+        ids.iter().filter_map(|id| self.youtube_known(id)).collect()
+    }
+
+    /// Analysis state of the library's YouTube songs, for the library list.
+    pub fn youtube_songs(&self) -> Vec<YouTubeSong> {
+        let songs = self.youtube_library();
+        let progress: HashMap<String, f64> = {
+            let st = lock(&self.youtube.state);
+            st.captures
+                .iter()
+                .map(|(v, c)| (v.clone(), c.coverage()))
+                .collect()
+        };
+        songs
+            .into_iter()
+            .map(|t| {
+                let a = self.lights.cached_analysis(&t);
+                YouTubeSong {
+                    analysed: a.is_some(),
+                    bpm: a.map(|a| a.bpm).filter(|b| *b > 0.0),
+                    progress: video_id(&t.path).and_then(|v| progress.get(v).copied()),
+                    track_id: t.id,
+                }
+            })
+            .collect()
     }
 
     /// A YouTube song by track id: as remembered, with the length and title
@@ -986,7 +1099,35 @@ impl Engine {
             loopback: self.lights.loopback_active(),
             notice: notice.map(|n| n.0.clone()),
             detail: notice.and_then(|n| n.1.clone()),
+            signed_in: st.signed_in,
+            ad_before: st
+                .ad_before
+                .as_ref()
+                .filter(|_| st.signed_in != Some(true) && !st.ad_hint_dismissed)
+                .map(|v| {
+                    st.titles
+                        .get(v)
+                        .or_else(|| st.known.get(&track_id(v)).map(|t| &t.title))
+                        .cloned()
+                        .unwrap_or_else(|| format!("YouTube {v}"))
+                }),
         }
+    }
+
+    /// The sign-in window reached YouTube (signed in) or the DJ signed out.
+    pub fn youtube_set_signed_in(&self, signed_in: bool) {
+        let mut st = lock(&self.youtube.state);
+        st.signed_in = Some(signed_in);
+        if signed_in {
+            st.ad_before = None;
+        }
+    }
+
+    /// The DJ closed the hint to sign in: not shown again this session.
+    pub fn youtube_dismiss_ad_hint(&self) {
+        let mut st = lock(&self.youtube.state);
+        st.ad_hint_dismissed = true;
+        st.ad_before = None;
     }
 
     /// The video's length, once a window reported it.
@@ -997,6 +1138,36 @@ impl Engine {
     /// Applies the saved settings at start.
     pub(crate) fn youtube_init(&self) {
         LOOPBACK.store(self.settings().youtube.loopback, Ordering::Relaxed);
+        let saved: Vec<crate::playlists::SavedTrack> = self
+            .youtube_songs_path()
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let songs: Vec<Track> = saved
+            .iter()
+            .filter_map(|s| {
+                let v = video_id(&s.path)?;
+                Some(track(
+                    v,
+                    Some(s.title.clone()).filter(|t| !t.is_empty()),
+                    s.artist.clone(),
+                    s.duration_secs,
+                ))
+            })
+            .collect();
+        if !songs.is_empty() {
+            let mut st = lock(&self.youtube.state);
+            for t in songs.into_iter().filter(is_youtube) {
+                if let Some(v) = video_id(&t.path) {
+                    if t.duration_secs > 0.0 {
+                        st.durations.insert(v.to_string(), t.duration_secs);
+                    }
+                }
+                st.known.insert(t.id.clone(), t);
+            }
+            drop(st);
+            self.rebuild_library_view();
+        }
     }
 }
 
@@ -1204,6 +1375,64 @@ mod tests {
     }
 
     #[test]
+    fn added_youtube_songs_stay_in_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = dir.path().join("config/settings.json");
+        let engine = Engine::headless(Some(settings.clone()));
+        let t = track("iiiiiiiiiii", None, Some("Band".into()), 0.0);
+        engine.youtube_remember(std::slice::from_ref(&t));
+        assert!(engine.library().iter().any(|x| x.id == t.id));
+        // The window reports title and length: the library entry follows.
+        engine.youtube_report(TapReport {
+            video_id: "iiiiiiiiiii".into(),
+            mode: Some(TapMode::Live),
+            state: "playing".into(),
+            duration: Some(200.0),
+            title: Some("Song".into()),
+            detail: None,
+            signed_in: None,
+        });
+        let songs = engine.youtube_songs();
+        assert_eq!(songs.len(), 1);
+        assert!(!songs[0].analysed);
+        // Kept for the next start.
+        let engine = Engine::headless(Some(settings));
+        let lib = engine.library();
+        let x = lib.iter().find(|x| x.id == t.id).expect("in the library");
+        assert_eq!((x.title.as_str(), x.duration_secs), ("Song", 200.0));
+        assert_eq!(x.artist.as_deref(), Some("Band"));
+        assert_eq!(engine.tracks_by_id(std::slice::from_ref(&t.id)).len(), 1);
+    }
+
+    #[test]
+    fn an_ad_while_signed_out_shows_the_sign_in_hint() {
+        let engine = Engine::headless(None);
+        let report = |state: &str, signed_in: Option<bool>| TapReport {
+            video_id: "jjjjjjjjjjj".into(),
+            mode: Some(TapMode::Live),
+            state: state.into(),
+            title: Some("Party Song".into()),
+            signed_in,
+            ..Default::default()
+        };
+        assert_eq!(engine.youtube_status().signed_in, None);
+        engine.youtube_report(report("ad", Some(false)));
+        let st = engine.youtube_status();
+        assert_eq!(st.signed_in, Some(false));
+        assert_eq!(st.ad_before.as_deref(), Some("Party Song"));
+        // Signing in ends the hint.
+        engine.youtube_set_signed_in(true);
+        assert_eq!(engine.youtube_status().ad_before, None);
+        // Signed out again, an ad shows it again until dismissed.
+        engine.youtube_set_signed_in(false);
+        engine.youtube_report(report("ad", None));
+        assert!(engine.youtube_status().ad_before.is_some());
+        engine.youtube_dismiss_ad_hint();
+        engine.youtube_report(report("ad", None));
+        assert_eq!(engine.youtube_status().ad_before, None);
+    }
+
+    #[test]
     fn subtitles_become_lyrics_only_when_there_are_none() {
         let dir = tempfile::tempdir().unwrap();
         let engine = Engine::headless(Some(dir.path().join("config/settings.json")));
@@ -1404,6 +1633,7 @@ mod tests {
             duration: Some(8.0),
             title: Some("Second".into()),
             detail: None,
+            signed_in: None,
         });
         let st = engine.player.state();
         assert_eq!(st.playlist[1].title, "Second");

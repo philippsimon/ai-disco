@@ -86,6 +86,71 @@ fn open(app: &AppHandle, t: &VideoTarget) -> Result<(), String> {
     Ok(())
 }
 
+/// Label of the sign-in window (not `yt-`: it is no video window and may
+/// call no commands).
+const SIGN_IN: &str = "youtube-sign-in";
+/// Google refuses sign-ins from browsers it does not know; the sign-in
+/// window presents itself as a current desktop Chrome.
+const SIGN_IN_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+    (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+
+/// Opens a window to sign in to YouTube (#223). The video windows share
+/// its cookies, so a YouTube Premium account plays without ads. The window
+/// closes once YouTube's page is reached after the sign-in.
+pub fn sign_in(app: &AppHandle, engine: Arc<Engine>) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(SIGN_IN) {
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let url: tauri::Url = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F"
+        .parse()
+        .map_err(|e| format!("{e}"))?;
+    let handle = app.clone();
+    WebviewWindowBuilder::new(app, SIGN_IN, WebviewUrl::External(url))
+        .title("AI Disco – YouTube")
+        .inner_size(480.0, 680.0)
+        .user_agent(SIGN_IN_AGENT)
+        .on_navigation(move |u| {
+            if u.host_str() == Some("www.youtube.com") {
+                engine.youtube_set_signed_in(true);
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(800));
+                    if let Some(w) = handle.get_webview_window(SIGN_IN) {
+                        let _ = w.close();
+                    }
+                });
+            }
+            true
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Signs out of YouTube in a hidden window that closes again.
+pub fn sign_out(app: &AppHandle, engine: Arc<Engine>) -> Result<(), String> {
+    const LABEL: &str = "youtube-sign-out";
+    let url: tauri::Url = "https://www.youtube.com/logout"
+        .parse()
+        .map_err(|e| format!("{e}"))?;
+    if app.get_webview_window(LABEL).is_none() {
+        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+            .visible(false)
+            .build()
+            .map_err(|e| e.to_string())?;
+    }
+    engine.youtube_set_signed_in(false);
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(6));
+        if let Some(w) = handle.get_webview_window(LABEL) {
+            let _ = w.close();
+        }
+    });
+    Ok(())
+}
+
 /// Keeps the YouTube windows in step with the engine, in the background.
 pub fn spawn(app: AppHandle, engine: Arc<Engine>) {
     std::thread::Builder::new()

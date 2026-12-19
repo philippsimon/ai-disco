@@ -173,6 +173,16 @@
     }
   }
 
+  // Signed in to YouTube (#223): the page's own config says so.
+  function signedIn() {
+    try {
+      const v = window.ytcfg && window.ytcfg.get && window.ytcfg.get('LOGGED_IN');
+      return typeof v === 'boolean' ? v : null;
+    } catch {
+      return null;
+    }
+  }
+
   function report(state, detail) {
     const now = Date.now();
     // State changes at once, the same state every few seconds (length,
@@ -189,6 +199,7 @@
         duration: d,
         title: rightVideo() ? title() : null,
         detail: detail || null,
+        signedIn: signedIn(),
       },
     });
   }

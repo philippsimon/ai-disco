@@ -1134,6 +1134,28 @@ fn youtube_status(engine: Eng) -> ai_disco_engine::youtube::YouTubeStatus {
     engine.youtube_status()
 }
 
+/// Opens the window to sign in to YouTube (#223).
+#[tauri::command(async)]
+fn youtube_sign_in(app: tauri::AppHandle, engine: Eng) -> Result<(), String> {
+    youtube::sign_in(&app, engine.inner().clone())
+}
+
+#[tauri::command(async)]
+fn youtube_sign_out(app: tauri::AppHandle, engine: Eng) -> Result<(), String> {
+    youtube::sign_out(&app, engine.inner().clone())
+}
+
+#[tauri::command(async)]
+fn youtube_dismiss_ad_hint(engine: Eng) {
+    engine.youtube_dismiss_ad_hint();
+}
+
+/// Analysis state of the library's YouTube songs (#222).
+#[tauri::command(async)]
+fn youtube_songs(engine: Eng) -> Vec<ai_disco_engine::youtube::YouTubeSong> {
+    engine.youtube_songs()
+}
+
 /// Adds a YouTube link to the playlist (title lookup runs off the UI thread).
 #[tauri::command]
 async fn youtube_add(engine: Eng<'_>, link: String, next: bool) -> Result<Track, String> {
@@ -1483,6 +1505,10 @@ pub fn run() {
             youtube_settings,
             youtube_set_settings,
             youtube_status,
+            youtube_songs,
+            youtube_sign_in,
+            youtube_sign_out,
+            youtube_dismiss_ad_hint,
             youtube_add,
         ])
         .build(tauri::generate_context!())

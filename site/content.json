@@ -48,7 +48,7 @@
       "id": "youtube",
       "icon": "▶️",
       "title": "A YouTube link as a song",
-      "text": "Paste a YouTube link and it joins the playlist. The video plays in its own window, the app only listens to its sound to follow the beat and never stores it. Upcoming YouTube songs are analysed ahead of time, hidden and silent at double speed, so the waveform, the beat grid and beat-matched mixes are ready when they play. If YouTube blocks the tap, the lights follow the computer's sound output instead. Tapping YouTube's page goes beyond what YouTube's terms allow. Lyrics come from LRCLIB by the video's title, or else from the video's subtitles.",
+      "text": "Paste a YouTube link and it joins the playlist. The video plays in its own window, the app only listens to its sound to follow the beat and never stores it. Upcoming YouTube songs are analysed ahead of time, hidden and silent at double speed, so the waveform, the beat grid and beat-matched mixes are ready when they play. If YouTube blocks the tap, the lights follow the computer's sound output instead. Tapping YouTube's page goes beyond what YouTube's terms allow. Lyrics come from LRCLIB by the video's title, or else from the video's subtitles. Added YouTube songs stay in the library, with their analysis. Signed in with YouTube Premium, the videos play without ads.",
       "status": "in-progress",
       "screenshot": "desktop-youtube"
     },

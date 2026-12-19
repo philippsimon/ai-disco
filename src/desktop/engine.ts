@@ -6,6 +6,7 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   UpdateProgress,
   YouTubeSettings,
+  YouTubeSong,
   YouTubeStatus,
   WaveDecks,
   WaveSettings,
@@ -352,6 +353,10 @@ export const setWaveSettings = (settings: WaveSettings) => invoke<void>('wave_se
 export const youtubeSettings = () => invoke<YouTubeSettings>('youtube_settings')
 export const setYoutubeSettings = (settings: YouTubeSettings) => invoke<void>('youtube_set_settings', { settings })
 export const youtubeStatus = () => invoke<YouTubeStatus>('youtube_status')
+export const youtubeSongs = () => invoke<YouTubeSong[]>('youtube_songs')
+export const youtubeSignIn = () => invoke<void>('youtube_sign_in')
+export const youtubeSignOut = () => invoke<void>('youtube_sign_out')
+export const youtubeDismissAdHint = () => invoke<void>('youtube_dismiss_ad_hint')
 export const youtubeAdd = (link: string, next: boolean) => invoke<Track>('youtube_add', { link, next })
 export const cueDevices = () => invoke<string[]>('cue_devices')
 export const cueSettings = () => invoke<CueSettings>('cue_settings')
