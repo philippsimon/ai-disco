@@ -31,6 +31,21 @@ describe('VideoPanel AI VJ', () => {
   })
 })
 
+describe('VideoPanel live camera', () => {
+  it('is off by default and turns on with a mode and effect', async () => {
+    const w = mount(VideoPanel)
+    await flushPromises()
+    const box = w.get('[data-testid=camera]')
+    const on = box.get('input[type=checkbox]')
+    expect((on.element as HTMLInputElement).checked).toBe(false)
+    await on.setValue(true)
+    await box.findAll('select')[0]!.setValue('chorus')
+    await box.findAll('select')[1]!.setValue('kaleidoscope')
+    const saved = vi.mocked(engine.setVideoSettings).mock.calls.at(-1)![0]
+    expect(saved.camera).toEqual({ enabled: true, mode: 'chorus', effect: 'kaleidoscope' })
+  })
+})
+
 describe('VideoPanel overlays', () => {
   it('turns on overlays and saves their texts', async () => {
     const w = mount(VideoPanel)
