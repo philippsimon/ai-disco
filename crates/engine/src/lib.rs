@@ -22,6 +22,7 @@ pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod prepare;
 pub mod remote;
 pub mod replan;
 pub mod requests;

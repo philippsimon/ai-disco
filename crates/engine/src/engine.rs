@@ -51,6 +51,8 @@ pub struct Engine {
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
     /// Live replanning state (locks, proposal), see `replan.rs`.
     pub(crate) replan: Mutex<crate::replan::ReplanState>,
+    /// Pre-event check running in the background (`prepare.rs`).
+    pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -175,6 +177,7 @@ impl Engine {
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
             replan: Mutex::new(Default::default()),
+            prepare: Mutex::new(Default::default()),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -608,6 +611,17 @@ impl Engine {
         lock(&self.videos).clear();
         *lock(&self.loops) = None;
         self.update_settings(|s| s.video = v);
+    }
+
+    /// Projection mapping of one screen, set by dragging its corners on the
+    /// screen itself; `None` resets it.
+    pub fn set_screen_corners(&self, id: &str, corners: Option<crate::video::Corners>) {
+        let corners = corners.and_then(crate::video::clamp_corners);
+        self.update_settings(|s| {
+            if let Some(sc) = s.video.screens.iter_mut().find(|sc| sc.id == id) {
+                sc.corners = corners;
+            }
+        });
     }
 
     /// New screen key: screens with the old URL stop showing.
