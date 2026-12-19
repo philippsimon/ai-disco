@@ -35,7 +35,7 @@ vi.mock('../engine', () => ({
 }))
 
 const mountPanel = () =>
-  mount(LibraryPanel, { props: { tracks, scanning: false, inPlaylist: new Set(['a']) }, attachTo: document.body })
+  mount(LibraryPanel, { props: { tracks, inPlaylist: new Set(['a']) }, attachTo: document.body })
 
 describe('LibraryPanel pre-listening', () => {
   beforeEach(() => {
@@ -106,6 +106,14 @@ describe('LibraryPanel pre-listening', () => {
     expect(eng.cuePlay).not.toHaveBeenCalled()
     await w.get('[data-testid=library-no-device] button').trigger('click')
     expect(w.emitted('openSound')).toHaveLength(1)
+    w.unmount()
+  })
+  it('sends the DJ to the settings to choose a music folder', async () => {
+    const w = mount(LibraryPanel, { props: { tracks: [], inPlaylist: new Set<string>() } })
+    expect(w.text()).not.toContain('Choose music folder')
+    await w.get('[data-testid=library-choose-folder]').trigger('click')
+    await w.get('[data-testid=library-folders]').trigger('click')
+    expect(w.emitted('openLibrarySettings')).toHaveLength(2)
     w.unmount()
   })
 })
