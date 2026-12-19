@@ -655,8 +655,14 @@ impl Engine {
         let level = {
             let mut m = lock(&self.mic);
             if !voice_mode || !self.audio_enabled {
-                m.input = None;
+                // Not listening: reset the gate once when the microphone stops,
+                // and leave it alone otherwise (levels may come from elsewhere,
+                // e.g. tests feeding the gate directly).
+                let was_listening = m.input.take().is_some();
                 m.level_db = None;
+                if !was_listening {
+                    return;
+                }
                 None
             } else {
                 if m.input.is_none() {
