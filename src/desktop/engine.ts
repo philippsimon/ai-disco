@@ -11,11 +11,13 @@ import type {
   AiSettings,
   AiStatus,
   AudioSettings,
+  AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LiveFx,
   LightStatus,
   LoopClip,
   Mood,
@@ -28,6 +30,8 @@ import type {
   Profile,
   Track,
   Transition,
+  UpdateInfo,
+  UpdateSettings,
   VideoSettings,
   Wish,
 } from '../shared/types'
@@ -55,6 +59,11 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** New-version notice (crates/engine/src/updates.rs). */
+export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
+export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
+export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
+export const openRelease = (url: string) => invoke<void>('updates_open', { url })
 /** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
 export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
@@ -94,6 +103,8 @@ export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Triggers a live light effect (snapped to the beat). */
+export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {
@@ -165,6 +176,7 @@ export interface MonitorInfo {
 }
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const audioStatus = () => invoke<AudioStatus>('audio_status')
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })

@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// New-version notice (`updates.rs`).
+    pub updates: crate::updates::UpdateSettings,
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
@@ -42,6 +44,10 @@ pub struct AudioSettings {
     pub limiter: bool,
     /// Highest output peak in dBFS.
     pub ceiling_db: f64,
+    /// Master volume in dB (0 = full).
+    pub volume_db: f64,
+    /// Quieter times of day (quiet hours, dinner background).
+    pub rules: Vec<crate::volume::VolumeRule>,
 }
 
 impl Default for AudioSettings {
@@ -51,6 +57,8 @@ impl Default for AudioSettings {
             target_lufs: crate::loudness::DEFAULT_TARGET_LUFS,
             limiter: true,
             ceiling_db: -1.0,
+            volume_db: 0.0,
+            rules: Vec::new(),
         }
     }
 }
@@ -60,6 +68,7 @@ impl AudioSettings {
     pub fn clamped(mut self) -> Self {
         self.target_lufs = self.target_lufs.clamp(-30.0, -6.0);
         self.ceiling_db = self.ceiling_db.clamp(-12.0, 0.0);
+        self.volume_db = self.volume_db.clamp(-60.0, 0.0);
         self
     }
 }
@@ -145,6 +154,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            updates: crate::updates::UpdateSettings::default(),
             audio: AudioSettings::default(),
             rules: crate::rules::ContentRules::default(),
         }
