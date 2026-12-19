@@ -163,15 +163,15 @@ const rgb = (c: number[]) => `rgb(${c.join(',')})`
 </template>
 
 <style scoped>
-.images { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-radius: 12px; padding: 1rem; }
+.images { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
 header { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-h2 { margin: 0; font-size: 1.1rem; }
+h2 { margin: 0; font-size: 1.15rem; }
 small, .help, .empty, .now { color: var(--muted); }
 .help { margin: 0.5rem 0; font-size: 0.9rem; }
 .now { margin-inline-start: auto; }
-.warn { margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-radius: 8px; background: #4a1d2a; }
+.warn { margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-radius: 8px; background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
 ul { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
-li { display: flex; flex-direction: column; border: 1px solid #2a2540; border-radius: 10px; overflow: hidden; background: var(--bg); }
+li { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); }
 li.live { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 li.off img { opacity: 0.35; }
 img { width: 100%; height: 9rem; object-fit: contain; background: repeating-conic-gradient(#221d33 0 25%, #1a1628 0 50%) 0 0 / 16px 16px; }
@@ -182,8 +182,8 @@ img { width: 100%; height: 9rem; object-fit: contain; background: repeating-coni
 .swatches i { width: 0.9rem; height: 0.9rem; border-radius: 3px; }
 .del { padding: 0 0.5rem; }
 .tags, .suggest { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-.chip { display: inline-flex; gap: 0.2rem; align-items: center; background: #2a2540; border-radius: 999px; padding: 0.1rem 0.2rem 0.1rem 0.6rem; font-size: 0.85rem; }
+.chip { display: inline-flex; gap: 0.2rem; align-items: center; background: var(--surface-3); border-radius: 999px; padding-block: 0.1rem; padding-inline: 0.6rem 0.2rem; font-size: 0.85rem; }
 .chip button { padding: 0 0.35rem; border: 0; background: none; }
-.tags input { flex: 1; min-width: 6rem; font: inherit; padding: 0.2rem 0.5rem; border-radius: 8px; border: 1px solid #3a3352; background: var(--surface); color: var(--text); }
+.tags input { flex: 1; min-width: 6rem; padding: 0.2rem 0.5rem; }
 .suggest button { font-size: 0.75rem; padding: 0.1rem 0.45rem; opacity: 0.8; }
 </style>

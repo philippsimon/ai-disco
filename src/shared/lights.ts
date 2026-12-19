@@ -1,4 +1,4 @@
-import type { LightConfig, Look, PatchedFixture, Profile, ValueRange } from './types'
+import type { FixtureGroup, GroupColours, LightConfig, Look, PatchedFixture, Profile, ValueRange } from './types'
 
 /** CSS colour of a fixture look for the preview. */
 export function lookColor(l: Look): string {
@@ -130,3 +130,46 @@ export function hexToHue(hex: string): number {
   const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
   return h / 6
 }
+
+/**
+ * Adds a group named like `base` (numbered if taken). New groups contrast
+ * with the ones before: the second one gets cool colours, the third warm ...
+ */
+export function addGroup(config: LightConfig, base: (n: number) => string): FixtureGroup {
+  let n = config.groups.length + 1
+  while (config.groups.some((g) => g.name === base(n))) n++
+  const cycle: GroupColours[] = ['song', 'cool', 'warm', 'contrast', 'neighbour']
+  const group: FixtureGroup = { name: base(n), motion: 'auto', colours: cycle[config.groups.length % cycle.length]! }
+  config.groups.push(group)
+  return group
+}
+
+/** Renames a group and moves its fixtures along. False if the name is empty or taken. */
+export function renameGroup(config: LightConfig, oldName: string, name: string): boolean {
+  const clean = name.trim()
+  if (!clean || config.groups.some((g) => g.name === clean && g.name !== oldName)) return false
+  const g = config.groups.find((x) => x.name === oldName)
+  if (!g) return false
+  g.name = clean
+  for (const f of config.patch) if (f.group === oldName) f.group = clean
+  for (const o of config.groups) if (o.linkedTo === oldName) o.linkedTo = clean
+  return true
+}
+
+/** Removes a group; its fixtures play on their own again. */
+export function removeGroup(config: LightConfig, name: string) {
+  config.groups = config.groups.filter((g) => g.name !== name)
+  for (const f of config.patch) if (f.group === name) f.group = ''
+  for (const o of config.groups) if (o.linkedTo === name) o.linkedTo = ''
+}
+
+/** Groups `name` may belong to: every other group that does not already belong to it. */
+export function linkTargets(config: LightConfig, name: string): FixtureGroup[] {
+  const belongsTo = (g: FixtureGroup, seen: string[] = []): boolean =>
+    !!g.linkedTo &&
+    !seen.includes(g.name) &&
+    (g.linkedTo === name || belongsTo(config.groups.find((x) => x.name === g.linkedTo) ?? ({} as FixtureGroup), [...seen, g.name]))
+  return config.groups.filter((g) => g.name !== name && !belongsTo(g))
+}
+
+export const groupMembers = (config: LightConfig, name: string) => config.patch.filter((f) => f.group === name)

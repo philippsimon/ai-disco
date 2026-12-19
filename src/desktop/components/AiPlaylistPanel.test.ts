@@ -34,28 +34,26 @@ describe('AiPlaylistPanel', () => {
     expect(w.emitted('use')).toEqual([[['a', 'b'], 'replace']])
   })
 
-  it('switches to a local Ollama model and lists installed models', async () => {
+  it('plans without an occasion', async () => {
     const eng = await import('../engine')
     const w = mount(AiPlaylistPanel)
     await flushPromises()
-    await w.get('button.link').trigger('click')
-    vi.mocked(eng.aiStatus).mockResolvedValueOnce({ settings: { ...settings, provider: 'ollama' }, keys: ['claude'], ready: true })
-    await w.get('select').setValue('ollama')
+    const plan = w.get('button[type=submit]')
+    expect(plan.attributes('disabled')).toBeUndefined()
+    await w.get('form').trigger('submit')
     await flushPromises()
-    expect(eng.aiSetSettings).toHaveBeenCalledWith(expect.objectContaining({ provider: 'ollama' }))
-    expect(w.text()).toContain('Ollama address')
-    expect(w.findAll('option').map((o) => o.text())).toContain('gemma4:e4b')
+    expect(eng.aiPlanPlaylist).toHaveBeenLastCalledWith(expect.objectContaining({ occasion: '' }))
+    expect(w.text()).toContain('Birthday Bash')
   })
 
-  it('asks for a Gemini key when none is stored', async () => {
+
+  it('links to the AI settings when no provider is ready', async () => {
     const eng = await import('../engine')
     vi.mocked(eng.aiStatus).mockResolvedValueOnce({ settings: { ...settings, provider: 'gemini' }, keys: [], ready: false })
     const w = mount(AiPlaylistPanel)
     await flushPromises()
-    expect(w.text()).toContain('Gemini API key')
     expect(w.get('button[type=submit][disabled]').text()).toBe('Plan playlist')
-    await w.get('input[type=password]').setValue('AIza-test')
-    await w.get('form.key').trigger('submit')
-    expect(eng.aiSetKey).toHaveBeenCalledWith('AIza-test', 'gemini')
+    await w.findAll('button').find((b) => b.text() === 'Set up AI')!.trigger('click')
+    expect(w.emitted('openSettings')).toHaveLength(1)
   })
 })
