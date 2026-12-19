@@ -24,7 +24,7 @@ pub const FALLBACK_RATE: u32 = 48_000;
 pub struct Engine {
     pub player: Player,
     pub lights: Arc<LightShow>,
-    library: Mutex<Vec<Track>>,
+    pub(crate) library: Mutex<Vec<Track>>,
     output: Mutex<Option<AudioOutput>>,
     output_error: Option<String>,
     /// False for headless engines; the watchdog then leaves output alone.
