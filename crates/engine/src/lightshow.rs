@@ -1029,6 +1029,7 @@ mod tests {
         assert!(!st.hue_streaming);
     }
 
+    #[test]
     fn live_blinder_lights_every_fixture() {
         let par = PatchedFixture {
             name: "Par".into(),
