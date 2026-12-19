@@ -526,6 +526,8 @@ export interface ContentRules {
   artists: string[]
   genres: string[]
   noExplicit: boolean
+}
+
 /** State of one preparation step of a song (crates/engine/src/prepare.rs). */
 export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
 export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
