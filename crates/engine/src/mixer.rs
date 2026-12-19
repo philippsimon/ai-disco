@@ -163,6 +163,8 @@ pub struct Mixer {
     pending: Option<Pending>,
     pub paused: bool,
     pub master_gain: f32,
+    /// Karaoke: lead vocals removed from the output (#100).
+    pub vocals: crate::vocals::VocalRemover,
     /// Master gain that `master_gain` glides to (volume rules).
     pub master_target: f32,
     /// Ducking for announcements and the microphone (1.0 = none); glides
@@ -195,6 +197,7 @@ impl Mixer {
             pending: None,
             paused: false,
             master_gain: 1.0,
+            vocals: crate::vocals::VocalRemover::new(rate),
             master_target: 1.0,
             duck_target: 1.0,
             duck_gain: 1.0,
@@ -569,6 +572,7 @@ impl Mixer {
                 }
             }
         }
+        self.vocals.process(out);
         if self.master_gain != self.master_target {
             // Glide over about two seconds per full step, so a quiet-hours
             // rule turns the music down smoothly.
