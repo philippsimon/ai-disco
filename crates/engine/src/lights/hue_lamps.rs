@@ -51,6 +51,9 @@ pub struct HueLamp {
     /// Most brightness the lamp may have, 0..1; none = full.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_level: Option<f32>,
+    /// In time (0) .. ambience (1, see `feel`); none = the lamp's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feel: Option<f32>,
 }
 
 impl HueLamp {
@@ -72,6 +75,25 @@ pub fn caps(s: &HueSettings) -> Vec<f32> {
         .iter()
         .map(|c| cap(&c.lamp))
         .chain(slow_lamps(s).into_iter().map(HueLamp::level_cap))
+        .collect()
+}
+
+/// Feel of every Hue look, in the order of `caps`: the DJ's setting, else
+/// streaming lamps ease a little (or barely with "follow every flash") and
+/// slow lamps crossfade.
+pub fn feels(s: &HueSettings) -> Vec<f32> {
+    use super::feel::{HUE_DEFAULT, HUE_SHARP, HUE_SLOW_DEFAULT};
+    let stream = if s.sharp { HUE_SHARP } else { HUE_DEFAULT };
+    let feel = |lamp: &str| s.lamps.iter().find(|l| l.id == lamp).and_then(|l| l.feel);
+    super::hue::ordered(&s.channels)
+        .iter()
+        .map(|c| feel(&c.lamp).unwrap_or(stream))
+        .chain(
+            slow_lamps(s)
+                .into_iter()
+                .map(|l| l.feel.unwrap_or(HUE_SLOW_DEFAULT)),
+        )
+        .map(|f| f.clamp(0.0, 1.0))
         .collect()
 }
 
@@ -543,32 +565,6 @@ fn close(a: &Value, b: &Value) -> bool {
         && (num(a, "/color_temperature/mirek") - num(b, "/color_temperature/mirek")).abs() < 8.0
 }
 
-/// Eases looks toward the show's looks: Hue lamps react with a delay, so
-/// following every flash makes them blink; `tau` is the time constant.
-pub fn smooth(prev: &mut Vec<Look>, target: &[Look], dt: f32, tau: f32) {
-    if prev.len() != target.len() {
-        *prev = target.to_vec();
-        return;
-    }
-    let k = if tau > 0.0 {
-        1.0 - (-dt / tau).exp()
-    } else {
-        1.0
-    };
-    for (p, t) in prev.iter_mut().zip(target) {
-        let ease = |a: f32, b: f32| a + (b - a) * k;
-        *p = Look {
-            dimmer: ease(p.dimmer, t.dimmer),
-            r: ease(p.r, t.r),
-            g: ease(p.g, t.g),
-            b: ease(p.b, t.b),
-            w: ease(p.w, t.w),
-            uv: ease(p.uv, t.uv),
-            ..*t
-        };
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -686,26 +682,6 @@ mod tests {
         // The preview shows a white tone for ambiance lamps.
         let seen = as_lamp_sees(&red, LampKind::Ambiance);
         assert!(seen.r > seen.b && seen.dimmer == 0.5);
-    }
-
-    #[test]
-    fn smoothing_eases_instead_of_blinking() {
-        let mut prev = Vec::new();
-        let on = Look {
-            dimmer: 1.0,
-            r: 1.0,
-            ..Default::default()
-        };
-        smooth(&mut prev, &[on], 0.025, 0.4);
-        assert_eq!(prev[0].dimmer, 1.0, "starts at the target");
-        // A one-frame blackout barely dims the lamp.
-        smooth(&mut prev, &[Look::default()], 0.025, 0.4);
-        assert!(prev[0].dimmer > 0.9);
-        // A long change gets there.
-        for _ in 0..200 {
-            smooth(&mut prev, &[Look::default()], 0.025, 0.4);
-        }
-        assert!(prev[0].dimmer < 0.01);
     }
 
     #[test]

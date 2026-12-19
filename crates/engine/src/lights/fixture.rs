@@ -294,12 +294,22 @@ pub struct PatchedFixture {
     /// live effects); none = full.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_level: Option<f32>,
+    /// In time (0, a spot) .. ambience (1, a wash; see `feel`); none = in time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feel: Option<f32>,
 }
 
 impl PatchedFixture {
     /// Brightness limit 0..1.
     pub fn level_cap(&self) -> f32 {
         self.max_level.unwrap_or(1.0).clamp(0.0, 1.0)
+    }
+
+    /// How the fixture follows the music, 0 (in time) .. 1 (ambience).
+    pub fn feel(&self) -> f32 {
+        self.feel
+            .unwrap_or(super::feel::DMX_DEFAULT)
+            .clamp(0.0, 1.0)
     }
 
     /// True when all channels fit into the universe.

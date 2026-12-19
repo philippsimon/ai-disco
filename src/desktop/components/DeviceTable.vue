@@ -4,7 +4,7 @@
 // brightness limit each. Filter by DMX, Hue or effects (lasers, fog).
 import { computed, ref } from 'vue'
 import type { HueLamp, LightConfig, LightStatus, PatchedFixture, Profile } from '../../shared/types'
-import { drawsFigures, lookColor } from '../../shared/lights'
+import { drawsFigures, feelKind, feelOf, lookColor } from '../../shared/lights'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
@@ -84,6 +84,15 @@ function setLevel(r: Row, value: number) {
   emit('save')
 }
 
+const feel = (r: Row) => Math.round(feelOf(props.config, (r.fixture ?? r.lamp)!) * 100)
+
+function setFeel(r: Row, value: number) {
+  const target = r.fixture ?? r.lamp
+  if (!target) return
+  target.feel = value / 100
+  emit('save')
+}
+
 function setGroup(r: Row, group: string) {
   if (r.fixture) r.fixture.group = group
   if (r.lamp) {
@@ -147,6 +156,7 @@ const counts = computed(() => ({ dmx: props.config.patch.length, hue: hueLamps.v
             <th>{{ t('desktop.lights.type') }}</th>
             <th>{{ t('desktop.lights.devices.connection') }}</th>
             <th v-if="config.groups.length">{{ t('desktop.lights.groups.column') }}</th>
+            <th :title="t('desktop.lights.feel.help')">{{ t('desktop.lights.feel.column') }}</th>
             <th>{{ t('desktop.lights.devices.maxLevel') }}</th>
             <th />
           </tr>
@@ -199,6 +209,22 @@ const counts = computed(() => ({ dmx: props.config.patch.length, hue: hueLamps.v
                 <option v-for="g in config.groups" :key="g.name" :value="g.name">{{ g.name }}</option>
               </select>
             </td>
+            <td class="feel">
+              <span v-if="r.fog" class="muted">–</span>
+              <template v-else>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  :value="feel(r)"
+                  :aria-label="t('desktop.lights.feel.of', { name: r.name })"
+                  :aria-valuetext="t(`desktop.lights.feel.kinds.${feelKind(feel(r) / 100)}`)"
+                  @change="setFeel(r, Number(($event.target as HTMLInputElement).value))"
+                />
+                <span class="muted">{{ t(`desktop.lights.feel.kinds.${feelKind(feel(r) / 100)}`) }}</span>
+              </template>
+            </td>
             <td class="level">
               <span v-if="r.fog" class="muted">{{ t('desktop.lights.devices.fogLevel') }}</span>
               <template v-else>
@@ -248,6 +274,8 @@ td { padding: 0.25rem 0.3rem; border-block-start: 1px solid color-mix(in srgb, v
 .name .desc { margin-block-start: 0.2rem; font-size: 0.8rem; }
 .conn { white-space: nowrap; }
 .conn input { inline-size: 4rem; margin-inline-start: 0.25rem; }
+.feel { white-space: nowrap; }
+.feel .muted { display: inline-block; min-inline-size: 4.5rem; margin-inline-start: 0.4rem; }
 .level { white-space: nowrap; }
 .level input { inline-size: 8rem; vertical-align: middle; accent-color: var(--accent); }
 .level strong { display: inline-block; min-inline-size: 3rem; text-align: end; }
@@ -261,4 +289,9 @@ input[type='range'] { padding: 0; border: 0; background: transparent; }
 .muted { color: var(--muted); margin: 0; }
 .small { font-size: 0.8rem; }
 .warn { color: #ff8a9a; margin: 0; }
+/* Beat (blue) to ambience (amber), as in the chosen draft. */
+.feel input { inline-size: 8rem; vertical-align: middle; appearance: none; height: 6px; border-radius: 9px; background: linear-gradient(to right, #3fd0ff, #ffc46b); }
+.feel input:dir(rtl) { background: linear-gradient(to left, #3fd0ff, #ffc46b); }
+.feel input::-webkit-slider-thumb { appearance: none; inline-size: 16px; block-size: 16px; border-radius: 50%; background: #fff; border: 0; }
+.feel input::-moz-range-thumb { inline-size: 16px; block-size: 16px; border-radius: 50%; background: #fff; border: 0; }
 </style>

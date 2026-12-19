@@ -153,8 +153,8 @@ pub struct LightShow {
     hue_opening: Mutex<Option<crate::lights::hue::HueSettings>>,
     /// Lamps that cannot stream, with the bridge they talk to.
     hue_slow: Mutex<Option<(String, Arc<crate::lights::hue_lamps::SlowLamps>)>>,
-    /// Hue looks eased over time, and the time of the last frame.
-    hue_smooth: Mutex<(Vec<Look>, Option<Instant>)>,
+    /// DMX and Hue looks eased by each lamp's feel, and the time of the last frame.
+    smoothed: Mutex<(Vec<Look>, Option<Instant>)>,
     /// Soft change between styles (DMX and Hue looks together).
     style_fade: Mutex<crate::lights::fade::StyleFade>,
     /// Head being aimed by hand while the DJ calibrates a target.
@@ -221,7 +221,7 @@ impl LightShow {
             hue: Mutex::new(None),
             hue_opening: Mutex::new(None),
             hue_slow: Mutex::new(None),
-            hue_smooth: Mutex::new((Vec::new(), None)),
+            smoothed: Mutex::new((Vec::new(), None)),
             style_fade: Mutex::new(Default::default()),
             focus: Mutex::new(None),
             live: Mutex::new(Default::default()),
@@ -948,16 +948,25 @@ impl LightShow {
             hue_looks = both.split_off(n);
             looks = both;
         }
-        // Hue lamps react with a delay: they follow softly instead of blinking.
+        // Each lamp follows by its feel: in time (spots) or slowly (washes);
+        // Hue lamps react with a delay, so they ease by default.
         let hue_looks = {
-            let mut sm = lock(&self.hue_smooth);
+            let mut sm = lock(&self.smoothed);
             let at = Instant::now();
             let dt =
                 sm.1.map_or(0.0, |t| at.duration_since(t).as_secs_f32().min(1.0));
             sm.1 = Some(at);
-            let tau = if cfg.hue.sharp { 0.08 } else { 0.4 };
-            crate::lights::hue_lamps::smooth(&mut sm.0, &hue_looks, dt, tau);
+            let n = looks.len();
+            let feels: Vec<f32> = cfg
+                .patch
+                .iter()
+                .map(|f| f.feel())
+                .chain(crate::lights::hue_lamps::feels(&cfg.hue))
+                .collect();
+            let both: Vec<Look> = looks.iter().chain(hue_looks.iter()).copied().collect();
+            crate::lights::feel::smooth(&mut sm.0, &both, dt, &feels);
             let mut out = sm.0.clone();
+            looks = out.drain(..n).collect();
             for (l, cap) in out.iter_mut().zip(crate::lights::hue_lamps::caps(&cfg.hue)) {
                 l.dimmer *= cap;
             }
@@ -1546,6 +1555,32 @@ mod tests {
         assert_eq!(st.preset.as_deref(), Some("White"));
         let hue = st.hue_looks[0];
         assert!(hue.dimmer > 0.5 && hue.r > 0.9 && hue.g > 0.9 && hue.b > 0.9);
+    }
+
+    #[test]
+    fn ambience_lamps_crossfade_while_spots_follow_at_once() {
+        let par = |feel| PatchedFixture {
+            name: "Par".into(),
+            profile: builtin_profiles()[1].clone(),
+            address: 1,
+            feel,
+            ..Default::default()
+        };
+        let mut cfg = LightConfig {
+            patch: vec![par(None), par(Some(1.0))],
+            ..Default::default()
+        };
+        // Preset "Blackout", then "White".
+        cfg.show.active_preset = Some(0);
+        let show = LightShow::new(cfg.clone(), None);
+        let mixer = Mixer::new(44_100);
+        show.frame(&mixer);
+        cfg.show.active_preset = Some(1);
+        show.set_config(cfg);
+        std::thread::sleep(Duration::from_millis(50));
+        let l = show.frame(&mixer);
+        assert!(l[0].dimmer > 0.99, "the spot jumps: {l:?}");
+        assert!(l[1].dimmer < 0.1, "the wash fades in slowly: {l:?}");
     }
 
     #[test]

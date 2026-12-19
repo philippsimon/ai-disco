@@ -1,4 +1,4 @@
-import { addFixtures, addGroup, groupMembers, addPreset, linkTargets, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
+import { addFixtures, addGroup, feelOf, groupFeel, groupMembers, setGroupFeel, addPreset, linkTargets, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -117,6 +117,23 @@ describe('fixture groups', () => {
     removeGroup(c, 'Right')
     expect(c.groups).toEqual([])
     expect(c.patch.map((f) => f.group ?? '')).toEqual(['', '', ''])
+  })
+
+  it('moves the feel of a whole group, Hue lamps included', () => {
+    const c = make()
+    c.hue = {
+      bridge: '1.2.3.4',
+      area: 'a',
+      channels: [],
+      lamps: [{ id: 'l1', name: 'Spot', kind: 'ambiance', mirek: [153, 454], entertainment: '', room: 'Living', group: 'Room' }],
+    } as unknown as NonNullable<typeof c.hue>
+    addGroup(c, () => 'Room')
+    c.patch[0]!.group = 'Room'
+    // In time (DMX) and a slow Hue lamp (wash) average out.
+    expect(groupFeel(c, 'Room')).toBeCloseTo(0.4)
+    expect(groupFeel(c, 'Nobody')).toBeUndefined()
+    setGroupFeel(c, 'Room', 1)
+    expect([feelOf(c, c.patch[0]!), feelOf(c, c.hue!.lamps![0]!), feelOf(c, c.patch[1]!)]).toEqual([1, 1, 0])
   })
 
   it('counts Hue lamps as group members and renames or clears their group', () => {
