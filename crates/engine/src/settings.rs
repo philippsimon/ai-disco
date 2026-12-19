@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// Played history and how the planner uses it.
+    pub history: crate::history::HistorySettings,
     /// Event timeline with phases.
     pub timeline: crate::timeline::Timeline,
     pub replan: crate::replan::ReplanSettings,
@@ -167,6 +169,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            history: crate::history::HistorySettings::default(),
             timeline: crate::timeline::Timeline::default(),
             replan: crate::replan::ReplanSettings::default(),
             updates: crate::updates::UpdateSettings::default(),

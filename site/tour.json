@@ -329,6 +329,38 @@
           "waitMs": 300
         }
       ]
+    },
+    {
+      "id": "desktop-saved",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=saved-tab]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "desktop-history",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=history]"
+        },
+        {
+          "click": "[data-testid=history-event] button.link"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }

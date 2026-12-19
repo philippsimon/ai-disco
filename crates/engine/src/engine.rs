@@ -51,6 +51,8 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Played history of this event, see `history.rs`.
+    pub(crate) history: Mutex<crate::history::History>,
     /// Live replanning state (locks, proposal), see `replan.rs`.
     pub(crate) replan: Mutex<crate::replan::ReplanState>,
     /// Pre-event check running in the background (`prepare.rs`).
@@ -186,6 +188,10 @@ impl Engine {
             .filter(|d| d.is_dir())
             .map(library::scan)
             .unwrap_or_default();
+        let history_dir = settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| d.join("history"));
         let engine = Arc::new(Self {
             player,
             lights,
@@ -207,6 +213,7 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            history: Mutex::new(crate::history::History::new(history_dir)),
             replan: Mutex::new(Default::default()),
             audio_status: Mutex::new(AudioStatus::default()),
             prepare: Mutex::new(Default::default()),
@@ -239,7 +246,14 @@ impl Engine {
             engine.apply_audio(&audio);
         }
         spawn_control_loop(Arc::downgrade(&engine));
+        crate::history::start_recording(&engine);
+        crate::playlists::start_session(&engine);
         engine
+    }
+
+    /// The app's data folder (next to the settings file), if any.
+    pub(crate) fn data_dir(&self) -> Option<&Path> {
+        self.settings_path.as_deref().and_then(Path::parent)
     }
 
     /// Why there is no sound, if there is none.
@@ -342,6 +356,7 @@ impl Engine {
         let shortlist = self.shortlist_size(&llm);
         let req = crate::ai::PlaylistRequest {
             rules: self.settings().rules.prompt_line(),
+            history: self.history_prompt(),
             ..req.clone()
         };
         crate::ai::plan_playlist(&llm, &library, &analyses, &req, shortlist).await

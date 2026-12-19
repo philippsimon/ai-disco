@@ -5,11 +5,13 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::history::{EventSummary, HistorySettings, PlayRecord};
 use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
+use ai_disco_engine::playlists::{EventTemplate, LoadedPlaylist, PlaylistSummary, TemplateSummary};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::replan::{Proposal, ReplanSettings, ReplanView};
 use ai_disco_engine::requests::Wish;
@@ -299,6 +301,81 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn history_settings(engine: Eng) -> HistorySettings {
+    engine.history_settings()
+}
+
+#[tauri::command]
+fn history_set_settings(engine: Eng, settings: HistorySettings) {
+    engine.set_history_settings(settings);
+}
+
+#[tauri::command]
+fn history_events(engine: Eng) -> Vec<EventSummary> {
+    engine.history_events()
+}
+
+#[tauri::command]
+fn history_event(engine: Eng, id: String) -> Vec<PlayRecord> {
+    engine.history_event(&id)
+}
+
+#[tauri::command]
+fn history_export(engine: Eng, id: String, path: PathBuf) -> Result<(), String> {
+    engine.export_history(&id, &path)
+}
+
+#[tauri::command]
+fn playlists_list(engine: Eng) -> Vec<PlaylistSummary> {
+    engine.saved_playlists()
+}
+
+#[tauri::command]
+fn playlists_save(engine: Eng, name: String, ids: Vec<String>) -> Result<PlaylistSummary, String> {
+    engine.save_playlist(&name, &ids).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_load(engine: Eng, id: String) -> Result<LoadedPlaylist, String> {
+    engine.load_playlist(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_delete(engine: Eng, id: String) -> Result<(), String> {
+    engine.delete_playlist(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_export_m3u(engine: Eng, ids: Vec<String>, path: PathBuf) -> Result<(), String> {
+    engine.export_m3u(&ids, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn playlists_import_m3u(engine: Eng, path: PathBuf) -> Result<LoadedPlaylist, String> {
+    engine.import_m3u(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_list(engine: Eng) -> Vec<TemplateSummary> {
+    engine.event_templates()
+}
+
+#[tauri::command]
+fn templates_save(engine: Eng, name: String) -> Result<TemplateSummary, String> {
+    engine.save_template(&name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_apply(engine: Eng, id: String) -> Result<EventTemplate, String> {
+    engine.apply_template(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn templates_delete(engine: Eng, id: String) -> Result<(), String> {
+    engine.delete_template(&id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -856,6 +933,21 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            history_settings,
+            history_set_settings,
+            history_events,
+            history_event,
+            history_export,
+            playlists_list,
+            playlists_save,
+            playlists_load,
+            playlists_delete,
+            playlists_export_m3u,
+            playlists_import_m3u,
+            templates_list,
+            templates_save,
+            templates_apply,
+            templates_delete,
             timeline_get,
             timeline_set,
             timeline_plan,
