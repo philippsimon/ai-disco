@@ -26,6 +26,9 @@ pub struct PlaylistRequest {
     /// written in it. Missing means English.
     #[serde(default)]
     pub language: Option<String>,
+    /// The host's content rules as a prompt line (set by the engine).
+    #[serde(skip)]
+    pub rules: String,
 }
 
 /// The model's answer (structured output schema).
@@ -183,8 +186,13 @@ pub fn planning_prompt(req: &PlaylistRequest) -> String {
     } else {
         format!("Occasion: {occasion}")
     };
+    let rules = if req.rules.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", req.rules)
+    };
     format!(
-        "{what}\nWanted length: about {} minutes.\n\
+        "{what}\n{rules}Wanted length: about {} minutes.\n\
          Plan the playlist in play order. Use each song at most once.\n\
          Write the title, summary and reasons in the language with the tag \"{}\".",
         req.minutes,
@@ -622,6 +630,7 @@ mod tests {
             occasion: "disco".into(),
             minutes: 10,
             language: None,
+            rules: String::new(),
         };
         let p = plan_playlist(&llm, &lib, &HashMap::new(), &req, Some(10))
             .await
@@ -637,6 +646,7 @@ mod tests {
             occasion: "  80s party ".into(),
             minutes: 60,
             language: Some("de".into()),
+            rules: String::new(),
         };
         let p = planning_prompt(&req);
         assert!(p.starts_with("Occasion: 80s party\n"), "{p}");

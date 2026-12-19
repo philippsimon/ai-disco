@@ -80,7 +80,7 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
             <div class="muted">{{ w.tracks.map(trackLabel).join(' · ') || w.reason }}</div>
           </div>
           <span class="status">{{ status(w.status) }}</span>
-          <button v-if="w.status === 'rejected' && w.tracks.length" type="button" class="small" @click="decide(w.id, true)">
+          <button v-if="(w.status === 'rejected' || w.status === 'blocked') && w.tracks.length" type="button" class="small" @click="decide(w.id, true)">
             {{ t('desktop.wishes.playAnyway') }}
           </button>
         </li>
@@ -109,6 +109,6 @@ ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: col
 .muted { color: var(--muted); font-size: 0.82rem; margin: 0; }
 .from { margin-inline-start: 0.35rem; color: var(--muted); }
 .status { color: var(--muted); font-size: 0.8rem; }
-.wish.played, .wish.notFound, .wish.rejected { opacity: 0.6; }
+.wish.played, .wish.notFound, .wish.rejected, .wish.blocked { opacity: 0.6; }
 .warn { color: var(--danger); margin: 0; }
 </style>

@@ -24,6 +24,7 @@ pub mod palette;
 pub mod player;
 pub mod remote;
 pub mod requests;
+pub mod rules;
 pub mod scenes;
 pub mod secrets;
 pub mod settings;
