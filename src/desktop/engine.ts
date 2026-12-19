@@ -33,6 +33,8 @@ import type {
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LibrarySettings,
+  LibraryStatus,
   LiveFx,
   LightStatus,
   LoopClip,
@@ -76,6 +78,10 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+export const libraryStatus = () => invoke<LibraryStatus>('library_status')
+export const setLibrarySettings = (settings: LibrarySettings) => invoke<void>('library_set_settings', { settings })
+/** Fires when watched folders changed or metadata was found. */
+export const onLibraryChanged = (cb: () => void): Promise<UnlistenFn> => listen('library-changed', () => cb())
 /** New-version notice (crates/engine/src/updates.rs). */
 export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
 export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })

@@ -72,6 +72,7 @@
       "setup": { "title": "Pronto em dois minutos, ou só experimente", "text": "Um guia curto na primeira abertura passa pela pasta de músicas, a IA, o controle pelo celular e as luzes. Ainda sem músicas ou luzes? A demo adiciona músicas geradas com letras e um equipamento virtual para testar tudo na hora." },
       "joining": { "title": "Feito para o Wi-Fi da festa", "text": "Os celulares reconectam sozinhos e se atualizam quando o Wi-Fi cai, mostrando a última playlist enquanto isso. Os convidados escaneiam um QR code grande nas telas de vídeo, e o app também responde em ai-disco.local." },
       "updates": { "title": "Saiba quando há novidades", "text": "O app avisa quando sai uma versão nova e leva ao download, versões estáveis ou, para testadores, também de teste. Nada se instala sozinho." },
+      "library": { "title": "Uma biblioteca que se organiza sozinha", "text": "Observe várias pastas e as músicas novas aparecem sozinhas. Gênero e ano que faltam podem ser buscados no MusicBrainz para a IA planejar melhor, e músicas repetidas aparecem uma vez só, do melhor arquivo." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Um app para qualquer computador. Sua música fica no seu computador; nada é enviado." },
       "languages": { "title": "Fala a sua língua", "text": "App, controle pelo celular e site em inglês, alemão, francês, espanhol, português do Brasil, italiano e árabe. Escolhe seu idioma automaticamente; troque quando quiser." }
     },

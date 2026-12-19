@@ -248,6 +248,47 @@
     }
   },
   "ipc": {
+    "library_set_settings": null,
+    "library_status": {
+      "settings": {
+        "folders": [
+          "/Users/demo/Music/Party Extras",
+          "/Volumes/USB/DJ Pool"
+        ],
+        "enrichOnline": true,
+        "hideDuplicates": true
+      },
+      "mainFolder": "/Users/demo/Music",
+      "songs": 412,
+      "enriched": 37,
+      "enriching": 5,
+      "duplicates": [
+        {
+          "kept": {
+            "id": "t2",
+            "path": "/Users/demo/Music/Lena & The Lights/Golden Hour Groove.flac",
+            "title": "Golden Hour Groove",
+            "artist": "Lena & The Lights",
+            "album": null,
+            "genre": "Disco",
+            "year": 1979,
+            "durationSecs": 251
+          },
+          "hidden": [
+            {
+              "id": "d2",
+              "path": "/Volumes/USB/DJ Pool/Golden Hour Groove.mp3",
+              "title": "Golden Hour Groove",
+              "artist": "Lena & The Lights",
+              "album": null,
+              "genre": null,
+              "year": null,
+              "durationSecs": 251
+            }
+          ]
+        }
+      ]
+    },
     "floor_view": {"fill": 0.64, "fillers": 3, "rescue": null, "rescueSecsAgo": null, "reactions": [{"trackId": "t3", "title": "Midnight Groove", "artist": "Demo Collective", "before": 0.42, "after": 0.71, "verdict": "filled"}, {"trackId": "t2", "title": "Slow Lights", "artist": "Demo Collective", "before": 0.55, "after": 0.48, "verdict": "held"}]},
     "floor_reset": null,
     "votes_feedback": {"reactions": {"fire": 7, "love": 3, "tooLoud": 1}, "voted": [{"id": "t5", "title": "Satellite Hearts", "artist": "Echo Avenue", "votes": 5, "mine": false}, {"id": "t4", "title": "Midnight Roller", "artist": "Velvet Engine", "votes": 2, "mine": true}]},
