@@ -11,6 +11,7 @@ pub mod ofl;
 pub mod safety;
 pub mod show;
 pub mod sound;
+pub mod targets;
 
 pub use dmx::OutputConfig;
 pub use figures::{LightPlan, Selection};
