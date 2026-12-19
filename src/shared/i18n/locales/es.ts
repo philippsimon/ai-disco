@@ -313,6 +313,8 @@ const es: Messages = {
       holdLoop: "Repetir hasta «continuar»",
       holdChorus: "Empezar en el estribillo",
       holdMinutes: "Sonar durante (min)",
+      key: "Tonalidad {key}",
+      keyClash: "La tonalidad {key} choca con la canción anterior",
       title: 'Playlist',
       empty: 'Añade canciones desde la biblioteca.',
       now: 'ahora',

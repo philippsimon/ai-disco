@@ -320,6 +320,8 @@ const ar: Messages = {
       holdLoop: "كرّر حتى «متابعة»",
       holdChorus: "ابدأ من اللازمة",
       holdMinutes: "شغّل لمدة (دقيقة)",
+      key: "المقام {key}",
+      keyClash: "المقام {key} يتعارض مع الأغنية السابقة",
       title: 'قائمة التشغيل',
       empty: 'أضف أغاني من المكتبة.',
       now: 'الآن',

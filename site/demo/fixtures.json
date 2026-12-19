@@ -2016,7 +2016,16 @@
     "video_preview": null,
     "video_preview_close": null,
     "video_preview_open": false,
-    "playlist_tempos": "@tempos"
+    "playlist_tempos": "@tempos",
+    "playlist_keys": {
+      "t1": { "camelot": "8A", "name": "Am" },
+      "t2": { "camelot": "9A", "name": "Em" },
+      "t3": { "camelot": "9B", "name": "G" },
+      "t4": { "camelot": "10B", "name": "D" },
+      "t5": { "camelot": "3A", "name": "B♭m" },
+      "t6": { "camelot": "10A", "name": "Bm" },
+      "t7": { "camelot": "11A", "name": "F♯m" }
+    }
   },
   "http": {
     "GET /api/info": {

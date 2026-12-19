@@ -322,6 +322,8 @@ const en = {
       holdLoop: "Loop until “continue”",
       holdChorus: "Start at the chorus",
       holdMinutes: "Play for (min)",
+      key: "Key {key}",
+      keyClash: "Key {key} clashes with the previous song",
       title: 'Playlist',
       empty: 'Add songs from the library.',
       now: 'now',

@@ -698,3 +698,11 @@ export interface DemoInfo {
   rigAdded: boolean
   folder: string
 }
+
+/** A song's musical key as shown in the playlist (#81). */
+export interface KeyInfo {
+  /** Camelot code, e.g. "8A". */
+  camelot: string
+  /** Musical name, e.g. "Am". */
+  name: string
+}

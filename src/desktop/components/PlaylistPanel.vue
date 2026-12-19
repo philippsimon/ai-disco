@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { PlayerState, Hold } from '../../shared/types'
+import type { PlayerState, Hold, KeyInfo } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
-import { playlistTempos } from '../engine'
+import { playlistKeys, playlistTempos } from '../engine'
+import { camelotCompatible } from '../../shared/camelot'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -30,15 +31,24 @@ function playMinutes(id: string, v: string) {
   changeHold(id, { playSecs: v === '' || !Number.isFinite(m) || m <= 0 ? null : Math.round(m * 60) })
 }
 
+/** True when song `i` clashes in key with the song before it. */
+function keyClash(i: number): boolean {
+  const prev = props.state.playlist[i - 1]
+  const a = prev && keys.value[prev.id]
+  const b = keys.value[props.state.playlist[i]!.id]
+  return !!a && !!b && !camelotCompatible(a.camelot, b.camelot)
+}
+
 const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index, u.startsInSecs])))
 const totalSecs = computed(() => props.state.playlist.reduce((s, x) => s + x.durationSecs, 0))
 
 // Tempo per song; the engine analyses songs it has no tempo for yet, so poll.
 const tempos = ref<Record<string, number>>({})
+const keys = ref<Record<string, KeyInfo>>({})
 let timer: ReturnType<typeof setInterval> | undefined
 async function loadTempos() {
   try {
-    tempos.value = await playlistTempos()
+    ;[tempos.value, keys.value] = await Promise.all([playlistTempos(), playlistKeys()])
   } catch {
     // Engine not connected (browser preview).
   }
@@ -73,6 +83,13 @@ onUnmounted(() => clearInterval(timer))
           <span v-if="track.artist" class="artist">{{ track.artist }}</span>
         </span>
         <span v-if="tempos[track.id]" class="bpm">{{ t('common.bpm', { bpm: Math.round(tempos[track.id]!) }) }}</span>
+        <span
+          v-if="keys[track.id]"
+          class="key"
+          :class="{ clash: keyClash(i) }"
+          data-testid="key"
+          :title="keyClash(i) ? t('desktop.playlist.keyClash', { key: keys[track.id]!.name }) : t('desktop.playlist.key', { key: keys[track.id]!.name })"
+        >{{ keyClash(i) ? '⚠ ' : '' }}{{ keys[track.id]!.camelot }}</span>
         <span class="meta">
           <template v-if="state.current === i">{{ t('desktop.playlist.now') }}</template>
           <template v-else-if="state.loading === i">{{ t('common.loading') }}</template>
@@ -172,5 +189,7 @@ li:hover .actions, li:focus-within .actions, li.current .actions { opacity: 1; }
 .empty svg { width: 3rem; height: 3rem; fill: none; stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .empty p { margin: 0; }
 .bpm { flex: none; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.key { flex: none; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.key.clash { color: var(--danger); }
 @media (hover: none) { .actions { opacity: 1; } }
 </style>

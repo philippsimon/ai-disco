@@ -313,6 +313,8 @@ const ptBR: Messages = {
       holdLoop: "Repetir até “continuar”",
       holdChorus: "Começar no refrão",
       holdMinutes: "Tocar por (min)",
+      key: "Tom {key}",
+      keyClash: "O tom {key} não combina com a música anterior",
       title: 'Playlist',
       empty: 'Adicione músicas da biblioteca.',
       now: 'agora',

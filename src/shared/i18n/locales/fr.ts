@@ -313,6 +313,8 @@ const fr: Messages = {
       holdLoop: "Boucler jusqu’à « continuer »",
       holdChorus: "Commencer au refrain",
       holdMinutes: "Jouer pendant (min)",
+      key: "Tonalité {key}",
+      keyClash: "La tonalité {key} ne s’accorde pas avec le morceau précédent",
       title: 'Playlist',
       empty: 'Ajoutez des morceaux depuis la bibliothèque.',
       now: 'maintenant',

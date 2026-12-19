@@ -313,6 +313,8 @@ const de: Messages = {
       holdLoop: "Wiederholen bis „Weiter“",
       holdChorus: "Ab dem Refrain starten",
       holdMinutes: "Spielen für (Min.)",
+      key: "Tonart {key}",
+      keyClash: "Tonart {key} beißt sich mit dem vorherigen Song",
       title: 'Playlist',
       empty: 'Füge Songs aus der Bibliothek hinzu.',
       now: 'jetzt',

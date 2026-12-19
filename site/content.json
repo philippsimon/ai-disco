@@ -8,7 +8,7 @@
       "id": "playlist",
       "icon": "✨",
       "title": "A playlist for the occasion",
-      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library.",
+      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library. Every song's key is detected and shown in Camelot notation; the AI orders songs so keys mix, and the playlist marks a key clash.",
       "status": "available",
       "screenshot": "desktop-ai-plan"
     },

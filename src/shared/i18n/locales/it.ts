@@ -313,6 +313,8 @@ const it: Messages = {
       holdLoop: "Ripeti fino a «continua»",
       holdChorus: "Inizia dal ritornello",
       holdMinutes: "Suona per (min)",
+      key: "Tonalità {key}",
+      keyClash: "La tonalità {key} stride con il brano precedente",
       title: 'Playlist',
       empty: 'Aggiungi brani dalla libreria.',
       now: 'ora',

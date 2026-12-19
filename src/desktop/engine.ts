@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
+  KeyInfo,
   EventImage,
   ContentRules,
   AiProvider,
@@ -79,6 +80,7 @@ export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', {
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
 export const playlistTempos = () => invoke<Record<string, number>>('playlist_tempos')
+export const playlistKeys = () => invoke<Record<string, KeyInfo>>('playlist_keys')
 
 export function onPlayerState(cb: (s: PlayerState) => void): Promise<UnlistenFn> {
   return listen<PlayerState>('player-state', (e) => cb(e.payload))

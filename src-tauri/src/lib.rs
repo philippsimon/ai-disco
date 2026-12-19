@@ -710,6 +710,11 @@ fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
     engine.playlist_tempos()
 }
 
+#[tauri::command]
+fn playlist_keys(engine: Eng) -> std::collections::HashMap<String, ai_disco_engine::key::KeyInfo> {
+    engine.playlist_keys()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -762,6 +767,7 @@ pub fn run() {
             player_crossfade,
             player_state,
             playlist_tempos,
+            playlist_keys,
             remote_info,
             remote_set_password,
             lights_config,

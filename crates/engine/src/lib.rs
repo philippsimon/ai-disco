@@ -13,6 +13,7 @@ pub mod demo;
 pub mod engine;
 pub mod error;
 pub mod images;
+pub mod key;
 pub mod library;
 pub mod lightplan;
 pub mod lights;
