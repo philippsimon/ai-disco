@@ -11,6 +11,7 @@ const ptBR: Messages = {
     cut: 'Corte',
     loading: 'carregando…',
     startsIn: 'em {time}',
+    bpm: '{bpm} BPM',
     from: 'de {name}',
     fadeToTrack: 'Transição para {track}',
     sections: { intro: 'Intro', verse: 'Estrofe', chorus: 'Refrão', break: 'Ponte', outro: 'Final' },
