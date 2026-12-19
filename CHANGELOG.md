@@ -4,6 +4,7 @@
 
 ### Features
 
+* plan the evening in phases with their own mood and energy ([#147](https://github.com/philippsimon/ai-disco/pull/147))
 * replan the upcoming songs live for the crowd ([#133](https://github.com/philippsimon/ai-disco/pull/133))
 * never go silent: output watchdog, skip broken songs, keep playing ([#151](https://github.com/philippsimon/ai-disco/pull/151))
 * start crossfades on a phrase and match the tempo ([#141](https://github.com/philippsimon/ai-disco/pull/141))
