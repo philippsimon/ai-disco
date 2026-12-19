@@ -20,14 +20,14 @@
       "title": "Light groups, a cleaner desktop and a DJ that sounds real",
       "summary": "Group your lamps with synced effects, see where moving heads point, and a redesigned desktop. Plus mixing like a real DJ: even loudness, smart cut points, beat-aligned transitions, volume rules and no dead air; saved playlists, live replanning, spoken announcements and a do-not-play list; fog timed with lasers, a library of proven light looks, rig templates, output safety and Philips Hue; overlays, dedications, a pre-event check and a sturdier phone remote.",
       "features": ["groups", "desktop", "setup"],
-      "issues": [60, 62, 66, 77, 79, 80, 82, 84, 87, 88, 90, 92, 94, 96, 97, 102, 103, 104, 107, 110, 118, 119, 120, 121, 125]
+      "issues": [60, 62, 66, 77, 79, 80, 82, 84, 87, 88, 90, 92, 94, 96, 97, 102, 103, 104, 107, 110, 115, 118, 119, 120, 121, 125]
     },
     {
       "version": "0.4.0",
       "title": "The complete DJ crew",
       "summary": "Harmonic and effect-rich transitions, an event timeline that learns from your crowd, guest voting, moving heads that aim at targets, pixel mapping, live buttons and MIDI for the light and video jockey, AI VJ clip mixes, a live camera and a setup wizard.",
       "features": [],
-      "issues": [81, 83, 85, 86, 89, 91, 93, 95, 98, 99, 102, 105, 108, 111, 112, 114, 115, 116]
+      "issues": [81, 83, 85, 86, 89, 91, 93, 95, 98, 99, 102, 105, 108, 111, 112, 114, 116]
     }
   ],
   "later": {
