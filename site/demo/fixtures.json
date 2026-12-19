@@ -129,6 +129,8 @@
             "durationSecs": 312
           }
         ],
+        "dedication": "For Jonas, happy 30th birthday!",
+        "dedicationStatus": "pending",
         "ageSecs": 42
       },
       {
@@ -139,6 +141,8 @@
         "status": "needsApproval",
         "reason": "No French songs in the plan so far; this would change the genre for a while.",
         "tracks": [],
+        "dedication": "",
+        "dedicationStatus": "pending",
         "ageSecs": 95
       },
       {
@@ -160,6 +164,8 @@
             "durationSecs": 199
           }
         ],
+        "dedication": "",
+        "dedicationStatus": "pending",
         "ageSecs": 310
       }
     ],
@@ -1333,6 +1339,7 @@
     },
     "wishes_list": "@wishes",
     "wishes_approve": null,
+    "wishes_dedication": null,
     "wishes_reject": null,
     "guests_settings": {
       "enabled": true,
@@ -1378,6 +1385,14 @@
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",
       "effects": true,
+      "overlays": {
+        "nowPlaying": true,
+        "wishQr": true,
+        "wifi": "Wi-Fi: Garden Party · Password: dancefloor",
+        "info": "Cake at 22:00 on the terrace",
+        "countdownTo": "",
+        "countdownLabel": ""
+      },
       "screens": [
         {
           "id": "s1",
@@ -1935,7 +1950,9 @@
           "Satellite Hearts – Echo Avenue"
         ],
         "startsInSecs": 131,
-        "playing": false
+        "playing": false,
+        "dedication": "For Lena and Max!",
+        "dedicationStatus": "approved"
       },
       {
         "id": 4,
@@ -1945,7 +1962,9 @@
         "reason": "",
         "songs": [],
         "startsInSecs": null,
-        "playing": false
+        "playing": false,
+        "dedication": "",
+        "dedicationStatus": "pending"
       }
     ],
     "POST /api/guest/wishes": null,

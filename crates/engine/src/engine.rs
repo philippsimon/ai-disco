@@ -507,6 +507,11 @@ impl Engine {
         Ok(())
     }
 
+    /// The DJ shows a guest's dedication on the screens, or hides it.
+    pub fn decide_dedication(&self, id: u64, show: bool) -> Result<(), String> {
+        lock(&self.wishes).decide_dedication(id, show)
+    }
+
     pub fn reject_wish(&self, id: u64) -> Result<(), String> {
         let mut wishes = lock(&self.wishes);
         let w = wishes.get_mut(id).ok_or("Unknown wish.")?;
@@ -587,6 +592,7 @@ impl Engine {
     /// Saves screens and the video folder; the screen key stays.
     pub fn set_video_settings(&self, mut v: VideoSettings) {
         v.key = self.video_settings().key;
+        v.overlays = v.overlays.cleaned();
         for sc in &mut v.screens {
             sc.crop = sc.crop.clamped();
         }
@@ -657,15 +663,24 @@ impl Engine {
                 d
             })
             .collect();
+        let video = self.video_settings();
+        let mut overlays = video.overlays;
+        overlays.wish_qr &= self.guest_settings().enabled;
+        let dedication = audible
+            .first()
+            .filter(|(_, pos, _)| *pos < requests::DEDICATION_SECS)
+            .and_then(|(id, _, _)| lock(&self.wishes).dedication_for(id));
         ShowFrame {
             at_ms,
             playing: !paused,
             decks,
             color: lights.color,
-            effects: self.video_settings().effects,
+            effects: video.effects,
             strobe_allowed: cfg.show.strobe_allowed,
             image: lights.image,
             watermark: crate::images::watermark(lock(&self.images).list()).map(|i| i.id.clone()),
+            overlays,
+            dedication,
         }
     }
 

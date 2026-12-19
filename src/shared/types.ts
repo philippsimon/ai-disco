@@ -253,7 +253,18 @@ export interface Wish {
   status: WishStatus
   reason: string
   tracks: Track[]
+  /** Optional dedication for the screens, shown after DJ approval. */
+  dedication: string
+  dedicationStatus: DedicationStatus
   ageSecs: number
+}
+
+export type DedicationStatus = 'pending' | 'approved' | 'rejected'
+
+/** A dedication on the screens (crates/engine/src/requests.rs). */
+export interface Dedication {
+  text: string
+  name: string
 }
 
 /** A wish as its guest sees it. */
@@ -261,6 +272,8 @@ export interface GuestWish {
   id: number
   kind: WishKind
   text: string
+  dedication: string
+  dedicationStatus: DedicationStatus
   status: WishStatus
   reason: string
   songs: string[]
@@ -403,11 +416,24 @@ export interface VideoSettings {
   screens: Screen[]
   key: string
   effects: boolean
+  /** Now-playing, wish and info overlays (crates/engine/src/video.rs). */
+  overlays: Overlays
+}
+
+export interface Overlays {
+  nowPlaying: boolean
+  wishQr: boolean
+  wifi: string
+  info: string
+  /** Local date and time, YYYY-MM-DDTHH:MM; empty = no countdown. */
+  countdownTo: string
+  countdownLabel: string
 }
 
 export interface ShowDeck {
   trackId: string
   title: string
+  artist: string | null
   position: number
   gain: number
   hasVideo: boolean
@@ -432,6 +458,9 @@ export interface ShowFrame {
   image: ImageCue | null
   /** Id of the permanent corner logo. */
   watermark: string | null
+  overlays: Overlays
+  /** A guest's approved dedication for the song that just started. */
+  dedication: Dedication | null
 }
 
 export type ScreenMessage =

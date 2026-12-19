@@ -8,6 +8,7 @@ import { drawVisuals } from './visuals'
 import { imageUrl, placeImage } from './images'
 import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
+import OverlayLayer from './OverlayLayer.vue'
 import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
@@ -214,6 +215,15 @@ onUnmounted(() => {
           opacity: flash,
           background: frame ? `rgb(${frame.color.map((c) => Math.round(c * 255)).join(',')})` : '#fff',
         }"
+      />
+      <OverlayLayer
+        v-if="frame?.overlays"
+        :overlays="frame.overlays"
+        :deck="leadDeck"
+        :pos="lyricPos"
+        :playing="frame.playing"
+        :screen-key="key"
+        :dedication="frame.dedication"
       />
     </div>
     <KaraokeLayer
