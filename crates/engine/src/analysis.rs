@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 1;
+pub const ANALYSIS_VERSION: u32 = 2;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;
@@ -37,7 +37,7 @@ pub struct Section {
     pub energy: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Analysis {
     pub version: u32,
@@ -48,6 +48,9 @@ pub struct Analysis {
     pub energy: Vec<f32>,
     pub sections: Vec<Section>,
     pub duration: f64,
+    /// Integrated loudness (EBU R128) in LUFS; None for silence.
+    #[serde(default)]
+    pub loudness: Option<f64>,
 }
 
 impl Analysis {
@@ -118,6 +121,7 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         energy,
         sections,
         duration,
+        loudness: crate::loudness::integrated_lufs(pcm),
     }
 }
 
@@ -532,6 +536,7 @@ mod tests {
             energy: vec![],
             sections: vec![],
             duration: 1.5,
+            ..Default::default()
         };
         assert_eq!(a.beat_at(0.75), Some((1, 0.5)));
         assert_eq!(a.beat_at(-1.0), None);

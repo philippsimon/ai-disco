@@ -43,6 +43,7 @@ const en = {
       guests: "Guest wishes",
       lights: "Lights & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event images",
       general: "General",
       aiReady: "Ready to plan playlists.",
@@ -51,6 +52,13 @@ const en = {
         remote: "Control the music from your phone. Scan the code in the party Wi-Fi.",
         guests: "Guests scan this code to wish for songs. Wishes show up next to your playlist.",
       },
+    },
+    sound: {
+      hint: "Every song plays at the same loudness, and the limiter protects the speakers.",
+      normalize: "Same loudness for every song",
+      target: "Loudness: {lufs} LUFS",
+      limiter: "Limiter (no clipping)",
+      ceiling: "Highest peak: {db} dBFS",
     },
     images: {
       title: "Event images",

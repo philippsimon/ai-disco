@@ -34,6 +34,7 @@ const it: Messages = {
       guests: "Richieste degli ospiti",
       lights: "Luci e DMX",
       video: "Video",
+      audio: "Audio",
       images: "Immagini dell’evento",
       general: "Generale",
       aiReady: "Pronta a pianificare playlist.",
@@ -42,6 +43,13 @@ const it: Messages = {
         remote: "Controlla la musica dal telefono. Scansiona il codice nel Wi-Fi della festa.",
         guests: "Gli ospiti scansionano questo codice per richiedere canzoni. Le richieste compaiono accanto alla tua playlist.",
       },
+    },
+    sound: {
+      hint: "Ogni brano suona allo stesso volume e il limiter protegge le casse.",
+      normalize: "Stesso volume per ogni brano",
+      target: "Volume: {lufs} LUFS",
+      limiter: "Limiter (niente distorsione)",
+      ceiling: "Picco massimo: {db} dBFS",
     },
     images: {
       title: "Immagini dell'evento",

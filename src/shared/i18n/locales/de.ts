@@ -34,6 +34,7 @@ const de: Messages = {
       guests: "Gästewünsche",
       lights: "Licht & DMX",
       video: "Video",
+      audio: "Sound",
       images: "Event-Bilder",
       general: "Allgemein",
       aiReady: "Bereit, Playlists zu planen.",
@@ -42,6 +43,13 @@ const de: Messages = {
         remote: "Steuere die Musik vom Handy. Scanne den Code im Party-WLAN.",
         guests: "Gäste scannen diesen Code, um sich Songs zu wünschen. Wünsche erscheinen neben deiner Playlist.",
       },
+    },
+    sound: {
+      hint: "Jeder Song spielt gleich laut, und der Limiter schützt die Boxen.",
+      normalize: "Gleiche Lautheit für jeden Song",
+      target: "Lautheit: {lufs} LUFS",
+      limiter: "Limiter (keine Übersteuerung)",
+      ceiling: "Höchster Pegel: {db} dBFS",
     },
     images: {
       title: "Event-Bilder",

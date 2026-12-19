@@ -398,6 +398,14 @@ export interface Screen {
   lyrics: LyricsDisplay
 }
 
+/** Sound settings: loudness normalisation and master limiter. */
+export interface AudioSettings {
+  normalize: boolean
+  targetLufs: number
+  limiter: boolean
+  ceilingDb: number
+}
+
 export interface VideoSettings {
   videoDir: string | null
   screens: Screen[]

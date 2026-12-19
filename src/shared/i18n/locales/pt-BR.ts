@@ -34,6 +34,7 @@ const ptBR: Messages = {
       guests: "Pedidos dos convidados",
       lights: "Luzes e DMX",
       video: "Vídeo",
+      audio: "Som",
       images: "Imagens do evento",
       general: "Geral",
       aiReady: "Pronta para planejar playlists.",
@@ -42,6 +43,13 @@ const ptBR: Messages = {
         remote: "Controle a música pelo celular. Escaneie o código no Wi-Fi da festa.",
         guests: "Os convidados escaneiam este código para pedir músicas. Os pedidos aparecem ao lado da sua playlist.",
       },
+    },
+    sound: {
+      hint: "Cada música toca com o mesmo volume, e o limitador protege as caixas de som.",
+      normalize: "Mesmo volume para cada música",
+      target: "Volume: {lufs} LUFS",
+      limiter: "Limitador (sem distorção)",
+      ceiling: "Pico máximo: {db} dBFS",
     },
     images: {
       title: "Imagens do evento",

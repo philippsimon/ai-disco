@@ -8,6 +8,7 @@ import type {
   AiProvider,
   AiSettings,
   AiStatus,
+  AudioSettings,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
@@ -140,6 +141,8 @@ export interface MonitorInfo {
   primary: boolean
 }
 
+export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
 export const videoNewKey = () => invoke<string>('video_new_key')

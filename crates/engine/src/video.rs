@@ -346,6 +346,7 @@ mod tests {
             energy: vec![0.2; 20],
             sections: vec![],
             duration: 2.0,
+            ..Default::default()
         };
         let d = show_deck(None, "x", 1.2, 1.0, Some(&a), false);
         assert_eq!(d.last_beat, Some(1.0));

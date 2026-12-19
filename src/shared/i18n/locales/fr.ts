@@ -34,6 +34,7 @@ const fr: Messages = {
       guests: "Souhaits des invités",
       lights: "Lumières & DMX",
       video: "Vidéo",
+      audio: "Son",
       images: "Images de l’événement",
       general: "Général",
       aiReady: "Prête à planifier des playlists.",
@@ -42,6 +43,13 @@ const fr: Messages = {
         remote: "Contrôlez la musique depuis votre téléphone. Scannez le code dans le Wi-Fi de la fête.",
         guests: "Les invités scannent ce code pour souhaiter des chansons. Les souhaits s’affichent à côté de votre playlist.",
       },
+    },
+    sound: {
+      hint: "Chaque chanson joue au même volume perçu, et le limiteur protège les enceintes.",
+      normalize: "Même volume pour chaque chanson",
+      target: "Volume : {lufs} LUFS",
+      limiter: "Limiteur (pas de saturation)",
+      ceiling: "Crête maximale : {db} dBFS",
     },
     images: {
       title: "Images de l'événement",
