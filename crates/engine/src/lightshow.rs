@@ -50,6 +50,9 @@ pub struct LightStatus {
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
     pub color: [f32; 3],
+    /// Fog output now (0..1) and whether the rig has a fog or haze machine.
+    pub fog: f32,
+    pub has_fog: bool,
 }
 
 /// A named range that a fixture shows now.
@@ -111,6 +114,8 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Fog duty cycle and the time of the last frame.
+    fog: Mutex<(crate::lights::fog::DutyLimiter, Option<Instant>)>,
     /// Rig test: only this fixture is lit until the instant.
     identify: Mutex<Option<(usize, Instant)>>,
 }
@@ -129,6 +134,7 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            fog: Mutex::new(Default::default()),
             identify: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
@@ -589,6 +595,35 @@ impl LightShow {
             }
             None => Selection::default(),
         };
+        let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
+        let fog = {
+            let wanted = match lead {
+                Some((id, t, _)) if has_fog && !paused && !cfg.show.blackout => {
+                    let beams = cfg.patch.iter().any(crate::lights::fog::is_beam);
+                    crate::lights::fog::level(
+                        analyses.get(id).map(|a| a.as_ref()),
+                        *t,
+                        &cfg.fog,
+                        beams,
+                    )
+                }
+                _ => 0.0,
+            };
+            let mut f = lock(&self.fog);
+            let now = Instant::now();
+            let dt =
+                f.1.map_or(0.0, |at| now.duration_since(at).as_secs_f32().min(1.0));
+            f.1 = Some(now);
+            f.0.apply(wanted, dt, cfg.fog.max_duty)
+        };
+        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
+            if crate::lights::fog::is_fog(f) {
+                *l = Look {
+                    fog,
+                    ..Default::default()
+                };
+            }
+        }
         let active = active_figures(&cfg.patch, &sel);
         let plan_state = match lead {
             Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
@@ -615,6 +650,8 @@ impl LightShow {
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
+        st.fog = fog;
+        st.has_fog = has_fog;
         drop(st);
         *lock(&self.selection) = sel;
         looks
