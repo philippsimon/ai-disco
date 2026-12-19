@@ -30,10 +30,20 @@ const filtered = computed(() => {
     ? props.tracks
     : props.tracks.filter((x) => isYouTube(x) === (source.value === 'youtube'))
   if (!q) return shown
-  return shown.filter((x) =>
-    [x.title, x.artist, x.album, x.genre].some((v) => v?.toLowerCase().includes(q)),
-  )
+  // Every word must match a field or a tag (#230): "youtube", "video",
+  // "file" or their names in the UI language, also written as "#video".
+  const words = q.split(/\s+/).map((w) => w.replace(/^#/, '')).filter(Boolean)
+  return shown.filter((x) => {
+    const fields = [x.title, x.artist, x.album, x.genre, ...tagsOf(x)].map((v) => v?.toLowerCase() ?? '')
+    return words.every((w) => fields.some((f) => f.includes(w)))
+  })
 })
+
+function tagsOf(x: Track): string[] {
+  if (isYouTube(x)) return ['youtube', 'video', t('desktop.library.yt.youtube'), t('desktop.library.video')]
+  if (isVideoFile(x.path)) return ['video', 'file', t('desktop.library.video'), t('desktop.library.yt.files')]
+  return ['file', 'audio', t('desktop.library.yt.files')]
+}
 
 // Analysis state of the YouTube songs, refreshed while there are some.
 const ytSongs = ref(new Map<string, YouTubeSong>())
