@@ -284,6 +284,25 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-rules",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=guests]"
+        },
+        {
+          "scrollTo": "#rules-heading"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }
