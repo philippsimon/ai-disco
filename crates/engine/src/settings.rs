@@ -27,6 +27,7 @@ pub struct Settings {
     pub ai: AiSettings,
     pub audio: AudioSettings,
     pub mc: crate::announce::McSettings,
+    pub mic: crate::mic::MicSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -163,6 +164,7 @@ impl Default for Settings {
             ai: AiSettings::default(),
             audio: AudioSettings::default(),
             mc: crate::announce::McSettings::default(),
+            mic: crate::mic::MicSettings::default(),
         }
     }
 }

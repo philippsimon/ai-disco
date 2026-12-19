@@ -10,6 +10,8 @@ import type {
   AiStatus,
   AudioSettings,
   McSettings,
+  MicSettings,
+  MicStatus,
   McStatus,
   AudioStatus,
   GeneratedPlaylist,
@@ -159,6 +161,10 @@ export const mcStatus = () => invoke<McStatus>('mc_status')
 export const mcStart = (text: string) => invoke<void>('mc_start', { text })
 export const mcEnd = (id: string | null) => invoke<void>('mc_end', { id })
 export const mcWrite = (what: string, language: string) => invoke<string>('mc_write', { what, language })
+export const micSettings = () => invoke<MicSettings>('mic_settings')
+export const setMicSettings = (settings: MicSettings) => invoke<void>('mic_set_settings', { settings })
+export const micTalk = (on: boolean) => invoke<void>('mic_talk', { on })
+export const micStatus = () => invoke<MicStatus>('mic_status')
 export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')

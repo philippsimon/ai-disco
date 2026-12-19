@@ -5,6 +5,8 @@ import type { MessageShape } from '../core'
 
 const en = {
   common: {
+    talk: "Hold to talk",
+    talking: "Talking – music down",
     language: 'Language',
     nothingPlaying: 'Nothing playing',
     pause: 'Pause',
@@ -71,6 +73,15 @@ const en = {
       record: 'Record the set',
       stopRecording: 'Stop recording',
       recordingTo: 'Recording to {file}',
+      mic: "Microphone",
+      micHint: "Announcements over the venue's microphone: the music ducks while you hold the talk button (desktop or phone) or, in voice mode, while the app hears the microphone input.",
+      micMode: "Duck the music",
+      micPushToTalk: "While a talk button is held",
+      micVoice: "When the microphone hears a voice",
+      micThreshold: "Voice from: {db} dBFS",
+      micDuck: "Music while talking: {db} dB",
+      micLevel: "Microphone: {db} dBFS",
+      micHearing: "voice",
       venue: 'Venue volume',
       volume: 'Master volume: {db} dB',
       quietHours: 'Quiet hours',

@@ -2,6 +2,8 @@ import type { Messages } from './en'
 
 const ar: Messages = {
   common: {
+    talk: "اضغط مطولًا للتحدث",
+    talking: "تتحدث الآن – الموسيقى منخفضة",
     language: 'اللغة',
     nothingPlaying: 'لا يتم تشغيل شيء',
     pause: 'إيقاف مؤقت',
@@ -62,6 +64,15 @@ const ar: Messages = {
       record: 'سجّل الجلسة',
       stopRecording: 'أوقف التسجيل',
       recordingTo: 'يتم التسجيل في {file}',
+      mic: "الميكروفون",
+      micHint: "إعلانات عبر ميكروفون المكان: تنخفض الموسيقى ما دمت تضغط زر التحدث (الحاسوب أو الهاتف)، أو في وضع الصوت ما دام التطبيق يسمع مدخل الميكروفون.",
+      micMode: "خفض الموسيقى",
+      micPushToTalk: "ما دام زر التحدث مضغوطًا",
+      micVoice: "عندما يسمع الميكروفون صوتًا",
+      micThreshold: "الصوت ابتداءً من: {db} dBFS",
+      micDuck: "الموسيقى أثناء التحدث: {db} dB",
+      micLevel: "الميكروفون: {db} dBFS",
+      micHearing: "صوت",
       venue: 'مستوى الصوت في المكان',
       volume: 'مستوى الصوت العام: {db} dB',
       quietHours: 'ساعات الهدوء',

@@ -2,6 +2,8 @@ import type { Messages } from './en'
 
 const ptBR: Messages = {
   common: {
+    talk: "Segure para falar",
+    talking: "Falando – música baixa",
     language: 'Idioma',
     nothingPlaying: 'Nada tocando',
     pause: 'Pausar',
@@ -62,6 +64,15 @@ const ptBR: Messages = {
       record: 'Gravar o set',
       stopRecording: 'Parar gravação',
       recordingTo: 'Gravando em {file}',
+      mic: "Microfone",
+      micHint: "Avisos pelo microfone do local: a música abaixa enquanto você segura o botão de falar (computador ou celular) ou, no modo voz, enquanto o app ouve a entrada do microfone.",
+      micMode: "Abaixar a música",
+      micPushToTalk: "Enquanto um botão de falar é segurado",
+      micVoice: "Quando o microfone ouve uma voz",
+      micThreshold: "Voz a partir de: {db} dBFS",
+      micDuck: "Música ao falar: {db} dB",
+      micLevel: "Microfone: {db} dBFS",
+      micHearing: "voz",
       venue: 'Volume do local',
       volume: 'Volume geral: {db} dB',
       quietHours: 'Horário de silêncio',

@@ -2,6 +2,8 @@ import type { Messages } from './en'
 
 const de: Messages = {
   common: {
+    talk: "Halten zum Sprechen",
+    talking: "Du sprichst – Musik leiser",
     language: 'Sprache',
     nothingPlaying: 'Es läuft nichts',
     pause: 'Pause',
@@ -62,6 +64,15 @@ const de: Messages = {
       record: 'Set aufnehmen',
       stopRecording: 'Aufnahme stoppen',
       recordingTo: 'Aufnahme in {file}',
+      mic: "Mikrofon",
+      micHint: "Ansagen übers Mikrofon der Location: Die Musik wird leiser, solange du den Sprechknopf hältst (Desktop oder Handy) oder im Sprachmodus, solange die App am Mikrofoneingang eine Stimme hört.",
+      micMode: "Musik leiser machen",
+      micPushToTalk: "Solange ein Sprechknopf gehalten wird",
+      micVoice: "Wenn das Mikrofon eine Stimme hört",
+      micThreshold: "Stimme ab: {db} dBFS",
+      micDuck: "Musik beim Sprechen: {db} dB",
+      micLevel: "Mikrofon: {db} dBFS",
+      micHearing: "Stimme",
       venue: 'Lautstärke im Raum',
       volume: 'Gesamtlautstärke: {db} dB',
       quietHours: 'Ruhezeit',

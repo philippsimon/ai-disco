@@ -408,6 +408,26 @@ async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<Str
 }
 
 #[tauri::command]
+fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
+    engine.mic_settings()
+}
+
+#[tauri::command]
+fn mic_set_settings(engine: Eng, settings: ai_disco_engine::mic::MicSettings) {
+    engine.set_mic_settings(settings)
+}
+
+#[tauri::command]
+fn mic_talk(engine: Eng, on: bool) {
+    engine.set_talking(on)
+}
+
+#[tauri::command]
+fn mic_status(engine: Eng) -> ai_disco_engine::mic::MicStatus {
+    engine.mic_status()
+}
+
+#[tauri::command]
 fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
     engine
         .set_recording(on)
@@ -727,6 +747,10 @@ pub fn run() {
             mc_start,
             mc_end,
             mc_write,
+            mic_settings,
+            mic_set_settings,
+            mic_talk,
+            mic_status,
             video_settings,
             video_set_settings,
             video_new_key,

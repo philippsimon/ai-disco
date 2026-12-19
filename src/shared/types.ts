@@ -536,6 +536,21 @@ export interface ShowFrame {
   announcement?: string | null
 }
 
+/** Microphone ducking (#85). */
+export interface MicSettings {
+  mode: 'pushToTalk' | 'voice'
+  thresholdDb: number
+  holdSecs: number
+  duckDb: number
+}
+
+export interface MicStatus {
+  talking: boolean
+  voice: boolean
+  levelDb: number | null
+  error: string | null
+}
+
 /** An MC announcement (#104). */
 export interface Announcement {
   id: string

@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { AudioSettings, AudioStatus } from '../../shared/types'
+import type { AudioSettings, AudioStatus, MicSettings, MicStatus } from '../../shared/types'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
 const settings = ref<AudioSettings | null>(null)
 const status = ref<AudioStatus | null>(null)
+const mic = ref<MicSettings | null>(null)
+const micState = ref<MicStatus | null>(null)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function refreshStatus() {
-  status.value = await engine.audioStatus()
+  ;[status.value, micState.value] = await Promise.all([engine.audioStatus(), engine.micStatus()])
+}
+
+async function saveMic() {
+  if (mic.value) await engine.setMicSettings({ ...mic.value })
 }
 
 onMounted(async () => {
-  settings.value = await engine.audioSettings()
+  ;[settings.value, mic.value] = await Promise.all([engine.audioSettings(), engine.micSettings()])
   await refreshStatus()
   timer = setInterval(() => void refreshStatus(), 1000)
 })
@@ -112,6 +118,30 @@ async function save() {
         {{ t('desktop.sound.recordingTo', { file: status.recording }) }}
       </span>
     </div>
+    <template v-if="mic">
+      <h3>{{ t('desktop.sound.mic') }}</h3>
+      <p class="muted">{{ t('desktop.sound.micHint') }}</p>
+      <label class="field">
+        {{ t('desktop.sound.micMode') }}
+        <select v-model="mic.mode" data-testid="mic-mode" @change="saveMic">
+          <option value="pushToTalk">{{ t('desktop.sound.micPushToTalk') }}</option>
+          <option value="voice">{{ t('desktop.sound.micVoice') }}</option>
+        </select>
+      </label>
+      <label v-if="mic.mode === 'voice'" class="field">
+        {{ t('desktop.sound.micThreshold', { db: mic.thresholdDb.toFixed(0) }) }}
+        <input v-model.number="mic.thresholdDb" type="range" min="-60" max="-10" step="1" @change="saveMic" />
+      </label>
+      <label class="field">
+        {{ t('desktop.sound.micDuck', { db: mic.duckDb.toFixed(0) }) }}
+        <input v-model.number="mic.duckDb" type="range" min="-40" max="-3" step="1" @change="saveMic" />
+      </label>
+      <p v-if="micState?.levelDb != null" class="muted" data-testid="mic-level">
+        {{ t('desktop.sound.micLevel', { db: micState.levelDb.toFixed(0) }) }}
+        <strong v-if="micState.voice">· {{ t('desktop.sound.micHearing') }}</strong>
+      </p>
+      <p v-if="micState?.error && mic.mode === 'voice'" class="warn">{{ micState.error }}</p>
+    </template>
     <h3>{{ t('desktop.sound.venue') }}</h3>
     <label class="field">
       {{ t('desktop.sound.volume', { db: settings.volumeDb.toFixed(0) }) }}

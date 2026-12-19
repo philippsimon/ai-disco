@@ -2,6 +2,8 @@ import type { Messages } from './en'
 
 const es: Messages = {
   common: {
+    talk: "Mantén para hablar",
+    talking: "Hablando – música baja",
     language: 'Idioma',
     nothingPlaying: 'No suena nada',
     pause: 'Pausa',
@@ -62,6 +64,15 @@ const es: Messages = {
       record: 'Grabar la sesión',
       stopRecording: 'Detener grabación',
       recordingTo: 'Grabando en {file}',
+      mic: "Micrófono",
+      micHint: "Anuncios por el micrófono del local: la música baja mientras mantienes el botón de hablar (ordenador o móvil) o, en modo voz, mientras la app oye la entrada del micrófono.",
+      micMode: "Bajar la música",
+      micPushToTalk: "Mientras se mantiene un botón de hablar",
+      micVoice: "Cuando el micrófono oye una voz",
+      micThreshold: "Voz desde: {db} dBFS",
+      micDuck: "Música al hablar: {db} dB",
+      micLevel: "Micrófono: {db} dBFS",
+      micHearing: "voz",
       venue: 'Volumen del local',
       volume: 'Volumen general: {db} dB',
       quietHours: 'Horas de silencio',

@@ -1403,6 +1403,10 @@
     "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0, "outputRestarts": 0, "outputDown": false, "emergencySongs": 0, "recording": null },
     "audio_record": "/Users/demo/AI Disco/recordings/set-2026-12-19-2130.wav",
     "audio_set_settings": null,
+    "mic_settings": { "mode": "pushToTalk", "thresholdDb": -35, "holdSecs": 1.5, "duckDb": -15 },
+    "mic_set_settings": null,
+    "mic_talk": null,
+    "mic_status": { "talking": false, "voice": false, "levelDb": null, "error": null },
     "mc_settings": {
       "announcements": [
         { "id": "a1", "title": "Welcome", "text": "Good evening and welcome to Lena and Max's wedding! Grab a drink, the dance floor opens after dinner.", "at": "18:00", "done": true },

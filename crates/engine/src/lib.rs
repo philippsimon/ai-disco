@@ -19,6 +19,7 @@ pub mod lightshow;
 pub mod llm;
 pub mod loudness;
 pub mod lyrics;
+pub mod mic;
 pub mod mixer;
 pub mod mood;
 pub mod output;

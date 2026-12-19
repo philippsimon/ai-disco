@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TalkButton from '../shared/TalkButton.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState, Wish } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
@@ -110,6 +111,7 @@ async function act(fn: () => Promise<unknown>) {
             {{ state.paused ? t('common.resume') : t('common.pause') }}
           </button>
           <button type="button" @click="act(() => api.next('fade'))">{{ t('common.fadeToNext') }}</button>
+          <TalkButton :send="(on) => act(() => api.talk(on))" />
         </div>
       </section>
       <p v-if="actionError || state.error" role="alert">{{ actionError || state.error }}</p>

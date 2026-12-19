@@ -6,6 +6,9 @@ vi.mock('../engine', () => ({
   audioSettings: vi.fn(async () => ({ normalize: true, targetLufs: -14, limiter: true, ceilingDb: -1, volumeDb: 0, rules: [], beatMatch: true, maxTempoChangePct: 8, keepPlaying: true })),
   audioStatus: vi.fn(async () => ({ masterDb: -6, rule: 'Quiet hours', limiterDb: 5, outputRestarts: 1, outputDown: false, emergencySongs: 0, recording: null })),
   audioRecord: vi.fn(async () => '/rec/set.wav'),
+  micSettings: vi.fn(async () => ({ mode: 'voice', thresholdDb: -35, holdSecs: 1.5, duckDb: -15 })),
+  setMicSettings: vi.fn(async () => undefined),
+  micStatus: vi.fn(async () => ({ talking: false, voice: true, levelDb: -20, error: null })),
   setAudioSettings: vi.fn(async () => undefined),
 }))
 
@@ -28,6 +31,15 @@ describe('AudioPanel', () => {
     expect(engine.setAudioSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ rules: [{ name: 'Quiet hours', from: '22:00', to: '06:00', levelDb: -6, enabled: true }] }),
     )
+    w.unmount()
+  })
+
+  it('shows the microphone level and saves the mode', async () => {
+    const w = mount(AudioPanel)
+    await flushPromises()
+    expect(w.get('[data-testid=mic-level]').text()).toContain('-20')
+    await w.get('[data-testid=mic-mode]').setValue('pushToTalk')
+    expect(engine.setMicSettings).toHaveBeenCalledWith(expect.objectContaining({ mode: 'pushToTalk' }))
     w.unmount()
   })
 
