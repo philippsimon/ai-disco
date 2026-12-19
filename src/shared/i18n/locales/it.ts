@@ -164,6 +164,9 @@ const it: Messages = {
       saved: 'Password salvata. I telefoni collegati devono accedere di nuovo.',
     },
     video: {
+      previewWindow: 'Finestra di anteprima',
+      closePreview: 'Chiudi anteprima',
+      previewHelp: 'Mostra tutti gli schermi in scala in una finestra, per provare le viste prima della serata (anche con un solo monitor).',
       title: 'Video e visual',
       intro: 'I videoclip sono file con lo stesso nome del brano (Song.mp4 o .webm), accanto al brano o nella cartella video. Senza video, gli schermi mostrano visual sincronizzati sul beat nei colori del light show.',
       chooseFolder: 'Cartella video…',
@@ -413,6 +416,10 @@ const it: Messages = {
     },
   },
   video: {
+    preview: {
+      title: 'Anteprima di tutti gli schermi',
+      noScreens: 'Nessuno schermo configurato.',
+    },
     keyMissing: 'Chiave schermo mancante. Apri questo schermo dall\'app AI Disco.',
     guestScan: "Scansiona per richiedere una canzone",
     waiting: 'In attesa di AI Disco…',

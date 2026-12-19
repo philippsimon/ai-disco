@@ -178,6 +178,9 @@ const en = {
       saved: 'Password saved. Phones that were logged in must log in again.',
     },
     video: {
+      previewWindow: 'Preview window',
+      closePreview: 'Close preview',
+      previewHelp: 'Shows all screens scaled in one window, to try the views before the gig (also with one monitor).',
       title: 'Videos and visuals',
       intro: 'Music videos are files named like the song (Song.mp4 or .webm) next to it or in the video folder. Without a video, screens show beat-synced visuals in the colours of the light show.',
       chooseFolder: 'Video folder…',
@@ -427,6 +430,10 @@ const en = {
     },
   },
   video: {
+    preview: {
+      title: 'Preview of all screens',
+      noScreens: 'No screens set up yet.',
+    },
     keyMissing: 'Screen key missing. Open this screen from the AI Disco app.',
     guestScan: "Scan to wish for a song",
     waiting: 'Waiting for AI Disco…',

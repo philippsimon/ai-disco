@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import type { LyricsStyle, Screen, VideoSettings, WordHighlight } from '../../shared/types'
-import { column, cropLabel, defaultLyrics, nextScreenId, screenUrl, videoWall } from '../../shared/screens'
+import { column, cropLabel, defaultLyrics, nextScreenId, previewUrl, screenUrl, videoWall } from '../../shared/screens'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
 
@@ -11,6 +11,8 @@ const WORD_HIGHLIGHTS: WordHighlight[] = ['none', 'glow', 'underline', 'ball']
 const settings = ref<VideoSettings | null>(null)
 const monitors = ref<engine.MonitorInfo[]>([])
 const openOn = ref<number[]>([])
+const previewOpen = ref(false)
+let windowTimer: ReturnType<typeof setInterval> | undefined
 const lanBase = ref<string | null>(null)
 const localBase = ref<string | null>(null)
 const chosenMonitor = ref<Record<string, number>>({})
@@ -21,7 +23,9 @@ const followMonitor = ref(0)
 const message = ref('')
 
 async function refreshWindows() {
-  openOn.value = await engine.videoOpenMonitors()
+  const [monitors, preview] = await Promise.all([engine.videoOpenMonitors(), engine.videoPreviewOpen()])
+  openOn.value = monitors
+  previewOpen.value = preview
 }
 
 onMounted(async () => {
@@ -40,7 +44,10 @@ onMounted(async () => {
     sc.lyrics ??= defaultLyrics()
   })
   await refreshWindows()
+  // Windows can also be closed by hand: keep the buttons up to date.
+  windowTimer = setInterval(() => void refreshWindows().catch(() => {}), 3000)
 })
+onUnmounted(() => clearInterval(windowTimer))
 
 async function save() {
   if (settings.value) await engine.setVideoSettings(JSON.parse(JSON.stringify(settings.value)) as VideoSettings)
@@ -108,6 +115,12 @@ const openHere = (sc: Screen) =>
   run(async () => {
     if (!settings.value || !localBase.value) throw new Error(t('desktop.video.serverDown'))
     await engine.videoOpen(screenUrl(localBase.value, sc, settings.value.key), chosenMonitor.value[sc.id] ?? 0)
+  })
+
+const openPreview = () =>
+  run(async () => {
+    if (!settings.value || !localBase.value) throw new Error(t('desktop.video.serverDown'))
+    await engine.videoPreview(previewUrl(localBase.value, settings.value.key))
   })
 
 async function share(sc: Screen) {
@@ -213,6 +226,15 @@ async function newKey() {
         <button type="button" :disabled="!openOn.length" @click="run(engine.videoCloseAll)">
           {{ t('desktop.video.closeScreens', { count: openOn.length }) }}
         </button>
+      </div>
+      <div class="row">
+        <button type="button" :title="t('desktop.video.previewHelp')" @click="openPreview">
+          {{ t('desktop.video.previewWindow') }}
+        </button>
+        <button v-if="previewOpen" type="button" @click="run(engine.videoPreviewClose)">
+          {{ t('desktop.video.closePreview') }}
+        </button>
+        <span class="muted">{{ t('desktop.video.previewHelp') }}</span>
       </div>
     </fieldset>
 

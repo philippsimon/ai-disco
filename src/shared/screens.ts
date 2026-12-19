@@ -9,6 +9,11 @@ export function screenUrl(base: string, screen: Screen, key: string): string {
   return `${base}video.html?screen=${encodeURIComponent(screen.id)}&key=${encodeURIComponent(key)}`
 }
 
+/** URL of the page that previews all screens, scaled, in one window. */
+export function previewUrl(base: string, key: string): string {
+  return `${base}video.html?preview&key=${encodeURIComponent(key)}`
+}
+
 /** Column `i` of `n` equal columns of the canvas. */
 export function column(i: number, n: number): Crop {
   return { x: i / n, y: 0, w: 1 / n, h: 1 }
