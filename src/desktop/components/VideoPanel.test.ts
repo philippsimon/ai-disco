@@ -12,7 +12,24 @@ vi.mock('../engine', () => ({
   videoPreview: vi.fn(async () => {}),
   videoPreviewClose: vi.fn(async () => {}),
   remoteInfo: vi.fn(async () => ({ url: 'http://192.168.0.2:7333/' })),
+  videoLoops: vi.fn(async () => [{ id: 'a', name: 'Tunnel' }, { id: 'b', name: 'Lasers' }]),
+  pickLoopsFolder: vi.fn(async () => '/loops'),
 }))
+
+describe('VideoPanel AI VJ', () => {
+  it('chooses a loops folder and turns the clip mix on', async () => {
+    const w = mount(VideoPanel)
+    await flushPromises()
+    const box = w.get('[data-testid=vj]')
+    expect(box.get('input[type=checkbox]').attributes('disabled')).toBeDefined()
+    await box.get('button').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=vj-folder]').text()).toBe('Loops: 2 · /loops')
+    await box.get('input[type=checkbox]').setValue(true)
+    const saved = vi.mocked(engine.setVideoSettings).mock.calls.at(-1)![0]
+    expect(saved).toMatchObject({ loopsDir: '/loops', clipMix: true })
+  })
+})
 
 describe('VideoPanel overlays', () => {
   it('turns on overlays and saves their texts', async () => {

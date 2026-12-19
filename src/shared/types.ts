@@ -418,6 +418,27 @@ export interface VideoSettings {
   effects: boolean
   /** Now-playing, wish and info overlays (crates/engine/src/video.rs). */
   overlays: Overlays
+  /** Folder of VJ loops for the AI VJ clip mix. */
+  loopsDir: string | null
+  clipMix: boolean
+}
+
+/** A VJ loop in the visuals folder (crates/engine/src/vj.rs). */
+export interface LoopClip {
+  id: string
+  name: string
+}
+
+export interface VjFrame {
+  clips: { id: string; tagged: boolean }[]
+  beatsPerCut: number
+}
+
+/** What a screen saw in a few frames of a loop. */
+export interface LoopTags {
+  colors: Rgb[]
+  brightness: number
+  motion: number
 }
 
 export interface Overlays {
@@ -461,6 +482,8 @@ export interface ShowFrame {
   overlays: Overlays
   /** A guest's approved dedication for the song that just started. */
   dedication: Dedication | null
+  /** AI VJ clip mix for the lead song's section. */
+  vj: VjFrame | null
 }
 
 export type ScreenMessage =

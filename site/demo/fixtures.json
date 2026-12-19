@@ -1377,6 +1377,11 @@
     },
     "images_remove": null,
     "images_file": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\"><rect width=\"200\" height=\"120\" rx=\"16\" fill=\"#1b1033\"/><circle cx=\"60\" cy=\"60\" r=\"36\" fill=\"#ff2d95\"/><circle cx=\"90\" cy=\"60\" r=\"36\" fill=\"#2d7bff\" opacity=\"0.85\"/><text x=\"135\" y=\"72\" font-family=\"sans-serif\" font-size=\"30\" font-weight=\"700\" fill=\"#fff\">L&amp;M</text></svg>",
+    "video_loops": [
+      { "id": "l1", "name": "Neon Tunnel" },
+      { "id": "l2", "name": "Laser Grid" },
+      { "id": "l3", "name": "Liquid Chrome" }
+    ],
     "images_settings": {
       "lightColors": true
     },
@@ -1393,6 +1398,8 @@
         "countdownTo": "",
         "countdownLabel": ""
       },
+      "loopsDir": "/Users/demo/VJ Loops",
+      "clipMix": true,
       "screens": [
         {
           "id": "s1",
