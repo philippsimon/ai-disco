@@ -450,6 +450,9 @@ struct State {
     prefetch: Option<(String, f64, Instant)>,
     /// Videos not analysed ahead of time before this moment (retry pause).
     retry_at: HashMap<String, Instant>,
+    /// YouTube songs seen this session (added, loaded from a saved
+    /// playlist), so they can be found by id like library songs (#220).
+    known: HashMap<String, Track>,
 }
 
 impl State {
@@ -528,6 +531,7 @@ impl Engine {
             None => (known_title, None),
         };
         let track = track(&id, title, artist, duration);
+        self.youtube_remember(std::slice::from_ref(&track));
         let st = self.player.state();
         let at = if next {
             st.current.map_or(0, |c| c + 1)
@@ -656,6 +660,36 @@ impl Engine {
                 }
             }
         });
+    }
+
+    /// Remembers YouTube songs (from a link or a saved playlist), so the
+    /// playlist can be set by their ids like library songs (#220).
+    pub(crate) fn youtube_remember(&self, tracks: &[Track]) {
+        let mut st = lock(&self.youtube.state);
+        for t in tracks.iter().filter(|t| is_youtube(t)) {
+            st.known.insert(t.id.clone(), t.clone());
+        }
+    }
+
+    /// A YouTube song by track id: as remembered, with the length and title
+    /// its window reported.
+    pub(crate) fn youtube_known(&self, track_id: &str) -> Option<Track> {
+        let v = video_of_track(track_id)?;
+        let st = lock(&self.youtube.state);
+        let mut t = st
+            .known
+            .get(track_id)
+            .cloned()
+            .unwrap_or_else(|| track(v, None, None, 0.0));
+        if let Some(d) = st.durations.get(v) {
+            t.duration_secs = *d;
+        }
+        if let Some(title) = st.titles.get(v) {
+            if t.title == format!("YouTube {v}") {
+                t.title = title.clone();
+            }
+        }
+        Some(t)
     }
 
     /// The playlist entry of a video (or a fresh one).
