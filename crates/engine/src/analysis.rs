@@ -552,7 +552,8 @@ fn find_sections(downbeats: &[f64], energy: &[f32], duration: f64) -> Vec<Sectio
         .collect()
 }
 
-/// Analysis cache on disk, keyed by track id, file size and modification time.
+/// Analysis cache on disk, keyed by a fast hash of the file's content
+/// (`waveform::content_hash`), so renamed or moved songs keep theirs.
 pub struct AnalysisCache {
     dir: PathBuf,
 }
@@ -562,26 +563,25 @@ impl AnalysisCache {
         Self { dir }
     }
 
-    fn key(track_id: &str, path: &Path) -> String {
-        let meta = std::fs::metadata(path).ok();
-        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-        let mtime = meta
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        format!("{track_id}-{size}-{mtime}-v{ANALYSIS_VERSION}.json")
+    fn file(&self, path: &Path) -> Option<PathBuf> {
+        let hash = crate::waveform::content_hash(path)?;
+        Some(self.dir.join(format!("{hash}-v{ANALYSIS_VERSION}.json")))
     }
 
-    pub fn get(&self, track_id: &str, path: &Path) -> Option<Analysis> {
-        let s = std::fs::read_to_string(self.dir.join(Self::key(track_id, path))).ok()?;
+    /// True when the song's analysis is on disk.
+    pub fn has(&self, path: &Path) -> bool {
+        self.file(path).is_some_and(|f| f.is_file())
+    }
+
+    pub fn get(&self, path: &Path) -> Option<Analysis> {
+        let s = std::fs::read_to_string(self.file(path)?).ok()?;
         serde_json::from_str(&s).ok()
     }
 
-    pub fn put(&self, track_id: &str, path: &Path, a: &Analysis) {
+    pub fn put(&self, path: &Path, a: &Analysis) {
         let _ = std::fs::create_dir_all(&self.dir);
-        if let Ok(json) = serde_json::to_string(a) {
-            let _ = std::fs::write(self.dir.join(Self::key(track_id, path)), json);
+        if let (Some(f), Ok(json)) = (self.file(path), serde_json::to_string(a)) {
+            let _ = std::fs::write(f, json);
         }
     }
 }
@@ -754,8 +754,9 @@ mod tests {
         std::fs::write(&file, b"x").unwrap();
         let cache = AnalysisCache::new(dir.path().join("cache"));
         let a = analyze(&clicks(120.0, 5.0, 4));
-        assert!(cache.get("id", &file).is_none());
-        cache.put("id", &file, &a);
-        assert_eq!(cache.get("id", &file), Some(a));
+        assert!(cache.get(&file).is_none());
+        cache.put(&file, &a);
+        assert!(cache.has(&file));
+        assert_eq!(cache.get(&file), Some(a));
     }
 }

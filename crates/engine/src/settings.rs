@@ -45,6 +45,8 @@ pub struct Settings {
     pub mic: crate::mic::MicSettings,
     /// Headphone cue output.
     pub cue: crate::cue::CueSettings,
+    /// Deck waveforms and background analysis (#180).
+    pub waves: crate::waveform::WaveSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -195,6 +197,7 @@ impl Default for Settings {
             mc: crate::announce::McSettings::default(),
             mic: crate::mic::MicSettings::default(),
             cue: crate::cue::CueSettings::default(),
+            waves: crate::waveform::WaveSettings::default(),
             rules: crate::rules::ContentRules::default(),
             control: crate::control::ControlSettings::default(),
         }

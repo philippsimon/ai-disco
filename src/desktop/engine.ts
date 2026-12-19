@@ -4,6 +4,9 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  WaveDecks,
+  WaveSettings,
+  WaveView,
   ControlAction,
   ControlSettings,
   MidiStatus,
@@ -320,6 +323,10 @@ export const mcStatus = () => invoke<McStatus>('mc_status')
 export const mcStart = (text: string) => invoke<void>('mc_start', { text })
 export const mcEnd = (id: string | null) => invoke<void>('mc_end', { id })
 export const mcWrite = (what: string, language: string) => invoke<string>('mc_write', { what, language })
+export const waveDecks = () => invoke<WaveDecks>('wave_decks')
+export const waveform = (trackId: string, from: number) => invoke<WaveView | null>('waveform', { trackId, from })
+export const waveSettings = () => invoke<WaveSettings>('wave_settings')
+export const setWaveSettings = (settings: WaveSettings) => invoke<void>('wave_set_settings', { settings })
 export const cueDevices = () => invoke<string[]>('cue_devices')
 export const cueSettings = () => invoke<CueSettings>('cue_settings')
 export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_settings', { settings })
