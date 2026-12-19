@@ -7,6 +7,7 @@ import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import WaveDecks from './components/WaveDecks.vue'
+import DeckFader from './components/DeckFader.vue'
 import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
@@ -39,6 +40,8 @@ const state = ref<PlayerState>({
   error: null,
 })
 const view = ref<'music' | 'settings'>('music')
+/** Crossfader position between deck A (0) and B (1), from the waveform decks (#198). */
+const fader = ref(0)
 const section = ref<SettingsSection>('ai')
 /** First-run setup; shown until finished or skipped once. */
 const SETUP_KEY = 'ai-disco.setupDone'
@@ -207,9 +210,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @crossfade="engine.setCrossfade"
         @cues="engine.setCuePoints"
       >
+        <template #deck><DeckFader v-if="info" :position="fader" /></template>
         <template #controls><PresetBar v-if="info" /></template>
       </TransportBar>
-      <WaveDecks v-if="view === 'music' && info" class="deck-waves" />
+      <WaveDecks v-if="view === 'music' && info" class="deck-waves" @fader="(p) => (fader = p)" />
     </section>
     <main v-if="view === 'settings'" class="settings-main">
       <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />

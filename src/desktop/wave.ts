@@ -134,3 +134,42 @@ export function drawLane(
   ctx.fillStyle = '#3fd0ff'
   ctx.fillRect(Math.round(width / 2) - 1, 0, 2, height)
 }
+
+// Decks A and B (#198): a song stays in its lane for as long as it is shown;
+// the next song always loads into the lane that is not playing, so the
+// playing deck alternates A, B, A ...
+
+/** Track ids shown in lanes A and B. */
+export type DeckSlots = [string | null, string | null]
+
+/** Puts the songs to show (`now` = playing or outgoing, `next` = incoming or
+ * next) into lanes: a song already in a lane keeps it, a new one takes the
+ * free lane. Starts with the playing song in A. */
+export function assignDecks(prev: DeckSlots, now: string | null, next: string | null): DeckSlots {
+  const want = [now, next].filter((x): x is string => !!x)
+  const slots: DeckSlots = [prev[0] && want.includes(prev[0]) ? prev[0] : null, prev[1] && want.includes(prev[1]) ? prev[1] : null]
+  for (const id of want) {
+    if (slots.includes(id)) continue
+    // Prefer A for the playing song when both lanes are free.
+    if (slots[0] === null) slots[0] = id
+    else if (slots[1] === null) slots[1] = id
+  }
+  return slots
+}
+
+/** Lane state shown next to the deck letter. */
+export type LaneState = 'playing' | 'outgoing' | 'incoming' | 'next' | 'empty'
+
+export function laneState(deck: { playing: boolean; gain: number } | null, other: { playing: boolean; gain: number } | null, isNow: boolean): LaneState {
+  if (!deck) return 'empty'
+  const fading = !!deck.playing && !!other?.playing
+  if (fading) return isNow ? 'outgoing' : 'incoming'
+  return isNow ? 'playing' : 'next'
+}
+
+/** Crossfader position 0 (all A) .. 1 (all B) from the two mix volumes. */
+export function faderPosition(gainA: number, gainB: number): number {
+  const a = Math.max(0, gainA)
+  const b = Math.max(0, gainB)
+  return a + b > 0 ? b / (a + b) : 0
+}

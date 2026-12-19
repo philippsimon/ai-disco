@@ -40,7 +40,7 @@
       "id": "waveform",
       "icon": "〰️",
       "title": "See the beat coming",
-      "text": "Like in DJ software, the waveforms of the playing and the next song run above the music view, with every detected beat and bar marked, so you see the transition line up. The same beat grid drives the light show and the beat-matched mixes. Songs are analysed in the background, the next ones first; a song you pull to the top is analysed right away and fills in live. Results are cached per song content, so renamed files keep them.",
+      "text": "Like in DJ software, the waveforms of the playing and the next song run above the music view, with every detected beat and bar marked, so you see the transition line up. The same beat grid drives the light show and the beat-matched mixes. Songs are analysed in the background, the next ones first; a song you pull to the top is analysed right away and fills in live. Results are cached per song content, so renamed files keep them. The lanes are decks A and B: the next song always loads into the free deck, the old one keeps running while it fades out, and a level per deck and an A–B crossfader show the mix.",
       "status": "in-progress",
       "screenshot": "desktop-playlist"
     },

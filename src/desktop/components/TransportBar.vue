@@ -68,6 +68,8 @@ const cueOut = computed(() =>
         </div>
         <span class="time">{{ formatTime(state.durationSecs) }}</span>
       </div>
+      <!-- Deck display, e.g. the A-B crossfader (#198). -->
+      <slot name="deck" />
       <div v-if="current" class="cue-actions">
         <button
           type="button"
