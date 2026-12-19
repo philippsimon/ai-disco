@@ -53,6 +53,7 @@ export const wishes = async () => (await call('/api/wishes')).json() as Promise<
 export const tempos = async () => (await call('/api/tempos')).json() as Promise<Record<string, number>>
 export const approveWish = (id: number) => call(`/api/wishes/${id}/approve`, {})
 export const rejectWish = (id: number) => call(`/api/wishes/${id}/reject`, {})
+export const decideDedication = (id: number, show: boolean) => call(`/api/wishes/${id}/dedication`, { show })
 
 const STATE_KEY = 'ai-disco-dj-state'
 
