@@ -4,6 +4,7 @@
 
 ### Features
 
+* live camera on the screens with beat-synced effects ([#143](https://github.com/philippsimon/ai-disco/pull/143))
 * AI VJ mixes loops from a visuals folder on the beat ([#140](https://github.com/philippsimon/ai-disco/pull/140))
 * guest dedications on the screens after DJ approval ([#134](https://github.com/philippsimon/ai-disco/pull/134))
 * now-playing, wish QR, info and countdown overlays on the screens ([#128](https://github.com/philippsimon/ai-disco/pull/128))
