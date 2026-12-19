@@ -6,12 +6,13 @@
 //! piece by piece, so the deck display fills in live.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::analysis::analyze;
+use crate::analysis::{analyze, analyze_partial};
 use crate::decode::{decode_native, resample_stereo, Pcm};
 use crate::engine::{lock, Engine};
 use crate::library::Track;
@@ -28,12 +29,18 @@ const IDLE: Duration = Duration::from_millis(500);
 const RECHECK: Duration = Duration::from_secs(60);
 /// Finished waveforms kept in memory for the display.
 const KEEP_READY: usize = 16;
+/// Audio needed before the first partial analysis of a song (#229).
+pub(crate) const PARTIAL_FIRST_SECS: f64 = 10.0;
+/// Audio added before the next partial analysis of the same song.
+pub(crate) const PARTIAL_STEP_SECS: f64 = 15.0;
 
 /// State of the background analysis.
 pub struct Analyzer {
     state: Mutex<State>,
     wake: Condvar,
     cache: Option<WaveCache>,
+    /// A partial analysis runs on its helper thread (#229).
+    partial_busy: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -48,6 +55,9 @@ struct State {
     failed: HashSet<String>,
     /// Counts library refreshes and settings changes.
     generation: u64,
+    /// Waveforms of the part heard so far of songs captured elsewhere
+    /// (YouTube, #229), by content hash, until their full one is stored.
+    partial_waves: HashMap<String, Arc<Waveform>>,
 }
 
 impl Analyzer {
@@ -56,6 +66,7 @@ impl Analyzer {
             state: Mutex::new(State::default()),
             wake: Condvar::new(),
             cache,
+            partial_busy: Arc::default(),
         }
     }
 
@@ -92,7 +103,22 @@ impl Analyzer {
             c.put(hash, &wave);
         }
         self.keep(hash, wave);
-        lock(&self.state).done.insert(hash.to_string());
+        let mut st = lock(&self.state);
+        st.partial_waves.remove(hash);
+        st.done.insert(hash.to_string());
+    }
+
+    /// Stores the waveform of the part heard so far of a song captured
+    /// elsewhere (YouTube, #229).
+    fn store_partial(&self, hash: &str, wave: Waveform) {
+        let mut st = lock(&self.state);
+        if st.done.contains(hash) {
+            return;
+        }
+        if st.partial_waves.len() >= KEEP_READY && !st.partial_waves.contains_key(hash) {
+            st.partial_waves.clear();
+        }
+        st.partial_waves.insert(hash.to_string(), Arc::new(wave));
     }
 
     fn keep(&self, hash: &str, w: Arc<Waveform>) {
@@ -150,6 +176,9 @@ pub struct WaveView {
     /// Beat grid used by the light show and beat-matched mixes.
     pub beats: Vec<f64>,
     pub downbeats: Vec<f64>,
+    /// The beats come from the analysis of the whole song; false while
+    /// they are those of the part analysed so far (or none yet, #229).
+    pub analysed: bool,
 }
 
 impl Engine {
@@ -184,6 +213,7 @@ impl Engine {
             let bpm = self
                 .lights
                 .cached_analysis(&t)
+                .or_else(|| self.lights.partial(&t.id).map(|p| p.0))
                 .and_then(|a| a.display_bpm());
             Some(DeckWave {
                 track_id: t.id.clone(),
@@ -237,15 +267,22 @@ impl Engine {
     /// nothing of it is analysed.
     pub fn waveform(&self, track_id: &str, from: usize) -> Option<WaveView> {
         let track = self.find_track(track_id)?;
-        let analysis = self.lights.cached_analysis(&track);
-        let partial = lock(&self.waves.state)
-            .current
-            .as_ref()
-            .filter(|(id, _, _)| id == track_id)
-            .map(|(_, w, _)| w.clone());
+        let full = self.lights.cached_analysis(&track);
+        let analysed = full.is_some();
+        // While the song is analysed: the beats of the part done so far.
+        let analysis = full.or_else(|| self.lights.partial(track_id).map(|p| p.0));
+        let hash = content_hash(&track.path)?;
+        let partial = {
+            let st = lock(&self.waves.state);
+            st.current
+                .as_ref()
+                .filter(|(id, _, _)| id == track_id)
+                .map(|(_, w, _)| w.clone())
+                .or_else(|| st.partial_waves.get(&hash).cloned())
+        };
         let (wave, complete) = match partial {
             Some(w) => (w, false),
-            None => (self.waves.finished(&content_hash(&track.path)?)?, true),
+            None => (self.waves.finished(&hash)?, true),
         };
         let from = from.min(wave.len());
         Some(WaveView {
@@ -264,6 +301,7 @@ impl Engine {
                 .map(|a| a.beats.clone())
                 .unwrap_or_default(),
             downbeats: analysis.map(|a| a.downbeats.clone()).unwrap_or_default(),
+            analysed,
         })
     }
 
@@ -355,6 +393,51 @@ impl Engine {
             .map(|t| (t, false))
     }
 
+    /// Analyses the part of a song heard so far (`mono()` at `rate`, covering
+    /// the span `covered` of the song) on a helper thread and hands it to
+    /// the light show and the deck display (#229); with `wave` it also
+    /// builds the waveform of that part. False (and nothing happens) while
+    /// the previous partial analysis still runs.
+    pub(crate) fn partial_analysis(
+        &self,
+        track: &Track,
+        mono: impl FnOnce() -> Vec<f32>,
+        rate: u32,
+        covered: (f64, f64),
+        wave: bool,
+    ) -> bool {
+        let busy = self.waves.partial_busy.clone();
+        if busy.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        let mono = mono();
+        let (lights, waves, track) = (self.lights.clone(), self.waves.clone(), track.clone());
+        let spawned = std::thread::Builder::new()
+            .name("partial-analysis".into())
+            .spawn(move || {
+                if wave {
+                    if let Some(hash) = content_hash(&track.path) {
+                        let stereo: Vec<f32> = mono.iter().flat_map(|s| [*s, *s]).collect();
+                        let mut b = WaveBuilder::new();
+                        b.push(&stereo, rate);
+                        waves.store_partial(&hash, b.finish());
+                    }
+                }
+                let a = analyze_partial(&mono, rate as f64);
+                drop(mono);
+                // The full analysis may have arrived in the meantime.
+                if !lights.has_analysis(&track) {
+                    lights.offer_partial(&track.id, a, covered);
+                }
+                busy.store(false, Ordering::Release);
+            });
+        if spawned.is_err() {
+            self.waves.partial_busy.store(false, Ordering::Release);
+            return false;
+        }
+        true
+    }
+
     /// True when an urgent song other than `id` waits for its analysis.
     fn urgent_waiting(&self, id: &str) -> bool {
         self.urgent_tracks()
@@ -379,8 +462,25 @@ impl Engine {
         let mut builder = WaveBuilder::new();
         let mut published = Instant::now();
         let mut checked: Option<Instant> = None;
+        // Songs that play now or next get beats piece by piece too (#229):
+        // the part decoded so far is analysed on a helper thread.
+        let mut mono: Vec<f32> = Vec::new();
+        let mut analysed_up_to = 0.0;
         let decoded = decode_native(&track.path, |stereo, rate| {
             builder.push(stereo, rate);
+            if urgent {
+                mono.extend(
+                    stereo
+                        .chunks(2)
+                        .map(|f| f.iter().sum::<f32>() / f.len() as f32),
+                );
+                let secs = mono.len() as f64 / rate as f64;
+                if partial_due(analysed_up_to, secs)
+                    && self.partial_analysis(track, || mono.clone(), rate, (0.0, secs), false)
+                {
+                    analysed_up_to = secs;
+                }
+            }
             if published.elapsed() >= PUBLISH_EVERY {
                 published = Instant::now();
                 if let Some(c) = lock(&w.state).current.as_mut() {
@@ -407,6 +507,7 @@ impl Engine {
                 return true;
             }
         };
+        drop(mono);
         let wave = Arc::new(builder.finish());
         if let Some(c) = &w.cache {
             c.put(&hash, &wave);
@@ -431,6 +532,16 @@ impl Engine {
         }
         lock(&w.state).done.insert(hash);
         true
+    }
+}
+
+/// True when a song with `secs` of audio heard (and a partial analysis up
+/// to `done` seconds) is due for its next partial analysis (#229).
+pub(crate) fn partial_due(done: f64, secs: f64) -> bool {
+    if done <= 0.0 {
+        secs >= PARTIAL_FIRST_SECS
+    } else {
+        secs - done >= PARTIAL_STEP_SECS
     }
 }
 
@@ -538,6 +649,52 @@ mod tests {
             ..Default::default()
         });
         assert!(engine.next_wave_job().is_none());
+    }
+
+    #[test]
+    fn beats_of_the_part_decoded_so_far_show_until_the_full_analysis() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("long.wav");
+        testutil::write_wav(&path, 22_050, 30.0, 120.0);
+        let engine = Engine::headless(Some(dir.path().join("config/settings.json")));
+        let mut c = engine.lights.config();
+        c.lyrics.enabled = false;
+        engine.lights.set_config(c);
+        let tracks = engine.scan_library(dir.path());
+        let track = tracks[0].clone();
+        engine.player.set_playlist(vec![track.clone()]);
+        let (stereo, rate) = decode_native(&path, |_, _| true).unwrap();
+        let mono: Vec<f32> = stereo
+            .chunks(2)
+            .map(|f| (f[0] + f[1]) / 2.0)
+            .take(rate as usize * 12)
+            .collect();
+        assert!(engine.partial_analysis(&track, || mono, rate, (0.0, 12.0), false));
+        let started = Instant::now();
+        while engine.lights.partial(&track.id).is_none() {
+            assert!(started.elapsed().as_secs() < 30, "no partial analysis");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let (a, _) = engine.lights.partial(&track.id).unwrap();
+        assert!((a.bpm - 120.0).abs() < 3.0, "{}", a.bpm);
+        assert!(a
+            .beats
+            .iter()
+            .all(|b| *b <= 12.0 - crate::analysis::PARTIAL_TAIL_SECS));
+        // The full analysis replaces it, in the display too.
+        assert!(engine.run_wave_job(&track, true));
+        assert!(engine.lights.partial(&track.id).is_none());
+        let view = engine.waveform(&track.id, 0).unwrap();
+        assert!(view.complete && view.analysed);
+        assert!(view.beats.iter().any(|b| *b > 20.0));
+    }
+
+    #[test]
+    fn partial_analyses_wait_for_enough_new_audio() {
+        assert!(!partial_due(0.0, 5.0));
+        assert!(partial_due(0.0, PARTIAL_FIRST_SECS));
+        assert!(!partial_due(10.0, 20.0));
+        assert!(partial_due(10.0, 10.0 + PARTIAL_STEP_SECS));
     }
 
     #[test]

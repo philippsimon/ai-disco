@@ -1265,6 +1265,8 @@ export interface WaveView {
   bpm: number | null
   beats: number[]
   downbeats: number[]
+  /** Beats of the whole song; false while they are those of the part analysed so far (#229). */
+  analysed?: boolean
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */

@@ -1,4 +1,4 @@
-import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
+import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -31,6 +31,30 @@ describe('deck waveforms', () => {
     expect(needsMore(more)).toBe(false)
     const fresh = mergeWave(more, view({ from: 0, peak: '01', low: '00', mid: '00', high: '00', length: 1 }))
     expect([...fresh.peak]).toEqual([1])
+  })
+
+  it('keeps fetching while the beats are those of the part analysed so far', () => {
+    const partial = mergeWave(undefined, view({ complete: true, beats: [0.5], analysed: false }))
+    expect(needsMore(partial)).toBe(true)
+    expect(needsMore(mergeWave(partial, view({ from: 3, peak: '', low: '', mid: '', high: '', complete: true, beats: [0.5, 1], analysed: true })))).toBe(false)
+  })
+
+  it('fetches a partial waveform whole once it is complete', async () => {
+    const partial = mergeWave(undefined, view({ beats: [0.5], analysed: false }))
+    const asked: number[] = []
+    const get = async (from: number) => {
+      asked.push(from)
+      return from === 0
+        ? view({ peak: '11223344', low: '00000000', mid: '00000000', high: '00000000', length: 4, complete: true, analysed: true })
+        : view({ from, peak: '44', low: '00', mid: '00', high: '00', length: 4, complete: true, analysed: true })
+    }
+    const done = await loadWave(get, partial)
+    expect(asked).toEqual([3, 0])
+    expect([...done!.peak]).toEqual([0x11, 0x22, 0x33, 0x44])
+    // A waveform that was complete already only gets its new part.
+    asked.length = 0
+    await loadWave(get, { ...done!, analysed: false })
+    expect(asked).toEqual([4])
   })
 
   it('moves the play position on while playing', () => {

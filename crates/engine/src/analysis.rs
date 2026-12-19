@@ -132,7 +132,6 @@ impl Analysis {
 
 /// Analyses decoded audio.
 pub fn analyze(pcm: &Pcm) -> Analysis {
-    let rate = pcm.rate as f64;
     let mono: Vec<f32> = pcm
         .samples
         .as_chunks::<2>()
@@ -140,8 +139,36 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         .iter()
         .map(|[l, r]| 0.5 * (l + r))
         .collect();
+    let mut a = analyze_mono(&mono, pcm.rate as f64);
+    let (cue_in, cue_out) = cue_points(&mono, pcm.rate as f64);
+    a.cue_in = cue_in;
+    a.cue_out = cue_out;
+    a.key = crate::key::detect(&mono, pcm.rate as f64);
+    a.loudness = crate::loudness::integrated_lufs(pcm);
+    a
+}
+
+/// Beats at the very end of a partial analysis are left out: the tracker
+/// has not heard what follows them yet.
+pub const PARTIAL_TAIL_SECS: f64 = 1.5;
+
+/// Analyses the first part of a song while the rest is still being decoded
+/// or captured (#229): beats, downbeats, energy and sections of `mono`
+/// only. Loudness, key and cue points need the whole song and stay empty;
+/// beats closer than [`PARTIAL_TAIL_SECS`] to the end are dropped. Not
+/// cached: the final analysis of the whole song replaces it.
+pub fn analyze_partial(mono: &[f32], rate: f64) -> Analysis {
+    let mut a = analyze_mono(mono, rate);
+    let end = a.duration - PARTIAL_TAIL_SECS;
+    a.beats.retain(|b| *b <= end);
+    a.downbeats.retain(|b| *b <= end);
+    a
+}
+
+/// Tempo, beats, energy and sections of mono audio.
+fn analyze_mono(mono: &[f32], rate: f64) -> Analysis {
     let duration = mono.len() as f64 / rate;
-    let (flux, low) = onset_envelopes(&mono);
+    let (flux, low) = onset_envelopes(mono);
     let hop_secs = HOP as f64 / rate;
 
     // Flux frame i is centred at i * hop + FRAME / 2.
@@ -164,9 +191,8 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         .map(|b| ((b + offset) * 1000.0).round() / 1000.0)
         .collect();
     let downbeats = choose_downbeats(&beats, &low, hop_secs, offset);
-    let energy = energy_curve(&mono, rate);
+    let energy = energy_curve(mono, rate);
     let sections = find_sections(&downbeats, &energy, duration);
-    let (cue_in, cue_out) = cue_points(&mono, rate);
     Analysis {
         version: ANALYSIS_VERSION,
         bpm,
@@ -177,10 +203,7 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
         energy,
         sections,
         duration,
-        loudness: crate::loudness::integrated_lufs(pcm),
-        cue_in,
-        cue_out,
-        key: crate::key::detect(&mono, rate),
+        ..Default::default()
     }
 }
 

@@ -8,7 +8,7 @@ import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { assignDecks, drawLane, faderPosition, laneState, livePosition, mergeWave, needsMore, tempoAt, zoom, type DeckSlots, type WaveData } from '../wave'
+import { assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, tempoAt, zoom, type DeckSlots, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -51,10 +51,10 @@ async function fetchWave(id: string) {
   const now = performance.now()
   if (!needsMore(known) || now - (fetchedAt.get(id) ?? -Infinity) < FETCH_MS) return
   fetchedAt.set(id, now)
-  const v = await engine.waveform(id, known?.length ?? 0).catch(() => null)
-  if (!v) return
+  const merged = await loadWave((from) => engine.waveform(id, from), known).catch(() => null)
+  if (!merged) return
   const map = new Map(waves.value)
-  map.set(id, mergeWave(known, v))
+  map.set(id, merged)
   // Forget songs that left both decks.
   const keep = new Set([decks.value.now?.trackId, decks.value.next?.trackId, id])
   for (const k of map.keys()) if (!keep.has(k)) map.delete(k)
