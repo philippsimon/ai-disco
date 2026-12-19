@@ -40,6 +40,10 @@ Upcoming YouTube songs without an analysis SHALL be played once in a hidden, sil
 - **WHEN** the hidden window reaches the end of a video with too little of it heard
 - **THEN** the analysis is retried once and then given up
 
+#### Scenario: Stuck ahead-of-time analysis
+- **WHEN** a hidden window hears nothing new for 45 seconds, or the song's window closes because the song is over
+- **THEN** the attempt is given up (retried once on a fresh page) and its samples are dropped, unless at least 85 % was heard, which is analysed
+
 ### Requirement: The source video on the screens
 When a song is itself a video, the screens SHALL show that video: a YouTube song through YouTube's embedded player (muted, without controls, kept at the song's position), a video file from the library as its own music video without a separate file of the same name.
 

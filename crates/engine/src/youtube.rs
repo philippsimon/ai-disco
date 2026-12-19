@@ -25,7 +25,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
@@ -58,6 +58,12 @@ const LOOPBACK_AFTER: Duration = Duration::from_secs(4);
 const WARM_SECS: f64 = 40.0;
 /// Ahead-of-time attempts per video before it is given up.
 const MAX_ATTEMPTS: u32 = 2;
+/// An ahead-of-time window that hears nothing new for this long is stuck
+/// (ads that never end, a page that does not play) and is given up.
+const STALL: Duration = Duration::from_secs(45);
+/// A failed ahead-of-time window stays closed this long before the retry,
+/// so the shell opens a fresh page.
+const RETRY_PAUSE: Duration = Duration::from_secs(3);
 
 /// What the DJ set for YouTube songs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -425,7 +431,7 @@ fn decode_pcm(b64: &str) -> Option<Vec<f32>> {
 /// Engine-side state of the YouTube source.
 #[derive(Default)]
 pub struct YouTube {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
 }
 
 #[derive(Default)]
@@ -440,6 +446,24 @@ struct State {
     attempts: HashMap<String, u32>,
     /// Last problem a window reported.
     notice: Option<(String, Option<String>, Instant)>,
+    /// The ahead-of-time window open now: video, coverage, when it last grew.
+    prefetch: Option<(String, f64, Instant)>,
+    /// Videos not analysed ahead of time before this moment (retry pause).
+    retry_at: HashMap<String, Instant>,
+}
+
+impl State {
+    /// An ahead-of-time attempt failed: its samples are dropped and the
+    /// window closes for a moment, so a retry starts on a fresh page.
+    fn give_up(&mut self, video_id: &str, now: Instant) {
+        self.captures.remove(video_id);
+        *self.attempts.entry(video_id.to_string()).or_default() += 1;
+        self.retry_at
+            .insert(video_id.to_string(), now + RETRY_PAUSE);
+        if self.prefetch.as_ref().is_some_and(|p| p.0 == video_id) {
+            self.prefetch = None;
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -605,9 +629,7 @@ impl Engine {
             if coverage >= COMPLETE_AT_END {
                 self.youtube_finish(&id);
             } else {
-                let mut st = lock(&self.youtube.state);
-                st.captures.remove(&id);
-                *st.attempts.entry(id).or_default() += 1;
+                lock(&self.youtube.state).give_up(&id, Instant::now());
             }
         }
     }
@@ -659,34 +681,51 @@ impl Engine {
     /// computed in the background and cached under the video ID; the
     /// samples are dropped.
     fn youtube_finish(&self, video_id: &str) {
+        if let Some(job) = self.youtube_finish_job(video_id) {
+            job();
+        }
+    }
+
+    /// Takes the collected samples of a video and returns the work that
+    /// analyses them, to run on any thread.
+    fn youtube_finish_job(&self, video_id: &str) -> Option<impl FnOnce() + Send + 'static> {
         let cap = {
             let mut st = lock(&self.youtube.state);
             if !st.finishing.insert(video_id.to_string()) {
-                return;
+                return None;
             }
             st.captures.remove(video_id)
         };
         let Some(cap) = cap else {
             lock(&self.youtube.state).finishing.remove(video_id);
-            return;
+            return None;
         };
         let track = self.youtube_track(video_id);
-        let stereo = cap.into_stereo();
-        let mut wave = WaveBuilder::new();
-        wave.push(&stereo, CAPTURE_RATE);
-        let wave = wave.finish();
-        if let Some(hash) = crate::waveform::content_hash(&track.path) {
-            self.waves.store(&hash, wave);
-        }
-        let pcm = Pcm {
-            rate: self.rate,
-            samples: resample_stereo(&stereo, CAPTURE_RATE, self.rate),
-        };
-        drop(stereo);
-        let a = crate::analysis::analyze(&pcm);
-        self.lights.store_analysis(&track, a, true);
-        lock(&self.youtube.state).finishing.remove(video_id);
-        tracing::info!("analysed YouTube song {}", track.title);
+        let (waves, lights, state, rate) = (
+            self.waves.clone(),
+            self.lights.clone(),
+            self.youtube.state.clone(),
+            self.rate,
+        );
+        let video_id = video_id.to_string();
+        Some(move || {
+            let stereo = cap.into_stereo();
+            let mut wave = WaveBuilder::new();
+            wave.push(&stereo, CAPTURE_RATE);
+            let wave = wave.finish();
+            if let Some(hash) = crate::waveform::content_hash(&track.path) {
+                waves.store(&hash, wave);
+            }
+            let pcm = Pcm {
+                rate,
+                samples: resample_stereo(&stereo, CAPTURE_RATE, rate),
+            };
+            drop(stereo);
+            let a = crate::analysis::analyze(&pcm);
+            lights.store_analysis(&track, a, true);
+            lock(&state).finishing.remove(&video_id);
+            tracing::info!("analysed YouTube song {}", track.title);
+        })
     }
 
     /// The YouTube windows the shell should have open now: every song on a
@@ -755,8 +794,9 @@ impl Engine {
                 }
             }
         }
+        let now = Instant::now();
         if s.prefetch {
-            if let Some(v) = self.youtube_prefetch_target(&windows) {
+            if let Some(v) = self.youtube_prefetch_target(&windows, now) {
                 windows.push(VideoTarget {
                     url: watch_url(&v),
                     video_id: v,
@@ -769,12 +809,59 @@ impl Engine {
                 });
             }
         }
+        self.youtube_tidy(&windows, now);
         YouTubePlan { windows }
+    }
+
+    /// Ends what no window works on any more: samples of songs whose
+    /// window closed (the song ended or moved on; analysed if heard almost
+    /// completely, else dropped) and an ahead-of-time window that is stuck.
+    fn youtube_tidy(&self, windows: &[VideoTarget], now: Instant) {
+        let mut finish = Vec::new();
+        {
+            let mut st = lock(&self.youtube.state);
+            let st = &mut *st;
+            st.captures.retain(|id, cap| {
+                if windows.iter().any(|w| w.video_id == *id) {
+                    return true;
+                }
+                if cap.coverage() >= COMPLETE_AT_END {
+                    finish.push(id.clone());
+                    return true;
+                }
+                false
+            });
+            st.retry_at.retain(|_, t| *t > now);
+            let pre = windows.iter().find(|w| w.mode == TapMode::Prefetch);
+            match pre {
+                None => st.prefetch = None,
+                Some(w) => {
+                    let cov = st.captures.get(&w.video_id).map_or(0.0, Capture::coverage);
+                    match &mut st.prefetch {
+                        Some((id, c, since)) if *id == w.video_id => {
+                            if cov > *c {
+                                *c = cov;
+                                *since = now;
+                            } else if now.duration_since(*since) > STALL {
+                                tracing::info!("YouTube analysis of {id} is stuck, given up");
+                                let id = id.clone();
+                                st.give_up(&id, now);
+                            }
+                        }
+                        _ => st.prefetch = Some((w.video_id.clone(), cov, now)),
+                    }
+                }
+            }
+        }
+        // Analysing takes a while: never on the caller's thread.
+        for job in finish.iter().filter_map(|id| self.youtube_finish_job(id)) {
+            std::thread::spawn(job);
+        }
     }
 
     /// The first YouTube song after the playing one that still needs its
     /// analysis and is not open in another window.
-    fn youtube_prefetch_target(&self, open: &[VideoTarget]) -> Option<String> {
+    fn youtube_prefetch_target(&self, open: &[VideoTarget], now: Instant) -> Option<String> {
         let st = self.player.state();
         let start = st.current.map_or(0, |c| c + 1);
         for t in st.playlist.iter().skip(start).filter(|t| is_youtube(t)) {
@@ -783,6 +870,7 @@ impl Engine {
                 let ys = lock(&self.youtube.state);
                 ys.finishing.contains(&v)
                     || ys.attempts.get(&v).copied().unwrap_or(0) >= MAX_ATTEMPTS
+                    || ys.retry_at.get(&v).is_some_and(|t| *t > now)
             };
             if skip || open.iter().any(|w| w.video_id == v) || self.lights.has_analysis(t) {
                 continue;
@@ -831,7 +919,6 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
 
     #[test]
     fn parses_links() {
@@ -971,6 +1058,82 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn stuck_prefetch_is_given_up_and_retried_on_a_fresh_page() {
+        let engine = Engine::headless(None);
+        let a = track("aaaaaaaaaaa", None, None, 0.0);
+        let b = track("ccccccccccc", None, None, 10.0);
+        engine.player.set_playlist(vec![a, b]);
+        let pre = |plan: &YouTubePlan| plan.windows.iter().any(|w| w.mode == TapMode::Prefetch);
+        let plan = engine.youtube_plan();
+        assert!(pre(&plan));
+        // Nothing heard for longer than STALL: given up, window closes.
+        let later = Instant::now() + STALL + Duration::from_secs(1);
+        engine.youtube_tidy(&plan.windows, later);
+        assert_eq!(
+            lock(&engine.youtube.state).attempts.get("ccccccccccc"),
+            Some(&1)
+        );
+        assert!(
+            !pre(&engine.youtube_plan()),
+            "closed during the retry pause"
+        );
+        // After the pause a fresh window retries.
+        lock(&engine.youtube.state).retry_at.clear();
+        assert!(pre(&engine.youtube_plan()));
+    }
+
+    #[test]
+    fn samples_of_a_closed_window_are_dropped_or_analysed() {
+        let engine = Engine::headless(None);
+        let mut c = engine.lights.config();
+        c.lyrics.enabled = false;
+        engine.lights.set_config(c);
+        let report = |v: &str, d: f64| TapReport {
+            video_id: v.into(),
+            mode: Some(TapMode::Live),
+            state: "playing".into(),
+            duration: Some(d),
+            ..Default::default()
+        };
+        engine.youtube_report(report("eeeeeeeeeee", 20.0));
+        // Heard live for a moment, then the song moved on: dropped.
+        for (t, pcm) in click_blocks(44_100.0, 2.0, 120.0, 0.25) {
+            engine.youtube_chunk(TapChunk {
+                video_id: "eeeeeeeeeee".into(),
+                mode: TapMode::Live,
+                t,
+                rate: 44_100.0,
+                speed: 1.0,
+                pcm,
+            });
+        }
+        assert!(engine.youtube_status().prefetching.is_some());
+        engine.youtube_tidy(&[], Instant::now());
+        assert!(engine.youtube_status().prefetching.is_none());
+        // Heard to 90 % before its window closed: analysed anyway.
+        engine.youtube_report(report("fffffffffff", 10.0));
+        for (t, pcm) in click_blocks(44_100.0, 9.0, 120.0, 0.25) {
+            engine.youtube_chunk(TapChunk {
+                video_id: "fffffffffff".into(),
+                mode: TapMode::Live,
+                t,
+                rate: 44_100.0,
+                speed: 1.0,
+                pcm,
+            });
+        }
+        engine.youtube_tidy(&[], Instant::now());
+        let t = track("fffffffffff", None, None, 10.0);
+        for _ in 0..200 {
+            if engine.lights.cached_analysis(&t).is_some() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("not analysed");
     }
 
     #[test]
@@ -1134,6 +1297,13 @@ mod tests {
                 .iter()
                 .any(|w| w.mode == TapMode::Prefetch));
             engine.youtube_report(ended());
+            // Closed for the retry pause, then a fresh page.
+            assert!(engine
+                .youtube_plan()
+                .windows
+                .iter()
+                .all(|w| w.mode != TapMode::Prefetch));
+            lock(&engine.youtube.state).retry_at.clear();
         }
         assert!(engine
             .youtube_plan()
