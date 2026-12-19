@@ -270,7 +270,12 @@ pub fn new_key() -> String {
 
 /// The music video of a song: a file with the same name and a video
 /// extension next to the song or in the video folder.
+/// A song that is a video itself is its own music video: no file with the
+/// same name is needed.
 pub fn find_video(track: &Track, video_dir: Option<&Path>) -> Option<PathBuf> {
+    if crate::library::is_video_file(&track.path) && track.path.is_file() {
+        return Some(track.path.clone());
+    }
     let stem = track.path.file_stem()?;
     let dirs = [track.path.parent(), video_dir];
     dirs.into_iter().flatten().find_map(|dir| {
@@ -296,6 +301,8 @@ pub struct ShowDeck {
     /// Mix gain 0..1; screens blend videos with it.
     pub gain: f32,
     pub has_video: bool,
+    /// YouTube song (#183): screens embed this video instead of a file.
+    pub youtube_id: Option<String>,
     /// Screens load the lyrics from `/api/show/lyrics/{track_id}`.
     pub has_lyrics: bool,
     pub bpm: Option<f64>,
@@ -358,6 +365,7 @@ pub fn show_deck(
         position,
         gain,
         has_video,
+        youtube_id: None,
         has_lyrics: false,
         bpm: analysis.map(|a| a.bpm),
         last_beat,
@@ -423,6 +431,25 @@ mod tests {
             find_video(&track(&song), Some(&vids)),
             Some(dir.path().join("Song One.mp4"))
         );
+    }
+
+    #[test]
+    fn a_video_song_is_its_own_music_video() {
+        let dir = tempfile::tempdir().unwrap();
+        let clip = dir.path().join("Clip.mov");
+        std::fs::write(&clip, b"").unwrap();
+        // A same-named mp4 elsewhere is not needed and not taken.
+        let vids = dir.path().join("videos");
+        std::fs::create_dir(&vids).unwrap();
+        std::fs::write(vids.join("Clip.mp4"), b"").unwrap();
+        std::fs::write(dir.path().join("Clip.mp4"), b"").unwrap();
+        assert_eq!(find_video(&track(&clip), Some(&vids)), Some(clip));
+    }
+
+    #[test]
+    fn youtube_songs_have_no_video_file() {
+        let yt = crate::youtube::track("dQw4w9WgXcQ", None, None, 10.0);
+        assert_eq!(find_video(&yt, None), None);
     }
 
     #[test]

@@ -85,6 +85,16 @@ impl Analyzer {
         Some(w)
     }
 
+    /// Stores a waveform made elsewhere (YouTube songs, #183).
+    pub(crate) fn store(&self, hash: &str, wave: Waveform) {
+        let wave = Arc::new(wave);
+        if let Some(c) = &self.cache {
+            c.put(hash, &wave);
+        }
+        self.keep(hash, wave);
+        lock(&self.state).done.insert(hash.to_string());
+    }
+
     fn keep(&self, hash: &str, w: Arc<Waveform>) {
         let mut st = lock(&self.state);
         if self.cache.is_some() && st.ready.len() >= KEEP_READY {
@@ -285,6 +295,10 @@ impl Engine {
 
     /// True when the song has no waveform or no analysis yet.
     fn needs_analysis(&self, track: &Track) -> bool {
+        // YouTube songs are analysed by their webview (`youtube.rs`).
+        if crate::youtube::is_youtube(track) {
+            return false;
+        }
         let w = &self.waves;
         if lock(&w.state).failed.contains(&track.id) {
             return false;

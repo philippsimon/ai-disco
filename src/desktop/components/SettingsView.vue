@@ -7,6 +7,7 @@ import RemotePanel from './RemotePanel.vue'
 import GuestSettingsPanel from './GuestSettingsPanel.vue'
 import AudioPanel from './AudioPanel.vue'
 import WaveSettingsPanel from './WaveSettingsPanel.vue'
+import YouTubeSettingsPanel from './YouTubeSettingsPanel.vue'
 import McPanel from './McPanel.vue'
 import RulesPanel from './RulesPanel.vue'
 import LightsPanel from './LightsPanel.vue'
@@ -69,6 +70,7 @@ const current = computed(() => props.section)
       <template v-else-if="current === 'audio'">
         <AudioPanel />
         <WaveSettingsPanel />
+        <YouTubeSettingsPanel />
       </template>
       <McPanel v-else-if="current === 'mc'" />
       <LightsPanel v-else-if="current === 'lights'" />
