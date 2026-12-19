@@ -50,6 +50,12 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
         if !f.group.is_empty() {
             let _ = write!(out, ". Group: {} (plays in sync with its group)", f.group);
         }
+        let feel = f.feel();
+        if feel >= crate::lights::feel::NO_STROBE {
+            out.push_str(". Ambience light (wash): the app crossfades it slowly, no strobe; use it for mood, not for beat hits");
+        } else if feel > 0.2 {
+            out.push_str(". Follows the beat softly (smooth changes)");
+        }
         if !f.positions.is_empty() {
             let names: Vec<&str> = f.positions.iter().map(|p| p.target.as_str()).collect();
             let _ = write!(out, ". Can point at targets: {}", names.join(", "));
@@ -91,14 +97,15 @@ pub fn rig_description(patch: &[PatchedFixture]) -> String {
 
 /// Stable hash of the rig (FNV-1a over its JSON), part of the cache key.
 pub fn rig_hash(patch: &[PatchedFixture]) -> u64 {
-    // Groups and safety zones change how the show plays, not which channels
-    // a scene uses: approved scenes stay valid when the DJ changes them.
+    // Groups, safety zones and the feel change how the show plays, not which
+    // channels a scene uses: approved scenes stay valid when the DJ changes them.
     let ungrouped: Vec<PatchedFixture> = patch
         .iter()
         .map(|f| PatchedFixture {
             group: String::new(),
             positions: Vec::new(),
             zone: None,
+            feel: None,
             ..f.clone()
         })
         .collect();

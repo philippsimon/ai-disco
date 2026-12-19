@@ -137,6 +137,8 @@ export interface PatchedFixture {
   zone?: Zone
   /** Most brightness 0..1 (show, presets, live effects); missing = full. */
   maxLevel?: number
+  /** In time (0, spot) .. ambience (1, wash); missing = in time. */
+  feel?: number
 }
 
 /** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
@@ -298,6 +300,8 @@ export interface HueLamp {
   group: string
   /** Most brightness 0..1; missing = full. */
   maxLevel?: number
+  /** In time (0) .. ambience (1); missing = the lamp's default. */
+  feel?: number
 }
 export interface HueRoom {
   id: string
