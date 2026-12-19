@@ -9,6 +9,8 @@ vi.mock('../engine', () => ({
   })),
   remoteInfo: vi.fn(async () => ({ url: 'http://192.168.0.2:7333', qrSvg: '<svg/>', passwordSet: true, guestUrl: 'http://192.168.0.2:7333/guest', guestQrSvg: '<svg/>', error: null })),
   guestSettings: vi.fn(async () => ({ enabled: true, autoAccept: false, occasion: '' })),
+  voteSettings: vi.fn(async () => ({ enabled: true, promoteAt: 3, flash: true })),
+  setVoteSettings: vi.fn(),
 }))
 
 describe('SettingsView', () => {

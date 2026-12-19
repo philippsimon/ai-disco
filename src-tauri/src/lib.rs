@@ -14,6 +14,7 @@ use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandl
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
+use ai_disco_engine::votes::{DjFeedback, VoteSettings};
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -214,6 +215,21 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn votes_feedback(engine: Eng) -> DjFeedback {
+    engine.dj_feedback()
+}
+
+#[tauri::command]
+fn votes_settings(engine: Eng) -> VoteSettings {
+    engine.vote_settings()
+}
+
+#[tauri::command]
+fn votes_set_settings(engine: Eng, settings: VoteSettings) {
+    engine.set_vote_settings(settings);
 }
 
 #[tauri::command]
@@ -645,6 +661,9 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            votes_feedback,
+            votes_settings,
+            votes_set_settings,
             wishes_list,
             wishes_approve,
             wishes_reject,

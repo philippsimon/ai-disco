@@ -58,6 +58,7 @@ control from yours.
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
+| 👍 | **Guests vote and react.** Guests up-vote the songs coming up and react to the one playing: fire, love or too loud. Popular songs move up, bursts of fire flash the lights, and you see every reaction next to the wishes. No accounts, and every phone is rate limited. | In development |
 <!-- features:end -->
 
 ## Made for your occasion

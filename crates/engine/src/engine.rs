@@ -49,6 +49,8 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Guest votes and reactions, see `votes.rs`.
+    pub(crate) votes: Mutex<crate::votes::Votes>,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -172,6 +174,7 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            votes: Mutex::new(Default::default()),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -496,6 +499,12 @@ impl Engine {
         let Some(w) = wishes.get_mut(id) else { return };
         self.player.insert(pos, w.tracks.clone());
         w.status = WishStatus::Scheduled;
+    }
+
+    /// Where songs that jump the queue go: after the next song and after
+    /// scheduled guest wishes.
+    pub(crate) fn wish_insert_position(&self) -> usize {
+        lock(&self.wishes).insert_position(&self.player.state())
     }
 
     /// The DJ plays a waiting wish anyway.

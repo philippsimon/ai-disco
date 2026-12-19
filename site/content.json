@@ -128,6 +128,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "votes",
+      "icon": "👍",
+      "title": "Guests vote and react",
+      "text": "Guests up-vote the songs coming up and react to the one playing: fire, love or too loud. Popular songs move up, bursts of fire flash the lights, and you see every reaction next to the wishes. No accounts, and every phone is rate limited.",
+      "status": "in-progress",
+      "screenshot": "guest-wishes"
     }
   ],
   "useCases": [

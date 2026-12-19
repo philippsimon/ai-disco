@@ -5,6 +5,8 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  DjFeedback,
+  VoteSettings,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -106,6 +108,10 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const votesFeedback = () => invoke<DjFeedback>('votes_feedback')
+export const voteSettings = () => invoke<VoteSettings>('votes_settings')
+export const setVoteSettings = (settings: VoteSettings) => invoke<void>('votes_set_settings', { settings })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })

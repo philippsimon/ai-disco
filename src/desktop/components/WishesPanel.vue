@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { Wish, WishStatus } from '../../shared/types'
 import { trackLabel } from '../../shared/format'
 import * as engine from '../engine'
+import GuestFeedback from './GuestFeedback.vue'
 import { t } from '../../shared/i18n'
 
 const emit = defineEmits<{ waiting: [count: number]; openSettings: [] }>()
@@ -62,6 +63,7 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
       <button type="button" class="link" @click="emit('openSettings')">{{ t('desktop.wishes.setup') }}</button>
     </div>
     <div v-if="!enabled" class="notice">{{ t('desktop.wishes.off') }}</div>
+    <GuestFeedback v-else />
     <p v-if="error" role="alert" class="warn">{{ error }}</p>
     <div class="scroll">
       <h3>{{ t('desktop.wishes.waitingTitle', { count: waiting.length }) }}</h3>

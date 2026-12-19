@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { GuestQueue, GuestWish, WishKind } from '../shared/types'
+import type { GuestQueue, GuestVotes, GuestWish, Reaction, VoteSong, WishKind } from '../shared/types'
 import { formatTime, trackLabel } from '../shared/format'
 import * as api from './api'
 import LanguageSelect from '../shared/LanguageSelect.vue'
@@ -8,6 +8,8 @@ import { locale, setLocale, t } from '../shared/i18n'
 
 const queue = ref<GuestQueue | null>(null)
 const mine = ref<GuestWish[]>([])
+const votes = ref<GuestVotes | null>(null)
+const reacted = ref<Reaction | null>(null)
 const kind = ref<WishKind>('song')
 const text = ref('')
 const dedication = ref('')
@@ -20,6 +22,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 async function refresh() {
   try {
     ;[queue.value, mine.value] = await Promise.all([api.queue(), api.myWishes()])
+    votes.value = await api.votes().catch(() => null)
     error.value = ''
   } catch {
     error.value = t('guest.unreachable')
@@ -47,6 +50,39 @@ async function send() {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     sending.value = false
+  }
+}
+
+/** The vote entry of an upcoming song (matched by title and artist). */
+function voteOf(s: { title: string; artist: string | null }): VoteSong | undefined {
+  return votes.value?.upcoming.find((v) => v.title === s.title && v.artist === s.artist)
+}
+
+async function toggleVote(v: VoteSong) {
+  error.value = ''
+  try {
+    await api.vote(v.id, !v.mine)
+    votes.value = await api.votes()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
+const REACTIONS: { kind: Reaction; emoji: string }[] = [
+  { kind: 'fire', emoji: '🔥' },
+  { kind: 'love', emoji: '❤️' },
+  { kind: 'tooLoud', emoji: '🔊' },
+]
+
+async function react(kind: Reaction) {
+  error.value = ''
+  try {
+    await api.react(kind)
+    reacted.value = kind
+    setTimeout(() => (reacted.value = null), 1500)
+    votes.value = await api.votes()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
   }
 }
 
@@ -81,6 +117,19 @@ function status(w: GuestWish): string {
       <small>{{ t('guest.nowPlaying') }}</small>
       <strong data-testid="now">{{ trackLabel(queue.now) }}</strong>
       <small>{{ t('guest.left', { time: formatTime(queue.remainingSecs) }) }}</small>
+      <div v-if="votes?.open" class="reactions" role="group" :aria-label="t('guest.react')">
+        <button
+          v-for="r in REACTIONS"
+          :key="r.kind"
+          type="button"
+          :class="{ sent: reacted === r.kind }"
+          :aria-label="t(`guest.reactions.${r.kind}`)"
+          :data-testid="`react-${r.kind}`"
+          @click="react(r.kind)"
+        >
+          {{ r.emoji }} <small>{{ votes.reactions[r.kind] || '' }}</small>
+        </button>
+      </div>
     </section>
 
     <form v-if="!queue || queue.open" @submit.prevent="send">
@@ -133,7 +182,20 @@ function status(w: GuestWish): string {
       <ol class="list">
         <li v-for="(s, i) in queue.upcoming" :key="i" :class="{ wished: s.wished }">
           <span>{{ trackLabel(s) }}<span v-if="s.wished" :title="t('guest.guestWish')"> ★</span></span>
-          <small>{{ t('common.startsIn', { time: formatTime(s.startsInSecs) }) }}</small>
+          <span class="right">
+            <small>{{ t('common.startsIn', { time: formatTime(s.startsInSecs) }) }}</small>
+            <button
+              v-if="votes?.open && voteOf(s)"
+              type="button"
+              class="vote"
+              :aria-pressed="voteOf(s)!.mine"
+              :aria-label="t('guest.vote', { song: trackLabel(s) })"
+              data-testid="vote"
+              @click="toggleVote(voteOf(s)!)"
+            >
+              👍 {{ voteOf(s)!.votes || '' }}
+            </button>
+          </span>
         </li>
       </ol>
     </section>
@@ -157,5 +219,12 @@ form button { padding: 0.8rem; font-size: 1.05rem; }
 .list li div { display: flex; flex-direction: column; }
 .list small { color: var(--muted); }
 .list li.wished { color: var(--accent-2); }
+.right { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.vote { padding: 0.3rem 0.6rem; border-radius: 999px; min-width: 3rem; }
+.vote[aria-pressed='true'] { background: var(--accent); color: var(--bg); }
+.reactions { display: flex; gap: 0.5rem; margin-top: 0.3rem; }
+.reactions button { flex: 1; font-size: 1.4rem; padding: 0.4rem; border-radius: 10px; }
+.reactions button.sent { outline: 2px solid var(--accent); }
+.reactions small { font-size: 0.85rem; color: var(--text); }
 .list li.played, .list li.rejected, .list li.notFound { opacity: 0.6; }
 </style>
