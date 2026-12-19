@@ -60,3 +60,19 @@ pub fn anthropic_api_key() -> Option<String> {
 pub fn set_anthropic_api_key(key: &str) -> Result<(), String> {
     set_api_key(Provider::Claude, key)
 }
+
+fn hue_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(SERVICE, "hue-bridge").map_err(|e| e.to_string())
+}
+
+/// The keys of the paired Hue Bridge, if any.
+pub fn hue_keys() -> Option<crate::lights::hue::HueKeys> {
+    let json = hue_entry().ok()?.get_password().ok()?;
+    serde_json::from_str(&json).ok()
+}
+
+/// Saves the Hue Bridge keys in the OS keychain.
+pub fn set_hue_keys(keys: &crate::lights::hue::HueKeys) -> Result<(), String> {
+    let json = serde_json::to_string(keys).map_err(|e| e.to_string())?;
+    hue_entry()?.set_password(&json).map_err(|e| e.to_string())
+}

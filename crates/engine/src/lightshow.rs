@@ -17,8 +17,11 @@ use crate::library::Track;
 use crate::lightplan;
 use crate::lights::dmx::{self, DmxSink};
 use crate::lights::figures::{self, LightPlan, Selection};
+use crate::lights::hue::{self, HueStream};
 use crate::lights::show::{self, DeckInput, Flash};
+use crate::lights::sound::{self, Detector};
 use crate::lights::{LightConfig, Look};
+use crate::linein::LineIn;
 use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
 use crate::palette::{self, Palette, PaletteCache, PaletteSource};
@@ -51,11 +54,22 @@ pub struct LightStatus {
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
     pub color: [f32; 3],
+    /// Looks of the Hue channels (left to right) and the Hue output state.
+    pub hue_looks: Vec<Look>,
+    pub hue_streaming: bool,
+    pub hue_error: Option<String>,
     /// Live effects playing now (blinder, strobeBurst, colourHit, blackout, colour).
     pub live: Vec<&'static str>,
     /// Fog output now (0..1) and whether the rig has a fog or haze machine.
     pub fog: f32,
     pub has_fog: bool,
+    /// The show follows beats detected live (unanalysed song or line-in).
+    pub listening: bool,
+    /// Tempo detected live, if any.
+    pub live_bpm: Option<f64>,
+    /// The audio input for "lights only" runs now.
+    pub line_in: bool,
+    pub line_in_error: Option<String>,
 }
 
 /// A named range that a fixture shows now.
@@ -117,6 +131,9 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Hue stream and the settings it was opened for.
+    hue: Mutex<Option<(crate::lights::hue::HueSettings, Arc<HueStream>)>>,
+    hue_opening: Mutex<Option<crate::lights::hue::HueSettings>>,
     /// Head being aimed by hand while the DJ calibrates a target.
     focus: Mutex<Option<crate::lights::targets::Focus>>,
     /// Live effects, the lead song's tempo and beat phase for snapping, and
@@ -135,6 +152,10 @@ pub struct LightShow {
     fog: Mutex<(crate::lights::fog::DutyLimiter, Option<Instant>)>,
     /// Rig test: only this fixture is lit until the instant.
     identify: Mutex<Option<(usize, Instant)>>,
+    /// Live beat detectors per unanalysed song (with the last fed frame),
+    /// and for the line-in.
+    detectors: Mutex<HashMap<String, (Detector, usize)>>,
+    line_in: Mutex<Option<LineIn>>,
     /// Channel test: (fixture, channel, DMX value, until).
     channel_test: Mutex<Option<ChannelTest>>,
 }
@@ -147,6 +168,9 @@ struct ChannelTest {
     value: u8,
     until: Instant,
 }
+
+/// Track id the line-in plays under in the show.
+pub const LINE_IN: &str = "line-in";
 
 /// How long a lyric keyword flash lasts.
 const LYRIC_FLASH_SECS: f64 = 1.5;
@@ -162,6 +186,8 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            hue: Mutex::new(None),
+            hue_opening: Mutex::new(None),
             focus: Mutex::new(None),
             live: Mutex::new(Default::default()),
             beat: Mutex::new((None, 0.0)),
@@ -173,6 +199,8 @@ impl LightShow {
             fog: Mutex::new(Default::default()),
             identify: Mutex::new(None),
             channel_test: Mutex::new(None),
+            detectors: Mutex::new(HashMap::new()),
+            line_in: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -562,9 +590,10 @@ impl LightShow {
     /// Computes the current looks for the given mixer state.
     pub fn frame(&self, mixer: &Mixer) -> Vec<Look> {
         let cfg = lock(&self.config).clone();
-        let audible = mixer.audible();
-        let analyses = lock(&self.analyses).clone();
+        let mut audible = mixer.audible();
+        let mut analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
+        let listen = self.listen(&cfg, mixer, &mut audible, &mut analyses);
         let (image_list, image_settings) = lock(&self.images).clone();
         let genres = lock(&self.genres).clone();
         // Image per deck: chosen per song section, so it changes with the music.
@@ -641,9 +670,13 @@ impl LightShow {
             }
         };
         // At least four virtual fixtures so screens get colours without lights.
-        let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len().max(4));
+        // Hue lamps play after the DMX fixtures, in their groups.
+        let hue_fixtures = hue::fixtures(&cfg.hue);
+        let all: Vec<_> = cfg.patch.iter().cloned().chain(hue_fixtures).collect();
+        let slots = crate::lights::groups::slots(&all, &cfg.groups, all.len().max(4));
         let mut looks = show::render_slots(&slots, &decks, flash, &cfg.show);
         let color = crate::video::average_color(&looks);
+        let mut hue_looks: Vec<Look> = looks[cfg.patch.len()..all.len()].to_vec();
         looks.truncate(cfg.patch.len());
         let crowd = match *lock(&self.crowd) {
             Some((e, at)) if at.elapsed() < crate::mood::STALE => Some(e),
@@ -651,7 +684,7 @@ impl LightShow {
         };
         if let Some(e) = crowd {
             let k = crate::mood::light_scale(e);
-            for l in &mut looks {
+            for l in looks.iter_mut().chain(hue_looks.iter_mut()) {
                 l.dimmer *= k;
             }
         }
@@ -760,9 +793,14 @@ impl LightShow {
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
+        st.hue_looks = hue_looks;
         st.live = live_now;
         st.fog = fog;
         st.has_fog = has_fog;
+        st.listening = listen.0.is_some();
+        st.live_bpm = listen.0;
+        st.line_in = listen.1;
+        st.line_in_error = listen.2;
         drop(st);
         *lock(&self.selection) = sel;
         // Tempo and beat phase of the lead song, for snapping live hits.
@@ -771,6 +809,80 @@ impl LightShow {
             _ => (None, 0.0),
         };
         looks
+    }
+
+    /// Sound-to-light: songs without an analysis follow beats detected in
+    /// their audio, and with nothing playing the line-in drives the show.
+    /// Swaps in rolling analyses (with the time at [`sound::NOW`]). Returns
+    /// the live tempo, whether the line-in runs and its error.
+    fn listen(
+        &self,
+        cfg: &LightConfig,
+        mixer: &Mixer,
+        audible: &mut Vec<(String, f64, f32)>,
+        analyses: &mut HashMap<String, Arc<Analysis>>,
+    ) -> (Option<f64>, bool, Option<String>) {
+        let mut det = lock(&self.detectors);
+        let mut bpm = None;
+        if cfg.sound.fallback {
+            for (id, t, _) in audible.iter_mut() {
+                if analyses.contains_key(id.as_str()) {
+                    continue;
+                }
+                let Some((pcm, pos)) = mixer.deck_audio(id) else {
+                    continue;
+                };
+                let (d, last) = det
+                    .entry(id.clone())
+                    .or_insert_with(|| (Detector::new(pcm.rate), pos));
+                // Jumps (seek, new start): only the last half second counts.
+                if pos < *last || pos - *last > pcm.rate as usize * 2 {
+                    *last = pos.saturating_sub(pcm.rate as usize / 2);
+                }
+                let mono: Vec<f32> = pcm
+                    .samples
+                    .get(*last * 2..pos * 2)
+                    .unwrap_or_default()
+                    .chunks(2)
+                    .map(|f| f.iter().sum::<f32>() / 2.0)
+                    .collect();
+                d.push(&mono);
+                *last = pos;
+                if let Some(a) = d.analysis() {
+                    bpm = bpm.or(d.bpm());
+                    analyses.insert(id.clone(), Arc::new(a));
+                    *t = sound::NOW;
+                }
+            }
+        }
+        let mut line = lock(&self.line_in);
+        let wanted = cfg.sound.input.trim();
+        if wanted.is_empty() || !audible.is_empty() {
+            *line = None;
+            det.remove(LINE_IN);
+        } else if line.as_ref().is_none_or(|l| l.device != wanted) {
+            *line = Some(LineIn::start(wanted));
+            det.remove(LINE_IN);
+        }
+        let mut error = None;
+        if let Some(l) = line.as_ref() {
+            error = l.error();
+            let rate = l.rate();
+            if rate > 0 {
+                let (d, _) = det
+                    .entry(LINE_IN.to_string())
+                    .or_insert_with(|| (Detector::new(rate), 0));
+                d.push(&l.take());
+                if let Some(a) = d.analysis() {
+                    bpm = bpm.or(d.bpm());
+                    analyses.insert(LINE_IN.to_string(), Arc::new(a));
+                    audible.push((LINE_IN.to_string(), sound::NOW, 1.0));
+                }
+            }
+        }
+        // Forget detectors of songs that stopped playing.
+        det.retain(|id, _| id == LINE_IN || audible.iter().any(|(a, _, _)| a == id));
+        (bpm, line.is_some(), error)
     }
 
     /// Flashes when a newly started lyric line of the lead song contains a
@@ -800,6 +912,78 @@ impl LightShow {
         l.line_at(time)
             .map(|line| line.text.clone())
             .filter(|t| !t.is_empty())
+    }
+
+    /// Streams the current Hue looks; (re)opens or closes the stream in the
+    /// background when the Hue settings change.
+    fn hue_frame(self: &Arc<Self>) {
+        let want = lock(&self.config).hue.clone();
+        let open = lock(&self.hue).clone();
+        let wanted = want.enabled && !want.bridge.trim().is_empty() && !want.area.is_empty();
+        let same = |a: &hue::HueSettings| a.bridge == want.bridge && a.area == want.area;
+        match open {
+            Some((s, stream)) if wanted && same(&s) => {
+                let colours: Vec<(u8, [u16; 3])> = hue::ordered(&want.channels)
+                    .iter()
+                    .zip(&lock(&self.status).hue_looks)
+                    .map(|(c, l)| (c.id, hue::rgb16(l)))
+                    .collect();
+                if let Err(e) = stream.send(colours) {
+                    lock(&self.status).hue_error = Some(e.to_string());
+                    *lock(&self.hue) = None;
+                }
+            }
+            Some((s, _)) => {
+                // Settings changed or Hue switched off: give the lamps back.
+                *lock(&self.hue) = None;
+                lock(&self.status).hue_streaming = false;
+                std::thread::spawn(move || {
+                    if let (Ok(b), Some(keys)) =
+                        (hue::Bridge::new(&s.bridge), crate::secrets::hue_keys())
+                    {
+                        let _ = b.set_streaming(&keys, &s.area, false);
+                    }
+                });
+            }
+            None if wanted => {
+                let mut opening = lock(&self.hue_opening);
+                if opening.as_ref().is_some_and(&same) {
+                    return;
+                }
+                *opening = Some(want.clone());
+                let me = self.clone();
+                std::thread::spawn(move || {
+                    let result = (|| {
+                        let keys = crate::secrets::hue_keys()
+                            .ok_or_else(|| "pair the Hue Bridge first".to_string())?;
+                        let b = hue::Bridge::new(&want.bridge).map_err(|e| e.to_string())?;
+                        b.set_streaming(&keys, &want.area, true)
+                            .map_err(|e| e.to_string())?;
+                        let ip: std::net::IpAddr = want
+                            .bridge
+                            .trim()
+                            .parse()
+                            .map_err(|_| format!("not an IP address: {}", want.bridge))?;
+                        HueStream::start((ip, 2100).into(), want.area.clone(), keys)
+                            .map_err(|e| e.to_string())
+                    })();
+                    let failed = result.is_err();
+                    {
+                        let mut st = lock(&me.status);
+                        st.hue_streaming = !failed;
+                        st.hue_error = result.as_ref().err().cloned();
+                    }
+                    if let Ok(stream) = result {
+                        *lock(&me.hue) = Some((want, Arc::new(stream)));
+                    } else {
+                        // Try again after a while.
+                        std::thread::sleep(Duration::from_secs(5));
+                    }
+                    *lock(&me.hue_opening) = None;
+                });
+            }
+            None => {}
+        }
     }
 
     /// Starts the 40 Hz output loop; stops when the show is dropped.
@@ -856,6 +1040,7 @@ impl LightShow {
                         me.apply_channel_test(&patch, &mut u);
                         u
                     }));
+                    me.hue_frame();
                     let universes = match frame {
                         Ok(u) => {
                             dark = blackout_like(&u);
@@ -1001,6 +1186,88 @@ mod tests {
         show.test_channel(None, Duration::ZERO);
         show.apply_channel_test(&patch, &mut u);
         assert!(u.is_empty() && show.identifying().is_none());
+    }
+
+    fn hue_lamps_play_with_their_group() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        let par = PatchedFixture {
+            name: "Par".into(),
+            profile: builtin_profiles()[1].clone(),
+            group: "Room".into(),
+            address: 1,
+            ..Default::default()
+        };
+        let ch = |id, x: f32, group: &str| HueChannel {
+            id,
+            name: format!("Hue {id}"),
+            x,
+            group: group.into(),
+            ..Default::default()
+        };
+        let cfg = LightConfig {
+            patch: vec![par],
+            groups: vec![crate::lights::FixtureGroup {
+                name: "Room".into(),
+                ..Default::default()
+            }],
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![ch(0, 0.5, "Room"), ch(1, -0.5, "")],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        let looks = show.frame(&Mixer::new(44_100));
+        let st = show.status();
+        assert_eq!(looks.len(), 1);
+        assert_eq!(st.hue_looks.len(), 2);
+        // Ordered left to right: channel 1 first; channel 0 shares the par's group.
+        let (par, room) = (looks[0], st.hue_looks[1]);
+        assert_eq!((par.r, par.g, par.b), (room.r, room.g, room.b));
+        assert!(!st.hue_streaming);
+    }
+
+    #[test]
+    fn unanalysed_songs_follow_live_beats() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg.clone(), None);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        // Not given to the show: no analysis, like a song still being analysed.
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("new-song".into(), pcm);
+        let mut buf = vec![0.0; 2 * 1_102];
+        for _ in 0..360 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!(st.listening && !st.line_in);
+        assert!(
+            (st.live_bpm.unwrap() - 120.0).abs() <= 2.0,
+            "{:?}",
+            st.live_bpm
+        );
+        assert_eq!(st.bpm, st.live_bpm);
+        assert!(show.frame(&mixer)[0].dimmer > 0.0);
+        // Switched off: no live tempo, the song waits for its analysis.
+        let mut off = cfg;
+        off.sound.fallback = false;
+        show.set_config(off);
+        show.frame(&mixer);
+        assert!(!show.status().listening && show.status().bpm.is_none());
     }
 
     #[test]
