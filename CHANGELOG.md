@@ -4,6 +4,7 @@
 
 ### Features
 
+* drag and drop in the playlist, no text selection, settings fixes ([#191](https://github.com/philippsimon/ai-disco/pull/191))
 * guests pick their wish from search suggestions, with a kiosk mode ([#186](https://github.com/philippsimon/ai-disco/pull/186))
 * find and buy links for guest wishes not in the library ([#178](https://github.com/philippsimon/ai-disco/pull/178))
 * **youtube:** YouTube links as songs with tapped beats and ahead-of-time analysis ([#185](https://github.com/philippsimon/ai-disco/pull/185))
