@@ -17,6 +17,8 @@ use crate::llm::{Effort, Llm, Prompt};
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistRequest {
     /// Free text, e.g. "40th birthday, 80s and 90s, slow songs at the end".
+    /// Optional: empty means "the best playlist this library allows".
+    #[serde(default)]
     pub occasion: String,
     /// Wanted length in minutes.
     pub minutes: u32,
@@ -150,14 +152,7 @@ pub async fn plan_playlist(
     let candidates = candidates(library, &req.occasion, shortlist);
     let library = candidates.as_deref().unwrap_or(library);
     let catalogue = format!("Music catalogue:\n{}", catalogue(library, analyses));
-    let user = format!(
-        "Occasion: {}\nWanted length: about {} minutes.\n\
-         Plan the playlist in play order. Use each song at most once.\n\
-         Write the title, summary and reasons in the language with the tag \"{}\".",
-        req.occasion.trim(),
-        req.minutes,
-        req.language.as_deref().unwrap_or("en")
-    );
+    let user = planning_prompt(req);
     let plan: PlannedPlaylist = llm
         .parse(&Prompt {
             system: SYSTEM,
@@ -173,6 +168,28 @@ pub async fn plan_playlist(
     }
     playlist.planned_by = llm.describe();
     Ok(playlist)
+}
+
+/// The user prompt for planning. The occasion is optional: without one the
+/// model makes a good, varied playlist from what the library offers.
+pub fn planning_prompt(req: &PlaylistRequest) -> String {
+    let occasion = req.occasion.trim();
+    let what = if occasion.is_empty() {
+        "No occasion was given. Make the best party playlist this library allows: \
+         play to its strengths, mix eras and genres it has in a way that flows, \
+         open warm, build to peaks with short breathers and end on a high or a \
+         gentle landing."
+            .to_string()
+    } else {
+        format!("Occasion: {occasion}")
+    };
+    format!(
+        "{what}\nWanted length: about {} minutes.\n\
+         Plan the playlist in play order. Use each song at most once.\n\
+         Write the title, summary and reasons in the language with the tag \"{}\".",
+        req.minutes,
+        req.language.as_deref().unwrap_or("en")
+    )
 }
 
 /// The shortlisted songs when the library is larger than `max`.
@@ -614,5 +631,24 @@ mod tests {
         assert_eq!(p.tracks.len(), 1);
         assert_eq!(p.tracks[0].title, "Song 40");
         assert_eq!(p.planned_by, "Ollama · m");
+    }
+
+    #[test]
+    fn prompt_works_with_and_without_occasion() {
+        let mut req = PlaylistRequest {
+            occasion: "  80s party ".into(),
+            minutes: 60,
+            language: Some("de".into()),
+        };
+        let p = planning_prompt(&req);
+        assert!(p.starts_with("Occasion: 80s party\n"), "{p}");
+        assert!(
+            p.contains("about 60 minutes") && p.contains("tag \"de\""),
+            "{p}"
+        );
+        req.occasion = "   ".into();
+        let p = planning_prompt(&req);
+        assert!(p.starts_with("No occasion was given."), "{p}");
+        assert!(!p.contains("Occasion:"), "{p}");
     }
 }
