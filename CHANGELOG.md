@@ -4,6 +4,7 @@
 
 ### Features
 
+* **playlists:** resume the playlist and playing position after a restart ([#239](https://github.com/philippsimon/ai-disco/pull/239))
 * **control:** support the Hercules DJControl Inpulse 200 MK2 ([#236](https://github.com/philippsimon/ai-disco/pull/236))
 
 ## [0.4.0](https://github.com/philippsimon/ai-disco/compare/v0.3.0...v0.4.0) (2026-12-19)
