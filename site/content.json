@@ -37,6 +37,14 @@
       "screenshot": "desktop-sound"
     },
     {
+      "id": "waveform",
+      "icon": "〰️",
+      "title": "See the beat coming",
+      "text": "Like in DJ software, the waveforms of the playing and the next song run above the music view, with every detected beat and bar marked, so you see the transition line up. The same beat grid drives the light show and the beat-matched mixes. Songs are analysed in the background, the next ones first; a song you pull to the top is analysed right away and fills in live. Results are cached per song content, so renamed files keep them.",
+      "status": "in-progress",
+      "screenshot": "desktop-playlist"
+    },
+    {
       "id": "mc",
       "icon": "🎤",
       "title": "Your MC for the big moments",
@@ -140,6 +148,13 @@
       "icon": "🎚️",
       "title": "Channel test console",
       "text": "Find out what every channel of a fixture does: pick it, move a slider per channel and watch the lamp, gobo or laser figure change, with the figure's name shown at each value.",
+      "status": "available"
+    },
+    {
+      "id": "rdm",
+      "icon": "🔎",
+      "title": "Find and patch fixtures by RDM",
+      "text": "Search the DMX line for RDM fixtures over Art-Net or an ENTTEC DMX USB Pro: each reports its model and address, flashes on request, and auto-patch moves clashing fixtures to free addresses and adds them all with a matching fixture type.",
       "status": "available"
     },
     {

@@ -2,6 +2,7 @@
 //! (<https://open-fixture-library.org>, fixture data under MIT licence).
 //! Each mode of the fixture becomes one profile.
 
+use super::rdm::RdmModel;
 use serde_json::{Map, Value};
 
 use super::fixture::{Channel, ChannelSpec, Profile, ValueRange};
@@ -238,6 +239,19 @@ pub fn parse(json: &str) -> Result<Vec<Profile>, String> {
             description: categories.join(", "),
             channels: specs,
             columns: matrix_size(&v).map_or(0, |(x, _)| x),
+            rdm: v
+                .get("rdm")
+                .and_then(|r| r.get("modelId"))
+                .and_then(Value::as_u64)
+                .and_then(|m| u16::try_from(m).ok())
+                .map(|model| RdmModel {
+                    manufacturer: None,
+                    model,
+                    personality: m
+                        .get("rdmPersonalityIndex")
+                        .and_then(Value::as_u64)
+                        .and_then(|x| u8::try_from(x).ok()),
+                }),
         });
     }
     Ok(out)
@@ -251,6 +265,7 @@ mod tests {
     const LASER: &str = r#"{
       "name": "Party Laser",
       "categories": ["Laser"],
+      "rdm": { "modelId": 7 },
       "availableChannels": {
         "Mode": { "defaultValue": 200, "capabilities": [
           { "dmxRange": [0, 99], "type": "Generic", "comment": "Off" },
@@ -267,7 +282,7 @@ mod tests {
         "Zoom": { "capability": { "type": "Zoom", "angleStart": "10deg", "angleEnd": "40deg" } }
       },
       "modes": [
-        { "name": "6-channel", "shortName": "6ch", "channels": ["Mode", "Pattern", "Dimmer", "Red", "Shutter", "Zoom"] },
+        { "name": "6-channel", "shortName": "6ch", "rdmPersonalityIndex": 2, "channels": ["Mode", "Pattern", "Dimmer", "Red", "Shutter", "Zoom"] },
         { "name": "2-channel", "channels": ["Pattern", null] }
       ]
     }"#;
@@ -292,6 +307,10 @@ mod tests {
         assert_eq!(c[4].default, 10);
         assert_eq!(c[5].function, Channel::Zoom);
         assert_eq!(p[1].channels[1].function, Channel::Other);
+        // RDM model and personality for auto-patch.
+        let rdm = p[0].rdm.as_ref().unwrap();
+        assert_eq!((rdm.model, rdm.personality), (7, Some(2)));
+        assert_eq!(p[1].rdm.as_ref().unwrap().personality, None);
     }
 
     #[test]

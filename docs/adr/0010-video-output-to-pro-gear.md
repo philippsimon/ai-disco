@@ -1,6 +1,6 @@
 # 0010. Video output to pro gear (NDI, Spout, Syphon)
 
-- Status: Proposed
+- Status: Deferred
 - Date: 2026-12-19
 - Deciders: Philipp (owner)
 
@@ -44,7 +44,8 @@ terms together with the owner.
 
 ## Decision
 
-Open: waiting for the owner.
+Deferred by the owner on 2026-12-19: no NDI, Spout and Syphon output for now. What shipped stays
+(see Context); revisit when the owner asks for it.
 
 ## Consequences
 

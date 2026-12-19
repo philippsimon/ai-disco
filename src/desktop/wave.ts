@@ -1,0 +1,136 @@
+// Deck waveform data and drawing (#180). Pure helpers so they can be tested
+// without a canvas; WaveDecks.vue polls the engine and calls them.
+import type { WaveView } from '../shared/types'
+
+export interface WaveData {
+  pointsPerSec: number
+  peak: Uint8Array
+  low: Uint8Array
+  mid: Uint8Array
+  high: Uint8Array
+  length: number
+  complete: boolean
+  bpm: number | null
+  beats: number[]
+  downbeats: number[]
+}
+
+/** Decodes a hex lane (two digits per point). */
+export function hexBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length >> 1)
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16)
+  return out
+}
+
+function join(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(a.length + b.length)
+  out.set(a)
+  out.set(b, a.length)
+  return out
+}
+
+/** Adds a view to what is known of a song; a view that does not continue
+ * the known part replaces it (e.g. the cache was rebuilt). */
+export function mergeWave(old: WaveData | undefined, v: WaveView): WaveData {
+  const lanes = { peak: hexBytes(v.peak), low: hexBytes(v.low), mid: hexBytes(v.mid), high: hexBytes(v.high) }
+  const continues = old && v.from === old.length && v.from > 0
+  return {
+    pointsPerSec: v.pointsPerSec,
+    peak: continues ? join(old.peak, lanes.peak) : lanes.peak,
+    low: continues ? join(old.low, lanes.low) : lanes.low,
+    mid: continues ? join(old.mid, lanes.mid) : lanes.mid,
+    high: continues ? join(old.high, lanes.high) : lanes.high,
+    length: v.length,
+    complete: v.complete,
+    bpm: v.bpm,
+    beats: v.beats,
+    downbeats: v.downbeats,
+  }
+}
+
+/** True while there is more to fetch: the waveform grows or beats are missing. */
+export const needsMore = (d: WaveData | undefined) => !d || !d.complete || d.beats.length === 0
+
+/** The play position now, moving on from the last sample while playing. */
+export function livePosition(pos: number, playing: boolean, sampledAt: number, now: number, duration: number) {
+  const p = playing ? pos + Math.max(0, now - sampledAt) / 1000 : pos
+  return duration > 0 ? Math.min(p, duration) : p
+}
+
+/** Visible zoom steps for the window, in seconds. */
+export const WINDOW_STEPS = [4, 6, 8, 12, 16, 24, 32, 48, 60]
+
+export function zoom(windowSecs: number, dir: 1 | -1): number {
+  const i = WINDOW_STEPS.findIndex((s) => s >= windowSecs - 0.01)
+  const at = i < 0 ? WINDOW_STEPS.length - 1 : i
+  return WINDOW_STEPS[Math.min(WINDOW_STEPS.length - 1, Math.max(0, at + dir))] ?? windowSecs
+}
+
+/** Beats inside the visible window, with their x position (0..1). */
+export function visibleBeats(d: WaveData, center: number, windowSecs: number) {
+  const start = center - windowSecs / 2
+  const down = new Set(d.downbeats.map((b) => b.toFixed(4)))
+  return d.beats
+    .filter((b) => b >= start && b <= start + windowSecs)
+    .map((b) => ({ x: (b - start) / windowSecs, down: down.has(b.toFixed(4)) }))
+}
+
+// Band colours: bass purple, mids cyan, highs white (like the app theme).
+const LOW: [number, number, number] = [200, 107, 255]
+const MID: [number, number, number] = [63, 208, 255]
+const HIGH: [number, number, number] = [243, 240, 255]
+
+/** Colour of one point from its band levels. */
+export function bandColor(low: number, mid: number, high: number): [number, number, number] {
+  const sum = low + mid + high
+  if (sum === 0) return MID
+  const mix = (c: 0 | 1 | 2) => Math.round((LOW[c] * low + MID[c] * mid + HIGH[c] * high) / sum)
+  return [mix(0), mix(1), mix(2)]
+}
+
+/** Draws one lane: waveform around `center` seconds, beats, play head. */
+export function drawLane(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  d: WaveData | undefined,
+  center: number,
+  windowSecs: number,
+) {
+  ctx.clearRect(0, 0, width, height)
+  const mid = height / 2
+  const start = center - windowSecs / 2
+  const secsPerPx = windowSecs / width
+  ctx.fillStyle = 'rgb(255 255 255 / 0.08)'
+  ctx.fillRect(0, mid - 0.5, width, 1)
+  if (d) {
+    const pps = d.pointsPerSec
+    for (let x = 0; x < width; x++) {
+      const t0 = start + x * secsPerPx
+      const i0 = Math.floor(t0 * pps)
+      const i1 = Math.max(i0 + 1, Math.floor((t0 + secsPerPx) * pps))
+      if (i1 <= 0 || i0 >= d.length) continue
+      let peak = 0
+      let lo = 0
+      let mi = 0
+      let hi = 0
+      for (let i = Math.max(0, i0); i < Math.min(i1, d.length); i++) {
+        peak = Math.max(peak, d.peak[i] ?? 0)
+        lo = Math.max(lo, d.low[i] ?? 0)
+        mi = Math.max(mi, d.mid[i] ?? 0)
+        hi = Math.max(hi, d.high[i] ?? 0)
+      }
+      const a = (peak / 255) * (mid - 2)
+      const [r, g, b] = bandColor(lo, mi, hi)
+      // The part already played is dimmed.
+      ctx.fillStyle = `rgb(${r} ${g} ${b} / ${t0 < center ? 0.45 : 0.95})`
+      ctx.fillRect(x, mid - a, 1, Math.max(1, 2 * a))
+    }
+    for (const beat of visibleBeats(d, center, windowSecs)) {
+      ctx.fillStyle = beat.down ? 'rgb(255 255 255 / 0.65)' : 'rgb(255 255 255 / 0.22)'
+      ctx.fillRect(Math.round(beat.x * width), 0, beat.down ? 2 : 1, height)
+    }
+  }
+  ctx.fillStyle = '#3fd0ff'
+  ctx.fillRect(Math.round(width / 2) - 1, 0, 2, height)
+}

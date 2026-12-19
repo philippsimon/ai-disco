@@ -14,9 +14,9 @@ We record significant decisions as ADRs using the format from
 | [0007](0007-test-releases-and-freeze.md) | Test releases, manual final release and release freeze | Accepted |
 | [0008](0008-release-branch-without-rewrites.md) | Release branch without rewrites, merge commits instead of squash | Accepted |
 | [0009](0009-streaming-sources.md) | Streaming sources besides Amazon Music | Accepted |
-| [0010](0010-video-output-to-pro-gear.md) | Video output to pro gear (NDI, Spout, Syphon) | Proposed |
+| [0010](0010-video-output-to-pro-gear.md) | Video output to pro gear (NDI, Spout, Syphon) | Deferred |
 | [0011](0011-signed-installers-and-in-app-updates.md) | Signed installers and in-app updates | Proposed |
-| [0012](0012-stem-separation-for-karaoke.md) | Stem separation for karaoke | Proposed |
+| [0012](0012-stem-separation-for-karaoke.md) | Stem separation for karaoke | Deferred |
 
 ## Process
 

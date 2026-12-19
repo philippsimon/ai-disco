@@ -1,7 +1,7 @@
 //! Runs the light show: analyses songs as they are decoded and sends DMX
 //! frames at 40 Hz on its own thread (AGENTS.md: never on the UI thread).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -173,6 +173,11 @@ pub struct LightShow {
     line_in: Mutex<Option<LineIn>>,
     /// Channel test: (fixture, channel, DMX value, until).
     channel_test: Mutex<Option<ChannelTest>>,
+    /// RDM: what was found, and jobs for the output loop.
+    rdm: Mutex<(
+        crate::lights::rdm::RdmState,
+        VecDeque<crate::lights::rdm::Job>,
+    )>,
 }
 
 /// A channel under test (see `LightShow::test_channel`).
@@ -216,6 +221,7 @@ impl LightShow {
             fog: Mutex::new(Default::default()),
             identify: Mutex::new(None),
             channel_test: Mutex::new(None),
+            rdm: Mutex::new(Default::default()),
             detectors: Mutex::new(HashMap::new()),
             line_in: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
@@ -310,9 +316,33 @@ impl LightShow {
         if let Some(a) = self.analysis(&track.id) {
             return Some(a);
         }
-        let a = Arc::new(self.cache.as_ref()?.get(&track.id, &track.path)?);
+        let a = Arc::new(self.cache.as_ref()?.get(&track.path)?);
         lock(&self.analyses).insert(track.id.clone(), a.clone());
         Some(a)
+    }
+
+    /// True when the song's analysis is in memory or on disk.
+    pub fn has_analysis(&self, track: &Track) -> bool {
+        lock(&self.analyses).contains_key(&track.id)
+            || self.cache.as_ref().is_some_and(|c| c.has(&track.path))
+    }
+
+    /// True while the show analyses the song after it was loaded.
+    pub fn is_analyzing(&self, track_id: &str) -> bool {
+        lock(&self.analyzing).iter().any(|id| id == track_id)
+    }
+
+    /// Stores an analysis made in the background (#180) on disk; `keep`
+    /// also holds it in memory (songs of the playlist).
+    pub fn store_analysis(&self, track: &Track, a: Analysis, keep: bool) {
+        if let Some(c) = &self.cache {
+            c.put(&track.path, &a);
+        }
+        if keep || self.cache.is_none() {
+            lock(&self.analyses)
+                .entry(track.id.clone())
+                .or_insert(Arc::new(a));
+        }
     }
 
     /// Sets the event images the show picks from.
@@ -482,11 +512,7 @@ impl LightShow {
             self.request_plan(track, a);
             return true;
         }
-        let Some(a) = self
-            .cache
-            .as_ref()
-            .and_then(|c| c.get(&track.id, &track.path))
-        else {
+        let Some(a) = self.cache.as_ref().and_then(|c| c.get(&track.path)) else {
             return false;
         };
         let a = Arc::new(a);
@@ -496,6 +522,61 @@ impl LightShow {
     }
 
     /// Rig test: lights only fixture `index` for `secs`; `None` ends it.
+    /// RDM state with a fresh auto-patch plan for the current rig.
+    pub fn rdm_status(&self) -> crate::lights::rdm::RdmState {
+        let mut st = lock(&self.rdm).0.clone();
+        if !st.busy {
+            st.proposals = self.rdm_plan(&st.devices);
+        }
+        st
+    }
+
+    /// Plan for found devices: DJ's own types first, then the built-in ones.
+    pub fn rdm_plan(
+        &self,
+        devices: &[crate::lights::rdm::Device],
+    ) -> Vec<crate::lights::rdm::Proposal> {
+        let cfg = self.config();
+        let mut profiles = cfg.profiles.clone();
+        profiles.extend(
+            crate::lights::builtin_profiles()
+                .into_iter()
+                .filter(|b| !cfg.profiles.iter().any(|o| o.name == b.name)),
+        );
+        crate::lights::rdm::plan(devices, &cfg.patch, &profiles)
+    }
+
+    /// Queues RDM work; the output loop runs it between frames.
+    pub fn rdm_queue(&self, job: crate::lights::rdm::Job) {
+        let mut r = lock(&self.rdm);
+        r.0.busy = true;
+        r.1.push_back(job);
+    }
+
+    /// Runs the next queued RDM job on the output (DMX pauses meanwhile).
+    fn run_rdm(&self, sink: Option<&mut Box<dyn DmxSink>>) {
+        let (job, mut state) = {
+            let mut r = lock(&self.rdm);
+            let Some(job) = r.1.pop_front() else {
+                return;
+            };
+            (job, r.0.clone())
+        };
+        match sink.and_then(|s| s.rdm()) {
+            Some(port) => {
+                state.unsupported = false;
+                crate::lights::rdm::run(port, &job, &mut state);
+            }
+            None => {
+                state.unsupported = true;
+                state.error = None;
+            }
+        }
+        let mut r = lock(&self.rdm);
+        state.busy = !r.1.is_empty();
+        r.0 = state;
+    }
+
     pub fn identify(&self, index: Option<usize>, secs: Duration) {
         *lock(&self.identify) = index.map(|i| (i, Instant::now() + secs));
     }
@@ -584,11 +665,7 @@ impl LightShow {
         if lock(&self.analyzing).contains(&track.id) {
             return;
         }
-        if let Some(a) = self
-            .cache
-            .as_ref()
-            .and_then(|c| c.get(&track.id, &track.path))
-        {
+        if let Some(a) = self.cache.as_ref().and_then(|c| c.get(&track.path)) {
             let a = Arc::new(a);
             lock(&self.analyses).insert(track.id.clone(), a.clone());
             self.request_plan(track, a);
@@ -602,7 +679,7 @@ impl LightShow {
             .spawn(move || {
                 let a = analyze(&pcm);
                 if let Some(c) = &me.cache {
-                    c.put(&track.id, &track.path, &a);
+                    c.put(&track.path, &a);
                 }
                 let a = Arc::new(a);
                 lock(&me.analyses).insert(track.id.clone(), a.clone());
@@ -1158,6 +1235,7 @@ impl LightShow {
                             lock(&me.status).output_error = Some(e.to_string());
                         }
                     }
+                    me.run_rdm(sink.as_mut());
                     drop(me);
                     next += period;
                     let now = Instant::now();
@@ -1792,5 +1870,34 @@ mod tests {
         show.set_config(cfg);
         assert_eq!(show.palette("t").source, PaletteSource::Lights);
         assert!(!show.offer_palette("u", pal(PaletteSource::Video)));
+    }
+
+    struct SimSink(crate::lights::rdm::SimulatedLine);
+
+    impl DmxSink for SimSink {
+        fn send(&mut self, _: &dmx::Universes) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn rdm(&mut self) -> Option<&mut dyn crate::lights::rdm::RdmPort> {
+            Some(&mut self.0)
+        }
+    }
+
+    #[test]
+    fn rdm_jobs_run_on_the_output() {
+        use crate::lights::rdm::{demo_devices, Job, SimulatedLine};
+        let show = LightShow::new(LightConfig::default(), None);
+        show.rdm_queue(Job::Scan);
+        assert!(show.rdm_status().busy);
+        let mut sink: Box<dyn DmxSink> = Box::new(SimSink(SimulatedLine::new(demo_devices())));
+        show.run_rdm(Some(&mut sink));
+        let st = show.rdm_status();
+        assert!(!st.busy && st.scanned && !st.unsupported);
+        assert_eq!(st.devices.len(), demo_devices().len());
+        assert_eq!(st.proposals.len(), demo_devices().len());
+        // Outputs without RDM say so.
+        show.rdm_queue(Job::Scan);
+        show.run_rdm(None);
+        assert!(show.rdm_status().unsupported);
     }
 }

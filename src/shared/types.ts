@@ -77,6 +77,50 @@ export interface Profile {
   channels: ChannelSpec[]
   /** Pixels per row of an LED matrix; missing = one line. */
   columns?: number
+  /** The RDM model this type is for (auto-patch matches by it). */
+  rdm?: RdmModel
+}
+
+export interface RdmModel {
+  manufacturer?: number
+  model: number
+  personality?: number
+}
+
+/** A fixture found by RDM (crates/engine/src/lights/rdm.rs). */
+export interface RdmDevice {
+  /** "MMMM:DDDDDDDD" */
+  uid: string
+  manufacturer: string
+  model: string
+  label: string
+  modelId: number
+  category: number
+  footprint: number
+  personality: number
+  personalities: { index: number; footprint: number; description: string }[]
+  /** 0 = none */
+  address: number
+  universe: number
+}
+
+export interface RdmProposal {
+  device: RdmDevice
+  profile: Profile
+  matched: 'patched' | 'model' | 'name' | 'generic'
+  /** 0 = no free space */
+  address: number
+  existing: number | null
+}
+
+export interface RdmState {
+  busy: boolean
+  scanned: boolean
+  devices: RdmDevice[]
+  proposals: RdmProposal[]
+  identifying: string | null
+  unsupported: boolean
+  error: string | null
 }
 
 export interface PatchedFixture {
@@ -1081,6 +1125,52 @@ export interface GuestVotes {
 export interface DjFeedback {
   reactions: ReactionCounts
   voted: VoteSong[]
+}
+
+// Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)
+export interface WaveSettings {
+  /** Show the waveforms of both decks above the music view. */
+  show: boolean
+  /** Seconds of audio visible around the play position. */
+  windowSecs: number
+  /** Also analyse library songs that are not in the playlist. */
+  library: boolean
+}
+
+export interface DeckWave {
+  trackId: string
+  title: string
+  artist: string | null
+  positionSecs: number
+  durationSecs: number
+  playing: boolean
+  gain: number
+  bpm: number | null
+}
+
+export interface WaveDecks {
+  /** The playing song, or the outgoing one during a fade. */
+  now: DeckWave | null
+  /** The incoming song during a fade, else the next song at its cue-in. */
+  next: DeckWave | null
+  analysing: string | null
+  progress: number | null
+}
+
+/** Waveform from point `from` on; lanes are hex strings, 2 digits a point. */
+export interface WaveView {
+  trackId: string
+  pointsPerSec: number
+  from: number
+  peak: string
+  low: string
+  mid: string
+  high: string
+  length: number
+  complete: boolean
+  bpm: number | null
+  beats: number[]
+  downbeats: number[]
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */

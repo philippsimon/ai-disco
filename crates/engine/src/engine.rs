@@ -65,6 +65,8 @@ pub struct Engine {
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
     /// Dance-floor reading and what it learned per song (`floor.rs`).
     pub(crate) floor: Mutex<crate::floor::Floor>,
+    /// Background waveform and beat analysis (`analyzer.rs`, #180).
+    pub(crate) waves: Arc<crate::analyzer::Analyzer>,
     audio_status: Mutex<AudioStatus>,
     /// MIDI controllers for live control (`control.rs`).
     pub(crate) midi: Arc<crate::control::Midi>,
@@ -261,6 +263,11 @@ impl Engine {
             prepare: Mutex::new(Default::default()),
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
+            waves: Arc::new(crate::analyzer::Analyzer::new(
+                settings_dir
+                    .as_ref()
+                    .map(|d| crate::waveform::WaveCache::new(d.join("waveforms"))),
+            )),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -293,6 +300,10 @@ impl Engine {
         // Tests drive the library themselves (`refresh_library`).
         if !cfg!(test) {
             crate::catalog::spawn_watcher(Arc::downgrade(&engine));
+        }
+        // Tests run analysis jobs themselves (`analyzer.rs`).
+        if !cfg!(test) {
+            crate::analyzer::spawn_worker(Arc::downgrade(&engine));
         }
         crate::history::start_recording(&engine);
         crate::playlists::start_session(&engine);
@@ -412,6 +423,25 @@ impl Engine {
     /// Changes the AI settings and saves them.
     pub fn set_ai_settings(&self, ai: crate::settings::AiSettings) {
         self.update_settings(|s| s.ai = ai);
+    }
+
+    /// Auto-patch: moves found RDM devices to free addresses (over RDM) and
+    /// adds them to the patch with the matched fixture types; saves.
+    pub fn rdm_apply(self: &Arc<Self>) {
+        use crate::lights::rdm;
+        let st = self.lights.rdm_status();
+        let moves: Vec<_> = st
+            .proposals
+            .iter()
+            .filter(|p| p.existing.is_none() && p.address > 0 && p.address != p.device.address)
+            .map(|p| (p.device.universe, p.device.uid, p.address))
+            .collect();
+        if !moves.is_empty() {
+            self.lights.rdm_queue(rdm::Job::SetAddresses(moves));
+        }
+        let mut c = self.lights.config();
+        rdm::apply(&st.proposals, &mut c.patch, &mut c.profiles);
+        self.set_light_config(c);
     }
 
     /// Changes the light configuration and saves it. The playing and the
