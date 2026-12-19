@@ -45,6 +45,7 @@ const en = {
       lights: "Lights & DMX",
       video: "Video",
       images: "Event images",
+      history: 'Played songs',
       general: "General",
       aiReady: "Ready to plan playlists.",
       hints: {
@@ -160,6 +161,20 @@ const en = {
       video: 'Video',
       videoTitle: 'Music video: plays its picture on the video screens',
       addTrack: 'Add {track} to playlist',
+    },
+    history: {
+      title: 'Played songs',
+      hint: 'Every event keeps a set list: when each song played, whether you skipped it, how the crowd moved and which songs guests wished. The AI uses it to favour floor fillers.',
+      enabled: 'Record played songs',
+      useInPlanning: 'Let the AI favour floor fillers and avoid songs I always skip',
+      avoidLastEvent: 'Same guests as last time: no repeats from the last event',
+      none: 'No events recorded yet.',
+      summary: '{songs} songs, {skipped} skipped',
+      export: 'Export set list',
+      exported: 'Set list saved.',
+      skipped: 'skipped',
+      wished: 'wish',
+      crowd: 'Crowd energy while it played',
     },
     playlist: {
       title: 'Playlist',

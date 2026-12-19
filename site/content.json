@@ -128,6 +128,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "history",
+      "icon": "📈",
+      "title": "Learns from your parties",
+      "text": "Every event keeps its set list: when each song played, which ones you skipped, how the crowd moved and what guests wished. The AI favours your floor fillers next time, avoids what you always skip, and can skip repeats for the same guests. Export the set list as CSV or M3U.",
+      "status": "in-progress",
+      "screenshot": "desktop-history"
     }
   ],
   "useCases": [

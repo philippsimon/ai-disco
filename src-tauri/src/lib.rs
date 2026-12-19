@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::history::{EventSummary, HistorySettings, PlayRecord};
 use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
 use ai_disco_engine::lightshow::LightStatus;
@@ -214,6 +215,31 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn history_settings(engine: Eng) -> HistorySettings {
+    engine.history_settings()
+}
+
+#[tauri::command]
+fn history_set_settings(engine: Eng, settings: HistorySettings) {
+    engine.set_history_settings(settings);
+}
+
+#[tauri::command]
+fn history_events(engine: Eng) -> Vec<EventSummary> {
+    engine.history_events()
+}
+
+#[tauri::command]
+fn history_event(engine: Eng, id: String) -> Vec<PlayRecord> {
+    engine.history_event(&id)
+}
+
+#[tauri::command]
+fn history_export(engine: Eng, id: String, path: PathBuf) -> Result<(), String> {
+    engine.export_history(&id, &path)
 }
 
 #[tauri::command]
@@ -645,6 +671,11 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            history_settings,
+            history_set_settings,
+            history_events,
+            history_event,
+            history_export,
             wishes_list,
             wishes_approve,
             wishes_reject,

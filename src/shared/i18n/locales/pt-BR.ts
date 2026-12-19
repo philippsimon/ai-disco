@@ -36,6 +36,7 @@ const ptBR: Messages = {
       lights: "Luzes e DMX",
       video: "Vídeo",
       images: "Imagens do evento",
+      history: 'Músicas tocadas',
       general: "Geral",
       aiReady: "Pronta para planejar playlists.",
       hints: {
@@ -151,6 +152,20 @@ const ptBR: Messages = {
       video: 'Vídeo',
       videoTitle: 'Videoclipe: a imagem aparece nas telas de vídeo',
       addTrack: 'Adicionar {track} à playlist',
+    },
+    history: {
+      title: 'Músicas tocadas',
+      hint: 'Cada evento guarda um setlist: quando cada música tocou, se você pulou, como a pista se mexeu e quais músicas os convidados pediram. A IA usa isso para preferir as que enchem a pista.',
+      enabled: 'Registrar músicas tocadas',
+      useInPlanning: 'A IA prefere as que enchem a pista e evita as que eu sempre pulo',
+      avoidLastEvent: 'Mesmos convidados da última vez: sem repetir do último evento',
+      none: 'Nenhum evento registrado ainda.',
+      summary: '{songs} músicas, {skipped} puladas',
+      export: 'Exportar setlist',
+      exported: 'Setlist salvo.',
+      skipped: 'pulada',
+      wished: 'pedido',
+      crowd: 'Energia da pista durante a música',
     },
     playlist: {
       title: 'Playlist',

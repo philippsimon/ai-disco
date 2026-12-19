@@ -237,6 +237,25 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-history",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "click": "[data-testid=open-settings]"
+        },
+        {
+          "click": "[data-section=history]"
+        },
+        {
+          "click": "[data-testid=history-event] button.link"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }

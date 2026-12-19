@@ -58,6 +58,7 @@ control from yours.
 | 🎤 | **Sing along.** Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. | Available |
 | 💻 | **Windows, macOS and Linux.** One app for every desktop. Your music stays local; nothing is uploaded. | Available |
 | 🌍 | **Speaks your language.** App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time. | Available |
+| 📈 | **Learns from your parties.** Every event keeps its set list: when each song played, which ones you skipped, how the crowd moved and what guests wished. The AI favours your floor fillers next time, avoids what you always skip, and can skip repeats for the same guests. Export the set list as CSV or M3U. | In development |
 <!-- features:end -->
 
 ## Made for your occasion

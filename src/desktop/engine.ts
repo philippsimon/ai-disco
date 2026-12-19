@@ -2,9 +2,12 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  EventSummary,
+  HistorySettings,
+  PlayRecord,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -106,6 +109,24 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const historySettings = () => invoke<HistorySettings>('history_settings')
+export const setHistorySettings = (settings: HistorySettings) => invoke<void>('history_set_settings', { settings })
+export const historyEvents = () => invoke<EventSummary[]>('history_events')
+export const historyEvent = (id: string) => invoke<PlayRecord[]>('history_event', { id })
+export const exportHistory = (id: string, path: string) => invoke<void>('history_export', { id, path })
+
+/** Asks where to save a set list (CSV or M3U); null if cancelled. */
+export async function pickSetListTarget(name: string): Promise<string | null> {
+  return save({
+    title: t('desktop.history.export'),
+    defaultPath: `${name}.csv`,
+    filters: [
+      { name: 'CSV', extensions: ['csv'] },
+      { name: 'M3U', extensions: ['m3u'] },
+    ],
+  })
+}
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })

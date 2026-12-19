@@ -36,6 +36,7 @@ const fr: Messages = {
       lights: "Lumières & DMX",
       video: "Vidéo",
       images: "Images de l’événement",
+      history: 'Titres joués',
       general: "Général",
       aiReady: "Prête à planifier des playlists.",
       hints: {
@@ -151,6 +152,20 @@ const fr: Messages = {
       video: 'Vidéo',
       videoTitle: 'Clip : l\'image passe sur les écrans vidéo',
       addTrack: 'Ajouter {track} à la playlist',
+    },
+    history: {
+      title: 'Titres joués',
+      hint: 'Chaque événement garde une setlist : quand chaque titre a joué, si vous l’avez passé, comment la piste a bougé et quels titres les invités ont demandés. L’IA s’en sert pour privilégier ce qui remplit la piste.',
+      enabled: 'Enregistrer les titres joués',
+      useInPlanning: 'L’IA privilégie ce qui remplit la piste et évite ce que je passe toujours',
+      avoidLastEvent: 'Mêmes invités que la dernière fois : pas de répétitions',
+      none: 'Aucun événement enregistré.',
+      summary: '{songs} titres, {skipped} passés',
+      export: 'Exporter la setlist',
+      exported: 'Setlist enregistrée.',
+      skipped: 'passé',
+      wished: 'vœu',
+      crowd: 'Énergie de la piste pendant le titre',
     },
     playlist: {
       title: 'Playlist',

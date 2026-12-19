@@ -36,6 +36,7 @@ const it: Messages = {
       lights: "Luci e DMX",
       video: "Video",
       images: "Immagini dell’evento",
+      history: 'Brani suonati',
       general: "Generale",
       aiReady: "Pronta a pianificare playlist.",
       hints: {
@@ -151,6 +152,20 @@ const it: Messages = {
       video: 'Video',
       videoTitle: 'Videoclip: l\'immagine va sugli schermi video',
       addTrack: 'Aggiungi {track} alla playlist',
+    },
+    history: {
+      title: 'Brani suonati',
+      hint: 'Ogni evento conserva una scaletta: quando è passato ogni brano, se l’hai saltato, come si è mossa la pista e quali brani hanno chiesto gli ospiti. L’IA la usa per preferire i riempipista.',
+      enabled: 'Registra i brani suonati',
+      useInPlanning: 'L’IA preferisce i riempipista ed evita i brani che salto sempre',
+      avoidLastEvent: 'Stessi ospiti dell’ultima volta: niente ripetizioni dall’ultimo evento',
+      none: 'Nessun evento registrato.',
+      summary: '{songs} brani, {skipped} saltati',
+      export: 'Esporta scaletta',
+      exported: 'Scaletta salvata.',
+      skipped: 'saltato',
+      wished: 'richiesta',
+      crowd: 'Energia della pista durante il brano',
     },
     playlist: {
       title: 'Playlist',

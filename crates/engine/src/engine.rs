@@ -49,6 +49,8 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Played history of this event, see `history.rs`.
+    pub(crate) history: Mutex<crate::history::History>,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -152,6 +154,10 @@ impl Engine {
             .filter(|d| d.is_dir())
             .map(library::scan)
             .unwrap_or_default();
+        let history_dir = settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| d.join("history"));
         let engine = Arc::new(Self {
             player,
             lights,
@@ -172,6 +178,7 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            history: Mutex::new(crate::history::History::new(history_dir)),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -191,6 +198,7 @@ impl Engine {
             }));
         }
         spawn_control_loop(Arc::downgrade(&engine));
+        crate::history::start_recording(&engine);
         engine
     }
 
@@ -292,7 +300,11 @@ impl Engine {
         let library = self.library();
         let analyses = self.lights.analyses();
         let shortlist = self.shortlist_size(&llm);
-        crate::ai::plan_playlist(&llm, &library, &analyses, req, shortlist).await
+        let req = crate::ai::PlaylistRequest {
+            history: self.history_prompt(),
+            ..req.clone()
+        };
+        crate::ai::plan_playlist(&llm, &library, &analyses, &req, shortlist).await
     }
 
     /// Changes the AI settings and saves them.

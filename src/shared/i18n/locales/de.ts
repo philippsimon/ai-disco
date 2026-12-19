@@ -36,6 +36,7 @@ const de: Messages = {
       lights: "Licht & DMX",
       video: "Video",
       images: "Event-Bilder",
+      history: 'Gespielte Songs',
       general: "Allgemein",
       aiReady: "Bereit, Playlists zu planen.",
       hints: {
@@ -151,6 +152,20 @@ const de: Messages = {
       video: 'Video',
       videoTitle: 'Musikvideo: das Bild läuft auf den Video-Bildschirmen',
       addTrack: '{track} zur Playlist hinzufügen',
+    },
+    history: {
+      title: 'Gespielte Songs',
+      hint: 'Jedes Event behält eine Setliste: wann welcher Song lief, ob du ihn übersprungen hast, wie die Leute getanzt haben und welche Songs Gäste sich gewünscht haben. Die KI bevorzugt damit Tanzflächenfüller.',
+      enabled: 'Gespielte Songs aufzeichnen',
+      useInPlanning: 'KI soll Tanzflächenfüller bevorzugen und Songs meiden, die ich immer überspringe',
+      avoidLastEvent: 'Gleiche Gäste wie letztes Mal: keine Wiederholungen vom letzten Event',
+      none: 'Noch keine Events aufgezeichnet.',
+      summary: '{songs} Songs, {skipped} übersprungen',
+      export: 'Setliste exportieren',
+      exported: 'Setliste gespeichert.',
+      skipped: 'übersprungen',
+      wished: 'Wunsch',
+      crowd: 'Tanzenergie während des Songs',
     },
     playlist: {
       title: 'Playlist',

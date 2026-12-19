@@ -40,6 +40,7 @@
     "tagline": "Il tuo DJ con IA. Playlist, mixaggio e light show per ogni festa.",
     "pitch": "Di’ ad AI Disco cosa festeggi. Crea la playlist, mixa i brani come un DJ e trasforma le tue luci in uno show che segue il ritmo, il ritornello e il testo. Gli ospiti inviano richieste dal telefono, tu mantieni il controllo dal tuo.",
     "features": {
+      "history": { "title": "Impara dalle tue feste", "text": "Ogni evento conserva la sua scaletta: quando è passato ogni brano, cosa hai saltato, come si è mossa la pista e cosa hanno chiesto gli ospiti. La volta dopo l’IA preferisce i tuoi riempipista, evita ciò che salti sempre e non ripete nulla per gli stessi ospiti. Esporta la scaletta in CSV o M3U." },
       "playlist": { "title": "Una playlist per l’occasione", "text": "Descrivi l’evento con parole tue, ad esempio «40° compleanno, anni ’80 e ’90, lenti alla fine», e l’IA sceglie e ordina i brani della tua libreria. Nessuna idea? Lascia vuoto e ottieni il miglior mix della tua libreria." },
       "providers": { "title": "L'IA che preferisci", "text": "Pianifica con Claude, con una chiave Gemini gratuita o con un modello locale tramite Ollama che funziona offline sul tuo computer. I desideri degli ospiti usano la stessa IA." },
       "mixing": { "title": "Mixa come un DJ", "text": "Due deck con dissolvenze morbide. Passa a qualsiasi brano in dissolvenza o con uno stacco netto, e vedi quando inizia ogni brano successivo." },

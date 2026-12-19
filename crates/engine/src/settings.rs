@@ -25,6 +25,8 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    /// Played history and how the planner uses it.
+    pub history: crate::history::HistorySettings,
 }
 
 /// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
@@ -108,6 +110,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            history: crate::history::HistorySettings::default(),
         }
     }
 }
