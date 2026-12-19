@@ -73,6 +73,10 @@ Every YouTube song that is added SHALL stay in the library across restarts, with
 - **WHEN** a YouTube link is added and the app is restarted
 - **THEN** the song is in the library, under the YouTube filter, with its title and length
 
+#### Scenario: Search by tag
+- **WHEN** the DJ searches the library for "youtube" or "#video" (or the tag names in the UI language), alone or with other words
+- **THEN** only songs with that tag (YouTube songs; music videos and YouTube songs) that also match the other words are listed
+
 ### Requirement: Sign in to YouTube
 The YouTube settings SHALL show whether the app's YouTube windows are signed in and offer to sign in (in an app window whose cookies the video windows share, so YouTube Premium plays without ads) or to sign out. When an ad ran while signed out, the YouTube tab SHALL show a hint to sign in until it is dismissed.
 
