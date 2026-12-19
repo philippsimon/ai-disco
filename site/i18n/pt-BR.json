@@ -54,6 +54,7 @@
       "mood": { "title": "Sente o clima", "text": "Detecção opcional do clima pela webcam, processada só no seu computador, que dá um empurrão na playlist quando a pista precisa de energia." },
       "videos": { "title": "Vídeos em todas as telas", "text": "Clipes e efeitos visuais em uma ou várias telas, sincronizados entre computadores, até mesmo distribuídos por vários monitores." },
       "karaoke": { "title": "Cante junto", "text": "Karaokê em qualquer tela: arquivos de letra com tempo por palavra, cinco estilos artísticos, marcador opcional da palavra cantada e uma paleta por música para luzes, visuais e letras." },
+      "setup": { "title": "Pronto em dois minutos, ou só experimente", "text": "Um guia curto na primeira abertura passa pela pasta de músicas, a IA, o controle pelo celular e as luzes. Ainda sem músicas ou luzes? A demo adiciona músicas geradas com letras e um equipamento virtual para testar tudo na hora." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Um app para qualquer computador. Sua música fica no seu computador; nada é enviado." },
       "languages": { "title": "Fala a sua língua", "text": "App, controle pelo celular e site em inglês, alemão, francês, espanhol, português do Brasil, italiano e árabe. Escolhe seu idioma automaticamente; troque quando quiser." }
     },

@@ -452,3 +452,10 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+/** What starting the demo did (crates/engine/src/demo.rs). */
+export interface DemoInfo {
+  tracks: Track[]
+  rigAdded: boolean
+  folder: string
+}

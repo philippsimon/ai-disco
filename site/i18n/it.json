@@ -54,6 +54,7 @@
       "mood": { "title": "Legge l’atmosfera", "text": "Rilevamento facoltativo dell’atmosfera tramite webcam, elaborato solo sul tuo computer, che dà una spinta alla playlist quando la pista ha bisogno di energia." },
       "videos": { "title": "Video su ogni schermo", "text": "Videoclip ed effetti visivi su uno o più schermi, sincronizzati tra computer, anche distribuiti su più monitor." },
       "karaoke": { "title": "Canta insieme", "text": "Karaoke su qualsiasi schermo: file di testo con i tempi delle parole, cinque stili artistici, indicatore opzionale della parola cantata e una palette per brano per luci, visual e testi." },
+      "setup": { "title": "Pronto in due minuti, o provalo e basta", "text": "Una breve guida al primo avvio passa per cartella musicale, IA, telecomando da telefono e luci. Ancora niente musica o luci? La demo aggiunge canzoni generate con testi e un impianto virtuale per provare subito tutto." },
       "platforms": { "title": "Windows, macOS e Linux", "text": "Un’unica app per ogni computer. La tua musica resta in locale; non viene caricato nulla." },
       "languages": { "title": "Parla la tua lingua", "text": "App, telecomando dal telefono e sito in inglese, tedesco, francese, spagnolo, portoghese brasiliano, italiano e arabo. Sceglie la tua lingua automaticamente; puoi cambiarla in qualsiasi momento." }
     },

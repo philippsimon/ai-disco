@@ -242,6 +242,11 @@
     }
   },
   "ipc": {
+    "demo_start": {
+      "tracks": [],
+      "rigAdded": true,
+      "folder": "~/.local/share/ai-disco/demo-songs"
+    },
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

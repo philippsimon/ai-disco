@@ -1,5 +1,5 @@
 {
-  "$comment": "Screenshot scenes. Each scene opens a page of the app build with mocked engine data (demo/fixtures.json) and saves screenshots/<id>.png. Steps are optional: {\"click\": selector}, {\"fill\": [selector, text]}, {\"wait\": selector}, {\"waitMs\": n}, {\"scrollTo\": selector}. A failing step only logs a warning.",
+  "$comment": "Screenshot scenes. Each scene opens a page of the app build with mocked engine data (demo/fixtures.json) and saves screenshots/<id>.png. \"firstRun\": true shows the first-run setup. Steps are optional: {\"click\": selector}, {\"fill\": [selector, text]}, {\"wait\": selector}, {\"waitMs\": n}, {\"scrollTo\": selector}. A failing step only logs a warning.",
   "scenes": [
     {
       "id": "desktop-start",
@@ -233,6 +233,21 @@
         {
           "click": "[data-section=video]"
         },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "desktop-setup",
+      "page": "index.html",
+      "viewport": "desktop",
+      "firstRun": true,
+      "ipc": {
+        "library_get": [],
+        "player_state": "@emptyPlayerState"
+      },
+      "steps": [
         {
           "waitMs": 400
         }

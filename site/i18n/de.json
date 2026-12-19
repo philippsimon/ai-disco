@@ -54,6 +54,7 @@
       "mood": { "title": "Liest die Stimmung", "text": "Optionale Stimmungserkennung per Webcam, nur auf deinem Computer verarbeitet, schiebt die Playlist an, wenn die Tanzfläche Energie braucht." },
       "videos": { "title": "Videos auf jedem Bildschirm", "text": "Musikvideos und visuelle Effekte auf einem oder vielen Bildschirmen, synchron über mehrere Computer, sogar über mehrere Monitore hinweg." },
       "karaoke": { "title": "Mitsingen", "text": "Karaoke auf jedem Bildschirm: Lyrics-Dateien mit Wort-Timing, fünf künstlerische Stile, optional markiertes aktuelles Wort und ein Farbschema pro Song für Licht, Visuals und Lyrics." },
+      "setup": { "title": "In zwei Minuten eingerichtet, oder einfach ausprobieren", "text": "Eine kurze Einrichtung beim ersten Start führt durch Musikordner, KI, Handy-Fernbedienung und Licht. Noch keine Musik oder Lampen? Die Demo fügt erzeugte Songs mit Liedtexten und ein virtuelles Rig hinzu, damit du sofort alles ausprobieren kannst." },
       "platforms": { "title": "Windows, macOS und Linux", "text": "Eine App für jeden Desktop. Deine Musik bleibt lokal; nichts wird hochgeladen." },
       "languages": { "title": "Spricht deine Sprache", "text": "App, Handy-Fernbedienung und Website auf Englisch, Deutsch, Französisch, Spanisch, brasilianischem Portugiesisch, Italienisch und Arabisch. Wählt deine Sprache automatisch; jederzeit umschaltbar." }
     },
