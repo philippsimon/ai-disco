@@ -4,6 +4,7 @@
 
 ### Features
 
+* waveform of both decks with beat markers and background analysis ([#182](https://github.com/philippsimon/ai-disco/pull/182))
 * **lights:** find fixtures by RDM and patch them automatically ([#179](https://github.com/philippsimon/ai-disco/pull/179))
 
 ### Documentation
