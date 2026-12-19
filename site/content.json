@@ -113,6 +113,13 @@
       "status": "available"
     },
     {
+      "id": "targets",
+      "icon": "🎯",
+      "title": "Beams that hit their mark",
+      "text": "Name places in the room, such as the dance floor, the mirror ball or the couple, and aim each moving head at them once. Send the heads there with one click, or let the AI light plan do it: a spot on the couple for the first dance, a sweep over the floor in the chorus.",
+      "status": "available"
+    },
+    {
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
