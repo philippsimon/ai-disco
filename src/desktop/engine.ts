@@ -2,9 +2,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   EventImage,
+  EventTemplate,
+  LoadedPlaylist,
+  PlaylistSummary,
+  TemplateSummary,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -103,6 +107,28 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const savedPlaylists = () => invoke<PlaylistSummary[]>('playlists_list')
+export const savePlaylist = (name: string, ids: string[]) => invoke<PlaylistSummary>('playlists_save', { name, ids })
+export const loadPlaylist = (id: string) => invoke<LoadedPlaylist>('playlists_load', { id })
+export const deletePlaylist = (id: string) => invoke<void>('playlists_delete', { id })
+export const exportM3u = (ids: string[], path: string) => invoke<void>('playlists_export_m3u', { ids, path })
+export const importM3u = (path: string) => invoke<LoadedPlaylist>('playlists_import_m3u', { path })
+export const eventTemplates = () => invoke<TemplateSummary[]>('templates_list')
+export const saveTemplate = (name: string) => invoke<TemplateSummary>('templates_save', { name })
+export const applyTemplate = (id: string) => invoke<EventTemplate>('templates_apply', { id })
+export const deleteTemplate = (id: string) => invoke<void>('templates_delete', { id })
+
+/** Lets the user pick an M3U file to import; null if cancelled. */
+export async function pickM3u(): Promise<string | null> {
+  const f = await open({ multiple: false, title: t('desktop.saved.import'), filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }] })
+  return typeof f === 'string' ? f : null
+}
+
+/** Asks where to save an M3U file; null if cancelled. */
+export async function pickM3uTarget(name: string): Promise<string | null> {
+  return save({ title: t('desktop.saved.export'), defaultPath: `${name || 'playlist'}.m3u`, filters: [{ name: 'M3U', extensions: ['m3u', 'm3u8'] }] })
+}
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })

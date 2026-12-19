@@ -452,3 +452,31 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+// Saved playlists and event templates (crates/engine/src/playlists.rs)
+export interface PlaylistSummary {
+  id: string
+  name: string
+  songs: number
+  minutes: number
+}
+
+export interface LoadedPlaylist {
+  name: string
+  tracks: Track[]
+  missing: string[]
+}
+
+export interface TemplateSummary {
+  id: string
+  name: string
+  occasion: string
+}
+
+export interface EventTemplate {
+  name: string
+  crossfadeSecs: number
+  guests: GuestSettings
+  images: ImageSettings
+  mood: MoodSettings
+}

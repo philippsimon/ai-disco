@@ -233,6 +233,8 @@
     ]
   },
   "ipc": {
+    "playlists_list": [{"id": "anna-ben-wedding", "name": "Anna & Ben's wedding", "songs": 64, "minutes": 251.5}, {"id": "summer-garden-party", "name": "Summer garden party", "songs": 38, "minutes": 142.2}],
+    "templates_list": [{"id": "wedding", "name": "Wedding", "occasion": "Wedding, reception from 6 pm, first dance at 9, party until 2"}, {"id": "birthday", "name": "40th birthday", "occasion": "40th birthday, 80s and 90s, slow songs at the end"}],
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

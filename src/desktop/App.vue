@@ -8,6 +8,7 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import SavedPanel from './components/SavedPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
 import type { SettingsSection } from './settings'
@@ -32,7 +33,7 @@ const state = ref<PlayerState>({
 const view = ref<'music' | 'settings'>('music')
 const section = ref<SettingsSection>('ai')
 /** Which way of adding music the side card shows. */
-const source = ref<'ai' | 'library'>('ai')
+const source = ref<'ai' | 'library' | 'saved'>('ai')
 const openSettings = (s: SettingsSection) => {
   section.value = s
   view.value = 'settings'
@@ -119,8 +120,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'saved'" data-testid="saved-tab" @click="source = 'saved'">{{ t('desktop.saved.title') }}</button>
         </div>
         <AiPlaylistPanel v-if="source === 'ai' && info" @use="useAi" @open-settings="openSettings('ai')" />
+        <SavedPanel v-else-if="source === 'saved' && info" :playlist-ids="state.playlist.map((x) => x.id)" @use="useAi" />
         <LibraryPanel
           v-else
           :tracks="library"
