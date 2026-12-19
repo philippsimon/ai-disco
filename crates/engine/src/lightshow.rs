@@ -532,15 +532,26 @@ impl LightShow {
                     .unwrap_or_else(|| self.palette(id))
             })
             .collect();
+        let rig = lightplan::rig_hash(&cfg.patch);
+        let plans: Vec<Option<Arc<LightPlan>>> = audible
+            .iter()
+            .map(|(id, _, _)| cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten())
+            .collect();
         let decks: Vec<DeckInput> = audible
             .iter()
             .zip(&palettes)
-            .map(|((id, time, gain), p)| DeckInput {
+            .zip(&plans)
+            .map(|(((id, time, gain), p), plan)| DeckInput {
                 analysis: analyses.get(id).map(|a| a.as_ref()),
                 time: *time,
                 gain: if paused { 0.0 } else { *gain },
                 seed: seed(id),
                 palette: (p.source != PaletteSource::Lights).then_some(p.as_ref()),
+                look: crate::lights::looks::planned(
+                    plan.as_deref(),
+                    analyses.get(id).map(|a| a.as_ref()),
+                    *time,
+                ),
             })
             .collect();
         let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
@@ -588,7 +599,6 @@ impl LightShow {
             .filter(|(_, _, g)| *g > 0.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
             .or(audible.first());
-        let rig = lightplan::rig_hash(&cfg.patch);
         let sel = match lead {
             Some((id, t, _)) => {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
@@ -883,6 +893,7 @@ mod tests {
             sections: [Intro, Verse, Chorus, Break, Outro]
                 .into_iter()
                 .map(|kind| SectionPlan {
+                    look: String::new(),
                     kind,
                     cues: vec![Cue {
                         fixture: 1,
