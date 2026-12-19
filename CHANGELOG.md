@@ -4,6 +4,7 @@
 
 ### Features
 
+* **lights:** library of proven light looks for party rigs ([#135](https://github.com/philippsimon/ai-disco/pull/135))
 * pre-event check prepares the playlist and tests the rig ([#131](https://github.com/philippsimon/ai-disco/pull/131))
 * projection mapping by dragging screen corners ([#149](https://github.com/philippsimon/ai-disco/pull/149))
 * live camera on the screens with beat-synced effects ([#143](https://github.com/philippsimon/ai-disco/pull/143))
@@ -18,6 +19,7 @@
 
 ### Documentation
 
+* ADR-0009 streaming sources besides Amazon Music ([#144](https://github.com/philippsimon/ai-disco/pull/144))
 * put the release check fix into the v0.3.0 roadmap ([#146](https://github.com/philippsimon/ai-disco/pull/146))
 * plan the accepted ideas into v0.3.0 and v0.4.0 ([#126](https://github.com/philippsimon/ai-disco/pull/126))
 
