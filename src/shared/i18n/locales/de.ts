@@ -524,6 +524,18 @@ const de: Messages = {
         now: 'Nebel jetzt: {percent} %',
         detectors: 'Prüfe vor dem Nebeln die Rauchmelder am Veranstaltungsort.',
       },
+      safety: {
+        title: 'Sicherheit',
+        watchdog: 'Wenn die App schließt, abstürzt oder ein Lichtbild fehlschlägt, gehen alle DMX-Kanäle auf null: Laser, Stroboskope und Nebel schalten ab.',
+        photosensitive: 'Schutz bei Lichtempfindlichkeit: höchstens 3 Blitze pro Sekunde je Lampe, kein Stroboskop',
+        zonesHelp: 'Zonen halten Laser und Moving Heads vom Publikum fern: Pan und Tilt in % (Tilt 0 = nach unten zum Boden, 100 = nach oben).',
+        limit: 'Begrenzen, wohin {name} zeigt',
+        panMin: 'Pan von',
+        panMax: 'Pan bis',
+        tiltMin: 'Tilt von',
+        tiltMax: 'Tilt bis',
+        limitOf: '{limit} von {name}',
+      },
       groups: {
         title: 'Gruppen',
         help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',
