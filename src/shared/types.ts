@@ -34,7 +34,7 @@ export interface PlayerState {
 // Lights (crates/engine/src/lights/fixture.rs)
 export const CHANNEL_FUNCTIONS = [
   'dimmer', 'red', 'green', 'blue', 'white', 'amber', 'uv', 'strobe', 'pan', 'tilt',
-  'pattern', 'speed', 'zoom', 'rotation', 'other', 'fixed',
+  'pattern', 'speed', 'zoom', 'rotation', 'fog', 'fan', 'other', 'fixed',
 ] as const
 export type ChannelFunction = (typeof CHANNEL_FUNCTIONS)[number]
 
@@ -161,6 +161,20 @@ export interface LightConfig {
   groups: FixtureGroup[]
   lyrics: LyricsSettings
   palette: PaletteSettings
+  /** Fog and haze machines; missing in older settings. */
+  fog?: FogSettings
+}
+
+/** Fog and haze machines (crates/engine/src/lights/fog.rs). */
+export type RoomSize = 'small' | 'medium' | 'large'
+export const ROOM_SIZES: RoomSize[] = ['small', 'medium', 'large']
+export interface FogSettings {
+  /** Global fog off switch. */
+  off: boolean
+  room: RoomSize
+  ventilated: boolean
+  /** Longest share of time the machine may fog (0..1). */
+  maxDuty: number
 }
 
 /** RGB, each 0..1. */
@@ -198,6 +212,8 @@ export interface Look {
   tilt: number
   speed?: number
   zoom?: number
+  /** Fog output (fog machines). */
+  fog?: number
 }
 
 export type SectionKind = 'intro' | 'verse' | 'chorus' | 'break' | 'outro'
@@ -217,6 +233,9 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Fog output now and whether the rig has a fog or haze machine. */
+  fog?: number
+  hasFog?: boolean
 }
 
 export interface ActiveFigure {
