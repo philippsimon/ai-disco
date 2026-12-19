@@ -21,6 +21,7 @@
 
 ### Documentation
 
+* **roadmap:** add library pre-listening to v0.4.0 ([#205](https://github.com/philippsimon/ai-disco/pull/205))
 * defer pro video output and stem separation ([#176](https://github.com/philippsimon/ai-disco/pull/176))
 
 ## [0.3.0](https://github.com/philippsimon/ai-disco/compare/v0.2.0...v0.3.0) (2026-12-19)
