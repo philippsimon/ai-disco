@@ -303,6 +303,8 @@ struct RemoteInfo {
     /// Guest wishes page.
     guest_url: Option<String>,
     guest_qr_svg: Option<String>,
+    /// mDNS address, e.g. `http://ai-disco.local:8787/`.
+    local_url: Option<String>,
 }
 
 #[tauri::command]
@@ -319,6 +321,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
                 error: None,
                 guest_qr_svg: Some(remote::qr_svg(&guest_url)),
                 guest_url: Some(guest_url),
+                local_url: h.mdns.as_ref().map(|_| remote::mdns_url(h.addr.port())),
             }
         }
         Err(e) => RemoteInfo {
@@ -328,6 +331,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
             error: Some(e.clone()),
             guest_url: None,
             guest_qr_svg: None,
+            local_url: None,
         },
     }
 }
