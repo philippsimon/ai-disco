@@ -10,6 +10,7 @@ import { timeLyrics, type TimedLine } from './karaoke'
 import KaraokeLayer from './KaraokeLayer.vue'
 import OverlayLayer from './OverlayLayer.vue'
 import VjLayer from './VjLayer.vue'
+import CameraLayer from './CameraLayer.vue'
 import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
@@ -208,6 +209,7 @@ onUnmounted(() => {
         playsinline
         preload="auto"
       />
+      <CameraLayer v-if="frame?.camera" :camera="frame.camera" :deck="leadDeck" :pulse="pulse" />
       <Transition name="fade">
         <img
           v-if="cue && placement"
