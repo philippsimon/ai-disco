@@ -115,7 +115,18 @@ export interface ShowSettings {
   aiPlans: boolean
   /** At most three flashes per second and no strobe; missing = on. */
   photosensitive?: boolean
+  /** Look from the library the DJ triggered; empty or missing = automatic. */
+  look?: string
 }
+
+/** The look library by kind (crates/engine/src/lights/looks.rs). */
+export const LOOKS = {
+  movement: ['ballyhoo', 'fan', 'crossing-beams', 'circles', 'floor-sweep', 'ceiling-bounce', 'drop-beams', 'ballad-drift', 'build-up'],
+  colour: ['colour-chase', 'rainbow-wave', 'two-colour', 'cool-uv', 'sunset', 'white-hit'],
+  intensity: ['blackout-drop', 'outro-fade'],
+  moments: ['reception', 'first-dance', 'entrance', 'party-peak', 'last-song', 'speech'],
+} as const
+export type LookId = (typeof LOOKS)[keyof typeof LOOKS][number]
 
 export interface LyricCue {
   word: string
@@ -333,6 +344,8 @@ export interface SceneSection {
   changeEveryBars: number
   dark: string[]
   cues: SceneCue[]
+  /** Look from the look library, if the scene uses one. */
+  look?: string
 }
 
 export interface LightScene {
@@ -530,4 +543,41 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+}
+
+/** State of one preparation step of a song (crates/engine/src/prepare.rs). */
+export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
+export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
+
+export interface SongCheck {
+  id: string
+  title: string
+  artist: string | null
+  analysis: PrepareStep
+  lyrics: PrepareStep
+  scene: SceneCheck
+  video: boolean
+}
+
+export interface SetupCheck {
+  key: 'audio' | 'dmx' | 'ai' | 'remote' | 'screens'
+  ok: boolean
+  detail: string | null
+}
+
+/** What the pre-event check found. */
+export interface PrepareReport {
+  running: boolean
+  done: number
+  songs: SongCheck[]
+  checks: SetupCheck[]
+  identifying: number | null
+}
+
+
+/** What starting the demo did (crates/engine/src/demo.rs). */
+export interface DemoInfo {
+  tracks: Track[]
+  rigAdded: boolean
+  folder: string
 }
