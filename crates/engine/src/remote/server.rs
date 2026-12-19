@@ -97,6 +97,7 @@ fn router(state: AppState) -> Router {
         .route("/api/wishes", get(wishes))
         .route("/api/wishes/{id}/approve", post(approve_wish))
         .route("/api/wishes/{id}/reject", post(reject_wish))
+        .route("/api/wishes/{id}/dedication", post(decide_dedication))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     let screens = Router::new()
         .route("/api/show/ws", get(show_ws))
@@ -298,6 +299,19 @@ fn text_result(r: Result<(), String>) -> Response {
 
 async fn approve_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
     text_result(s.engine.approve_wish(id))
+}
+
+#[derive(Deserialize)]
+struct DedicationBody {
+    show: bool,
+}
+
+async fn decide_dedication(
+    State(s): State<AppState>,
+    Path(id): Path<u64>,
+    Json(b): Json<DedicationBody>,
+) -> Response {
+    text_result(s.engine.decide_dedication(id, b.show))
 }
 
 async fn reject_wish(State(s): State<AppState>, Path(id): Path<u64>) -> Response {
@@ -681,7 +695,7 @@ mod tests {
 
         let wish = |text: &str, kind: &str, guest: &str| {
             c.post(format!("{base}/api/guest/wishes"))
-                .json(&serde_json::json!({"guest": guest, "name": "Anna", "kind": kind, "text": text}))
+                .json(&serde_json::json!({"guest": guest, "name": "Anna", "kind": kind, "text": text, "dedication": "For Tom!"}))
                 .send()
         };
         let r = wish("golden hour", "song", "g1").await.unwrap();
@@ -754,6 +768,23 @@ mod tests {
             .map(|t| t.id.clone())
             .collect();
         assert!(ids.contains(&"c1".to_string()));
+
+        // The DJ shows the dedication of the golden hour wish.
+        let golden = all[1]["id"].as_u64().unwrap();
+        assert_eq!(all[1]["dedication"], "For Tom!");
+        assert_eq!(all[1]["dedicationStatus"], "pending");
+        let r = c
+            .post(format!("{base}/api/wishes/{golden}/dedication"))
+            .bearer_auth(&token)
+            .json(&serde_json::json!({"show": true}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), S::NO_CONTENT);
+        assert_eq!(
+            engine.wishes()[1].dedication_status,
+            crate::requests::DedicationStatus::Approved
+        );
 
         // Closed: no more wishes.
         let mut g = engine.guest_settings();
@@ -934,5 +965,30 @@ mod tests {
         assert_eq!(f.decks[0].track_id, "x");
         assert!(!f.decks[0].has_video);
         assert!(f.at_ms >= 0.0);
+        assert_eq!(f.dedication, None);
+
+        // An approved dedication for the song that just started.
+        let w = e
+            .add_wish(crate::requests::NewWish {
+                guest: "g".into(),
+                name: "Max".into(),
+                kind: crate::requests::WishKind::Song,
+                text: "Song x".into(),
+                dedication: "For Anna!".into(),
+            })
+            .unwrap();
+        e.apply_verdict(
+            w.id,
+            crate::requests::Verdict {
+                fits: false,
+                reason: String::new(),
+                tracks: vec![song_track("x")],
+            },
+        );
+        e.approve_wish(w.id).unwrap();
+        assert_eq!(e.show_frame().dedication, None, "waits for the DJ");
+        e.decide_dedication(w.id, true).unwrap();
+        let d = e.show_frame().dedication.unwrap();
+        assert_eq!((d.text.as_str(), d.name.as_str()), ("For Anna!", "Max"));
     }
 }

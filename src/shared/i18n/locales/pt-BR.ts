@@ -89,6 +89,13 @@ const ptBR: Messages = {
       all: 'Todos os pedidos',
       none: 'Nenhum pedido ainda.',
       playAnyway: 'Tocar mesmo assim',
+      showDedication: "Mostrar nas telas",
+      hideDedication: "Não mostrar",
+      dedicationStatus: {
+        pending: "A dedicatória aguarda você",
+        approved: "Aparece quando a música começa",
+        rejected: "Não aparece",
+      },
       status: {
         checking: 'Verificando',
         scheduled: 'Na playlist',
@@ -474,6 +481,14 @@ const ptBR: Messages = {
     yours: 'Seus pedidos',
     comingUp: 'A seguir',
     guestWish: 'Pedido de convidado',
+    dedication: "Dedicatória (opcional)",
+    dedicationPlaceholder: "ex.: Para a Anna, feliz aniversário!",
+    dedicationHint: "Aparece nas telas quando sua música tocar, se o DJ aprovar.",
+    dedicationStatus: {
+      pending: "aguarda o DJ",
+      approved: "nas telas",
+      rejected: "não aparece",
+    },
   },
 }
 

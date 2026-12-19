@@ -262,6 +262,8 @@ pub struct ShowFrame {
     pub watermark: Option<String>,
     /// Overlays to show; `wish_qr` is only on while guest wishes are open.
     pub overlays: Overlays,
+    /// A guest's approved dedication for the song that just started.
+    pub dedication: Option<crate::requests::Dedication>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.

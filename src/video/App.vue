@@ -223,6 +223,7 @@ onUnmounted(() => {
         :pos="lyricPos"
         :playing="frame.playing"
         :screen-key="key"
+        :dedication="frame.dedication"
       />
     </div>
     <KaraokeLayer

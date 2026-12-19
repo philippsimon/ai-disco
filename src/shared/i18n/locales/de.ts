@@ -89,6 +89,13 @@ const de: Messages = {
       all: 'Alle Wünsche',
       none: 'Noch keine Wünsche.',
       playAnyway: 'Trotzdem spielen',
+      showDedication: "Auf Bildschirmen zeigen",
+      hideDedication: "Nicht zeigen",
+      dedicationStatus: {
+        pending: "Widmung wartet auf dich",
+        approved: "Wird zu Songbeginn gezeigt",
+        rejected: "Wird nicht gezeigt",
+      },
       status: {
         checking: 'Wird geprüft',
         scheduled: 'In der Playlist',
@@ -474,6 +481,14 @@ const de: Messages = {
     yours: 'Deine Wünsche',
     comingUp: 'Als Nächstes',
     guestWish: 'Gästewunsch',
+    dedication: "Widmung (optional)",
+    dedicationPlaceholder: "z. B. Für Anna, alles Gute zum Geburtstag!",
+    dedicationHint: "Erscheint auf den Bildschirmen, wenn dein Song läuft – sofern der DJ zustimmt.",
+    dedicationStatus: {
+      pending: "wartet auf den DJ",
+      approved: "auf den Bildschirmen",
+      rejected: "wird nicht gezeigt",
+    },
   },
 }
 

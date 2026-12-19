@@ -89,6 +89,13 @@ const ar: Messages = {
       all: 'كل الطلبات',
       none: 'لا توجد طلبات بعد.',
       playAnyway: 'تشغيلها رغم ذلك',
+      showDedication: "اعرض على الشاشات",
+      hideDedication: "لا تعرض",
+      dedicationStatus: {
+        pending: "الإهداء بانتظارك",
+        approved: "يظهر عند بدء الأغنية",
+        rejected: "لا يظهر",
+      },
       status: {
         checking: 'قيد التحقق',
         scheduled: 'في قائمة التشغيل',
@@ -488,6 +495,14 @@ const ar: Messages = {
     yours: 'طلباتك',
     comingUp: 'التالي',
     guestWish: 'طلب ضيف',
+    dedication: "إهداء (اختياري)",
+    dedicationPlaceholder: "مثلًا: إلى آنا، عيد ميلاد سعيد!",
+    dedicationHint: "يظهر على الشاشات عند تشغيل أغنيتك إذا وافق الدي جي.",
+    dedicationStatus: {
+      pending: "بانتظار الدي جي",
+      approved: "على الشاشات",
+      rejected: "لن يظهر",
+    },
   },
 }
 

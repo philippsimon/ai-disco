@@ -39,6 +39,12 @@ describe('OverlayLayer', () => {
     expect(mount(OverlayLayer, { props: props({ nowPlaying: true }, 30) }).find('[data-testid=now-playing]').exists()).toBe(false)
   })
 
+  it('shows an approved dedication with the guest name', () => {
+    const w = mount(OverlayLayer, { props: { ...props({}), dedication: { text: 'For Anna, happy birthday!', name: 'Max' } } })
+    expect(w.get('[data-testid=dedication]').text()).toContain('For Anna, happy birthday!')
+    expect(w.text()).toContain('from Max')
+  })
+
   it('shows the wish QR code with Wi-Fi, info line and countdown', () => {
     const w = mount(OverlayLayer, {
       props: props({

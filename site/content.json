@@ -80,7 +80,7 @@
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
-      "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts.",
+      "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. A wish can carry a dedication that appears on the screens when the song starts, once you approve it.",
       "status": "available",
       "screenshot": "guest-wishes"
     },
