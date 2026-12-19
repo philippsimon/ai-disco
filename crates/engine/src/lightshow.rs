@@ -171,6 +171,8 @@ pub struct LightShow {
     /// and for the line-in.
     detectors: Mutex<HashMap<String, (Detector, usize)>>,
     line_in: Mutex<Option<LineIn>>,
+    /// System sound output, heard when a YouTube song's tap is silent (#183).
+    loopback: Mutex<Option<LineIn>>,
     /// Channel test: (fixture, channel, DMX value, until).
     channel_test: Mutex<Option<ChannelTest>>,
     /// RDM: what was found, and jobs for the output loop.
@@ -224,6 +226,7 @@ impl LightShow {
             rdm: Mutex::new(Default::default()),
             detectors: Mutex::new(HashMap::new()),
             line_in: Mutex::new(None),
+            loopback: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -325,6 +328,12 @@ impl LightShow {
     pub fn has_analysis(&self, track: &Track) -> bool {
         lock(&self.analyses).contains_key(&track.id)
             || self.cache.as_ref().is_some_and(|c| c.has(&track.path))
+    }
+
+    /// True while the show listens to the system's sound output for a
+    /// YouTube song whose tap is silent (#183).
+    pub fn loopback_active(&self) -> bool {
+        lock(&self.loopback).is_some()
     }
 
     /// True while the show analyses the song after it was loaded.
@@ -671,6 +680,10 @@ impl LightShow {
             self.request_plan(track, a);
             return;
         }
+        // A YouTube song's deck is silence: its webview analyses it (#183).
+        if crate::youtube::is_youtube(track) {
+            return;
+        }
         lock(&self.analyzing).push(track.id.clone());
         let me = self.clone();
         let track = track.clone();
@@ -1002,9 +1015,40 @@ impl LightShow {
     ) -> (Option<f64>, bool, Option<String>) {
         let mut det = lock(&self.detectors);
         let mut bpm = None;
+        let mut wants_loopback = false;
         if cfg.sound.fallback {
             for (id, t, _) in audible.iter_mut() {
                 if analyses.contains_key(id.as_str()) {
+                    continue;
+                }
+                // YouTube songs: samples tapped in their webview, or the
+                // system's sound output when the tap stays silent (#183).
+                if crate::youtube::video_of_track(id).is_some() {
+                    let heard = crate::youtube::take_live(id).or_else(|| {
+                        if !crate::youtube::loopback_allowed() || !crate::youtube::tap_missing(id) {
+                            return None;
+                        }
+                        wants_loopback = true;
+                        let mut lb = lock(&self.loopback);
+                        let l = lb.get_or_insert_with(|| LineIn::start(crate::linein::LOOPBACK));
+                        (l.rate() > 0).then(|| (l.rate(), l.take()))
+                    });
+                    let Some((rate, mono)) = heard else {
+                        continue;
+                    };
+                    // The second slot holds the rate the detector was made for.
+                    let entry = det
+                        .entry(id.clone())
+                        .or_insert_with(|| (Detector::new(rate), rate as usize));
+                    if entry.1 != rate as usize {
+                        *entry = (Detector::new(rate), rate as usize);
+                    }
+                    entry.0.push(&mono);
+                    if let Some(a) = entry.0.analysis() {
+                        bpm = bpm.or(entry.0.bpm());
+                        analyses.insert(id.clone(), Arc::new(a));
+                        *t = sound::NOW;
+                    }
                     continue;
                 }
                 let Some((pcm, pos)) = mixer.deck_audio(id) else {
@@ -1032,6 +1076,9 @@ impl LightShow {
                     *t = sound::NOW;
                 }
             }
+        }
+        if !wants_loopback {
+            *lock(&self.loopback) = None;
         }
         let mut line = lock(&self.line_in);
         let wanted = cfg.sound.input.trim();
@@ -1473,6 +1520,53 @@ mod tests {
         show.set_config(off);
         show.frame(&mixer);
         assert!(!show.status().listening && show.status().bpm.is_none());
+    }
+
+    #[test]
+    fn youtube_songs_follow_beats_tapped_in_their_window() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
+        let clicks = crate::decode::decode_file(&path, 44_100).unwrap();
+        let mono: Vec<f32> = clicks.samples.chunks(2).map(|f| f[0]).collect();
+        let yt = crate::youtube::track("ddddddddddd", None, None, 12.0);
+        // The deck itself is silence: the sound only reaches the show
+        // through the tap.
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now(
+            yt.id.clone(),
+            Arc::new(crate::youtube::silence(&yt, 44_100)),
+        );
+        let mut buf = vec![0.0; 2 * 1_102];
+        for _ in 0..40 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        assert!(!show.status().listening);
+        for block in mono.chunks(1_102).take(440) {
+            crate::youtube::push_live(&yt.id, 44_100, block.to_vec());
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!(st.listening && !st.line_in);
+        assert!(
+            (st.live_bpm.unwrap() - 120.0).abs() <= 2.0,
+            "{:?}",
+            st.live_bpm
+        );
+        assert!(!show.loopback_active());
     }
 
     #[test]

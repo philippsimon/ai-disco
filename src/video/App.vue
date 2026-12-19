@@ -14,6 +14,7 @@ import CameraLayer from './CameraLayer.vue'
 import MappingEditor from './MappingEditor.vue'
 import { isFull, quadMatrix, toPixels, type Corners } from './mapping'
 import { paletteFromPixels } from './palette'
+import { YT_EMBED_ORIGIN, command, embedUrl, listening, reportedTime, seekTo } from './youtube'
 
 const params = new URLSearchParams(location.search)
 const key = params.get('key') ?? ''
@@ -118,6 +119,37 @@ function setVideo(id: string, el: unknown) {
   else videos.delete(id)
 }
 
+// YouTube songs (#183): embedded players, their reported times and states.
+const ytFrames = new Map<string, HTMLIFrameElement>()
+const ytTimes = new Map<string, number>()
+const ytPlaying = new Map<string, boolean>()
+/** Start position of each embed, fixed when it appears (a new URL would reload it). */
+const ytStarts = new Map<string, number>()
+function ytSrc(d: ShowDeck): string {
+  if (!ytStarts.has(d.trackId)) ytStarts.set(d.trackId, d.position)
+  return embedUrl(d.youtubeId ?? '', ytStarts.get(d.trackId) ?? 0, location.origin)
+}
+function setYtFrame(id: string, el: unknown) {
+  if (el instanceof HTMLIFrameElement) ytFrames.set(id, el)
+  else {
+    ytFrames.delete(id)
+    ytTimes.delete(id)
+    ytPlaying.delete(id)
+    ytStarts.delete(id)
+  }
+}
+function ytSend(id: string, msg: string) {
+  ytFrames.get(id)?.contentWindow?.postMessage(msg, YT_EMBED_ORIGIN)
+}
+function onYtMessage(e: MessageEvent) {
+  if (e.origin !== YT_EMBED_ORIGIN) return
+  for (const [id, f] of ytFrames) {
+    if (f.contentWindow !== e.source) continue
+    const t = reportedTime(e.data)
+    if (t !== null) ytTimes.set(id, t)
+  }
+}
+
 function ping() {
   ws?.send(JSON.stringify({ ping: performance.now() }))
 }
@@ -166,6 +198,19 @@ function loop() {
   const correct = now - lastCorrection > 250
   if (correct) lastCorrection = now
   for (const d of f.decks) {
+    const yt = ytFrames.get(d.trackId)
+    if (yt) {
+      yt.style.opacity = String(d.gain)
+      if (ytPlaying.get(d.trackId) !== f.playing) {
+        ytPlaying.set(d.trackId, f.playing)
+        ytSend(d.trackId, command(f.playing ? 'playVideo' : 'pauseVideo'))
+      }
+      if (correct && f.playing) {
+        const s = seekTo(ytTimes.get(d.trackId), positionNow(d, f.atMs, now, true))
+        if (s !== null) ytSend(d.trackId, command('seekTo', [s, true]))
+      }
+      continue
+    }
     const v = videos.get(d.trackId)
     if (!v) continue
     v.style.opacity = String(d.gain)
@@ -196,6 +241,7 @@ function loop() {
 }
 
 onMounted(() => {
+  addEventListener('message', onYtMessage)
   addEventListener('keydown', onKey)
   addEventListener('resize', onResize)
   if (!key) return
@@ -204,6 +250,7 @@ onMounted(() => {
   raf = requestAnimationFrame(loop)
 })
 onUnmounted(() => {
+  removeEventListener('message', onYtMessage)
   removeEventListener('keydown', onKey)
   removeEventListener('resize', onResize)
   stopped = true
@@ -228,8 +275,19 @@ onUnmounted(() => {
         :screen-key="key"
         @tags="sendTags"
       />
+      <iframe
+        v-for="d in videoDecks.filter((x) => x.youtubeId)"
+        :key="`yt-${d.trackId}`"
+        :ref="(el) => setYtFrame(d.trackId, el)"
+        class="yt"
+        :src="ytSrc(d)"
+        allow="autoplay; encrypted-media"
+        tabindex="-1"
+        title=""
+        @load="ytSend(d.trackId, listening(d.trackId))"
+      />
       <video
-        v-for="d in videoDecks"
+        v-for="d in videoDecks.filter((x) => !x.youtubeId)"
         :key="d.trackId"
         :ref="(el) => setVideo(d.trackId, el)"
         :src="videoUrl(d)"
@@ -294,7 +352,8 @@ onUnmounted(() => {
 .screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
 .canvas { position: absolute; }
 .stage { position: absolute; inset: 0; overflow: hidden; }
-canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas, video, .yt, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yt { border: 0; pointer-events: none; transition: opacity 120ms linear; }
 video { object-fit: cover; transition: opacity 120ms linear; }
 .flash { mix-blend-mode: screen; pointer-events: none; }
 .event { position: absolute; object-fit: contain; pointer-events: none; transition: transform 80ms linear; }

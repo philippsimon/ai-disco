@@ -713,6 +713,8 @@ export interface ShowDeck {
   position: number
   gain: number
   hasVideo: boolean
+  /** YouTube song (#183): screens embed this video. */
+  youtubeId?: string | null
   hasLyrics: boolean
   bpm: number | null
   lastBeat: number | null
@@ -1114,6 +1116,28 @@ export interface GuestVotes {
 export interface DjFeedback {
   reactions: ReactionCounts
   voted: VoteSong[]
+}
+
+// YouTube links as a source (#183, crates/engine/src/youtube.rs)
+export interface YouTubeSettings {
+  /** Analyse upcoming YouTube songs ahead of time in a hidden window. */
+  prefetch: boolean
+  /** Playback speed of that analysis (1..4). */
+  prefetchSpeed: number
+  /** Listen to the system's sound output when the tap delivers nothing. */
+  loopback: boolean
+  /** Show the playing video in a window. */
+  showVideo: boolean
+}
+
+export interface YouTubeStatus {
+  prefetching: string | null
+  progress: number | null
+  tapping: boolean
+  loopback: boolean
+  /** consent, blocked or error */
+  notice: string | null
+  detail: string | null
 }
 
 // Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)
