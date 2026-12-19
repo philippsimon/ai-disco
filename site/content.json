@@ -131,6 +131,14 @@
       "screenshot": "desktop-prepare"
     },
     {
+      "id": "setup",
+      "icon": "🧭",
+      "title": "Set up in two minutes, or just try it",
+      "text": "A short first-run guide walks through your music folder, the AI, the phone remote and the lights. No music or lights yet? The demo adds generated songs with lyrics and a virtual rig, so you can try everything right away.",
+      "status": "in-progress",
+      "screenshot": "desktop-setup"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
