@@ -239,7 +239,11 @@
       ]
     },
     {
+<<<<<<< HEAD
       "id": "desktop-rules",
+=======
+      "id": "desktop-prepare",
+>>>>>>> origin/main
       "page": "index.html",
       "viewport": "desktop",
       "steps": [
@@ -247,6 +251,7 @@
           "click": "[data-testid=open-settings]"
         },
         {
+<<<<<<< HEAD
           "click": "[data-section=guests]"
         },
         {
@@ -254,6 +259,12 @@
         },
         {
           "waitMs": 300
+=======
+          "click": "[data-section=prepare]"
+        },
+        {
+          "waitMs": 400
+>>>>>>> origin/main
         }
       ]
     }

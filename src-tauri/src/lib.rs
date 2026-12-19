@@ -147,6 +147,21 @@ fn scenes_to_adapt(engine: Eng) -> Vec<Track> {
 }
 
 #[tauri::command]
+fn prepare_event(engine: Eng) -> bool {
+    engine.prepare_event()
+}
+
+#[tauri::command]
+fn prepare_report(engine: Eng) -> ai_disco_engine::prepare::PrepareReport {
+    engine.prepare_report()
+}
+
+#[tauri::command]
+fn lights_identify(engine: Eng, index: Option<usize>) {
+    engine.identify_fixture(index);
+}
+
+#[tauri::command]
 fn songs_dir(engine: Eng) -> Option<String> {
     engine.songs_dir()
 }
@@ -648,6 +663,9 @@ pub fn run() {
             scene_adapt,
             scene_approve,
             scenes_to_adapt,
+            prepare_event,
+            prepare_report,
+            lights_identify,
             songs_dir,
             lights_status,
             ai_key_set,
