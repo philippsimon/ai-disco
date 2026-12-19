@@ -375,9 +375,10 @@ fn scene_preview(
     engine: Eng,
     track_id: String,
     time: f64,
+    look: Option<String>,
 ) -> Result<ai_disco_engine::scenes::PreviewFrame, String> {
     engine
-        .scene_preview(&track_id, time)
+        .scene_preview(&track_id, time, look.as_deref().unwrap_or_default())
         .map_err(|e| e.to_string())
 }
 

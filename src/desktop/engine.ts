@@ -196,7 +196,8 @@ export async function pickFixtureFile(): Promise<string | null> {
   return typeof file === 'string' ? file : null
 }
 export const sceneInfo = (trackId: string) => invoke<SceneInfo>('scene_info', { trackId })
-export const scenePreview = (trackId: string, time: number) => invoke<PreviewFrame>('scene_preview', { trackId, time })
+export const scenePreview = (trackId: string, time: number, look = '') =>
+  invoke<PreviewFrame>('scene_preview', { trackId, time, look })
 export const scenePlan = (trackId: string) => invoke<void>('scene_plan', { trackId })
 export const sceneRevise = (trackId: string, request: string) => invoke<void>('scene_revise', { trackId, request })
 export const sceneAdapt = (trackId: string) => invoke<void>('scene_adapt', { trackId })

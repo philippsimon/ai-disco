@@ -290,9 +290,18 @@ pub struct PatchedFixture {
     /// Where a laser or moving head may point (see `safety`); none = anywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<super::safety::Zone>,
+    /// Most brightness the fixture may ever have, 0..1 (show, presets and
+    /// live effects); none = full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_level: Option<f32>,
 }
 
 impl PatchedFixture {
+    /// Brightness limit 0..1.
+    pub fn level_cap(&self) -> f32 {
+        self.max_level.unwrap_or(1.0).clamp(0.0, 1.0)
+    }
+
     /// True when all channels fit into the universe.
     pub fn fits(&self) -> bool {
         self.address >= 1 && (self.address as usize - 1 + self.profile.channels.len()) <= 512

@@ -48,6 +48,31 @@ pub struct HueLamp {
     pub room: String,
     /// Fixture group in the show; empty = none.
     pub group: String,
+    /// Most brightness the lamp may have, 0..1; none = full.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_level: Option<f32>,
+}
+
+impl HueLamp {
+    /// Brightness limit 0..1.
+    pub fn level_cap(&self) -> f32 {
+        self.max_level.unwrap_or(1.0).clamp(0.0, 1.0)
+    }
+}
+
+/// Brightness limits of the Hue lamps in show order (as `hue::fixtures`).
+pub fn caps(s: &HueSettings) -> Vec<f32> {
+    let cap = |lamp: &str| {
+        s.lamps
+            .iter()
+            .find(|l| l.id == lamp)
+            .map_or(1.0, HueLamp::level_cap)
+    };
+    super::hue::ordered(&s.channels)
+        .iter()
+        .map(|c| cap(&c.lamp))
+        .chain(slow_lamps(s).into_iter().map(HueLamp::level_cap))
+        .collect()
 }
 
 /// A room or zone of the bridge with its lamps (light ids).

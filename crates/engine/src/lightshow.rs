@@ -932,7 +932,11 @@ impl LightShow {
             sm.1 = Some(at);
             let tau = if cfg.hue.sharp { 0.08 } else { 0.4 };
             crate::lights::hue_lamps::smooth(&mut sm.0, &hue_looks, dt, tau);
-            sm.0.clone()
+            let mut out = sm.0.clone();
+            for (l, cap) in out.iter_mut().zip(crate::lights::hue_lamps::caps(&cfg.hue)) {
+                l.dimmer *= cap;
+            }
+            out
         };
         // Live effects from the DJ, on top of everything.
         let live_now = {
@@ -941,6 +945,10 @@ impl LightShow {
             live.active(now)
         };
         crate::lights::safety::apply_zones(&cfg.patch, &mut looks);
+        // The DJ's brightness limit per lamp, over everything.
+        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
+            l.dimmer *= f.level_cap();
+        }
         if cfg.show.photosensitive {
             let now = self.started.elapsed().as_secs_f64();
             lock(&self.flash_limit).apply(&mut looks, now);
@@ -1513,6 +1521,61 @@ mod tests {
         assert_eq!(st.preset.as_deref(), Some("White"));
         let hue = st.hue_looks[0];
         assert!(hue.dimmer > 0.5 && hue.r > 0.9 && hue.g > 0.9 && hue.b > 0.9);
+    }
+
+    #[test]
+    fn brightness_limits_hold_for_presets_too() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        use crate::lights::hue_lamps::HueLamp;
+        let mut cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "Par".into(),
+                profile: builtin_profiles()[1].clone(),
+                address: 1,
+                max_level: Some(0.4),
+                ..Default::default()
+            }],
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![HueChannel {
+                    id: 0,
+                    name: "Sofa".into(),
+                    lamp: "l1".into(),
+                    ..Default::default()
+                }],
+                lamps: vec![
+                    HueLamp {
+                        id: "l1".into(),
+                        entertainment: "e1".into(),
+                        max_level: Some(0.5),
+                        ..Default::default()
+                    },
+                    HueLamp {
+                        id: "l2".into(),
+                        name: "Hall".into(),
+                        max_level: Some(0.2),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // Preset "White" at full brightness.
+        cfg.show.active_preset = Some(1);
+        let show = LightShow::new(cfg, None);
+        let looks = show.frame(&Mixer::new(44_100));
+        assert!(looks[0].dimmer <= 0.4 + 1e-4 && looks[0].dimmer > 0.3);
+        let st = show.status();
+        assert_eq!(
+            st.hue_looks.len(),
+            2,
+            "streamed lamp and the slow hall light"
+        );
+        assert!(st.hue_looks[0].dimmer <= 0.5 + 1e-4 && st.hue_looks[0].dimmer > 0.4);
+        assert!(st.hue_looks[1].dimmer <= 0.2 + 1e-4);
+        assert_eq!(st.hue_lamps[1].name, "Hall");
+        assert!(!st.hue_lamps[1].fast);
     }
 
     #[test]

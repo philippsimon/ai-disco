@@ -17,6 +17,7 @@ import SavedPanel from './components/SavedPanel.vue'
 import TimelinePanel from './components/TimelinePanel.vue'
 import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
+import LightView from './components/LightView.vue'
 import SettingsView from './components/SettingsView.vue'
 import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
@@ -40,7 +41,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const view = ref<'music' | 'settings'>('music')
+const view = ref<'music' | 'lights' | 'settings'>('music')
 /** Crossfader position between deck A (0) and B (1), from the waveform decks (#198). */
 const fader = ref(0)
 const section = ref<SettingsSection>('ai')
@@ -169,6 +170,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <button type="button" :aria-pressed="view === 'music'" @click="view = 'music'">
           {{ t('desktop.musicView') }}<span v-if="waitingWishes && view !== 'music'" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
         </button>
+        <button type="button" :aria-pressed="view === 'lights'" data-testid="open-lights" @click="view = 'lights'">
+          {{ t('desktop.lightsView') }}
+        </button>
         <button type="button" :aria-pressed="view === 'settings'" data-testid="open-settings" @click="view = 'settings'">
           {{ t('desktop.settingsView') }}
         </button>
@@ -219,7 +223,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       </TransportBar>
       <WaveDecks v-if="view === 'music' && info" class="deck-waves" @fader="(p) => (fader = p)" />
     </section>
-    <main v-if="view === 'settings'" class="settings-main">
+    <main v-if="view === 'lights'" class="lights-main">
+      <LightView />
+    </main>
+    <main v-else-if="view === 'settings'" class="settings-main">
       <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />
     </main>
     <main v-else class="music">
@@ -295,6 +302,7 @@ h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; background: var(--gr
 .warn { margin: 0; padding: 0.4rem 0.75rem; background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
 main { flex: 1; min-height: 0; min-width: 0; }
 .settings-main { display: flex; padding: 0.75rem; }
+.lights-main { display: flex; }
 /* Deck (#193): controls column left of both waveform lanes, 1px lines instead of gaps. */
 .deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
 .deck:has(.deck-waves) { grid-template-columns: 21rem minmax(0, 1fr); }

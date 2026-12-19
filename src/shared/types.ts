@@ -597,6 +597,8 @@ export interface PreviewFrame {
   dark: number[]
   section: SectionKind | null
   idea: string | null
+  /** Hue lamps with what they would show; missing in older engines. */
+  hue?: HueView[]
 }
 
 /** An event logo or photo (crates/engine/src/images.rs). */
