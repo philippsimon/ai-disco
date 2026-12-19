@@ -1,4 +1,4 @@
-import { addFixtures, addGroup, addPreset, linkTargets, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
+import { addFixtures, addGroup, groupMembers, addPreset, linkTargets, MAX_PRESETS, presetHex, removePreset, setPausePreset, setPresetHex, aim, figureShape, FIGURE_SHAPES, hexToHue, hueToHex, lookColor, movesHead, nextAddress, nextRange, rangeProblems, removeGroup, renameGroup, saveProfile } from './lights'
 import type { LightConfig, Profile } from './types'
 
 const rgb: Profile = { name: 'RGB par (3 ch)', channels: [{ type: 'red' }, { type: 'green' }, { type: 'blue' }] }
@@ -117,6 +117,23 @@ describe('fixture groups', () => {
     removeGroup(c, 'Right')
     expect(c.groups).toEqual([])
     expect(c.patch.map((f) => f.group ?? '')).toEqual(['', '', ''])
+  })
+
+  it('counts Hue lamps as group members and renames or clears their group', () => {
+    const c = make()
+    c.hue = {
+      bridge: '1.2.3.4',
+      area: 'a',
+      channels: [{ id: 0, name: 'Spot', x: 0, y: 0, group: 'Room', lamp: 'l1' }],
+      lamps: [{ id: 'l1', name: 'Spot', kind: 'ambiance', mirek: [153, 454], entertainment: false, room: 'Living', group: 'Room' }],
+    } as unknown as NonNullable<typeof c.hue>
+    addGroup(c, () => 'Room')
+    c.patch[1]!.group = 'Room'
+    expect(groupMembers(c, 'Room').map((m) => m.name)).toEqual([c.patch[1]!.name, 'Spot'])
+    renameGroup(c, 'Room', 'Stage')
+    expect([c.hue!.lamps![0]!.group, c.hue!.channels[0]!.group]).toEqual(['Stage', 'Stage'])
+    removeGroup(c, 'Stage')
+    expect([c.hue!.lamps![0]!.group, c.hue!.channels[0]!.group]).toEqual(['', ''])
   })
 })
 
