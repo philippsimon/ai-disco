@@ -1,14 +1,14 @@
 //! YouTube windows (#183): the engine says which videos should be open
 //! (`Engine::youtube_plan`), this module opens, steers and closes their
 //! webview windows. A script injected into each window (`youtube_tap.js`)
-//! taps the video's sound and sends it to the engine through the `ytap`
+//! taps the video's sound (and reads its subtitles) and sends it to the engine through the `ytap`
 //! plugin, the only commands the YouTube pages may call
 //! (`capabilities/youtube.json`).
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use ai_disco_engine::youtube::{TapChunk, TapMode, TapReport, VideoTarget};
+use ai_disco_engine::youtube::{Captions, TapChunk, TapMode, TapReport, VideoTarget};
 use ai_disco_engine::Engine;
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::utils::config::BackgroundThrottlingPolicy;
@@ -33,10 +33,16 @@ fn report(engine: State<'_, Arc<Engine>>, report: TapReport) {
     tauri::async_runtime::spawn_blocking(move || engine.youtube_report(report));
 }
 
+#[tauri::command]
+fn captions(engine: State<'_, Arc<Engine>>, captions: Captions) {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.youtube_captions(captions));
+}
+
 /// The commands the YouTube pages may call.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("ytap")
-        .invoke_handler(tauri::generate_handler![chunk, report])
+        .invoke_handler(tauri::generate_handler![chunk, report, captions])
         .build()
 }
 

@@ -54,3 +54,14 @@ When a song is itself a video, the screens SHALL show that video: a YouTube song
 #### Scenario: Video file as a song
 - **WHEN** a library song is a video file and a video with the same name also exists elsewhere
 - **THEN** the screens show the song's own video file
+
+### Requirement: Lyrics of YouTube songs
+A YouTube song SHALL get synced lyrics from LRCLIB by the artist and song name taken from its video title (else its channel); when LRCLIB has none, the subtitles of the video (uploaded ones before generated ones) SHALL be used as its lyrics, without music markers.
+
+#### Scenario: Video title gives the names
+- **WHEN** a YouTube song is titled "ABBA - Dancing Queen (Official Music Video)"
+- **THEN** LRCLIB is searched for artist "ABBA" and song "Dancing Queen"
+
+#### Scenario: Subtitles as lyrics
+- **WHEN** LRCLIB has no lyrics for a YouTube song and its window reads the video's subtitles
+- **THEN** the subtitles become the song's lyrics; lyrics already found are kept

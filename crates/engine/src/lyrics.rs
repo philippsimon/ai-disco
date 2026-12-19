@@ -261,9 +261,82 @@ pub fn cue_for(text: &str, cues: &[LyricCue]) -> Option<f32> {
 #[serde(rename_all = "camelCase")]
 struct LrclibAnswer {
     synced_lyrics: Option<String>,
+    #[serde(default)]
+    duration: Option<f64>,
 }
 
 const LRCLIB: &str = "https://lrclib.net/api/get";
+const LRCLIB_SEARCH: &str = "https://lrclib.net/api/search";
+
+/// Words in brackets of a video title that are not part of the song's
+/// name: "(Official Video)", "[Lyrics]", "(HD)" ...
+const VIDEO_WORDS: &[&str] = &[
+    "official", "video", "lyric", "audio", "visuali", "hd", "4k", "mv", "clip", "remaster",
+];
+
+/// Artist and song name of a YouTube video for the lyrics lookup: "Artist -
+/// Song (Official Video)" becomes ("Artist", "Song"); without a dash the
+/// channel name (without "VEVO" or " - Topic") is the artist.
+pub fn youtube_names(title: &str, channel: Option<&str>) -> Option<(String, String)> {
+    let mut t = title.to_string();
+    // Bracketed video words.
+    for (open, close) in [('(', ')'), ('[', ']')] {
+        let mut out = String::new();
+        let mut rest = t.as_str();
+        while let Some(i) = rest.find(open) {
+            let Some(j) = rest[i..].find(close) else {
+                break;
+            };
+            let inner = rest[i + 1..i + j].to_lowercase();
+            out.push_str(&rest[..i]);
+            if !VIDEO_WORDS.iter().any(|w| inner.contains(w)) {
+                out.push_str(&rest[i..=i + j]);
+            }
+            rest = &rest[i + j + 1..];
+        }
+        out.push_str(rest);
+        t = out;
+    }
+    let t = t.split(" | ").next().unwrap_or("").trim().to_string();
+    let split = [" - ", " – ", " — "]
+        .iter()
+        .find_map(|d| t.split_once(d))
+        .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()));
+    let (artist, song) = match split {
+        Some(x) => x,
+        None => {
+            let c = channel?.trim();
+            let c = c.strip_suffix(" - Topic").unwrap_or(c);
+            let c = c.strip_suffix("VEVO").unwrap_or(c).trim();
+            (c.to_string(), t)
+        }
+    };
+    (!artist.is_empty() && !song.is_empty()).then_some((artist, song))
+}
+
+/// Lyrics from a video's subtitles: (start, end, text) per caption, as the
+/// YouTube window reads them. Music markers ("[Music]", "♪") are dropped.
+pub fn from_captions(captions: &[(f64, f64, String)]) -> Lyrics {
+    let mut lines: Vec<Line> = captions
+        .iter()
+        .filter_map(|(t, end, text)| {
+            let text = text
+                .replace(['♪', '♫'], " ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let marker = text.starts_with('[') && text.ends_with(']');
+            (t.is_finite() && *t >= 0.0 && !text.is_empty() && !marker).then(|| Line {
+                time: *t,
+                text,
+                words: Vec::new(),
+                end: (end.is_finite() && end > t).then_some(*end),
+            })
+        })
+        .collect();
+    lines.sort_by(|a, b| a.time.total_cmp(&b.time));
+    Lyrics { lines }
+}
 const USER_AGENT: &str = concat!(
     "AI Disco/",
     env!("CARGO_PKG_VERSION"),
@@ -273,14 +346,17 @@ const USER_AGENT: &str = concat!(
 /// Looks up synced lyrics on LRCLIB. `Ok(empty)` when there are none;
 /// `Err` on network problems (so the caller can retry later).
 pub fn fetch(track: &Track) -> Result<Lyrics, String> {
-    let Some(artist) = track.artist.as_deref() else {
-        return Ok(Lyrics::default());
-    };
     let client = reqwest::blocking::Client::builder()
         .user_agent(USER_AGENT)
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
+    if crate::youtube::is_youtube(track) {
+        return search(&client, track);
+    }
+    let Some(artist) = track.artist.as_deref() else {
+        return Ok(Lyrics::default());
+    };
     let mut query = vec![
         ("artist_name", artist.to_string()),
         ("track_name", track.title.clone()),
@@ -301,6 +377,44 @@ pub fn fetch(track: &Track) -> Result<Lyrics, String> {
     let a: LrclibAnswer = r.json().map_err(|e| e.to_string())?;
     Ok(a.synced_lyrics
         .as_deref()
+        .map(parse_lrc)
+        .unwrap_or_default())
+}
+
+/// A YouTube song: its names come from the video title, its length may be
+/// off by a few seconds, so LRCLIB is searched and the closest match taken.
+fn search(client: &reqwest::blocking::Client, track: &Track) -> Result<Lyrics, String> {
+    let Some((artist, song)) = youtube_names(&track.title, track.artist.as_deref()) else {
+        return Ok(Lyrics::default());
+    };
+    let r = client
+        .get(LRCLIB_SEARCH)
+        .query(&[("artist_name", artist), ("track_name", song)])
+        .send()
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?;
+    let all: Vec<LrclibAnswer> = r.json().map_err(|e| e.to_string())?;
+    let known = track.duration_secs > 0.0;
+    let best = all
+        .iter()
+        .filter(|a| {
+            a.synced_lyrics
+                .as_deref()
+                .is_some_and(|l| !l.trim().is_empty())
+        })
+        .filter(|a| {
+            !known
+                || a.duration
+                    .is_none_or(|d| (d - track.duration_secs).abs() < 20.0)
+        })
+        .min_by(|a, b| {
+            let off =
+                |x: &LrclibAnswer| x.duration.map_or(1e9, |d| (d - track.duration_secs).abs());
+            off(a).total_cmp(&off(b))
+        });
+    Ok(best
+        .and_then(|a| a.synced_lyrics.as_deref())
         .map(parse_lrc)
         .unwrap_or_default())
 }
@@ -455,5 +569,34 @@ mod tests {
         let l = parse_lrc(LRC);
         c.put("a/b", &l);
         assert_eq!(c.get("a/b"), Some(l));
+    }
+
+    #[test]
+    fn youtube_titles_give_artist_and_song() {
+        assert_eq!(
+            youtube_names("ABBA - Dancing Queen (Official Music Video)", Some("ABBA")),
+            Some(("ABBA".into(), "Dancing Queen".into()))
+        );
+        assert_eq!(
+            youtube_names("Dancing Queen [Lyrics] | Best of 70s", Some("ABBAVEVO")),
+            Some(("ABBA".into(), "Dancing Queen".into()))
+        );
+        assert_eq!(
+            youtube_names("Song (feat. Someone) (HD)", Some("Band - Topic")),
+            Some(("Band".into(), "Song (feat. Someone)".into()))
+        );
+        assert_eq!(youtube_names("Only a title", None), None);
+    }
+
+    #[test]
+    fn captions_become_lines_without_music_markers() {
+        let l = from_captions(&[
+            (5.0, 7.0, "second  line ♪".into()),
+            (1.0, 3.0, "[Music]".into()),
+            (2.0, 4.0, "♪ first line".into()),
+        ]);
+        let texts: Vec<&str> = l.lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(texts, ["first line", "second line"]);
+        assert_eq!(l.lines[0].end, Some(4.0));
     }
 }

@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "youtube",
-  "description": "YouTube windows (#183): may only send tapped sound and their state",
+  "description": "YouTube windows (#183): may only send tapped sound, their state and subtitles",
   "windows": ["yt-*"],
   "remote": {
     "urls": ["https://*.youtube.com"]
   },
-  "permissions": ["ytap:allow-chunk", "ytap:allow-report"]
+  "permissions": ["ytap:allow-chunk", "ytap:allow-report", "ytap:allow-captions"]
 }

@@ -395,6 +395,25 @@ impl LightShow {
     }
 
     /// Sets a track's lyrics (e.g. tests or a manual import).
+    /// Lyrics from another source (a YouTube video's subtitles, #221): used
+    /// only while the song has none, and cached like LRCLIB's.
+    pub fn offer_lyrics(&self, track: &Track, l: Lyrics) -> bool {
+        if l.lines.is_empty() || lyrics::read_lrc(track).is_some() {
+            return false;
+        }
+        {
+            let mut all = lock(&self.lyrics);
+            if all.get(&track.id).is_some_and(|x| !x.lines.is_empty()) {
+                return false;
+            }
+            all.insert(track.id.clone(), Arc::new(l.clone()));
+        }
+        if let Some(c) = &self.lyrics_cache {
+            c.put(&track.id, &l);
+        }
+        true
+    }
+
     pub fn set_lyrics(&self, track_id: &str, l: Lyrics) {
         lock(&self.lyrics).insert(track_id.to_string(), Arc::new(l));
     }
@@ -497,6 +516,12 @@ impl LightShow {
             std::thread::Builder::new()
                 .name("lyrics".into())
                 .spawn(move || match lyrics::fetch(&track) {
+                    // Subtitles that arrived meanwhile are kept (#221).
+                    Ok(l)
+                        if l.lines.is_empty()
+                            && lock(&me.lyrics)
+                                .get(&track.id)
+                                .is_some_and(|x| !x.lines.is_empty()) => {}
                     Ok(l) => {
                         if let Some(c) = &me.lyrics_cache {
                             c.put(&track.id, &l);

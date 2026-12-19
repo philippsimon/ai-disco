@@ -3,7 +3,8 @@
 // <video> element with Web Audio and sends short blocks of samples to the
 // engine, only to be analysed (beats, waveform): nothing is stored as audio.
 // The shell calls window.__aiDisco.apply(target) a few times per second to
-// set play state, position, volume and speed.
+// set play state, position, volume and speed. It also reads the video's
+// subtitles once (#221): they become the song's lyrics when LRCLIB has none.
 //
 // `__AI_DISCO_YT__` is replaced by the shell with { mode, videoId }.
 (() => {
@@ -53,6 +54,124 @@
     const t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/, '');
     return t && t !== 'YouTube' ? t : null;
   };
+
+  // ------------------------------------------------------------ subtitles
+
+  let captionsSent = false;
+  let captionTries = 0;
+
+  // Captions from YouTube's json3 or srv3/XML timed text.
+  function parseTimedText(text) {
+    const out = [];
+    const t = (text || '').trim();
+    if (t.startsWith('{')) {
+      const j = JSON.parse(t);
+      for (const e of j.events || []) {
+        if (!e.segs) continue;
+        const line = e.segs.map((x) => x.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+        if (line) out.push({ t: (e.tStartMs || 0) / 1000, d: (e.dDurationMs || 0) / 1000, text: line });
+      }
+    } else if (t.startsWith('<')) {
+      const doc = new DOMParser().parseFromString(t, 'text/xml');
+      for (const n of doc.querySelectorAll('p, text')) {
+        const ms = n.hasAttribute('t');
+        const start = parseFloat(n.getAttribute(ms ? 't' : 'start') || '0');
+        const dur = parseFloat(n.getAttribute(ms ? 'd' : 'dur') || '0');
+        const line = (n.textContent || '').replace(/\s+/g, ' ').trim();
+        if (line) out.push({ t: ms ? start / 1000 : start, d: ms ? dur / 1000 : dur, text: line });
+      }
+    }
+    return out;
+  }
+
+  function sendCaptions(lines, track) {
+    if (captionsSent || !lines.length) return;
+    captionsSent = true;
+    invoke('plugin:ytap|captions', {
+      captions: {
+        videoId: CFG.videoId,
+        lang: (track && track.languageCode) || null,
+        auto: !!(track && track.kind === 'asr'),
+        lines,
+      },
+    });
+  }
+
+  function captionTrack() {
+    const p = document.querySelector('#movie_player');
+    const pr = (p && p.getPlayerResponse && p.getPlayerResponse()) || window.ytInitialPlayerResponse;
+    if (!pr || !pr.videoDetails || pr.videoDetails.videoId !== CFG.videoId) return undefined;
+    const r = pr.captions && pr.captions.playerCaptionsTracklistRenderer;
+    const tracks = (r && r.captionTracks) || [];
+    // Uploaded subtitles first, YouTube's generated ones else.
+    return tracks.find((x) => x.kind !== 'asr') || tracks[0] || null;
+  }
+
+  // The page's own subtitle requests (newer pages need a token that only the
+  // player adds): their answers are read as they arrive.
+  const isTimedText = (url) => /\/api\/timedtext/.test(String(url || ''));
+  const origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const res = origFetch.apply(this, arguments);
+    const url = typeof input === 'string' ? input : input && input.url;
+    if (!captionsSent && isTimedText(url)) {
+      res
+        .then((r) => r.clone().text())
+        .then((text) => sendCaptions(parseTimedText(text), captionTrack()))
+        .catch(() => {});
+    }
+    return res;
+  };
+  const origOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    if (isTimedText(url)) {
+      this.addEventListener('load', () => {
+        try {
+          sendCaptions(parseTimedText(this.responseText), captionTrack());
+        } catch {
+          /* not readable */
+        }
+      });
+    }
+    return origOpen.apply(this, arguments);
+  };
+
+  let captionAt = 0;
+  async function readCaptions() {
+    if (captionsSent || captionTries >= 3 || !rightVideo() || isAd()) return;
+    // One try every few seconds (the player's own request needs time).
+    if (Date.now() - captionAt < 5000) return;
+    const track = captionTrack();
+    if (track === undefined) return; // page not ready yet
+    captionAt = Date.now();
+    captionTries++;
+    if (!track) {
+      captionTries = 3; // the video has no subtitles
+      return;
+    }
+    try {
+      const r = await origFetch(track.baseUrl + '&fmt=json3', { credentials: 'include' });
+      const lines = parseTimedText(await r.text());
+      if (lines.length) return sendCaptions(lines, track);
+    } catch {
+      /* fall through to the player's own request */
+    }
+    // Let the player load the subtitles itself, then hide them again.
+    const p = document.querySelector('#movie_player');
+    try {
+      p.loadModule('captions');
+      p.setOption('captions', 'track', { languageCode: track.languageCode });
+      setTimeout(() => {
+        try {
+          if (captionsSent) p.unloadModule('captions');
+        } catch {
+          /* old player */
+        }
+      }, 4000);
+    } catch {
+      /* no player API */
+    }
+  }
 
   function report(state, detail) {
     const now = Date.now();
@@ -210,6 +329,7 @@
         v.currentTime = target.at;
       }
     }
+    if (!v.paused) readCaptions();
     if (ctx && ctx.state === 'suspended' && target.playing) {
       report('blocked');
     } else if (v.ended) {
