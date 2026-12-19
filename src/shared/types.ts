@@ -90,6 +90,14 @@ export interface FixtureGroup {
   link?: GroupLink
 }
 
+/** Live effects (crates/engine/src/lights/live.rs). */
+export type LiveFx =
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+  | { type: 'blackout'; on: boolean }
+  | { type: 'colour'; hue: number; amount: number }
+
 export type OutputConfig =
   | { kind: 'off' }
   | { kind: 'artNet'; target: string }
@@ -188,6 +196,8 @@ export interface LightStatus {
   /** Fixtures the plan keeps dark now. */
   dark?: number[]
   lyric: string | null
+  /** Live effects playing now. */
+  live?: string[]
 }
 
 export interface ActiveFigure {

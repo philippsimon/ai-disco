@@ -529,6 +529,16 @@ const ar: Messages = {
     wishSong: "اطلب أغنية",
     waiting: 'بانتظار AI Disco…',
   },
+  live: {
+    title: 'مباشر',
+    blinder: 'ومضة قوية',
+    strobe: 'ستروب',
+    strobeOff: 'تأثيرات الستروب متوقفة في إعدادات الإضاءة',
+    colourHit: 'ومضة لون',
+    blackout: 'إظلام',
+    colour: 'اللون',
+    override: 'فرض اللون',
+  },
   remote: {
     title: 'AI Disco · DJ',
     setPasswordFirst: 'عيّن أولًا كلمة مرور للدي جي في تطبيق سطح المكتب.',

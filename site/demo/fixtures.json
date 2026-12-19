@@ -1226,6 +1226,7 @@
       ]
     },
     "lights_set_config": null,
+    "lights_live": null,
     "lights_profiles": [
       {
         "name": "RGB PAR (3ch)",

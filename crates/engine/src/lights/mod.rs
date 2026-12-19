@@ -4,6 +4,7 @@ pub mod dmx;
 pub mod figures;
 pub mod fixture;
 pub mod groups;
+pub mod live;
 pub mod ofl;
 pub mod show;
 

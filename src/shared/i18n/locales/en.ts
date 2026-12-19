@@ -529,6 +529,16 @@ const en = {
     wishSong: "Wish a song",
     waiting: 'Waiting for AI Disco…',
   },
+  live: {
+    title: 'Live',
+    blinder: 'Blinder',
+    strobe: 'Strobe',
+    strobeOff: 'Strobe effects are off in the light settings',
+    colourHit: 'Colour hit',
+    blackout: 'Blackout',
+    colour: 'Colour',
+    override: 'Colour override',
+  },
   remote: {
     title: 'AI Disco · DJ',
     setPasswordFirst: 'Set a DJ password in the desktop app first.',

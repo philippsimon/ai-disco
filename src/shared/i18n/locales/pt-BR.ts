@@ -515,6 +515,16 @@ const ptBR: Messages = {
     wishSong: "Peça uma música",
     waiting: 'Aguardando o AI Disco…',
   },
+  live: {
+    title: 'Ao vivo',
+    blinder: 'Blinder',
+    strobe: 'Estrobo',
+    strobeOff: 'Efeitos de estrobo estão desligados nas configurações de luz',
+    colourHit: 'Batida de cor',
+    blackout: 'Blackout',
+    colour: 'Cor',
+    override: 'Forçar cor',
+  },
   remote: {
     title: 'AI Disco · DJ',
     setPasswordFirst: 'Primeiro defina uma senha de DJ no app para computador.',

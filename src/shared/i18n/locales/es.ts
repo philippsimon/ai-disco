@@ -515,6 +515,16 @@ const es: Messages = {
     wishSong: "Pide una canción",
     waiting: 'Esperando a AI Disco…',
   },
+  live: {
+    title: 'En vivo',
+    blinder: 'Blinder',
+    strobe: 'Estrobo',
+    strobeOff: 'Los efectos estroboscópicos están desactivados en los ajustes de luz',
+    colourHit: 'Golpe de color',
+    blackout: 'Apagón',
+    colour: 'Color',
+    override: 'Forzar color',
+  },
   remote: {
     title: 'AI Disco · DJ',
     setPasswordFirst: 'Primero establece una contraseña de DJ en la app de escritorio.',

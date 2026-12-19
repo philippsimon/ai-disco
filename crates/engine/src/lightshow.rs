@@ -50,6 +50,8 @@ pub struct LightStatus {
     pub lyric: Option<String>,
     /// Average colour of the show (also without fixtures), for video screens.
     pub color: [f32; 3],
+    /// Live effects playing now (blinder, strobeBurst, colourHit, blackout, colour).
+    pub live: Vec<&'static str>,
 }
 
 /// A named range that a fixture shows now.
@@ -111,6 +113,11 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Live effects, the lead song's tempo and beat phase for snapping, and
+    /// the show clock.
+    live: Mutex<crate::lights::live::Live>,
+    beat: Mutex<(Option<f64>, f64)>,
+    clock: Instant,
     /// Rig test: only this fixture is lit until the instant.
     identify: Mutex<Option<(usize, Instant)>>,
 }
@@ -129,6 +136,9 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            live: Mutex::new(Default::default()),
+            beat: Mutex::new((None, 0.0)),
+            clock: Instant::now(),
             identify: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
@@ -235,6 +245,13 @@ impl LightShow {
             Flash { hue, strength: 1.0 },
             Instant::now() + Duration::from_secs_f64(secs),
         ));
+    }
+
+    /// Triggers a live effect, snapped to the beat of the lead song.
+    pub fn live(&self, fx: crate::lights::live::LiveFx) {
+        let (bpm, phase) = *lock(&self.beat);
+        let now = self.clock.elapsed().as_secs_f64();
+        lock(&self.live).trigger(fx, now, bpm, phase);
     }
 
     /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
@@ -558,6 +575,13 @@ impl LightShow {
                 l.dimmer *= k;
             }
         }
+        // Live effects from the DJ, on top of everything.
+        let now = self.clock.elapsed().as_secs_f64();
+        let live_now = {
+            let mut live = lock(&self.live);
+            live.apply(&mut looks, now, cfg.show.strobe_allowed);
+            live.active(now)
+        };
         // Figures switch hard: the most audible song chooses them.
         let lead = audible
             .iter()
@@ -605,8 +629,14 @@ impl LightShow {
         st.ai_plan = plan_state;
         st.lyric = lyric;
         st.color = color;
+        st.live = live_now;
         drop(st);
         *lock(&self.selection) = sel;
+        // Tempo and beat phase of the lead song, for snapping live hits.
+        *lock(&self.beat) = match lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t))) {
+            Some((a, t)) if !paused => (Some(a.bpm), a.beat_at(t).map_or(0.0, |b| b.1)),
+            _ => (None, 0.0),
+        };
         looks
     }
 
@@ -724,6 +754,28 @@ pub fn seed(id: &str) -> u64 {
 mod tests {
     use super::*;
     use crate::lights::{builtin_profiles, PatchedFixture};
+
+    #[test]
+    fn live_blinder_lights_every_fixture() {
+        let par = PatchedFixture {
+            name: "Par".into(),
+            profile: builtin_profiles()[1].clone(),
+            address: 1,
+            ..Default::default()
+        };
+        let show = LightShow::new(
+            LightConfig {
+                patch: vec![par.clone(), par],
+                ..Default::default()
+            },
+            None,
+        );
+        let mixer = Mixer::new(44_100);
+        show.live(crate::lights::live::LiveFx::Blinder);
+        let l = show.frame(&mixer);
+        assert!(l.iter().all(|l| l.dimmer > 0.9 && l.w > 0.9), "{l:?}");
+        assert_eq!(show.status().live, vec!["blinder"]);
+    }
 
     #[test]
     fn shown_event_image_colours_the_lights() {
