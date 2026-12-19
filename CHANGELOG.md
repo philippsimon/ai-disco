@@ -8,6 +8,10 @@
 * group fixtures so each group plays its own synced effects ([#64](https://github.com/philippsimon/ai-disco/pull/64))
 * redesign the desktop UI with a music view and one settings menu ([#67](https://github.com/philippsimon/ai-disco/pull/67))
 
+### Documentation
+
+* plan the accepted ideas into v0.3.0 and v0.4.0 ([#126](https://github.com/philippsimon/ai-disco/pull/126))
+
 ## [0.2.0](https://github.com/philippsimon/ai-disco/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 ### Features
