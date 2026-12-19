@@ -8,6 +8,9 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import SavedPanel from './components/SavedPanel.vue'
+import TimelinePanel from './components/TimelinePanel.vue'
+import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
 import UpdateNotice from './components/UpdateNotice.vue'
@@ -42,7 +45,7 @@ function finishSetup() {
   showSetup.value = false
 }
 /** Which way of adding music the side card shows. */
-const source = ref<'ai' | 'library'>('ai')
+const source = ref<'ai' | 'library' | 'saved' | 'timeline'>('ai')
 const openSettings = (s: SettingsSection) => {
   section.value = s
   view.value = 'settings'
@@ -51,6 +54,7 @@ const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
+let phaseTimer: ReturnType<typeof setInterval> | undefined
 
 async function countWishes() {
   waitingWishes.value = (await engine.wishes()).filter((w) => w.status === 'needsApproval').length
@@ -71,11 +75,14 @@ onMounted(async () => {
   // Keyboard shortcuts for live control (MIDI runs in the engine).
   controlSettings.value = await engine.controlSettings().catch(() => null)
   stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
+  // Moves to the next event phase when its start time has come (if on).
+  phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
 onUnmounted(() => {
   stopShortcuts?.()
   unlisten?.()
   clearInterval(wishTimer)
+  clearInterval(phaseTimer)
 })
 
 async function chooseFolder() {
@@ -144,8 +151,15 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <div class="segmented" role="tablist" :aria-label="t('desktop.addMusic')">
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'saved'" data-testid="saved-tab" @click="source = 'saved'">{{ t('desktop.saved.title') }}</button>
+          <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
         </div>
-        <AiPlaylistPanel v-if="source === 'ai' && info" @use="useAi" @open-settings="openSettings('ai')" />
+        <div v-if="source === 'ai' && info" class="ai-stack">
+          <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
+          <ReplanPanel :state="state" />
+        </div>
+        <SavedPanel v-else-if="source === 'saved' && info" :playlist-ids="state.playlist.map((x) => x.id)" @use="useAi" />
+        <TimelinePanel v-else-if="source === 'timeline' && info" :library="library" />
         <LibraryPanel
           v-else
           :tracks="library"
@@ -202,6 +216,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 }
 .add { grid-area: add; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
 .add > :last-child { flex: 1; }
+.ai-stack { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
 .wishes { grid-area: wishes; }
 .segmented { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
