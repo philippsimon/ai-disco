@@ -139,8 +139,8 @@ defineExpose({ jump, stop })
         <template v-if="loading">{{ t('common.loading') }}</template>
         <template v-else>{{ formatTime(status?.positionSecs ?? 0) }} / {{ formatTime(duration) }}</template>
       </span>
-      <button type="button" class="add" data-testid="preview-add" :disabled="inPlaylist" @click="emit('add')">
-        {{ inPlaylist ? t('desktop.library.preview.inPlaylist') : t('desktop.library.preview.add') }}
+      <button type="button" class="add" data-testid="preview-add" :title="inPlaylist ? t('desktop.library.preview.inPlaylist') : undefined" @click="emit('add')">
+        {{ inPlaylist ? t('desktop.library.preview.addAgain') : t('desktop.library.preview.add') }}
       </button>
     </div>
     <canvas

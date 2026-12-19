@@ -147,7 +147,8 @@ async function startPlaylist() {
 }
 
 const ids = () => state.value.playlist.map((t) => t.id)
-const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
+// A song may be added again (#228); "Add all" filters repeats itself.
+const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
 const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
 const insert = (id: string, index: number) => updatePlaylist(insertItem(ids(), id, index))
