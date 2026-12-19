@@ -274,7 +274,8 @@ impl Engine {
         .ok()
     }
 
-    /// Plans a playlist for an occasion with the selected AI provider.
+    /// Plans a playlist with the selected AI provider, for an occasion or,
+    /// without one, simply the best the library allows.
     pub async fn plan_playlist(
         &self,
         req: &crate::ai::PlaylistRequest,
