@@ -6,6 +6,7 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  HueArea,
   DjFeedback,
   VoteSettings,
   EventSummary,
@@ -126,6 +127,10 @@ export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+export const hueDiscover = () => invoke<string[]>('hue_discover')
+export const huePair = (bridge: string) => invoke<void>('hue_pair', { bridge })
+export const huePaired = () => invoke<boolean>('hue_paired')
+export const hueAreas = (bridge: string) => invoke<HueArea[]>('hue_areas', { bridge })
 /** Aims a moving head by hand while calibrating a target; null ends it. */
 export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 /** Triggers a live light effect (snapped to the beat). */

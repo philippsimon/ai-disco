@@ -85,6 +85,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "hue",
+      "icon": "💡",
+      "title": "Philips Hue joins the party",
+      "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once, pick an entertainment area, and the lamps follow beats, sections and lyrics in real time through the Hue Entertainment API, alone or together with DMX lights and in your groups.",
+      "status": "available"
+    },
+    {
       "id": "live",
       "icon": "🎹",
       "title": "Live buttons for accents",
