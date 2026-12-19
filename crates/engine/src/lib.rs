@@ -25,6 +25,7 @@ pub mod output;
 pub mod palette;
 pub mod player;
 pub mod prepare;
+pub mod recorder;
 pub mod remote;
 pub mod requests;
 pub mod rules;

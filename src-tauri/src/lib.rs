@@ -470,6 +470,13 @@ fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
 }
 
 #[tauri::command]
+fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
+    engine
+        .set_recording(on)
+        .map(|p| p.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
@@ -788,6 +795,7 @@ pub fn run() {
             audio_settings,
             audio_set_settings,
             audio_status,
+            audio_record,
             video_settings,
             video_set_settings,
             video_new_key,

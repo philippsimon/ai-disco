@@ -100,6 +100,8 @@ struct Inner {
     cache_order: Vec<String>,
     preloading: Option<String>,
     error: Option<String>,
+    /// Songs that could not be decoded; the automix skips them.
+    broken: std::collections::HashSet<String>,
 }
 
 /// Thread-safe player handle; clone freely.
@@ -135,6 +137,7 @@ impl Player {
                 cache_order: Vec::new(),
                 preloading: None,
                 error: None,
+                broken: Default::default(),
             })),
             decoder: Arc::new(decoder),
             on_loaded: Arc::new(Mutex::new(None)),
@@ -363,9 +366,13 @@ impl Player {
         if inner.loading.is_some() || fading || playing_id.is_none() {
             return;
         }
-        let Some(next) = inner.playlist.get(cur + 1).cloned() else {
+        // The next song that is not known to be unreadable.
+        let Some(next_index) = (cur + 1..inner.playlist.len())
+            .find(|i| !inner.broken.contains(&inner.playlist[*i].id))
+        else {
             return;
         };
+        let next = inner.playlist[next_index].clone();
         let cached = inner.cache.get(&next.id).cloned();
         match cached {
             None => {
@@ -377,7 +384,9 @@ impl Player {
                         let mut inner = me.inner();
                         inner.preloading = None;
                         if let Err(e) = r {
+                            tracing::warn!("skipping unreadable song {}: {e}", next.title);
                             inner.error = Some(e.to_string());
+                            inner.broken.insert(next.id.clone());
                         }
                     });
                 }
@@ -396,7 +405,7 @@ impl Player {
                     beat_mix,
                 );
                 if finished || plan.at - position <= SCHEDULE_AHEAD_SECS {
-                    inner.current = Some(cur + 1);
+                    inner.current = Some(next_index);
                     inner.generation += 1;
                     drop(inner);
                     let mut mix = self.mix();
@@ -606,6 +615,34 @@ mod tests {
         assert!(p.state().fading);
         let pos = p.mixer().lock().unwrap().active_deck().position;
         assert_eq!(pos, 201, "next song starts at its cue-in");
+    }
+
+    #[test]
+    fn automix_skips_unreadable_songs() {
+        let mixer = Arc::new(Mutex::new(Mixer::new(RATE)));
+        let p = Player::with_decoder(mixer, |t, rate| {
+            if t.id == "bad" {
+                return Err(Error::Decode {
+                    path: t.path.clone(),
+                    message: "broken file".into(),
+                });
+            }
+            Ok(Pcm {
+                rate,
+                samples: vec![0.5; (t.duration_secs * rate as f64) as usize * 2],
+            })
+        });
+        p.set_crossfade(2.0);
+        p.set_playlist(vec![track("a", 20.0), track("bad", 20.0), track("c", 20.0)]);
+        p.switch_to(0, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(0));
+        p.tick(); // tries "bad"
+        wait_until(&p, |_| p.inner().broken.contains("bad"));
+        p.tick(); // preloads "c" instead
+        wait_until(&p, |_| p.inner().cache.contains_key("c"));
+        render_secs(&p, 18.0);
+        p.tick();
+        assert_eq!(p.state().current, Some(2));
     }
 
     #[test]

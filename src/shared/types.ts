@@ -500,6 +500,7 @@ export interface AudioSettings {
   rules: VolumeRule[]
   beatMatch: boolean
   maxTempoChangePct: number
+  keepPlaying: boolean
 }
 
 /** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
@@ -515,6 +516,10 @@ export interface AudioStatus {
   masterDb: number
   rule: string | null
   limiterDb: number
+  outputRestarts: number
+  outputDown: boolean
+  emergencySongs: number
+  recording: string | null
 }
 
 export interface VideoSettings {

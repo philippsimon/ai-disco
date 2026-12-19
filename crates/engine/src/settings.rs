@@ -52,6 +52,8 @@ pub struct AudioSettings {
     pub beat_match: bool,
     /// Largest tempo change for matching, in percent.
     pub max_tempo_change_pct: f64,
+    /// Add library songs when the playlist runs out.
+    pub keep_playing: bool,
 }
 
 impl Default for AudioSettings {
@@ -65,6 +67,7 @@ impl Default for AudioSettings {
             rules: Vec::new(),
             beat_match: true,
             max_tempo_change_pct: 8.0,
+            keep_playing: true,
         }
     }
 }
