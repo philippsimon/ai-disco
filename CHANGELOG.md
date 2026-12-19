@@ -4,6 +4,7 @@
 
 ### Features
 
+* **lights:** slider per lamp and group from in time to ambience ([#233](https://github.com/philippsimon/ai-disco/pull/233))
 * **desktop:** search the library by tags like youtube or video ([#231](https://github.com/philippsimon/ai-disco/pull/231))
 * **youtube:** YouTube songs in the library, YouTube sign-in, and YouTube playback fixes ([#224](https://github.com/philippsimon/ai-disco/pull/224))
 * **library:** choose the music folder in Settings > Library ([#211](https://github.com/philippsimon/ai-disco/pull/211))
