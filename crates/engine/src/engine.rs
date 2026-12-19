@@ -64,6 +64,8 @@ pub struct Engine {
     /// Dance-floor reading and what it learned per song (`floor.rs`).
     pub(crate) floor: Mutex<crate::floor::Floor>,
     audio_status: Mutex<AudioStatus>,
+    /// MIDI controllers for live control (`control.rs`).
+    pub(crate) midi: Arc<crate::control::Midi>,
 }
 
 /// Live sound state for the settings view.
@@ -237,6 +239,7 @@ impl Engine {
             replan: Mutex::new(Default::default()),
             audio_status: Mutex::new(AudioStatus::default()),
             prepare: Mutex::new(Default::default()),
+            midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
         });
         {

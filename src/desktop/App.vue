@@ -16,6 +16,7 @@ import SettingsView from './components/SettingsView.vue'
 import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
+import { controlSettings, installShortcuts } from './shortcuts'
 import { t } from '../shared/i18n'
 
 const info = ref<engine.EngineInfo | null>(null)
@@ -60,6 +61,8 @@ async function countWishes() {
   waitingWishes.value = (await engine.wishes()).filter((w) => w.status === 'needsApproval').length
 }
 
+let stopShortcuts: (() => void) | undefined
+
 onMounted(async () => {
   info.value = await engine.engineInfo()
   if (!engine.inApp()) return
@@ -71,10 +74,14 @@ onMounted(async () => {
   unlistenLibrary = await engine.onLibraryChanged(async () => (library.value = await engine.getLibrary()))
   // Show waiting guest wishes on the music tab while the settings are open.
   wishTimer = setInterval(countWishes, 5000)
+  // Keyboard shortcuts for live control (MIDI runs in the engine).
+  controlSettings.value = await engine.controlSettings().catch(() => null)
+  stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
 onUnmounted(() => {
+  stopShortcuts?.()
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)

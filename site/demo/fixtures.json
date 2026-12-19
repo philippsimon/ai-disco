@@ -1306,6 +1306,10 @@
     },
     "lights_set_config": null,
     "lights_templates": ["tbar-pars-heads", "four-bar", "booth-and-rear-heads", "totems-uplights", "effects-add-ons"],
+    "control_set_settings": null,
+    "control_run": null,
+    "midi_learn": null,
+    "midi_rescan": null,
     "hue_discover": [],
     "hue_paired": false,
     "hue_areas": [],
@@ -1348,6 +1352,21 @@
       }
     ],
     "lights_serial_ports": [],
+    "control_settings": {
+      "midi": true,
+      "keys": true,
+      "bindings": [
+        { "action": { "type": "next" }, "key": "KeyN", "midi": { "cc": false, "channel": 9, "number": 36 } },
+        { "action": { "type": "cut" }, "key": "Shift+KeyN", "midi": null },
+        { "action": { "type": "playPause" }, "key": "Space", "midi": null },
+        { "action": { "type": "blackout" }, "key": "KeyB", "midi": { "cc": false, "channel": 9, "number": 37 } },
+        { "action": { "type": "fogOff" }, "key": "KeyF", "midi": null },
+        { "action": { "type": "blinder" }, "key": "KeyW", "midi": { "cc": false, "channel": 9, "number": 38 } },
+        { "action": { "type": "strobeBurst" }, "key": "KeyS", "midi": null },
+        { "action": { "type": "master" }, "key": "", "midi": { "cc": true, "channel": 0, "number": 7 } }
+      ]
+    },
+    "midi_status": { "ports": ["Pad controller"], "learning": null, "last": null, "error": null },
     "lights_audio_inputs": ["default", "USB Audio CODEC"],
     "lights_status": {
       "looks": [
