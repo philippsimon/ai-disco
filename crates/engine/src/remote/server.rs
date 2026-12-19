@@ -415,6 +415,19 @@ struct LoopTagsBody {
     tags: crate::vj::LoopTags,
 }
 
+/// A screen's own projection mapping, dragged on the screen:
+/// `{"setCorners": {"corners": [[x, y], …] | null}}`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CornersMessage {
+    set_corners: CornersBody,
+}
+
+#[derive(Deserialize)]
+struct CornersBody {
+    corners: Option<crate::video::Corners>,
+}
+
 #[derive(Deserialize)]
 struct ScreenQuery {
     screen: Option<String>,
@@ -482,6 +495,8 @@ async fn push_show(mut socket: WebSocket, engine: Arc<Engine>, screen: Option<St
                         if let Some(pal) = crate::palette::sanitize(&p.colors, crate::palette::PaletteSource::Video) {
                             engine.lights.offer_palette(&p.track_id, pal);
                         }
+                    } else if let (Some(id), Ok(m)) = (screen.as_ref(), serde_json::from_str::<CornersMessage>(&t)) {
+                        engine.set_screen_corners(id, m.set_corners.corners);
                     } else if let Ok(m) = serde_json::from_str::<LoopTagsMessage>(&t) {
                         engine.offer_loop_tags(&m.loop_tags.id, m.loop_tags.tags);
                     } else if let Ok(p) = serde_json::from_str::<Ping>(&t) {
@@ -1024,6 +1039,25 @@ mod tests {
         assert!(engine.show_frame().vj.is_none());
     }
 
+    #[test]
+    fn screens_set_their_own_projection_mapping() {
+        let e = Engine::headless(None);
+        let m: CornersMessage = serde_json::from_str(
+            r#"{"setCorners":{"corners":[[0.1,0],[0.9,0.05],[1,1],[0,0.95]]}}"#,
+        )
+        .unwrap();
+        e.set_screen_corners("1", m.set_corners.corners);
+        assert_eq!(
+            e.video_settings().screens[0].corners,
+            Some([[0.1, 0.0], [0.9, 0.05], [1.0, 1.0], [0.0, 0.95]])
+        );
+        // Other messages are no mapping (a ping must not reset it).
+        assert!(serde_json::from_str::<CornersMessage>(r#"{"ping":1}"#).is_err());
+        let m: CornersMessage = serde_json::from_str(r#"{"setCorners":{"corners":null}}"#).unwrap();
+        e.set_screen_corners("1", m.set_corners.corners);
+        assert_eq!(e.video_settings().screens[0].corners, None);
+    }
+
     fn song_track(id: &str) -> Track {
         Track {
             id: id.into(),
@@ -1042,6 +1076,15 @@ mod tests {
         let e = Engine::headless(None);
         let f = e.show_frame();
         assert!(f.decks.is_empty());
+        assert_eq!(f.camera, None, "no camera unless the DJ turns it on");
+        let mut v = e.video_settings();
+        v.camera.enabled = true;
+        v.camera.mode = crate::video::CameraMode::Chorus;
+        e.set_video_settings(v);
+        assert_eq!(
+            e.show_frame().camera.map(|c| c.mode),
+            Some(crate::video::CameraMode::Chorus)
+        );
         let pcm = std::sync::Arc::new(crate::decode::Pcm {
             rate: 48_000,
             samples: vec![0.0; 48_000 * 2],

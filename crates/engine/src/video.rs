@@ -125,6 +125,23 @@ pub struct Screen {
     pub content: ScreenContent,
     #[serde(default)]
     pub lyrics: LyricsDisplay,
+    /// Projection mapping (#117): where the picture's corners go on the
+    /// screen, top-left, top-right, bottom-right, bottom-left, as fractions
+    /// of the screen. `None` fills the screen.
+    #[serde(default)]
+    pub corners: Option<Corners>,
+}
+
+/// Four corner points `[x, y]`, fractions of the screen.
+pub type Corners = [[f64; 2]; 4];
+
+/// Corners kept near the screen (a corner may reach half a screen past
+/// the edge); `None` for non-numbers.
+pub fn clamp_corners(c: Corners) -> Option<Corners> {
+    if c.iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some(c.map(|p| p.map(|v| v.clamp(-0.5, 1.5))))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -144,6 +161,45 @@ pub struct VideoSettings {
     /// AI VJ: screens without a music video cut loops on the beat instead
     /// of drawing generated visuals.
     pub clip_mix: bool,
+    /// Live camera on the screens (#116), off by default.
+    pub camera: Camera,
+}
+
+/// Where the live camera appears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraMode {
+    /// Small picture in a corner.
+    #[default]
+    Pip,
+    /// The whole canvas.
+    Full,
+    /// The whole canvas during choruses, hidden otherwise.
+    Chorus,
+}
+
+/// Beat-synced camera effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CameraEffect {
+    None,
+    /// Left half mirrored to the right.
+    #[default]
+    Mirror,
+    /// Four mirrored quarters turning with the beat.
+    Kaleidoscope,
+    /// Two-tone picture in the song colours.
+    Palette,
+}
+
+/// Live camera (a webcam of the computer that shows the screen). Screens
+/// show a visible "live" mark while the camera is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Camera {
+    pub enabled: bool,
+    pub mode: CameraMode,
+    pub effect: CameraEffect,
 }
 
 /// Overlays on the screens: a lower third with the song at its start, a QR
@@ -193,12 +249,14 @@ impl Default for VideoSettings {
                 crop: Crop::default(),
                 content: ScreenContent::VideoOrVisuals,
                 lyrics: LyricsDisplay::default(),
+                corners: None,
             }],
             key: String::new(),
             effects: true,
             overlays: Overlays::default(),
             loops_dir: None,
             clip_mix: false,
+            camera: Camera::default(),
         }
     }
 }
@@ -274,6 +332,8 @@ pub struct ShowFrame {
     /// Clip mix for the lead song's section, when the AI VJ is on and the
     /// song has no music video.
     pub vj: Option<crate::vj::VjFrame>,
+    /// Live camera, when it is on.
+    pub camera: Option<Camera>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.
@@ -426,6 +486,19 @@ mod tests {
         let v: VideoSettings = serde_json::from_str(r#"{"screens":[],"key":"k"}"#).unwrap();
         assert_eq!(v.overlays, Overlays::default());
         assert!(!v.overlays.now_playing);
+        assert!(!v.camera.enabled, "the camera is off by default");
+    }
+
+    #[test]
+    fn corners_are_clamped() {
+        let c = clamp_corners([[-2.0, 0.0], [1.0, 0.1], [0.9, 3.0], [0.0, 1.0]]).unwrap();
+        assert_eq!(c, [[-0.5, 0.0], [1.0, 0.1], [0.9, 1.5], [0.0, 1.0]]);
+        assert_eq!(clamp_corners([[f64::NAN, 0.0]; 4]), None);
+        let s: Screen = serde_json::from_str(
+            r#"{"id":"1","name":"S","crop":{"x":0,"y":0,"w":1,"h":1},"content":"visuals"}"#,
+        )
+        .unwrap();
+        assert_eq!(s.corners, None, "older settings load without mapping");
     }
 
     #[test]
