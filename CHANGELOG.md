@@ -4,6 +4,7 @@
 
 ### Features
 
+* notice when a new release is out ([#156](https://github.com/philippsimon/ai-disco/pull/156))
 * add venue volume rules with quiet hours and a level warning ([#137](https://github.com/philippsimon/ai-disco/pull/137))
 * start songs after silence and mix out before fade-outs ([#132](https://github.com/philippsimon/ai-disco/pull/132))
 * normalise loudness of every song and limit master peaks ([#129](https://github.com/philippsimon/ai-disco/pull/129))
