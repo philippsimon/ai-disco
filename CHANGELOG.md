@@ -4,6 +4,7 @@
 
 ### Features
 
+* first-run setup guide and demo mode ([#148](https://github.com/philippsimon/ai-disco/pull/148))
 * **lights:** library of proven light looks for party rigs ([#135](https://github.com/philippsimon/ai-disco/pull/135))
 * pre-event check prepares the playlist and tests the rig ([#131](https://github.com/philippsimon/ai-disco/pull/131))
 * projection mapping by dragging screen corners ([#149](https://github.com/philippsimon/ai-disco/pull/149))
