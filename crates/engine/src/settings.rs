@@ -52,6 +52,8 @@ pub struct AudioSettings {
     pub beat_match: bool,
     /// Largest tempo change for matching, in percent.
     pub max_tempo_change_pct: f64,
+    /// Transition style for every mix; `None` = chosen per transition.
+    pub transition_style: Option<crate::mixer::TransitionStyle>,
     /// Add library songs when the playlist runs out.
     pub keep_playing: bool,
 }
@@ -67,6 +69,7 @@ impl Default for AudioSettings {
             rules: Vec::new(),
             beat_match: true,
             max_tempo_change_pct: 8.0,
+            transition_style: None,
             keep_playing: true,
         }
     }

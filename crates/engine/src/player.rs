@@ -161,6 +161,8 @@ struct Inner {
     crossfade_secs: f64,
     /// Largest tempo change for beat-matched transitions; None = off.
     beat_mix: Option<f64>,
+    /// Fixed transition style; `None` lets the planner choose (#105).
+    transition_style: Option<crate::mixer::TransitionStyle>,
     loading: Option<usize>,
     /// Bumped by every user switch, so stale background decodes are ignored.
     generation: u64,
@@ -203,6 +205,7 @@ impl Player {
                 current: None,
                 crossfade_secs: 8.0,
                 beat_mix: Some(0.08),
+                transition_style: None,
                 loading: None,
                 generation: 0,
                 cache: HashMap::new(),
@@ -390,6 +393,10 @@ impl Player {
 
     /// Beat-matched transitions with at most `max_tempo_change` (0.08 =
     /// 8 %) speed change; None = plain crossfades.
+    pub fn set_transition_style(&self, style: Option<crate::mixer::TransitionStyle>) {
+        self.inner().transition_style = style;
+    }
+
     pub fn set_beat_mix(&self, max_tempo_change: Option<f64>) {
         self.inner().beat_mix = max_tempo_change.map(|v| v.clamp(0.0, 0.16));
     }
@@ -564,6 +571,7 @@ impl Player {
             Some(pcm) => {
                 let secs = inner.crossfade_secs;
                 let beat_mix = inner.beat_mix;
+                let style = inner.transition_style;
                 // `hints_for` locks the player state itself.
                 drop(inner);
                 let hints = self.hints_for(&next.id);
@@ -575,6 +583,12 @@ impl Player {
                     hints.cue_in,
                     secs,
                     beat_mix,
+                );
+                let plan = crate::transition::choose_style(
+                    plan,
+                    out_hints.analysis.as_deref(),
+                    hints.analysis.as_deref(),
+                    style,
                 );
                 if finished || plan.at - position <= SCHEDULE_AHEAD_SECS {
                     let mut inner = self.inner();
@@ -597,6 +611,8 @@ impl Player {
                             plan.start,
                             plan.at,
                             plan.speed,
+                            plan.style,
+                            plan.beat,
                         );
                     }
                     mix.set_track_gain(&next.id, hints.gain, false);

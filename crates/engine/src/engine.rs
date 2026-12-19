@@ -405,6 +405,7 @@ impl Engine {
         drop(mix);
         self.player
             .set_beat_mix(a.beat_match.then_some(a.max_tempo_change_pct / 100.0));
+        self.player.set_transition_style(a.transition_style);
         self.apply_volume_at(crate::volume::local_minute());
     }
 

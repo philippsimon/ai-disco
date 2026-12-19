@@ -481,8 +481,13 @@ export interface AudioSettings {
   rules: VolumeRule[]
   beatMatch: boolean
   maxTempoChangePct: number
+  /** Fixed transition style; null = chosen per transition. */
+  transitionStyle: TransitionStyle | null
   keepPlaying: boolean
 }
+
+/** How two songs are mixed. */
+export type TransitionStyle = 'blend' | 'bassSwap' | 'filterSweep' | 'echoOut' | 'brake' | 'cut'
 
 /** From `from` to `to` (local "HH:MM", may pass midnight) play at `levelDb`. */
 export interface VolumeRule {

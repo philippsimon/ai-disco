@@ -30,6 +30,9 @@ pub struct Deck {
     frac: f64,
     /// Loop from the first to the second frame (a held moment).
     pub loop_frames: Option<(usize, usize)>,
+    /// Filter states (bass split, sweep) per channel.
+    bass_lp: [f32; 2],
+    sweep_lp: [f32; 2],
 }
 
 impl Default for Deck {
@@ -43,6 +46,8 @@ impl Default for Deck {
             speed: 1.0,
             frac: 0.0,
             loop_frames: None,
+            bass_lp: [0.0; 2],
+            sweep_lp: [0.0; 2],
         }
     }
 }
@@ -65,6 +70,67 @@ impl Deck {
     }
 }
 
+/// How two songs are mixed (#105).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TransitionStyle {
+    /// Equal-power crossfade.
+    #[default]
+    Blend,
+    /// Crossfade with the bass swapped in the middle (no muddy double bass).
+    BassSwap,
+    /// The outgoing song is thinned out with a rising high-pass filter.
+    FilterSweep,
+    /// The outgoing song stops and echoes out on the beat.
+    EchoOut,
+    /// Turntable brake on the outgoing song, then the new one.
+    Brake,
+    /// Hard cut on the downbeat.
+    Cut,
+}
+
+/// Crossover of the bass swap and the echo feedback.
+const BASS_HZ: f32 = 180.0;
+const ECHO_FEEDBACK: f32 = 0.55;
+/// Longest echo delay the buffer holds, in seconds.
+const ECHO_MAX_SECS: f64 = 2.0;
+
+/// One-pole low-pass step.
+#[inline]
+fn lp(state: &mut f32, x: f32, a: f32) -> f32 {
+    *state += a * (x - *state);
+    *state
+}
+
+/// Coefficient of a one-pole low-pass at `hz`.
+#[inline]
+fn lp_coef(hz: f32, rate: f32) -> f32 {
+    1.0 - (-2.0 * std::f32::consts::PI * hz / rate).exp()
+}
+
+/// Gains (incoming, outgoing) of a style at fade progress `t`.
+fn style_gains(style: TransitionStyle, t: f32) -> (f32, f32) {
+    let ep = |t: f32| {
+        let a = t.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2;
+        (a.sin(), a.cos())
+    };
+    match style {
+        TransitionStyle::EchoOut => {
+            // Dry signal gone after a quarter, the echo carries on.
+            let out = if t < 0.25 { ep(t / 0.25).1 } else { 0.0 };
+            (ep((t - 0.15) / 0.85).0, out)
+        }
+        TransitionStyle::Brake => {
+            if t < 0.3 {
+                (0.0, 1.0)
+            } else {
+                (ep((t - 0.3) / 0.1).0, 0.0)
+            }
+        }
+        _ => ep(t),
+    }
+}
+
 /// A crossfade that starts when the playing deck reaches `at` (frames),
 /// so it can start exactly on a downbeat.
 #[derive(Debug)]
@@ -72,6 +138,9 @@ struct Pending {
     deck: Deck,
     at: usize,
     length: usize,
+    style: TransitionStyle,
+    /// Echo delay (one beat) in frames.
+    beat_frames: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -80,6 +149,7 @@ struct Fade {
     length: usize,
     /// Frames already rendered.
     done: usize,
+    style: TransitionStyle,
 }
 
 /// The mixer state shared between the control side and the audio callback.
@@ -103,6 +173,16 @@ pub struct Mixer {
     pub limiter: Option<Limiter>,
     /// Set recording of the master output; None = off.
     pub recorder: Option<crate::recorder::Recorder>,
+    /// Echo-out delay line (stereo, allocated once).
+    echo: Vec<f32>,
+    echo_pos: usize,
+    echo_delay: usize,
+    /// Frames the echo tail still runs.
+    echo_left: usize,
+    /// Number of crossfades started and the style of the last one, so the
+    /// light show can react to a cut.
+    pub transitions: u64,
+    pub last_style: TransitionStyle,
 }
 
 impl Mixer {
@@ -120,7 +200,24 @@ impl Mixer {
             duck_gain: 1.0,
             limiter: None,
             recorder: None,
+            echo: vec![0.0; (ECHO_MAX_SECS * rate as f64) as usize * 2 + 4],
+            echo_pos: 0,
+            echo_delay: 1,
+            echo_left: 0,
+            transitions: 0,
+            last_style: TransitionStyle::Blend,
         }
+    }
+
+    /// Progress 0..1 of the running crossfade and its style.
+    pub fn fade_state(&self) -> Option<(TransitionStyle, f32)> {
+        self.fade
+            .map(|f| (f.style, f.done as f32 / f.length.max(1) as f32))
+    }
+
+    /// Style of the running crossfade.
+    pub fn fade_style(&self) -> Option<TransitionStyle> {
+        self.fade.map(|f| f.style)
     }
 
     /// Hands a rendered buffer to the set recording, if one runs.
@@ -239,6 +336,7 @@ impl Mixer {
     /// reaches `at_secs`, with the new song starting at `start_secs` and
     /// playing at `speed` (tempo matching; it glides back to 1.0 after the
     /// fade). Starts at once if that point has passed.
+    #[allow(clippy::too_many_arguments)]
     pub fn crossfade_at(
         &mut self,
         track_id: String,
@@ -247,6 +345,8 @@ impl Mixer {
         start_secs: f64,
         at_secs: f64,
         speed: f64,
+        style: TransitionStyle,
+        beat_secs: f64,
     ) {
         let rate = self.rate as f64;
         let mut deck = Deck::new(track_id, pcm, (start_secs.max(0.0) * rate) as usize);
@@ -256,6 +356,8 @@ impl Mixer {
             deck,
             at,
             length: ((secs * rate) as usize).max(1),
+            style,
+            beat_frames: (beat_secs * rate) as usize,
         });
         if self.decks[self.active].pcm.is_none() || self.active_deck().position >= at {
             self.start_pending();
@@ -275,9 +377,18 @@ impl Mixer {
             return;
         }
         self.active = next;
+        if p.style == TransitionStyle::EchoOut {
+            self.echo_delay = p.beat_frames.clamp(1, self.echo.len() / 2 - 1);
+            self.echo.fill(0.0);
+            self.echo_pos = 0;
+            self.echo_left = p.length + 3 * self.rate as usize;
+        }
+        self.transitions += 1;
+        self.last_style = p.style;
         self.fade = Some(Fade {
             length: p.length,
             done: 0,
+            style: p.style,
         });
     }
 
@@ -319,6 +430,7 @@ impl Mixer {
         self.fade = Some(Fade {
             length: ((secs * self.rate as f64) as usize).max(1),
             done: 0,
+            style: TransitionStyle::Blend,
         });
     }
 
@@ -334,6 +446,7 @@ impl Mixer {
             return;
         }
         let frames = out.len() / 2;
+        let rate = self.rate.max(1) as f32;
         let glide_step = 1.0 / (GAIN_GLIDE_SECS * self.rate.max(1) as f32);
         let speed_step = SPEED_GLIDE_PER_SEC / self.rate.max(1) as f64;
         for f in 0..frames {
@@ -347,24 +460,37 @@ impl Mixer {
             let incoming = self.active;
             let outgoing = 1 - self.active;
             let fading = self.fade.is_some();
-            let (g_in, g_out) = match &mut self.fade {
+            let (style, t) = match &mut self.fade {
                 Some(fade) => {
                     let t = (fade.done as f32 / fade.length as f32).min(1.0);
                     fade.done += 1;
-                    // Equal-power curve keeps the perceived loudness constant.
-                    let a = t * std::f32::consts::FRAC_PI_2;
-                    (a.sin(), a.cos())
+                    (fade.style, t)
                 }
-                None => (1.0, 0.0),
+                None => (TransitionStyle::Blend, 1.0),
             };
-            for (deck, gain) in [(incoming, g_in), (outgoing, g_out)] {
+            // Equal-power curves keep the perceived loudness constant.
+            let (g_in, g_out) = if fading {
+                style_gains(style, t)
+            } else {
+                (1.0, 0.0)
+            };
+            if fading && style == TransitionStyle::Brake {
+                // The outgoing turntable slows to a stop within 30 % of the fade.
+                self.decks[outgoing].speed = (1.0 - t as f64 / 0.3).max(0.0);
+            }
+            let bass_a = lp_coef(BASS_HZ, rate);
+            // High-pass on the outgoing song rising from 30 Hz to 3 kHz.
+            let sweep_a = lp_coef(30.0 * 100f32.powf(t), rate);
+            let bass_in = ((t - 0.4) / 0.2).clamp(0.0, 1.0);
+            let mut echo_send = [0f32; 2];
+            for (deck, style_gain) in [(incoming, g_in), (outgoing, g_out)] {
                 // Positions advance even at zero gain so both decks stay in time.
                 let d = &mut self.decks[deck];
                 if d.applied_gain != d.gain {
                     let diff = d.gain - d.applied_gain;
                     d.applied_gain += diff.clamp(-glide_step, glide_step);
                 }
-                let gain = gain * d.applied_gain;
+                let gain = style_gain * d.applied_gain;
                 if !fading && d.speed != 1.0 {
                     d.speed += (1.0 - d.speed).clamp(-speed_step, speed_step);
                 }
@@ -381,8 +507,29 @@ impl Mixer {
                                 pcm.samples[i + 1] * (1.0 - t) + pcm.samples[i + 3] * t,
                             )
                         };
-                        out[f * 2] += l * gain;
-                        out[f * 2 + 1] += r * gain;
+                        let mut lr = [l, r];
+                        if fading {
+                            for (c, x) in lr.iter_mut().enumerate() {
+                                *x = match (style, deck == incoming) {
+                                    (TransitionStyle::BassSwap, inc) => {
+                                        let low = lp(&mut d.bass_lp[c], *x, bass_a);
+                                        let bass = if inc { bass_in } else { 1.0 - bass_in };
+                                        // The bass swaps instead of crossfading.
+                                        (*x - low) + low * bass / style_gain.max(1e-3)
+                                    }
+                                    (TransitionStyle::FilterSweep, false) => {
+                                        *x - lp(&mut d.sweep_lp[c], *x, sweep_a)
+                                    }
+                                    (TransitionStyle::EchoOut, false) if t < 0.25 => {
+                                        echo_send[c] = *x * d.applied_gain;
+                                        *x
+                                    }
+                                    _ => *x,
+                                };
+                            }
+                        }
+                        out[f * 2] += lr[0] * gain;
+                        out[f * 2 + 1] += lr[1] * gain;
                         if d.speed == 1.0 && d.frac == 0.0 {
                             d.position += 1;
                         } else {
@@ -397,6 +544,17 @@ impl Mixer {
                         }
                     }
                 }
+            }
+            if self.echo_left > 0 {
+                self.echo_left -= 1;
+                let len = self.echo.len() / 2;
+                let read = (self.echo_pos + len - self.echo_delay) % len;
+                for c in 0..2 {
+                    let wet = self.echo[read * 2 + c];
+                    out[f * 2 + c] += wet * 0.8;
+                    self.echo[self.echo_pos * 2 + c] = echo_send[c] + wet * ECHO_FEEDBACK;
+                }
+                self.echo_pos = (self.echo_pos + 1) % len;
             }
             if let Some(fade) = self.fade {
                 if fade.done >= fade.length {
@@ -542,7 +700,16 @@ mod tests {
     fn scheduled_fade_starts_at_the_exact_frame() {
         let mut m = Mixer::new(100);
         m.play_now("a".into(), constant(1.0, 1000));
-        m.crossfade_at("b".into(), constant(1.0, 1000), 1.0, 0.5, 2.0, 1.0);
+        m.crossfade_at(
+            "b".into(),
+            constant(1.0, 1000),
+            1.0,
+            0.5,
+            2.0,
+            1.0,
+            TransitionStyle::Blend,
+            0.5,
+        );
         assert!(m.has_pending());
         assert_eq!(m.pending_track(), Some("b"));
         let mut out = vec![0.0; 2 * 200];
@@ -556,11 +723,91 @@ mod tests {
         assert_eq!(m.active_deck().position, 51, "new song from 0.5 s");
     }
 
+    fn styled(style: TransitionStyle, inc: f32) -> Mixer {
+        let mut m = Mixer::new(1000);
+        m.play_now("a".into(), constant(1.0, 20_000));
+        m.crossfade_at(
+            "b".into(),
+            constant(inc, 20_000),
+            1.0,
+            0.0,
+            0.0,
+            1.0,
+            style,
+            0.1,
+        );
+        m
+    }
+
+    #[test]
+    fn bass_swap_never_doubles_the_bass() {
+        // A constant signal is all bass: during the swap only one song carries it.
+        let mut m = styled(TransitionStyle::BassSwap, 1.0);
+        let mut out = vec![0.0; 2 * 200];
+        m.render(&mut out);
+        assert!((out[2 * 199] - 1.0).abs() < 0.05, "{}", out[2 * 199]);
+        let mut blend = styled(TransitionStyle::Blend, 1.0);
+        let mut out = vec![0.0; 2 * 200];
+        blend.render(&mut out);
+        assert!(out[2 * 199] > 1.1, "a plain blend adds both basses");
+    }
+
+    #[test]
+    fn brake_slows_the_outgoing_song_to_a_stop() {
+        let mut m = styled(TransitionStyle::Brake, 0.0);
+        let mut out = vec![0.0; 2 * 150];
+        m.render(&mut out);
+        let speed = m.decks[1 - m.active].speed;
+        assert!(speed < 0.6 && speed > 0.4, "{speed}");
+        let mut out = vec![0.0; 2 * 200];
+        m.render(&mut out);
+        assert_eq!(m.decks[1 - m.active].speed, 0.0);
+    }
+
+    #[test]
+    fn echo_out_rings_on_after_the_song_stopped() {
+        let mut m = styled(TransitionStyle::EchoOut, 0.0);
+        let mut out = vec![0.0; 2 * 600];
+        m.render(&mut out);
+        assert_eq!(m.fade_style(), Some(TransitionStyle::EchoOut));
+        // The dry signal is gone after a quarter of the fade; the echo is not.
+        assert!(out[2 * 500].abs() > 0.05, "{}", out[2 * 500]);
+    }
+
+    #[test]
+    fn cut_switches_within_a_few_milliseconds() {
+        let mut m = Mixer::new(1000);
+        m.play_now("a".into(), constant(1.0, 20_000));
+        m.crossfade_at(
+            "b".into(),
+            constant(0.5, 20_000),
+            0.03,
+            0.0,
+            0.0,
+            1.0,
+            TransitionStyle::Cut,
+            0.5,
+        );
+        let mut out = vec![0.0; 2 * 40];
+        m.render(&mut out);
+        assert!(!m.is_fading());
+        assert!((out[2 * 39] - 0.5).abs() < 1e-4);
+    }
+
     #[test]
     fn faster_deck_glides_back_after_the_fade() {
         let mut m = Mixer::new(100);
         m.play_now("a".into(), constant(1.0, 10_000));
-        m.crossfade_at("b".into(), constant(1.0, 10_000), 1.0, 0.0, 0.0, 1.04);
+        m.crossfade_at(
+            "b".into(),
+            constant(1.0, 10_000),
+            1.0,
+            0.0,
+            0.0,
+            1.04,
+            TransitionStyle::Blend,
+            0.5,
+        );
         let mut out = vec![0.0; 2 * 100];
         m.render(&mut out);
         // 100 frames at 1.04 during the fade.

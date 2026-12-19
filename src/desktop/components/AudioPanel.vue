@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import type { AudioSettings, AudioStatus, MicSettings, MicStatus } from '../../shared/types'
+import type { AudioSettings, AudioStatus, MicSettings, MicStatus, TransitionStyle } from '../../shared/types'
 import * as engine from '../engine'
 import { t } from '../../shared/i18n'
+
+const STYLES: TransitionStyle[] = ['blend', 'bassSwap', 'filterSweep', 'echoOut', 'brake', 'cut']
 
 const settings = ref<AudioSettings | null>(null)
 const status = ref<AudioStatus | null>(null)
@@ -97,6 +99,13 @@ async function save() {
         :disabled="!settings.beatMatch"
         @change="save"
       />
+    </label>
+    <label class="field">
+      {{ t('desktop.sound.transitionStyle') }}
+      <select v-model="settings.transitionStyle" data-testid="transition-style" @change="save">
+        <option :value="null">{{ t('desktop.sound.styles.auto') }}</option>
+        <option v-for="s in STYLES" :key="s" :value="s">{{ t(`desktop.sound.styles.${s}`) }}</option>
+      </select>
     </label>
     <h3>{{ t('desktop.sound.safety') }}</h3>
     <label class="check">

@@ -3,7 +3,7 @@ import AudioPanel from './AudioPanel.vue'
 import * as engine from '../engine'
 
 vi.mock('../engine', () => ({
-  audioSettings: vi.fn(async () => ({ normalize: true, targetLufs: -14, limiter: true, ceilingDb: -1, volumeDb: 0, rules: [], beatMatch: true, maxTempoChangePct: 8, keepPlaying: true })),
+  audioSettings: vi.fn(async () => ({ normalize: true, targetLufs: -14, limiter: true, ceilingDb: -1, volumeDb: 0, rules: [], beatMatch: true, maxTempoChangePct: 8, transitionStyle: null, keepPlaying: true })),
   audioStatus: vi.fn(async () => ({ masterDb: -6, rule: 'Quiet hours', limiterDb: 5, outputRestarts: 1, outputDown: false, emergencySongs: 0, recording: null })),
   audioRecord: vi.fn(async () => '/rec/set.wav'),
   micSettings: vi.fn(async () => ({ mode: 'voice', thresholdDb: -35, holdSecs: 1.5, duckDb: -15 })),
@@ -18,7 +18,15 @@ describe('AudioPanel', () => {
     await flushPromises()
     expect(w.text()).toContain('Loudness: -14 LUFS')
     await w.get('[data-testid=audio-normalize]').setValue(false)
-    expect(engine.setAudioSettings).toHaveBeenCalledWith({ normalize: false, targetLufs: -14, limiter: true, ceilingDb: -1, volumeDb: 0, rules: [], beatMatch: true, maxTempoChangePct: 8, keepPlaying: true })
+    expect(engine.setAudioSettings).toHaveBeenCalledWith({ normalize: false, targetLufs: -14, limiter: true, ceilingDb: -1, volumeDb: 0, rules: [], beatMatch: true, maxTempoChangePct: 8, transitionStyle: null, keepPlaying: true })
+  })
+
+  it('fixes the transition style', async () => {
+    const w = mount(AudioPanel)
+    await flushPromises()
+    expect(w.text()).toContain('Chosen per transition')
+    await w.get('[data-testid=transition-style]').setValue('echoOut')
+    expect(engine.setAudioSettings).toHaveBeenLastCalledWith(expect.objectContaining({ transitionStyle: 'echoOut' }))
   })
 
   it('adds a quiet-hours rule and warns when the limit is reached', async () => {
