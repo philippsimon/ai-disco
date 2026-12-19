@@ -41,11 +41,27 @@ onMounted(() => {
   timer = setInterval(refresh, 1000)
 })
 onUnmounted(() => clearInterval(timer))
+
+// An ad ran while signed out (#223): tell the DJ that signing in with
+// YouTube Premium skips the ads.
+async function signIn() {
+  await engine.youtubeSignIn().catch((e) => (message.value = { text: String(e), error: true }))
+}
+async function dismissAdHint() {
+  await engine.youtubeDismissAdHint().catch(() => {})
+  await refresh()
+}
 </script>
 
 <template>
   <section class="card youtube" aria-labelledby="youtube-heading" data-testid="youtube-panel">
     <h2 id="youtube-heading">{{ t('desktop.youtube.label') }}</h2>
+    <div v-if="status?.adBefore" class="ad-hint" role="status" data-testid="youtube-ad-hint">
+      <span aria-hidden="true">⚠</span>
+      <span class="text">{{ t('desktop.youtube.adHint', { title: status.adBefore }) }}</span>
+      <button type="button" class="primary" data-testid="youtube-ad-sign-in" @click="signIn">{{ t('desktop.youtube.adHintSignIn') }}</button>
+      <button type="button" class="close" :aria-label="t('desktop.youtube.adHintClose')" data-testid="youtube-ad-close" @click="dismissAdHint">✕</button>
+    </div>
     <form class="row" @submit.prevent="add(true)">
       <input
         v-model="link"
@@ -75,4 +91,7 @@ h2 { margin: 0; font-size: 1rem; }
 .msg.error { color: var(--danger, #e05050); }
 .muted { color: var(--muted); margin: 0; font-size: 0.85rem; }
 .small { font-size: 0.78rem; }
+.ad-hint { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.65rem; border-radius: 8px; background: color-mix(in srgb, #ffb14a 12%, transparent); border: 1px solid color-mix(in srgb, #ffb14a 45%, transparent); font-size: 0.85rem; }
+.ad-hint .text { flex: 1; min-inline-size: 0; }
+.ad-hint .close { background: transparent; border-color: transparent; color: var(--muted); padding: 0.1rem 0.4rem; }
 </style>

@@ -887,10 +887,19 @@ impl Engine {
     }
 
     /// Finds library tracks by id, keeping the given order.
+    /// Songs by id: from the library, else from the playlist (YouTube songs
+    /// and others that are not in the library, #220).
     pub fn tracks_by_id(&self, ids: &[String]) -> Vec<Track> {
+        let playlist = self.player.state().playlist;
         let lib = lock(&self.library);
         ids.iter()
-            .filter_map(|id| lib.iter().find(|t| &t.id == id).cloned())
+            .filter_map(|id| {
+                lib.iter()
+                    .chain(playlist.iter())
+                    .find(|t| &t.id == id)
+                    .cloned()
+                    .or_else(|| self.youtube_known(id))
+            })
             .collect()
     }
 
@@ -1537,6 +1546,31 @@ fn spawn_control_loop(engine: Weak<Engine>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reordering_keeps_youtube_songs_in_the_playlist() {
+        let e = Engine::headless(None);
+        let a = crate::youtube::track("aaaaaaaaaaa", Some("A".into()), None, 100.0);
+        let b = crate::youtube::track("bbbbbbbbbbb", Some("B".into()), None, 100.0);
+        e.player.set_playlist(vec![a.clone(), b.clone()]);
+        // The UI sends the new order as ids (playlist_set).
+        let moved = e.tracks_by_id(&[b.id.clone(), a.id.clone()]);
+        assert_eq!(moved, vec![b.clone(), a.clone()]);
+
+        // Saved with the playlist and loaded again into an empty one.
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::headless(Some(dir.path().join("config/settings.json")));
+        e.player.set_playlist(vec![a.clone(), b.clone()]);
+        let s = e
+            .save_playlist("Party", &[a.id.clone(), b.id.clone()])
+            .unwrap();
+        assert_eq!(s.songs, 2);
+        let e = Engine::headless(Some(dir.path().join("config/settings.json")));
+        let l = e.load_playlist(&s.id).unwrap();
+        assert!(l.missing.is_empty());
+        let ids: Vec<String> = l.tracks.iter().map(|t| t.id.clone()).collect();
+        assert_eq!(e.tracks_by_id(&ids), vec![a, b]);
+    }
 
     #[test]
     fn mood_is_off_by_default_and_needs_no_images() {

@@ -32,6 +32,10 @@ vi.mock('../engine', () => ({
     ],
   })),
   waveform: vi.fn(async () => null),
+  youtubeSongs: vi.fn(async () => [
+    { trackId: 'yt-aaaaaaaaaaa', analysed: true, bpm: 126, progress: null },
+    { trackId: 'yt-bbbbbbbbbbb', analysed: false, bpm: null, progress: 0.62 },
+  ]),
 }))
 
 const mountPanel = () =>
@@ -114,6 +118,35 @@ describe('LibraryPanel pre-listening', () => {
     await w.get('[data-testid=library-choose-folder]').trigger('click')
     await w.get('[data-testid=library-folders]').trigger('click')
     expect(w.emitted('openLibrarySettings')).toHaveLength(2)
+    w.unmount()
+  })
+})
+
+describe('LibraryPanel YouTube songs (#222)', () => {
+  const yt = (v: string, title: string): Track => ({
+    id: `yt-${v}`, path: `youtube:${v}`, title, artist: 'Channel', album: null, genre: null, year: null, durationSecs: 220,
+  })
+  const all = [...tracks, yt('aaaaaaaaaaa', 'Neon Nights'), yt('bbbbbbbbbbb', 'Dance Floor')]
+
+  it('has no source filter without YouTube songs', () => {
+    expect(mountPanel().find('[data-testid=library-source]').exists()).toBe(false)
+  })
+
+  it('filters by source and shows the analysis of YouTube songs', async () => {
+    const w = mount(LibraryPanel, { props: { tracks: all, inPlaylist: new Set<string>() } })
+    await flushPromises()
+    expect(w.get('[data-testid=library-source-all]').text()).toBe('All 5')
+    expect(w.get('[data-testid=library-source-files]').text()).toBe('Files 3')
+    await w.get('[data-testid=library-source-youtube]').trigger('click')
+    const rows = w.findAll('[data-testid=library-list] li')
+    expect(rows.map((r) => r.find('.title').text())).toEqual(['Neon Nights', 'Dance Floor'])
+    expect(rows[0]!.text()).toContain('126 BPM')
+    const states = w.findAll('[data-testid=library-yt-state]').map((x) => x.text())
+    expect(states).toEqual(['✓ analysed', 'analysing 62 %'])
+    // YouTube songs cannot be pre-listened on the headphones.
+    expect(w.findAll('[data-testid=library-listen]')).toHaveLength(0)
+    await w.get('[data-testid=library-source-files]').trigger('click')
+    expect(w.findAll('[data-testid=library-list] li')).toHaveLength(3)
     w.unmount()
   })
 })

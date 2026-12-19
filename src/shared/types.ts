@@ -1200,6 +1200,15 @@ export interface YouTubeSettings {
   showVideo: boolean
 }
 
+/** A YouTube song of the library and its analysis (#222). */
+export interface YouTubeSong {
+  trackId: string
+  analysed: boolean
+  bpm: number | null
+  /** Share heard so far while it is being analysed (0..1). */
+  progress: number | null
+}
+
 export interface YouTubeStatus {
   prefetching: string | null
   progress: number | null
@@ -1208,6 +1217,10 @@ export interface YouTubeStatus {
   /** consent, blocked or error */
   notice: string | null
   detail: string | null
+  /** Signed in to YouTube (null = not known until a video window reports, #223). */
+  signedIn: boolean | null
+  /** Song before which an ad ran while signed out: the hint to sign in. */
+  adBefore: string | null
 }
 
 // Deck waveforms and background analysis (#180, crates/engine/src/analyzer.rs)

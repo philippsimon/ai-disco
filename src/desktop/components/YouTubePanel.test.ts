@@ -12,7 +12,12 @@ vi.mock('../engine', () => ({
     loopback: false,
     notice: 'consent',
     detail: null,
+    signedIn: false,
+    adBefore: 'Party Song',
   })),
+  youtubeSignIn: vi.fn(async () => {}),
+  youtubeSignOut: vi.fn(async () => {}),
+  youtubeDismissAdHint: vi.fn(async () => {}),
   youtubeSettings: vi.fn(async () => ({ prefetch: true, prefetchSpeed: 2, loopback: true, showVideo: true })),
   setYoutubeSettings: vi.fn(async () => {}),
 }))
@@ -57,5 +62,36 @@ describe('YouTubeSettingsPanel', () => {
     await w.get('[data-testid=youtube-loopback]').setValue(false)
     expect(engine.setYoutubeSettings).toHaveBeenCalledWith(expect.objectContaining({ loopback: false, prefetch: true }))
     w.unmount()
+  })
+})
+
+describe('YouTube sign-in (#223)', () => {
+  it('shows the hint after an ad and opens the sign-in', async () => {
+    const w = mount(YouTubePanel)
+    await flushPromises()
+    expect(w.get('[data-testid=youtube-ad-hint]').text()).toContain('Party Song')
+    await w.get('[data-testid=youtube-ad-sign-in]').trigger('click')
+    expect(engine.youtubeSignIn).toHaveBeenCalled()
+    await w.get('[data-testid=youtube-ad-close]').trigger('click')
+    expect(engine.youtubeDismissAdHint).toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('has the account card in the settings', async () => {
+    const w = mount(YouTubeSettingsPanel)
+    await flushPromises()
+    expect(w.get('[data-testid=youtube-account]').text()).toContain('Not signed in')
+    await w.get('[data-testid=youtube-sign-in]').trigger('click')
+    expect(engine.youtubeSignIn).toHaveBeenCalled()
+    vi.mocked(engine.youtubeStatus).mockResolvedValue({
+      prefetching: null, progress: null, tapping: false, loopback: false, notice: null, detail: null, signedIn: true, adBefore: null,
+    })
+    const w2 = mount(YouTubeSettingsPanel)
+    await flushPromises()
+    expect(w2.get('[data-testid=youtube-account]').text()).toContain('Signed in to YouTube')
+    await w2.get('[data-testid=youtube-sign-out]').trigger('click')
+    expect(engine.youtubeSignOut).toHaveBeenCalled()
+    w.unmount()
+    w2.unmount()
   })
 })

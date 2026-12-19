@@ -179,7 +179,17 @@ pub fn resolve(name: &str, saved: &[SavedTrack], library: &[Track]) -> LoadedPla
     let mut tracks: Vec<Track> = Vec::new();
     let mut missing = Vec::new();
     for s in saved {
-        match find_track(s, library) {
+        // YouTube songs are not in the library: they come from their link.
+        let youtube = crate::youtube::video_id(&s.path).map(|v| {
+            crate::youtube::track(
+                v,
+                Some(s.title.clone()).filter(|t| !t.is_empty()),
+                s.artist.clone(),
+                s.duration_secs,
+            )
+        });
+        let found = youtube.as_ref().or_else(|| find_track(s, library));
+        match found {
             Some(t) if !tracks.iter().any(|x| x.id == t.id) => tracks.push(t.clone()),
             Some(_) => {}
             None => missing.push(match &s.artist {
@@ -207,7 +217,10 @@ pub fn to_m3u(tracks: &[Track]) -> String {
             "#EXTINF:{},{}\n{}\n",
             t.duration_secs.round() as i64,
             label.replace('\n', " "),
-            t.path.display()
+            match crate::youtube::video_id(&t.path) {
+                Some(v) => crate::youtube::watch_url(v),
+                None => t.path.display().to_string(),
+            }
         ));
     }
     out
@@ -233,7 +246,16 @@ pub fn parse_m3u(text: &str, base: &Path) -> Vec<SavedTrack> {
         }
         let raw = line.strip_prefix("file://").unwrap_or(line);
         let p = PathBuf::from(raw);
-        let path = if p.is_absolute() { p } else { base.join(p) };
+        let link = line
+            .contains("youtu")
+            .then(|| crate::youtube::parse_video_id(line));
+        let path = if let Some(Some(v)) = link {
+            crate::youtube::track(&v, None, None, 0.0).path
+        } else if p.is_absolute() {
+            p
+        } else {
+            base.join(p)
+        };
         let (secs, label) = info.take().unwrap_or_default();
         let (artist, title) = match label.split_once(" - ") {
             Some((a, t)) => (Some(a.trim().to_string()), t.trim().to_string()),
@@ -372,7 +394,9 @@ impl Engine {
     /// The songs of a saved playlist that are in the library.
     pub fn load_playlist(&self, id: &str) -> Result<LoadedPlaylist, PlaylistError> {
         let p: SavedPlaylist = self.playlist_store().load(id)?;
-        Ok(resolve(&p.name, &p.tracks, &self.library()))
+        let l = resolve(&p.name, &p.tracks, &self.library());
+        self.youtube_remember(&l.tracks);
+        Ok(l)
     }
 
     pub fn delete_playlist(&self, id: &str) -> Result<(), PlaylistError> {
@@ -397,7 +421,9 @@ impl Engine {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
-        Ok(resolve(&name, &parse_m3u(&text, base), &self.library()))
+        let l = resolve(&name, &parse_m3u(&text, base), &self.library());
+        self.youtube_remember(&l.tracks);
+        Ok(l)
     }
 
     pub fn event_templates(&self) -> Vec<TemplateSummary> {
@@ -545,6 +571,30 @@ mod tests {
         assert_eq!(slug("../etc/passwd"), "etc-passwd");
         assert_eq!(slug("Geburtstag 40"), "geburtstag-40");
         assert_eq!(slug("!!!"), "");
+    }
+
+    #[test]
+    fn youtube_songs_are_saved_loaded_and_exported_by_their_link() {
+        let yt = crate::youtube::track(
+            "dQw4w9WgXcQ",
+            Some("Song".into()),
+            Some("Band".into()),
+            213.0,
+        );
+        let saved = vec![SavedTrack::from(&yt)];
+        let l = resolve("p", &saved, &[]);
+        assert!(l.missing.is_empty());
+        assert_eq!(l.tracks, vec![yt.clone()]);
+        let m3u = to_m3u(std::slice::from_ref(&yt));
+        assert!(
+            m3u.contains("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+            "{m3u}"
+        );
+        let parsed = parse_m3u(&m3u, Path::new("/music"));
+        let back = resolve("p", &parsed, &[]);
+        assert_eq!(back.tracks[0].id, yt.id);
+        assert_eq!(back.tracks[0].title, "Song");
+        assert_eq!(back.tracks[0].artist.as_deref(), Some("Band"));
     }
 
     #[test]
