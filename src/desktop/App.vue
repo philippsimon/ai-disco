@@ -199,7 +199,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
+    <!-- v-show keeps the bar (and its presets) alive while the settings are open. -->
     <TransportBar
+      v-show="view === 'music'"
       :state="state"
       @toggle-pause="engine.setPaused(!state.paused)"
       @next="engine.next('fade')"

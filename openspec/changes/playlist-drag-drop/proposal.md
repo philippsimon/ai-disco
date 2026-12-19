@@ -18,10 +18,12 @@ and not like a DJ app.
 - The app pages (desktop, phone remote, guest page, screen page) cannot be
   selected as text. Text fields stay selectable. The project website is not
   affected.
+- The settings view hides the DJ bar (now playing, transport, presets);
+  it stays mounted and comes back unchanged in the music view.
 
 ## Impact
 
 - `src/shared/theme.css` (`.app-ui`), the four app HTML pages,
-  `src/desktop/components/PlaylistPanel.vue`, locales (`dragHandle`
+  `src/desktop/components/PlaylistPanel.vue`, `src/desktop/App.vue`, locales (`dragHandle`
   replaces `moveUp`/`moveDown`). No engine change: the existing playlist
   update with a reordered list is used.
