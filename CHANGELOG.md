@@ -4,6 +4,7 @@
 
 ### Features
 
+* **waveform:** use partial analysis results live in the deck waveform and the lights ([#234](https://github.com/philippsimon/ai-disco/pull/234))
 * **playlist:** allow a song more than once in the playlist ([#232](https://github.com/philippsimon/ai-disco/pull/232))
 * **lights:** slider per lamp and group from in time to ambience ([#233](https://github.com/philippsimon/ai-disco/pull/233))
 * **desktop:** search the library by tags like youtube or video ([#231](https://github.com/philippsimon/ai-disco/pull/231))
