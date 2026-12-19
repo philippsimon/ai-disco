@@ -659,8 +659,14 @@ impl Engine {
         let level = {
             let mut m = lock(&self.mic);
             if !voice_mode || !self.audio_enabled {
-                m.input = None;
+                // Not listening: reset the gate once when the microphone stops,
+                // and leave it alone otherwise (levels may come from elsewhere,
+                // e.g. tests feeding the gate directly).
+                let was_listening = m.input.take().is_some();
                 m.level_db = None;
+                if !was_listening {
+                    return;
+                }
                 None
             } else {
                 if m.input.is_none() {
@@ -933,11 +939,34 @@ impl Engine {
     }
 
     /// Stores a guest wish; judge it next with [`Engine::judge_wish`].
-    pub fn add_wish(&self, w: NewWish) -> Result<Wish, WishError> {
+    pub fn add_wish(&self, mut w: NewWish) -> Result<Wish, WishError> {
         if !self.guest_settings().enabled {
             return Err(WishError::Closed);
         }
+        // A picked song names the wish exactly; drop picks that do not check out.
+        w.pick = w
+            .pick
+            .take()
+            .filter(|_| w.kind == requests::WishKind::Song)
+            .and_then(|p| p.sanitize(&self.library()));
         lock(&self.wishes).add(w, std::time::Instant::now())
+    }
+
+    /// Stores a kiosk guest's cart of song wishes; judge each next.
+    pub fn add_wish_cart(&self, items: Vec<NewWish>) -> Result<Vec<Wish>, WishError> {
+        if !self.guest_settings().enabled {
+            return Err(WishError::Closed);
+        }
+        let library = self.library();
+        let items = items
+            .into_iter()
+            .map(|mut w| {
+                w.kind = requests::WishKind::Song;
+                w.pick = w.pick.take().and_then(|p| p.sanitize(&library));
+                w
+            })
+            .collect();
+        lock(&self.wishes).add_cart(items, std::time::Instant::now())
     }
 
     /// Finds and judges a wish (the selected AI provider if it is set up,
@@ -981,8 +1010,38 @@ impl Engine {
                 Err(e) => tracing::warn!("wish judge failed, using local match: {e}"),
             }
         }
-        let verdict = verdict
+        let mut verdict = verdict
             .unwrap_or_else(|| requests::local_verdict(wish.kind, &wish.text, &library, &state));
+        // The guest picked a library song: that is the song, whatever matched.
+        let picked = wish
+            .pick
+            .as_ref()
+            .and_then(|p| p.track_id.as_deref())
+            .and_then(|id| library.iter().find(|t| t.id == id));
+        if let Some(t) = picked {
+            verdict.tracks = vec![t.clone()];
+        }
+        // The guest picked a YouTube video and no library song matched: play
+        // the video through the YouTube source (#183).
+        if verdict.tracks.is_empty() && wish.kind == requests::WishKind::Song {
+            if let Some(p) = wish
+                .pick
+                .as_ref()
+                .filter(|p| p.source == crate::songsearch::PickSource::Youtube)
+            {
+                if let Some(id) = p.video_id.as_deref() {
+                    verdict.tracks = vec![crate::youtube::track(
+                        id,
+                        Some(p.title.clone()),
+                        p.artist.clone(),
+                        p.duration_secs.unwrap_or(0.0),
+                    )];
+                    if verdict.reason.is_empty() || verdict.reason == "Not in the music library." {
+                        verdict.reason = "YouTube video picked by the guest.".into();
+                    }
+                }
+            }
+        }
         match self.screen_verdict(verdict) {
             Ok(v) => self.apply_verdict(id, v),
             Err((tracks, reason)) => {

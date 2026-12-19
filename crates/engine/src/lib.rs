@@ -16,6 +16,7 @@ pub mod decode;
 pub mod demo;
 pub mod engine;
 pub mod error;
+pub mod findsong;
 pub mod floor;
 pub mod history;
 pub mod images;
@@ -46,6 +47,7 @@ pub mod secrets;
 pub mod settings;
 pub mod shortlist;
 pub mod songdb;
+pub mod songsearch;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod timeline;

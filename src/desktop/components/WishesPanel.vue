@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { Wish, WishStatus } from '../../shared/types'
+import type { FindLinks, Wish, WishStatus } from '../../shared/types'
 import { trackLabel } from '../../shared/format'
 import * as engine from '../engine'
 import GuestFeedback from './GuestFeedback.vue'
-import { t } from '../../shared/i18n'
+import { locale, t } from '../../shared/i18n'
 
 const emit = defineEmits<{ waiting: [count: number]; openSettings: [] }>()
 
@@ -48,6 +48,31 @@ async function dedicate(id: number, show: boolean) {
     error.value = String(e)
   }
   await refresh()
+}
+
+// Find links per wish id; null while the lookup runs.
+const finds = ref<Record<number, FindLinks | null>>({})
+const canFind = (w: Wish) => w.kind === 'song' && w.status === 'notFound'
+
+async function find(w: Wish) {
+  error.value = ''
+  finds.value = { ...finds.value, [w.id]: null }
+  try {
+    finds.value = { ...finds.value, [w.id]: await engine.findLinks(w.text, locale.value, w.pick?.videoId ?? null) }
+  } catch (e) {
+    const { [w.id]: _, ...rest } = finds.value
+    finds.value = rest
+    error.value = String(e)
+  }
+}
+
+async function openLink(url: string) {
+  error.value = ''
+  try {
+    await engine.openSongLink(url)
+  } catch (e) {
+    error.value = String(e)
+  }
 }
 
 const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}`)
@@ -110,8 +135,31 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
               </button>
             </div>
             <div class="muted">{{ w.tracks.map(trackLabel).join(' · ') || w.reason }}</div>
+            <div v-if="w.pick" class="muted" data-testid="picked">{{ t('desktop.wishes.picked', { source: t(`guest.search.source.${w.pick.source}`) }) }}</div>
+            <div v-if="canFind(w) && w.id in finds" class="find" data-testid="find-links">
+              <span v-if="finds[w.id] === null" class="muted">{{ t('desktop.wishes.find.searching') }}</span>
+              <template v-else-if="finds[w.id]">
+                <p class="muted">{{ t('desktop.wishes.find.hint') }}</p>
+                <p v-if="finds[w.id]!.found" class="muted">{{ t('desktop.wishes.find.found', { song: finds[w.id]!.found! }) }}</p>
+                <button v-if="finds[w.id]!.portal" type="button" class="small" data-testid="find-portal" @click="openLink(finds[w.id]!.portal!)">
+                  {{ t('desktop.wishes.find.portal') }}
+                </button>
+                <button v-if="finds[w.id]!.store" type="button" class="small" data-testid="find-store" @click="openLink(finds[w.id]!.store!)">
+                  {{ t('desktop.wishes.find.store') }}
+                </button>
+                <button type="button" class="small" data-testid="find-youtube" @click="openLink(finds[w.id]!.youtube)">
+                  {{ t('desktop.wishes.find.youtube') }}
+                </button>
+                <button type="button" class="small" data-testid="find-amazon" @click="openLink(finds[w.id]!.amazon)">
+                  {{ t('desktop.wishes.find.amazon') }}
+                </button>
+              </template>
+            </div>
           </div>
           <span class="status">{{ status(w.status) }}</span>
+          <button v-if="canFind(w) && !(w.id in finds)" type="button" class="small" data-testid="find-song" @click="find(w)">
+            {{ t('desktop.wishes.find.open') }}
+          </button>
           <button v-if="(w.status === 'rejected' || w.status === 'blocked') && w.tracks.length" type="button" class="small" @click="decide(w.id, true)">
             {{ t('desktop.wishes.playAnyway') }}
           </button>
@@ -145,4 +193,7 @@ ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: col
 .warn { color: var(--danger); margin: 0; }
 .dedication { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; margin-block: 0.25rem; font-style: italic; }
 .dedication button { font-style: normal; }
+.find { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; margin-block-start: 0.35rem; }
+.find p { flex-basis: 100%; }
+.wish.notFound:has(.find), .wish.notFound:has([data-testid='find-song']) { opacity: 1; }
 </style>

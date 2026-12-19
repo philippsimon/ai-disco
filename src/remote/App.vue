@@ -79,6 +79,15 @@ async function submit() {
   }
 }
 
+/** Pause or resume; before anything played, start the playlist (#189). */
+async function playOrPause() {
+  const s = state.value
+  if (!s) return
+  if (current.value) return api.setPaused(!s.paused)
+  await api.setPaused(false)
+  if (s.loading === null) await api.switchTo(0, 'cut')
+}
+
 async function act(fn: () => Promise<unknown>) {
   actionError.value = ''
   try {
@@ -119,8 +128,8 @@ async function act(fn: () => Promise<unknown>) {
         </div>
         <span class="time">{{ formatTime(state.positionSecs) }} / {{ formatTime(state.durationSecs) }}</span>
         <div class="controls">
-          <button type="button" :disabled="!current" @click="act(() => api.setPaused(!state!.paused))">
-            {{ state.paused ? t('common.resume') : t('common.pause') }}
+          <button type="button" data-testid="play" :disabled="!current && state.playlist.length === 0" @click="act(playOrPause)">
+            {{ state.paused || !current ? t('common.resume') : t('common.pause') }}
           </button>
           <button type="button" @click="act(() => api.next('fade'))">{{ t('common.fadeToNext') }}</button>
           <button v-if="state.looping" type="button" class="primary" @click="act(() => api.continueHold())">

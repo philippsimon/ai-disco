@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import type { Track } from '../../shared/types'
 import { formatTime, isVideoFile, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
+import { dragEnd, dragOver, songDrag } from '../songDrag'
 
 const props = defineProps<{ tracks: Track[]; scanning: boolean; inPlaylist: Set<string> }>()
 const emit = defineEmits<{ chooseFolder: []; add: [ids: string[]] }>()
@@ -14,6 +15,49 @@ const filtered = computed(() => {
   return props.tracks.filter((x) =>
     [x.title, x.artist, x.album, x.genre].some((v) => v?.toLowerCase().includes(q)),
   )
+})
+
+// Drag a song into the playlist (#190). Mouse and pen only: on touch screens
+// the list scrolls, and the + button adds the song.
+let pending: { track: Track; x: number; y: number; pointerId: number } | null = null
+function onPointerDown(e: PointerEvent, track: Track) {
+  if (e.button !== 0 || e.pointerType === 'touch' || props.inPlaylist.has(track.id)) return
+  if ((e.target as HTMLElement).closest('button, input')) return
+  pending = { track, x: e.clientX, y: e.clientY, pointerId: e.pointerId }
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', cancel)
+}
+function onPointerMove(e: PointerEvent) {
+  if (!pending || e.pointerId !== pending.pointerId) return
+  if (!songDrag.value) {
+    if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 5) return
+    songDrag.value = { trackId: pending.track.id, label: trackLabel(pending.track), x: e.clientX, y: e.clientY, overTarget: false }
+  }
+  e.preventDefault()
+  songDrag.value.x = e.clientX
+  songDrag.value.y = e.clientY
+  songDrag.value.overTarget = dragOver(e.clientX, e.clientY)
+}
+function onPointerUp(e: PointerEvent) {
+  if (pending && e.pointerId !== pending.pointerId) return
+  const id = songDrag.value?.trackId ?? null
+  stop()
+  dragEnd(e.clientX, e.clientY, id)
+}
+function cancel() {
+  stop()
+  dragEnd(null, null, null)
+}
+function stop() {
+  pending = null
+  songDrag.value = null
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', cancel)
+}
+onUnmounted(() => {
+  if (pending) cancel()
 })
 </script>
 
@@ -37,7 +81,12 @@ const filtered = computed(() => {
     </div>
     <p v-if="tracks.length === 0" class="empty">{{ t('desktop.library.empty') }}</p>
     <ul>
-      <li v-for="track in filtered" :key="track.id" :class="{ added: inPlaylist.has(track.id) }">
+      <li
+        v-for="track in filtered"
+        :key="track.id"
+        :class="{ added: inPlaylist.has(track.id), dragged: songDrag?.trackId === track.id }"
+        @pointerdown="onPointerDown($event, track)"
+      >
         <span class="label" :title="trackLabel(track)">
           <span class="title">{{ track.title }}</span>
           <span v-if="track.artist" class="artist">{{ track.artist }}</span>
@@ -57,6 +106,18 @@ const filtered = computed(() => {
         </button>
       </li>
     </ul>
+    <Teleport to="body">
+      <div
+        v-if="songDrag"
+        class="song-ghost"
+        :class="{ over: songDrag.overTarget }"
+        data-testid="song-ghost"
+        :style="{ left: `${songDrag.x}px`, top: `${songDrag.y}px` }"
+        aria-hidden="true"
+      >
+        {{ songDrag.label }}
+      </div>
+    </Teleport>
   </section>
 </template>
 
@@ -70,6 +131,10 @@ ul { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; dis
 li { display: flex; gap: 0.5rem; align-items: center; padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); min-width: 0; }
 li:hover { background: var(--surface-2); }
 li.added { opacity: 0.55; }
+li:not(.added) > .label { cursor: grab; }
+li.dragged { opacity: 0.35; }
+.song-ghost { position: fixed; z-index: 1000; transform: translate(0.8rem, -50%); max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.4rem 0.8rem; border-radius: var(--radius-sm); background: var(--surface-3); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 0.85rem; pointer-events: none; cursor: grabbing; }
+.song-ghost.over { border-color: var(--accent); }
 .label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artist { color: var(--muted); font-size: 0.82rem; }

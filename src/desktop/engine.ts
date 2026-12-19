@@ -15,6 +15,7 @@ import type {
   CueSettings,
   CueStatus,
   DemoInfo,
+  FindLinks,
   KeyInfo,
   EventImage,
   HueArea,
@@ -79,6 +80,9 @@ export interface EngineInfo {
 }
 
 export const inApp = () => isTauri()
+
+/** Toggles real full screen (no title bar, no task bar); returns the new state (#188). */
+export const toggleFullscreen = () => invoke<boolean>('window_toggle_fullscreen')
 
 /** Engine name and version, or null when running in a plain browser (vite dev). */
 export async function engineInfo(): Promise<EngineInfo | null> {
@@ -284,6 +288,13 @@ export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
 export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
 export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
+/** Find and buy links for a song wish that is not in the library (ADR-0009). */
+export const findLinks = (text: string, lang: string, videoId: string | null = null) =>
+  invoke<FindLinks>('wish_find_links', { text, lang, videoId })
+/** Optional YouTube Data API key for guest song search (OS keychain). */
+export const youtubeKeyStatus = () => invoke<boolean>('youtube_key_status')
+export const setYoutubeKey = (key: string) => invoke<void>('youtube_key_set', { key })
+export const openSongLink = (url: string) => invoke<void>('wish_open_link', { url })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 
