@@ -346,7 +346,7 @@ watch(
 h2 { margin: 0; font-size: 1.05rem; }
 .sum { color: var(--muted); font-size: 0.85rem; }
 ol { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-li { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); min-width: 0; position: relative; }
+li { display: flex; gap: 0.6rem; align-items: center; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); min-width: 0; position: relative; }
 ol.dragging, ol.dragging * { cursor: grabbing !important; }
 li.dragged { opacity: 0.35; }
 li.drop-before::before, li.drop-after::after { content: ''; position: absolute; inset-inline: 0.3rem; block-size: 3px; border-radius: 2px; background: var(--gradient); pointer-events: none; }
@@ -369,8 +369,11 @@ li.past { opacity: 0.45; }
 .pos { flex: none; width: 1.6rem; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 li.current .pos { color: var(--accent-2); }
 li.current .pos:dir(rtl) { transform: scaleX(-1); }
-.label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Title and artist on one line (#193); the artist gives way first. */
+.label { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.45rem; }
 .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { flex: 0 1 auto; min-width: 3rem; }
+.artist { flex: 0 4 auto; min-width: 0; }
 li.current .title { font-weight: 600; }
 .artist { color: var(--muted); font-size: 0.82rem; }
 .meta { flex: none; color: var(--muted); font-size: 0.8rem; text-align: end; font-variant-numeric: tabular-nums; }

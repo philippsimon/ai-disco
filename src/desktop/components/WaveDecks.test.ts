@@ -34,7 +34,7 @@ describe('WaveDecks', () => {
     const w = mount(WaveDecks)
     await flushPromises()
     expect(w.findAll('canvas')).toHaveLength(2)
-    expect(w.text()).toContain('Now')
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Playing')
     expect(w.text()).toContain('Neon Skyline')
     expect(w.text()).toContain('124 BPM')
     expect(w.text()).toContain('Golden Hour Groove')
@@ -54,5 +54,41 @@ describe('WaveDecks', () => {
     expect(engine.setWaveSettings).toHaveBeenLastCalledWith({ show: false, windowSecs: 8, library: true })
     expect(w.find('[data-testid=waves]').exists()).toBe(false)
     w.unmount()
+  })
+
+  it('keeps the outgoing song in its deck and loads the next one into the free deck (#198)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const w = mount(WaveDecks)
+    await flushPromises()
+    const fader = () => w.emitted('fader')!.at(-1)![0]
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Neon Skyline')
+    expect(fader()).toBe(0)
+    // Fade: the outgoing song stays in A, the incoming one plays in B.
+    vi.mocked(engine.waveDecks).mockResolvedValue({
+      now: { ...deck('a', 'Neon Skyline', true), gain: 0.4 },
+      next: { ...deck('b', 'Golden Hour Groove', true), gain: 0.6 },
+      analysing: null,
+      progress: null,
+    })
+    vi.advanceTimersByTime(250)
+    await flushPromises()
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Fading out')
+    expect(w.get('[data-testid=deck-b]').text()).toContain('Incoming')
+    expect(fader()).toBeCloseTo(0.6)
+    // Done: B plays, the next song loads into A.
+    vi.mocked(engine.waveDecks).mockResolvedValue({
+      now: deck('b', 'Golden Hour Groove', true),
+      next: deck('c', 'Midnight Roller', false),
+      analysing: null,
+      progress: null,
+    })
+    vi.advanceTimersByTime(250)
+    await flushPromises()
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Midnight Roller')
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Next')
+    expect(w.get('[data-testid=deck-b]').text()).toContain('Playing')
+    expect(fader()).toBe(1)
+    w.unmount()
+    vi.useRealTimers()
   })
 })
