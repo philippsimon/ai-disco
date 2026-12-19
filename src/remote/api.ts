@@ -1,6 +1,5 @@
 // Client for the engine's remote API (crates/engine/src/remote/server.rs).
 import type { LiveFx, PlayerState, Transition, Wish } from '../shared/types'
-import type { PlayerState, Transition, Wish } from '../shared/types'
 import { backoffDelay, onWake, recall, remember } from '../shared/reconnect'
 
 const TOKEN_KEY = 'ai-disco-dj-token'
