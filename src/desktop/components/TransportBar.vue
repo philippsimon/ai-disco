@@ -10,6 +10,8 @@ import KaraokeToggle from './KaraokeToggle.vue'
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
   togglePause: []
+  /** Play pressed before any song played: start the playlist (#189). */
+  start: []
   next: []
   crossfade: [secs: number]
   cues: [trackId: string, cueIn: number | null, cueOut: number | null]
@@ -77,10 +79,11 @@ const playing = computed(() => !!current.value && !props.state.paused)
       <button
         type="button"
         class="play primary"
-        :disabled="!current"
-        :aria-label="state.paused ? t('common.resume') : t('common.pause')"
-        :title="state.paused ? t('common.resume') : t('common.pause')"
-        @click="emit('togglePause')"
+        data-testid="play"
+        :disabled="!current && state.playlist.length === 0"
+        :aria-label="state.paused || !current ? t('common.resume') : t('common.pause')"
+        :title="state.paused || !current ? t('common.resume') : t('common.pause')"
+        @click="current ? emit('togglePause') : emit('start')"
       >
         <svg v-if="state.paused || !current" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>

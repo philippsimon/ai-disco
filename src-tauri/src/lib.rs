@@ -31,12 +31,12 @@ struct Remote(Mutex<Result<RemoteHandle, String>>);
 
 type Eng<'a> = State<'a, Arc<Engine>>;
 
-#[tauri::command]
+#[tauri::command(async)]
 fn engine_info() -> EngineInfo {
     ai_disco_engine::info()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_error(engine: Eng) -> Option<String> {
     engine.output_error().map(str::to_owned)
 }
@@ -67,12 +67,12 @@ async fn demo_start(
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn updates_settings(engine: Eng) -> ai_disco_engine::updates::UpdateSettings {
     engine.update_settings_get()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn updates_set_settings(engine: Eng, settings: ai_disco_engine::updates::UpdateSettings) {
     engine.set_update_settings(settings);
 }
@@ -88,7 +88,7 @@ async fn updates_check(
 }
 
 /// Opens a release page of this project in the browser (no other URLs).
-#[tauri::command]
+#[tauri::command(async)]
 fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     if !url.starts_with("https://github.com/philippsimon/ai-disco/releases/") {
@@ -99,7 +99,7 @@ fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn library_status(engine: Eng) -> ai_disco_engine::catalog::LibraryStatus {
     engine.library_status()
 }
@@ -115,18 +115,18 @@ async fn library_set_settings(
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlist_set(engine: Eng, ids: Vec<String>) {
     let tracks = engine.tracks_by_id(&ids);
     engine.player.set_playlist(tracks);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_switch(engine: Eng, index: usize, transition: Transition) -> Result<(), String> {
     engine
         .player
@@ -134,48 +134,48 @@ fn player_switch(engine: Eng, index: usize, transition: Transition) -> Result<()
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_next(engine: Eng, transition: Transition) -> Result<(), String> {
     engine.player.next(transition).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_pause(engine: Eng, paused: bool) {
     engine.player.set_paused(paused);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
     engine.set_cue_points(&track_id, cue_in, cue_out);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_set_hold(engine: Eng, track_id: String, hold: Option<ai_disco_engine::player::Hold>) {
     engine.set_hold(&track_id, hold);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_continue(engine: Eng) {
     engine.continue_hold();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_config(engine: Eng) -> LightConfig {
     engine.lights.config()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_set_config(engine: Eng, config: LightConfig) {
     engine.inner().set_light_config(config);
 }
 
 /// Ids of the rig templates (names come from the UI texts).
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_templates() -> Vec<&'static str> {
     ai_disco_engine::lights::templates::templates()
         .into_iter()
@@ -184,7 +184,7 @@ fn lights_templates() -> Vec<&'static str> {
 }
 
 /// The config with a rig template's fixtures and groups added.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_add_template(mut config: LightConfig, id: String) -> Result<LightConfig, String> {
     let t = ai_disco_engine::lights::templates::templates()
         .into_iter()
@@ -218,7 +218,7 @@ async fn hue_pair(bridge: String) -> Result<(), String> {
 }
 
 /// Whether a bridge is paired.
-#[tauri::command]
+#[tauri::command(async)]
 fn hue_paired() -> bool {
     ai_disco_engine::secrets::hue_keys().is_some()
 }
@@ -237,56 +237,56 @@ async fn hue_areas(bridge: String) -> Result<Vec<ai_disco_engine::lights::hue::H
 }
 
 /// Aims a moving head by hand while the DJ calibrates a target; `None` ends it.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
     engine.lights.set_focus(focus);
 }
 
 /// Triggers a live light effect, snapped to the beat.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
     engine.lights.live(fx);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn control_settings(engine: Eng) -> ControlSettings {
     engine.control_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn control_set_settings(engine: Eng, settings: ControlSettings) {
     engine.inner().set_control_settings(settings);
 }
 
 /// Runs a live-control action (keyboard shortcut or button).
-#[tauri::command]
+#[tauri::command(async)]
 fn control_run(engine: Eng, action: Action, value: Option<f32>) {
     engine.inner().control(&action, value.unwrap_or(1.0));
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn midi_status(engine: Eng) -> MidiStatus {
     engine.midi_status()
 }
 
 /// Learns the next MIDI control for a binding; `None` stops learning.
-#[tauri::command]
+#[tauri::command(async)]
 fn midi_learn(engine: Eng, index: Option<usize>) {
     engine.midi_learn(index);
 }
 
 /// Connects controllers plugged in after the start.
-#[tauri::command]
+#[tauri::command(async)]
 fn midi_rescan(engine: Eng) {
     engine.inner().start_midi();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_profiles() -> Vec<Profile> {
     builtin_profiles()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_info(engine: Eng, track_id: String) -> Result<ai_disco_engine::scenes::SceneInfo, String> {
     engine
         .inner()
@@ -294,7 +294,7 @@ fn scene_info(engine: Eng, track_id: String) -> Result<ai_disco_engine::scenes::
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_preview(
     engine: Eng,
     track_id: String,
@@ -305,7 +305,7 @@ fn scene_preview(
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_plan(engine: Eng, track_id: String) -> Result<(), String> {
     engine
         .inner()
@@ -313,7 +313,7 @@ fn scene_plan(engine: Eng, track_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_revise(engine: Eng, track_id: String, request: String) -> Result<(), String> {
     engine
         .inner()
@@ -321,7 +321,7 @@ fn scene_revise(engine: Eng, track_id: String, request: String) -> Result<(), St
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_adapt(engine: Eng, track_id: String) -> Result<(), String> {
     engine
         .inner()
@@ -329,36 +329,36 @@ fn scene_adapt(engine: Eng, track_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scene_approve(engine: Eng, track_id: String, approved: bool) -> Result<(), String> {
     engine
         .scene_approve(&track_id, approved)
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scenes_to_adapt(engine: Eng) -> Vec<Track> {
     engine.scenes_to_adapt()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn prepare_event(engine: Eng) -> bool {
     engine.prepare_event()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn prepare_report(engine: Eng) -> ai_disco_engine::prepare::PrepareReport {
     engine.prepare_report()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_identify(engine: Eng, index: Option<usize>) {
     engine.identify_fixture(index);
 }
 
 /// Channel test: one channel of a fixture at a DMX value for a few seconds
 /// (sliders call it on every move); `None` ends it.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_test_channel(engine: Eng, index: Option<usize>, channel: usize, value: u8) {
     engine
         .lights
@@ -366,13 +366,13 @@ fn lights_test_channel(engine: Eng, index: Option<usize>, channel: usize, value:
 }
 
 /// RDM: found devices, the auto-patch plan and errors.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_rdm_status(engine: Eng) -> ai_disco_engine::lights::rdm::RdmState {
     engine.lights.rdm_status()
 }
 
 /// RDM: searches the DMX line for fixtures (the show pauses briefly).
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_rdm_scan(engine: Eng) {
     engine
         .lights
@@ -380,7 +380,7 @@ fn lights_rdm_scan(engine: Eng) {
 }
 
 /// RDM: flashes a found fixture, or stops flashing it.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_rdm_identify(engine: Eng, universe: u16, uid: String, on: bool) -> Result<(), String> {
     let uid = uid.parse()?;
     engine
@@ -392,46 +392,46 @@ fn lights_rdm_identify(engine: Eng, universe: u16, uid: String, on: bool) -> Res
 }
 
 /// RDM auto-patch: moves clashing fixtures and adds all found ones.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_rdm_apply(engine: Eng) {
     engine.inner().rdm_apply();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn songs_dir(engine: Eng) -> Option<String> {
     engine.songs_dir()
 }
 
 /// Reads an Open Fixture Library JSON file: one fixture type per mode.
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_import_ofl(path: PathBuf) -> Result<Vec<Profile>, String> {
     let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     ai_disco_engine::lights::ofl::parse(&json)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_serial_ports() -> Vec<String> {
     ai_disco_engine::lights::dmx::serial_ports()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_audio_inputs() -> Vec<String> {
     ai_disco_engine::linein::devices()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lights_status(engine: Eng) -> LightStatus {
     engine.lights.status()
 }
 
 /// Whether the selected AI provider is ready (has its key, or needs none).
-#[tauri::command]
+#[tauri::command(async)]
 fn ai_key_set(engine: Eng) -> bool {
     engine.llm().is_ok()
 }
 
 /// Saves an API key in the OS keychain (default: the selected provider).
-#[tauri::command]
+#[tauri::command(async)]
 fn ai_set_key(engine: Eng, key: String, provider: Option<Provider>) -> Result<(), String> {
     let p = provider.unwrap_or(engine.settings().ai.provider);
     ai_disco_engine::secrets::set_api_key(p, &key)
@@ -447,7 +447,7 @@ struct AiStatus {
     ready: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ai_status(engine: Eng) -> AiStatus {
     let keys = [Provider::Claude, Provider::Gemini]
         .into_iter()
@@ -460,7 +460,7 @@ fn ai_status(engine: Eng) -> AiStatus {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ai_set_settings(engine: Eng, settings: AiSettings) {
     engine.set_ai_settings(settings);
 }
@@ -473,102 +473,102 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn votes_feedback(engine: Eng) -> DjFeedback {
     engine.dj_feedback()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn votes_settings(engine: Eng) -> VoteSettings {
     engine.vote_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn votes_set_settings(engine: Eng, settings: VoteSettings) {
     engine.set_vote_settings(settings);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn history_settings(engine: Eng) -> HistorySettings {
     engine.history_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn history_set_settings(engine: Eng, settings: HistorySettings) {
     engine.set_history_settings(settings);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn history_events(engine: Eng) -> Vec<EventSummary> {
     engine.history_events()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn history_event(engine: Eng, id: String) -> Vec<PlayRecord> {
     engine.history_event(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn history_export(engine: Eng, id: String, path: PathBuf) -> Result<(), String> {
     engine.export_history(&id, &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_list(engine: Eng) -> Vec<PlaylistSummary> {
     engine.saved_playlists()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_save(engine: Eng, name: String, ids: Vec<String>) -> Result<PlaylistSummary, String> {
     engine.save_playlist(&name, &ids).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_load(engine: Eng, id: String) -> Result<LoadedPlaylist, String> {
     engine.load_playlist(&id).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_delete(engine: Eng, id: String) -> Result<(), String> {
     engine.delete_playlist(&id).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_export_m3u(engine: Eng, ids: Vec<String>, path: PathBuf) -> Result<(), String> {
     engine.export_m3u(&ids, &path).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlists_import_m3u(engine: Eng, path: PathBuf) -> Result<LoadedPlaylist, String> {
     engine.import_m3u(&path).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn templates_list(engine: Eng) -> Vec<TemplateSummary> {
     engine.event_templates()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn templates_save(engine: Eng, name: String) -> Result<TemplateSummary, String> {
     engine.save_template(&name).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn templates_apply(engine: Eng, id: String) -> Result<EventTemplate, String> {
     engine.apply_template(&id).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn templates_delete(engine: Eng, id: String) -> Result<(), String> {
     engine.delete_template(&id).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timeline_get(engine: Eng) -> TimelineView {
     engine.timeline()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timeline_set(engine: Eng, timeline: Timeline) {
     engine.set_timeline(timeline);
 }
@@ -582,32 +582,32 @@ async fn timeline_plan(engine: Eng<'_>, language: String) -> Result<PlannedEveni
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timeline_use(engine: Eng, phases: Vec<Vec<String>>) {
     engine.use_evening(phases);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timeline_start_phase(engine: Eng, phase: usize) -> Result<(), String> {
     engine.start_phase(phase)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timeline_tick(engine: Eng, minutes: u32) -> Option<usize> {
     engine.timeline_tick(minutes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn replan_view(engine: Eng) -> ReplanView {
     engine.replan_view()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn replan_set_settings(engine: Eng, settings: ReplanSettings) {
     engine.set_replan_settings(settings);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn replan_lock(engine: Eng, track_id: String, locked: bool) {
     engine.set_locked(&track_id, locked);
 }
@@ -618,22 +618,22 @@ async fn replan_now(engine: Eng<'_>) -> Result<Proposal, String> {
     engine.replan(false).await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn replan_apply(engine: Eng) -> Result<(), String> {
     engine.apply_replan()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn replan_dismiss(engine: Eng) {
     engine.dismiss_replan();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rules_get(engine: Eng) -> ContentRules {
     engine.rules()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rules_set(engine: Eng, rules: ContentRules) {
     engine.set_rules(rules);
 }
@@ -664,7 +664,7 @@ struct RemoteInfo {
     local_url: Option<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
     let r = remote.0.lock().unwrap_or_else(|e| e.into_inner());
     match &*r {
@@ -693,53 +693,53 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wishes_list(engine: Eng) -> Vec<Wish> {
     engine.wishes()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
     engine.approve_wish(id)
 }
 
 /// VJ loops in the visuals folder.
-#[tauri::command]
+#[tauri::command(async)]
 fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
     engine.vj_loops().as_ref().clone()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn karaoke_vocals_off(engine: Eng) -> bool {
     engine.vocals_off()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn karaoke_set_vocals_off(engine: Eng, off: bool) {
     engine.set_vocals_off(off)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
     engine.decide_dedication(id, show)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wishes_reject(engine: Eng, id: u64) -> Result<(), String> {
     engine.reject_wish(id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn guests_settings(engine: Eng) -> GuestSettings {
     engine.guest_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn guests_set_settings(engine: Eng, settings: GuestSettings) {
     engine.set_guest_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn images_list(engine: Eng) -> Vec<EventImage> {
     engine.images()
 }
@@ -769,18 +769,18 @@ async fn images_add(
     .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn images_update(engine: Eng, id: String, update: ImageUpdate) -> Result<EventImage, String> {
     engine.update_image(&id, update).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn images_remove(engine: Eng, id: String) -> Result<(), String> {
     engine.remove_image(&id).map_err(|e| e.to_string())
 }
 
 /// The image file's bytes (the UI shows thumbnails from them).
-#[tauri::command]
+#[tauri::command(async)]
 fn images_file(engine: Eng, id: String) -> Result<tauri::ipc::Response, String> {
     let (path, _) = engine.image_file(&id).ok_or("Unknown image.")?;
     std::fs::read(path)
@@ -788,47 +788,47 @@ fn images_file(engine: Eng, id: String) -> Result<tauri::ipc::Response, String> 
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn images_settings(engine: Eng) -> ImageSettings {
     engine.image_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn images_set_settings(engine: Eng, settings: ImageSettings) {
     engine.set_image_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_settings(engine: Eng) -> AudioSettings {
     engine.audio_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
     engine.audio_status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mc_settings(engine: Eng) -> ai_disco_engine::announce::McSettings {
     engine.mc_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mc_set_settings(engine: Eng, settings: ai_disco_engine::announce::McSettings) {
     engine.set_mc_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mc_status(engine: Eng) -> ai_disco_engine::announce::McStatus {
     engine.mc_status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mc_start(engine: Eng, text: String) {
     engine.announce_start(&text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mc_end(engine: Eng, id: Option<String>) {
     engine.announce_end(id.as_deref())
 }
@@ -839,13 +839,13 @@ async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<Str
 }
 
 /// Both deck lanes of the waveform display (#180).
-#[tauri::command]
+#[tauri::command(async)]
 fn wave_decks(engine: Eng) -> ai_disco_engine::analyzer::WaveDecks {
     engine.wave_decks()
 }
 
 /// Waveform and beats of a song from point `from` on.
-#[tauri::command]
+#[tauri::command(async)]
 fn waveform(
     engine: Eng,
     track_id: String,
@@ -854,100 +854,100 @@ fn waveform(
     engine.waveform(&track_id, from)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wave_settings(engine: Eng) -> ai_disco_engine::waveform::WaveSettings {
     engine.wave_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn wave_set_settings(engine: Eng, settings: ai_disco_engine::waveform::WaveSettings) {
     engine.set_wave_settings(settings);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_devices(engine: Eng) -> Vec<String> {
     engine.cue_devices()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_settings(engine: Eng) -> ai_disco_engine::cue::CueSettings {
     engine.cue_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_set_settings(engine: Eng, settings: ai_disco_engine::cue::CueSettings) {
     engine.set_cue_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_play(engine: Eng, track_id: String, from: Option<f64>) -> Result<(), String> {
     engine.cue_play(&track_id, from).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_stop(engine: Eng) {
     engine.cue_stop()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_seek(engine: Eng, secs: f64) {
     engine.cue_seek(secs)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cue_status(engine: Eng) -> ai_disco_engine::cue::CueStatus {
     engine.cue_status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
     engine.mic_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mic_set_settings(engine: Eng, settings: ai_disco_engine::mic::MicSettings) {
     engine.set_mic_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mic_talk(engine: Eng, on: bool) {
     engine.set_talking(on)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mic_status(engine: Eng) -> ai_disco_engine::mic::MicStatus {
     engine.mic_status()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
     engine
         .set_recording(on)
         .map(|p| p.map(|p| p.display().to_string()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_set_settings(engine: Eng, settings: AudioSettings) {
     engine.set_audio_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_settings(engine: Eng) -> VideoSettings {
     engine.video_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_set_settings(engine: Eng, settings: VideoSettings) {
     engine.set_video_settings(settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_new_key(engine: Eng) -> String {
     engine.new_video_key()
 }
 
 /// Port of the local screen server (for windows on this computer).
-#[tauri::command]
+#[tauri::command(async)]
 fn video_local_port(remote: State<Remote>) -> Option<u16> {
     let r = remote.0.lock().unwrap_or_else(|e| e.into_inner());
     r.as_ref().ok().map(|h| h.addr.port())
@@ -963,7 +963,7 @@ struct MonitorInfo {
     primary: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
@@ -985,7 +985,7 @@ fn video_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
 
 /// Opens a screen URL fullscreen on a monitor (replacing what was there).
 /// Works for this computer's screens and for screens of another AI Disco.
-#[tauri::command]
+#[tauri::command(async)]
 fn video_open(app: AppHandle, url: String, monitor: usize) -> Result<(), String> {
     let parsed: tauri::Url = url.parse().map_err(|e| format!("Bad screen URL: {e}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -1031,7 +1031,7 @@ const PREVIEW_LABEL: &str = "video-preview";
 
 /// Opens (or brings back) a normal, closable window that shows all screens
 /// scaled: `url` is the preview page served by the engine.
-#[tauri::command]
+#[tauri::command(async)]
 fn video_preview(app: AppHandle, url: String) -> Result<(), String> {
     let parsed: tauri::Url = url.parse().map_err(|e| format!("Bad preview URL: {e}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -1050,40 +1050,40 @@ fn video_preview(app: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_preview_close(app: AppHandle) {
     if let Some(w) = app.get_webview_window(PREVIEW_LABEL) {
         let _ = w.destroy();
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn video_preview_open(app: AppHandle) -> bool {
     app.get_webview_window(PREVIEW_LABEL).is_some()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mood_settings(engine: Eng) -> MoodSettings {
     engine.mood_settings()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mood_set_settings(engine: Eng, settings: MoodSettings) {
     engine.set_mood_settings(settings)
 }
 
 /// Movement numbers measured from the webcam in the UI (no images).
-#[tauri::command]
+#[tauri::command(async)]
 fn mood_report(engine: Eng, sample: MoodSample) -> Option<Mood> {
     engine.report_mood(sample)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn floor_view(engine: Eng) -> FloorView {
     engine.floor_view()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn floor_reset(engine: Eng) {
     engine.reset_floor();
 }
@@ -1094,13 +1094,13 @@ async fn mood_steer(engine: Eng<'_>) -> Result<String, String> {
     engine.steer_to_mood().await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn qr_svg(text: String) -> String {
     remote::qr_svg(&text)
 }
 
 /// Closes all screen windows on this computer.
-#[tauri::command]
+#[tauri::command(async)]
 fn video_close_all(app: AppHandle) {
     for (label, w) in app.webview_windows() {
         if label.starts_with("screen-") {
@@ -1110,7 +1110,7 @@ fn video_close_all(app: AppHandle) {
 }
 
 /// Monitors that show a screen window now.
-#[tauri::command]
+#[tauri::command(async)]
 fn video_open_monitors(app: AppHandle) -> Vec<usize> {
     app.webview_windows()
         .keys()
@@ -1118,7 +1118,7 @@ fn video_open_monitors(app: AppHandle) -> Vec<usize> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remote_set_password(engine: Eng, password: String) -> Result<(), String> {
     engine.set_remote_password(&password)
 }
@@ -1143,18 +1143,18 @@ fn asset_resolver(app: &AppHandle) -> AssetResolver {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn player_state(engine: Eng) -> PlayerState {
     engine.player.state()
 }
 
 /// Tempo to show per playlist song, by track id (analyses missing ones).
-#[tauri::command]
+#[tauri::command(async)]
 fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
     engine.playlist_tempos()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn playlist_keys(engine: Eng) -> std::collections::HashMap<String, ai_disco_engine::key::KeyInfo> {
     engine.playlist_keys()
 }
@@ -1217,6 +1217,15 @@ pub fn run() {
                 }
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the main window ends the party: stop the music and
+            // quit, which also closes screen and preview windows (#187).
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                window.app_handle().exit(0);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             engine_info,
@@ -1381,9 +1390,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building AI Disco")
         .run(|app, event| {
-            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            // Silence the music and leave the rig dark when the app closes
+            // (lasers, strobes, fog).
             if let tauri::RunEvent::Exit = event {
                 if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.shutdown();
                     engine.lights.shutdown();
                 }
             }

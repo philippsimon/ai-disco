@@ -119,6 +119,12 @@ async function updatePlaylist(ids: string[]) {
   state.value = await engine.playerState()
 }
 
+/** Play before anything played: start the first song, or the one loading (#189). */
+async function startPlaylist() {
+  await engine.setPaused(false)
+  if (state.value.loading === null) await engine.switchTo(0, 'cut')
+}
+
 const ids = () => state.value.playlist.map((t) => t.id)
 const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
@@ -202,6 +208,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <TransportBar
       :state="state"
       @toggle-pause="engine.setPaused(!state.paused)"
+      @start="startPlaylist"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
       @cues="engine.setCuePoints"
