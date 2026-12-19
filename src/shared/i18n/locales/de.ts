@@ -252,7 +252,7 @@ const de: Messages = {
       moveDown: '{track} nach unten',
       remove: '{track} entfernen',
     },
-    transport: { crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}" },
+    transport: { mixOutHere: 'Hier ausblenden', autoCues: 'Automatische Cue-Punkte', cueOutAt: 'Blendet bei {time} aus', crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}" },
     remote: {
       button: 'Handy-Fernbedienung',
       openOnPhone: 'Auf einem Handy im selben WLAN öffnen:',

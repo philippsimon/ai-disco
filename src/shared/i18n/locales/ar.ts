@@ -259,7 +259,7 @@ const ar: Messages = {
       moveDown: 'نقل {track} لأسفل',
       remove: 'إزالة {track}',
     },
-    transport: { crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث', label: "يُعزف الآن", upNext: "التالي: {track}" },
+    transport: { mixOutHere: 'ابدأ المزج من هنا', autoCues: 'نقاط بداية ونهاية تلقائية', cueOutAt: 'يبدأ المزج عند {time}', crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث', label: "يُعزف الآن", upNext: "التالي: {track}" },
     remote: {
       button: 'التحكم من الهاتف',
       openOnPhone: 'افتح الرابط على هاتف متصل بشبكة Wi-Fi نفسها:',

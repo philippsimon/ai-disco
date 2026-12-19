@@ -252,7 +252,7 @@ const fr: Messages = {
       moveDown: 'Descendre {track}',
       remove: 'Retirer {track}',
     },
-    transport: { crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}" },
+    transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}" },
     remote: {
       button: 'Télécommande mobile',
       openOnPhone: 'Ouvrir sur un téléphone connecté au même Wi-Fi :',

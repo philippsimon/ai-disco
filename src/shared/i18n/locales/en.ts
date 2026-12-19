@@ -261,7 +261,7 @@ const en = {
       moveDown: 'Move {track} down',
       remove: 'Remove {track}',
     },
-    transport: {
+    transport: { mixOutHere: 'Mix out here', autoCues: 'Automatic cue points', cueOutAt: 'Mixes out at {time}',
       crossfading: 'crossfading',
       crossfade: 'Crossfade {secs} s',
       label: "Now playing",

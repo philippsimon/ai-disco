@@ -195,8 +195,10 @@ impl Engine {
         }
         {
             let weak = Arc::downgrade(&engine);
-            engine.player.set_gain_source(Arc::new(move |id| {
-                weak.upgrade().map(|e| e.track_gain(id)).unwrap_or(1.0)
+            engine.player.set_hint_source(Arc::new(move |id| {
+                weak.upgrade()
+                    .map(|e| e.track_hints(id))
+                    .unwrap_or_default()
             }));
             let audio = engine.audio_settings();
             engine.apply_audio(&audio);
@@ -365,6 +367,32 @@ impl Engine {
         match (a.normalize, self.track_loudness(track_id)) {
             (true, Some(lufs)) => crate::loudness::normalisation_gain(lufs, a.target_lufs),
             _ => 1.0,
+        }
+    }
+
+    /// Gain and cue points for a track: the DJ's cue points from the song
+    /// file win over the detected ones.
+    pub fn track_hints(&self, track_id: &str) -> crate::player::TrackHints {
+        let a = self.lights.analysis(track_id);
+        let (dj_in, dj_out) = lock(&self.songs)
+            .get(track_id)
+            .map(|r| (r.cue_in, r.cue_out))
+            .unwrap_or_default();
+        crate::player::TrackHints {
+            gain: self.track_gain(track_id),
+            cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
+            cue_out: dj_out.or(a.and_then(|a| a.cue_out)),
+        }
+    }
+
+    /// Sets the DJ's cue points of a song (None = detected) and saves them
+    /// in its song file.
+    pub fn set_cue_points(&self, track_id: &str, cue_in: Option<f64>, cue_out: Option<f64>) {
+        let mut songs = lock(&self.songs);
+        if let Some(mut r) = songs.get(track_id).cloned() {
+            r.cue_in = cue_in.map(|v| v.max(0.0));
+            r.cue_out = cue_out.map(|v| v.max(0.0));
+            songs.save(r);
         }
     }
 

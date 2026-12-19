@@ -252,7 +252,7 @@ const es: Messages = {
       moveDown: 'Bajar {track}',
       remove: 'Quitar {track}',
     },
-    transport: { crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}" },
+    transport: { mixOutHere: 'Mezclar desde aquí', autoCues: 'Puntos de cue automáticos', cueOutAt: 'Mezcla a partir de {time}', crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}" },
     remote: {
       button: 'Control desde el móvil',
       openOnPhone: 'Ábrelo en un móvil conectado a la misma wifi:',

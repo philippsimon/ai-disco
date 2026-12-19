@@ -90,6 +90,11 @@ fn player_pause(engine: Eng, paused: bool) {
 }
 
 #[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -677,6 +682,7 @@ pub fn run() {
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
