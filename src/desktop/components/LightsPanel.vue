@@ -6,6 +6,7 @@ import * as engine from '../engine'
 import { t, tn } from '../../shared/i18n'
 import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import FogPanel from './FogPanel.vue'
+import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
@@ -180,6 +181,7 @@ async function importOfl() {
     </fieldset>
 
     <FogPanel :config="config" :status="status" @save="save" />
+    <SoundPanel :config="config" :status="status" @save="save" />
 
     <ScenePanel v-if="config.patch.length" :config="config" />
 

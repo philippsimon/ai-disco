@@ -693,6 +693,17 @@ const de: Messages = {
         cancel: 'Abbrechen',
         done: 'Fertig',
       },
+      sound: {
+        title: 'Sound-to-Light',
+        help: 'Noch nicht analysierte Songs folgen live gehörten Beats. Spielt die App nichts, steuert ein Audio-Eingang (Line-In oder Mikrofon) das Licht, z. B. für eine Band oder einen anderen DJ.',
+        fallback: 'Live-Beats folgen, bis ein Song analysiert ist',
+        input: 'Audio-Eingang, wenn die App nichts spielt',
+        inputOff: 'Aus',
+        inputDefault: 'Standard-Eingang des Systems',
+        hearing: 'Höre {bpm} BPM',
+        waiting: 'Hört zu …',
+        error: 'Audio-Eingang: {error}',
+      },
       groups: {
         title: 'Gruppen',
         help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',

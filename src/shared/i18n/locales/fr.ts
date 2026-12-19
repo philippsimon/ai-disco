@@ -693,6 +693,17 @@ const fr: Messages = {
         cancel: 'Annuler',
         done: 'Terminé',
       },
+      sound: {
+        title: 'Son vers lumière',
+        help: 'Les morceaux pas encore analysés suivent les temps entendus en direct. Quand l’app ne joue rien, une entrée audio (ligne ou micro) pilote les lumières, p. ex. pour un groupe ou un autre DJ.',
+        fallback: 'Suivre les temps en direct jusqu’à l’analyse du morceau',
+        input: 'Entrée audio quand l’app ne joue rien',
+        inputOff: 'Désactivée',
+        inputDefault: 'Entrée par défaut du système',
+        hearing: 'J’entends {bpm} BPM',
+        waiting: 'À l’écoute…',
+        error: 'Entrée audio : {error}',
+      },
       groups: {
         title: 'Groupes',
         help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',

@@ -106,6 +106,13 @@
       "status": "available"
     },
     {
+      "id": "soundlight",
+      "icon": "🎙️",
+      "title": "Sound-to-light",
+      "text": "Lights never wait: a song that is still being analysed follows the beats heard live, and with nothing playing in the app a line-in or microphone drives the show, for a live band or another DJ.",
+      "status": "available"
+    },
+    {
       "id": "looks",
       "icon": "🎛️",
       "title": "Looks the pros use",

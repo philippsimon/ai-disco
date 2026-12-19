@@ -1303,6 +1303,7 @@
       }
     ],
     "lights_serial_ports": [],
+    "lights_audio_inputs": ["default", "USB Audio CODEC"],
     "lights_status": {
       "looks": [
         {

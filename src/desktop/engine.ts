@@ -118,6 +118,7 @@ export const lightsConfig = () => invoke<LightConfig>('lights_config')
 export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set_config', { config })
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
+export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 /** Aims a moving head by hand while calibrating a target; null ends it. */
 export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })

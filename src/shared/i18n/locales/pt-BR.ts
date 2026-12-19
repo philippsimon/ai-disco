@@ -693,6 +693,17 @@ const ptBR: Messages = {
         cancel: 'Cancelar',
         done: 'Pronto',
       },
+      sound: {
+        title: 'Som para luz',
+        help: 'Músicas ainda não analisadas seguem as batidas ouvidas ao vivo. Quando o app não toca nada, uma entrada de áudio (line-in ou microfone) controla as luzes, por ex. para uma banda ou outro DJ.',
+        fallback: 'Seguir batidas ao vivo até a música ser analisada',
+        input: 'Entrada de áudio quando o app não toca nada',
+        inputOff: 'Desligada',
+        inputDefault: 'Entrada padrão do sistema',
+        hearing: 'Ouvindo {bpm} BPM',
+        waiting: 'Ouvindo…',
+        error: 'Entrada de áudio: {error}',
+      },
       groups: {
         title: 'Grupos',
         help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',

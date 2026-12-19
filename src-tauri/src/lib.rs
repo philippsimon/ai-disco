@@ -252,6 +252,11 @@ fn lights_serial_ports() -> Vec<String> {
 }
 
 #[tauri::command]
+fn lights_audio_inputs() -> Vec<String> {
+    ai_disco_engine::linein::devices()
+}
+
+#[tauri::command]
 fn lights_status(engine: Eng) -> LightStatus {
     engine.lights.status()
 }
@@ -951,6 +956,7 @@ pub fn run() {
             lights_live,
             lights_profiles,
             lights_serial_ports,
+            lights_audio_inputs,
             lights_import_ofl,
             scene_info,
             scene_preview,
