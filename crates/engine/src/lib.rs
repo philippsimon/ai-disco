@@ -26,6 +26,7 @@ pub mod player;
 pub mod prepare;
 pub mod remote;
 pub mod requests;
+pub mod rules;
 pub mod scenes;
 pub mod secrets;
 pub mod settings;
