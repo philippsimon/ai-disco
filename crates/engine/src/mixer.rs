@@ -94,6 +94,8 @@ pub struct Mixer {
     pub master_target: f32,
     /// Master peak limiter; None = off.
     pub limiter: Option<Limiter>,
+    /// Set recording of the master output; None = off.
+    pub recorder: Option<crate::recorder::Recorder>,
 }
 
 impl Mixer {
@@ -108,6 +110,16 @@ impl Mixer {
             master_gain: 1.0,
             master_target: 1.0,
             limiter: None,
+            recorder: None,
+        }
+    }
+
+    /// Hands a rendered buffer to the set recording, if one runs.
+    pub fn record(&self, buf: &[f32]) {
+        if let Some(r) = &self.recorder {
+            if !self.paused {
+                r.push(buf);
+            }
         }
     }
 

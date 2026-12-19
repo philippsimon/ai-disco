@@ -23,6 +23,7 @@ pub mod mood;
 pub mod output;
 pub mod palette;
 pub mod player;
+pub mod recorder;
 pub mod remote;
 pub mod requests;
 pub mod scenes;

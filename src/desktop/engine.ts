@@ -149,6 +149,7 @@ export interface MonitorInfo {
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
 export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
