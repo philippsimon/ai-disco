@@ -25,7 +25,9 @@ pub mod output;
 pub mod palette;
 pub mod player;
 pub mod prepare;
+pub mod recorder;
 pub mod remote;
+pub mod replan;
 pub mod requests;
 pub mod rules;
 pub mod scenes;
@@ -36,8 +38,11 @@ pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod timeline;
+pub mod transition;
+pub mod updates;
 pub mod video;
 pub mod vj;
+pub mod volume;
 
 use serde::Serialize;
 

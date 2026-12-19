@@ -305,6 +305,19 @@
       ]
     },
     {
+      "id": "desktop-replan",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "scrollTo": "#replan-heading"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "desktop-timeline",
       "page": "index.html",
       "viewport": "desktop",

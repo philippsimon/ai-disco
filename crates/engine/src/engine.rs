@@ -27,6 +27,8 @@ pub struct Engine {
     pub(crate) library: Mutex<Vec<Track>>,
     output: Mutex<Option<AudioOutput>>,
     output_error: Option<String>,
+    /// False for headless engines; the watchdog then leaves output alone.
+    audio_enabled: bool,
     settings: Mutex<Settings>,
     settings_path: Option<PathBuf>,
     sessions: Mutex<Sessions>,
@@ -49,9 +51,39 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Live replanning state (locks, proposal), see `replan.rs`.
+    pub(crate) replan: Mutex<crate::replan::ReplanState>,
     /// Pre-event check running in the background (`prepare.rs`).
     pub(crate) prepare: Mutex<crate::prepare::PrepareState>,
+    audio_status: Mutex<AudioStatus>,
 }
+
+/// Live sound state for the settings view.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioStatus {
+    /// Master level in dB after volume and rules.
+    pub master_db: f64,
+    /// Name of the volume rule that turns the music down now.
+    pub rule: Option<String>,
+    /// Recent limiter gain reduction in dB (warning above 3 dB).
+    pub limiter_db: f32,
+    /// How often the audio output was restarted (device lost or stalled).
+    pub output_restarts: u32,
+    /// True while no output device works.
+    pub output_down: bool,
+    /// Songs added from the library because the playlist ran out.
+    pub emergency_songs: u32,
+    /// File the set is being recorded to.
+    pub recording: Option<String>,
+}
+
+/// Restart the output when its callback has been silent this long.
+const OUTPUT_STALL_MS: u64 = 1500;
+/// Add songs when the last one has less than this left.
+const KEEP_PLAYING_SECS: f64 = 60.0;
+/// Songs added at once when the playlist runs out.
+const EMERGENCY_SONGS: usize = 5;
 
 /// Mood must hold this long before the playlist adapts by itself.
 const STEER_STEADY_SECS: f64 = 90.0;
@@ -160,6 +192,7 @@ impl Engine {
             library: Mutex::new(library),
             output: Mutex::new(out),
             output_error,
+            audio_enabled: audio,
             settings: Mutex::new(settings),
             settings_path,
             sessions: Mutex::new(Sessions::default()),
@@ -174,6 +207,8 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            replan: Mutex::new(Default::default()),
+            audio_status: Mutex::new(AudioStatus::default()),
             prepare: Mutex::new(Default::default()),
         });
         {
@@ -195,8 +230,10 @@ impl Engine {
         }
         {
             let weak = Arc::downgrade(&engine);
-            engine.player.set_gain_source(Arc::new(move |id| {
-                weak.upgrade().map(|e| e.track_gain(id)).unwrap_or(1.0)
+            engine.player.set_hint_source(Arc::new(move |id| {
+                weak.upgrade()
+                    .map(|e| e.track_hints(id))
+                    .unwrap_or_default()
             }));
             let audio = engine.audio_settings();
             engine.apply_audio(&audio);
@@ -351,6 +388,127 @@ impl Engine {
         mix.limiter = a
             .limiter
             .then(|| crate::loudness::Limiter::new(mix.rate, a.ceiling_db));
+        drop(mix);
+        self.player
+            .set_beat_mix(a.beat_match.then_some(a.max_tempo_change_pct / 100.0));
+        self.apply_volume_at(crate::volume::local_minute());
+    }
+
+    /// Sets the master level from the volume and the rules active at
+    /// `minute` after local midnight.
+    fn apply_volume_at(&self, minute: u32) {
+        let a = lock(&self.settings).audio.clone();
+        let rule_db = crate::volume::level_at(&a.rules, minute);
+        let target = crate::loudness::db_to_gain(a.volume_db + rule_db);
+        let mut mix = lock(self.player.mixer());
+        mix.master_target = target;
+        let reduction = mix.take_limiter_reduction_db();
+        drop(mix);
+        let mut st = lock(&self.audio_status);
+        st.master_db = ((a.volume_db + rule_db) * 10.0).round() / 10.0;
+        st.rule = a
+            .rules
+            .iter()
+            .find(|r| r.active_at(minute) && r.level_db < 0.0)
+            .map(|r| r.name.clone());
+        // Remember the strongest reduction of the last seconds.
+        st.limiter_db = (st.limiter_db * 0.8).max(reduction);
+    }
+
+    /// Master level, active rule and how hard the limiter works.
+    pub fn audio_status(&self) -> AudioStatus {
+        lock(&self.audio_status).clone()
+    }
+
+    /// Called once a second by the control loop.
+    fn audio_tick(&self) {
+        self.apply_volume_at(crate::volume::local_minute());
+        self.watch_output();
+        if lock(&self.settings).audio.keep_playing {
+            self.keep_playing();
+        }
+    }
+
+    /// Restarts the audio output when the device vanished or the stream
+    /// stalled; the mixer and playlist keep their state, so the music goes
+    /// on where it was (on the new default device if the old one is gone).
+    fn watch_output(&self) {
+        if !self.audio_enabled {
+            return;
+        }
+        let mut out = lock(&self.output);
+        if out
+            .as_ref()
+            .is_some_and(|o| !o.health.is_dead(OUTPUT_STALL_MS))
+        {
+            return;
+        }
+        let had_output = out.take().is_some();
+        let result = output::start(self.player.mixer().clone());
+        let mut st = lock(&self.audio_status);
+        match result {
+            Ok(o) => {
+                *out = Some(o);
+                st.output_restarts += 1;
+                st.output_down = false;
+                tracing::warn!("audio output restarted");
+            }
+            Err(e) => {
+                if had_output || !st.output_down {
+                    tracing::warn!("no audio output: {e}");
+                }
+                st.output_down = true;
+            }
+        }
+    }
+
+    /// Never run dry: when the last song is about to end, add songs from
+    /// the library (not played in this playlist yet, else the oldest).
+    fn keep_playing(&self) {
+        let s = self.player.state();
+        let Some(cur) = s.current else { return };
+        if s.paused
+            || cur + 1 < s.playlist.len()
+            || s.duration_secs - s.position_secs > KEEP_PLAYING_SECS
+        {
+            return;
+        }
+        let picks = emergency_picks(&self.library(), &s.playlist, EMERGENCY_SONGS);
+        if picks.is_empty() {
+            return;
+        }
+        let n = picks.len() as u32;
+        self.player.insert(s.playlist.len(), picks);
+        lock(&self.audio_status).emergency_songs += n;
+        tracing::info!("playlist ran out: added {n} songs from the library");
+    }
+
+    /// Starts or stops recording the master output; returns the file.
+    pub fn set_recording(&self, on: bool) -> Result<Option<PathBuf>, String> {
+        let mut mix = lock(self.player.mixer());
+        if !on {
+            mix.recorder = None;
+            lock(&self.audio_status).recording = None;
+            return Ok(None);
+        }
+        if let Some(r) = &mix.recorder {
+            return Ok(Some(r.path.clone()));
+        }
+        let dir = self
+            .settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| d.join("recordings"))
+            .unwrap_or_else(|| std::env::temp_dir().join("ai-disco-recordings"));
+        let name = chrono::Local::now()
+            .format("set-%Y-%m-%d-%H%M%S.wav")
+            .to_string();
+        let r = crate::recorder::Recorder::start(&dir.join(name), mix.rate)
+            .map_err(|e| e.to_string())?;
+        let path = r.path.clone();
+        mix.recorder = Some(r);
+        lock(&self.audio_status).recording = Some(path.display().to_string());
+        Ok(Some(path))
     }
 
     /// Measured loudness of a track in LUFS, once it was analysed.
@@ -365,6 +523,33 @@ impl Engine {
         match (a.normalize, self.track_loudness(track_id)) {
             (true, Some(lufs)) => crate::loudness::normalisation_gain(lufs, a.target_lufs),
             _ => 1.0,
+        }
+    }
+
+    /// Gain and cue points for a track: the DJ's cue points from the song
+    /// file win over the detected ones.
+    pub fn track_hints(&self, track_id: &str) -> crate::player::TrackHints {
+        let a = self.lights.analysis(track_id);
+        let (dj_in, dj_out) = lock(&self.songs)
+            .get(track_id)
+            .map(|r| (r.cue_in, r.cue_out))
+            .unwrap_or_default();
+        crate::player::TrackHints {
+            gain: self.track_gain(track_id),
+            cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
+            cue_out: dj_out.or(a.as_ref().and_then(|a| a.cue_out)),
+            analysis: a,
+        }
+    }
+
+    /// Sets the DJ's cue points of a song (None = detected) and saves them
+    /// in its song file.
+    pub fn set_cue_points(&self, track_id: &str, cue_in: Option<f64>, cue_out: Option<f64>) {
+        let mut songs = lock(&self.songs);
+        if let Some(mut r) = songs.get(track_id).cloned() {
+            r.cue_in = cue_in.map(|v| v.max(0.0));
+            r.cue_out = cue_out.map(|v| v.max(0.0));
+            songs.save(r);
         }
     }
 
@@ -938,14 +1123,45 @@ impl Engine {
     }
 }
 
+/// Up to `n` library songs for an empty queue: ones not in the playlist
+/// first (in library order, starting after a position that changes with
+/// the playlist so it is not always the same songs), else the songs that
+/// played longest ago.
+fn emergency_picks(library: &[Track], playlist: &[Track], n: usize) -> Vec<Track> {
+    if library.is_empty() {
+        return Vec::new();
+    }
+    let in_list = |t: &Track| playlist.iter().any(|p| p.id == t.id);
+    let offset = playlist.len() * 7 % library.len();
+    let rotated = library[offset..].iter().chain(&library[..offset]);
+    let mut picks: Vec<Track> = rotated.filter(|t| !in_list(t)).take(n).cloned().collect();
+    let last = playlist.last().map(|t| t.id.clone());
+    for t in playlist {
+        if picks.len() >= n {
+            break;
+        }
+        if Some(&t.id) != last.as_ref() && !picks.iter().any(|p| p.id == t.id) {
+            picks.push(t.clone());
+        }
+    }
+    picks
+}
+
 fn spawn_control_loop(engine: Weak<Engine>) {
     std::thread::Builder::new()
         .name("engine-control".into())
-        .spawn(move || loop {
-            let Some(e) = engine.upgrade() else { break };
-            e.player.tick();
-            drop(e);
-            std::thread::sleep(Duration::from_millis(100));
+        .spawn(move || {
+            let mut n: u64 = 0;
+            loop {
+                let Some(e) = engine.upgrade() else { break };
+                e.player.tick();
+                if n.is_multiple_of(10) {
+                    e.audio_tick();
+                }
+                drop(e);
+                n += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
         })
         .expect("spawn control loop");
 }
@@ -990,5 +1206,64 @@ mod tests {
         assert_eq!(e.audio_settings().target_lufs, -6.0);
         // Unknown tracks are not changed.
         assert_eq!(e.track_gain("nope"), 1.0);
+    }
+
+    fn t(id: &str) -> Track {
+        Track {
+            id: id.into(),
+            path: format!("{id}.mp3").into(),
+            title: id.into(),
+            artist: None,
+            album: None,
+            genre: None,
+            year: None,
+            duration_secs: 100.0,
+        }
+    }
+
+    #[test]
+    fn emergency_picks_prefer_unplayed_songs() {
+        let lib: Vec<Track> = ["a", "b", "c", "d"].iter().map(|i| t(i)).collect();
+        let list = vec![t("a"), t("b")];
+        let ids = |v: Vec<Track>| v.into_iter().map(|t| t.id).collect::<Vec<_>>();
+        let picks = ids(emergency_picks(&lib, &list, 2));
+        assert_eq!(picks.len(), 2);
+        assert!(picks.iter().all(|p| p == "c" || p == "d"));
+        // All played: oldest first, never the one playing now.
+        assert_eq!(ids(emergency_picks(&lib[..2], &list, 5)), ["a"]);
+        assert!(emergency_picks(&[], &list, 5).is_empty());
+    }
+
+    #[test]
+    fn set_recording_writes_a_file() {
+        let e = Engine::headless(None);
+        let path = e.set_recording(true).unwrap().unwrap();
+        assert!(path.exists());
+        assert!(e.audio_status().recording.is_some());
+        assert_eq!(e.set_recording(false).unwrap(), None);
+        assert!(e.audio_status().recording.is_none());
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn volume_rules_turn_the_master_down() {
+        let e = Engine::headless(None);
+        e.set_audio_settings(crate::settings::AudioSettings {
+            volume_db: -3.0,
+            rules: vec![crate::volume::VolumeRule {
+                name: "Quiet hours".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        e.apply_volume_at(23 * 60);
+        let s = e.audio_status();
+        assert_eq!(s.master_db, -9.0);
+        assert_eq!(s.rule.as_deref(), Some("Quiet hours"));
+        let target = lock(e.player.mixer()).master_target;
+        assert!((target - crate::loudness::db_to_gain(-9.0)).abs() < 1e-6);
+        e.apply_volume_at(12 * 60);
+        assert_eq!(e.audio_status().master_db, -3.0);
+        assert_eq!(e.audio_status().rule, None);
     }
 }

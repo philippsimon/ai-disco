@@ -9,8 +9,10 @@ import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import TimelinePanel from './components/TimelinePanel.vue'
+import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
+import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
 import { t } from '../shared/i18n'
@@ -123,6 +125,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <CrowdPanel v-if="info" />
       </div>
     </header>
+    <UpdateNotice v-if="info" />
     <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <SetupWizard
@@ -142,7 +145,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'timeline'" data-testid="timeline-tab" @click="source = 'timeline'">{{ t('desktop.timeline.tab') }}</button>
         </div>
-        <AiPlaylistPanel v-if="source === 'ai' && info" @use="useAi" @open-settings="openSettings('ai')" />
+        <div v-if="source === 'ai' && info" class="ai-stack">
+          <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
+          <ReplanPanel :state="state" />
+        </div>
         <TimelinePanel v-else-if="source === 'timeline' && info" :library="library" />
         <LibraryPanel
           v-else
@@ -168,6 +174,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @toggle-pause="engine.setPaused(!state.paused)"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
+      @cues="engine.setCuePoints"
     />
   </div>
 </template>
@@ -199,6 +206,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 }
 .add { grid-area: add; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
 .add > :last-child { flex: 1; }
+.ai-stack { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
 .wishes { grid-area: wishes; }
 .segmented { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
