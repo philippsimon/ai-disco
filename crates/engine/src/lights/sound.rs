@@ -213,6 +213,9 @@ impl Detector {
             version: 0,
             bpm_start: None,
             tempo_changes: false,
+            loudness: None,
+            cue_in: 0.0,
+            cue_out: None,
         })
     }
 }
