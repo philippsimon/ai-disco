@@ -22,6 +22,8 @@ const fr: Messages = {
   desktop: {
     engineInfo: 'Moteur {name} {version}',
     engineMissing: 'Moteur non connecté',
+    fullscreen: 'Plein écran (F11)',
+    exitFullscreen: 'Quitter le plein écran (F11)',
     views: 'Vues',
     wishesView: 'Envies',
     imagesView: "Images",
