@@ -6,3 +6,4 @@
 - [x] 1.4 Hide the DJ bar in the settings view
 - [x] 1.5 Drag library songs into the playlist
 - [x] 1.6 Settings sections scroll
+- [x] 1.7 No fade/cut/pre-listen buttons on the playing song

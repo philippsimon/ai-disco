@@ -35,3 +35,10 @@ The DJ SHALL be able to drag a song from the library (mouse or pen) onto the pla
 #### Scenario: Dropped elsewhere
 - **WHEN** the DJ lets go of a dragged library song outside the playlist
 - **THEN** the playlist does not change
+
+### Requirement: No transition buttons on the playing song
+The playlist row of the playing song SHALL NOT offer fade, cut or headphone pre-listening; the other rows SHALL keep them.
+
+#### Scenario: Playing song
+- **WHEN** a song is playing
+- **THEN** its row shows no fade, cut or headphone button

@@ -118,4 +118,12 @@ describe('PlaylistPanel', () => {
       expect(w.emitted('move')).toEqual([[2, 1], [0, 2]])
     })
   })
+
+  it('hides fade, cut and pre-listen for the playing song', () => {
+    const w = mount(PlaylistPanel, { props: { state } })
+    const [now, next] = w.findAll('li')
+    expect(now!.findAll('.actions .off')).toHaveLength(3)
+    expect(now!.find('[data-testid=cue]').classes()).toContain('off')
+    expect(next!.findAll('.actions .off')).toHaveLength(0)
+  })
 })

@@ -280,15 +280,16 @@ watch(
           <template v-else>{{ formatTime(track.durationSecs) }}</template>
         </span>
         <span class="actions">
-          <button type="button" class="fade" :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })" @click="emit('fadeTo', i)">
+          <button type="button" class="fade" :class="{ off: state.current === i }" :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })" @click="emit('fadeTo', i)">
             {{ t('common.fade') }}
           </button>
-          <button type="button" class="icon" :title="t('common.cut')" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">
+          <button type="button" class="icon" :class="{ off: state.current === i }" :title="t('common.cut')" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l9-7zM16 5h3v14h-3z" /></svg>
           </button>
           <button
             type="button"
             class="icon"
+            :class="{ off: state.current === i }"
             data-testid="cue"
             :aria-label="t('desktop.cue.listenTo', { track: trackLabel(track) })"
             :title="t('desktop.cue.listen')"
@@ -361,6 +362,8 @@ li:has(.hold) { flex-wrap: wrap; }
 .hold label { display: flex; gap: 0.35rem; align-items: center; }
 .hold .minutes { inline-size: 4.5rem; }
 .icon.held { color: var(--accent); }
+/* Fade, cut and pre-listen make no sense for the playing song; hidden but keeping the columns aligned. */
+.actions .off { visibility: hidden; }
 li.current { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent-2) 10%, transparent)); }
 li.past { opacity: 0.45; }
 .pos { flex: none; width: 1.6rem; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }

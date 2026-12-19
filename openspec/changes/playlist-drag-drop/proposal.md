@@ -15,6 +15,8 @@ and not like a DJ app.
   removed.
 - Songs are dragged from the library straight into the playlist (mouse or
   pen) and land where they are dropped. The + button stays.
+- The playing song's row no longer shows the fade, cut and headphone
+  buttons (they make no sense for it).
 - Each row gets a grip handle. With the keyboard, the arrow keys on the
   focused handle move the song one place (Home/End: to the start/end).
 - The app pages (desktop, phone remote, guest page, screen page) cannot be
