@@ -25,8 +25,6 @@ const HIGH_HZ: f32 = 2_000.0;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WaveSettings {
-    /// Show the waveforms of both decks above the music view.
-    pub show: bool,
     /// Seconds of audio visible around the play position.
     pub window_secs: f64,
     /// Also analyse library songs that are not in the playlist.
@@ -39,7 +37,6 @@ pub const MAX_WINDOW_SECS: f64 = 60.0;
 impl Default for WaveSettings {
     fn default() -> Self {
         Self {
-            show: true,
             window_secs: 12.0,
             library: true,
         }

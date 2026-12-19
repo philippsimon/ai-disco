@@ -18,10 +18,6 @@ const save = () => settings.value && engine.setWaveSettings(settings.value)
   <fieldset v-if="settings" class="wave-settings" data-testid="wave-settings">
     <legend>{{ t('desktop.waves.title') }}</legend>
     <p class="muted">{{ t('desktop.waves.help') }}</p>
-    <label class="check">
-      <input v-model="settings.show" type="checkbox" data-testid="wave-show" @change="save" />
-      {{ t('desktop.waves.show') }}
-    </label>
     <label>
       {{ t('desktop.waves.window', { secs: settings.windowSecs }) }}
       <input v-model.number="settings.windowSecs" type="range" min="4" max="60" step="1" data-testid="wave-window" @change="save" />

@@ -22,7 +22,8 @@ only once it was loaded for playing (or by the pre-event check).
   the playlist, then the library (can be switched off). A song pulled to the
   top interrupts a less urgent job. While a song is decoded its waveform is
   published piece by piece, so the display fills in live.
-- Settings → Sound: show/hide, window length, library analysis.
+- Settings → Sound: window length, library analysis. The waveforms are
+  always shown (#207).
 
 ## Impact
 

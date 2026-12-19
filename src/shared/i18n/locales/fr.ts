@@ -575,7 +575,6 @@ const fr: Messages = {
       title: "Formes d'onde",
       label: "Formes d'onde des deux platines",
       help: "Affiche le signal audio du morceau en cours et du suivant au-dessus de la vue musique, avec les temps détectés qui pilotent aussi le show lumière et les enchaînements calés sur le tempo. Les morceaux sont analysés en arrière-plan, les prochains d'abord ; les résultats sont gardés dans le dossier des réglages de l'app.",
-      show: "Afficher les formes d'onde au-dessus de la vue musique",
       library: "Analyser aussi les morceaux de la bibliothèque en arrière-plan",
       window: "{secs} s",
       now: "En cours",
@@ -592,8 +591,6 @@ const fr: Messages = {
       beats: "Recherche des temps…",
       zoomIn: "Montrer moins de secondes",
       zoomOut: "Montrer plus de secondes",
-      hide: "Masquer",
-      hideHint: "Les réafficher dans Réglages → Son",
     },
     transport: { mixOutHere: 'Enchaîner ici', autoCues: 'Points de cue automatiques', cueOutAt: 'Enchaîne à {time}', crossfading: 'fondu enchaîné', crossfade: 'Fondu enchaîné {secs} s', label: "En cours de lecture", upNext: "Ensuite : {track}", vocalsOff: "Voix coupée", vocalsBack: "Voix activée", vocalsOffHint: "Karaoké : retire la voix principale du centre du mix stéréo et garde la basse. Fonctionne le mieux sur des mix studio avec une voix centrée." },
     remote: {

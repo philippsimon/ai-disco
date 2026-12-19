@@ -575,7 +575,6 @@ const es: Messages = {
       title: "Formas de onda",
       label: "Formas de onda de ambos platos",
       help: "Muestra la señal de audio de la canción actual y de la siguiente sobre la vista de música, con los beats detectados que también guían el show de luces y las mezclas a tempo. Las canciones se analizan en segundo plano, las próximas primero; los resultados se guardan en la carpeta de ajustes de la app.",
-      show: "Mostrar formas de onda sobre la vista de música",
       library: "Analizar también las canciones de la biblioteca en segundo plano",
       window: "{secs} s",
       now: "Ahora",
@@ -592,8 +591,6 @@ const es: Messages = {
       beats: "Buscando beats…",
       zoomIn: "Mostrar menos segundos",
       zoomOut: "Mostrar más segundos",
-      hide: "Ocultar",
-      hideHint: "Vuelve a mostrarlas en Ajustes → Sonido",
     },
     transport: { mixOutHere: 'Mezclar desde aquí', autoCues: 'Puntos de cue automáticos', cueOutAt: 'Mezcla a partir de {time}', crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}", vocalsOff: "Sin voz", vocalsBack: "Con voz", vocalsOffHint: "Karaoke: quita la voz principal del centro de la mezcla estéreo y conserva el bajo. Funciona mejor con mezclas de estudio con la voz centrada." },
     remote: {
