@@ -17,6 +17,7 @@ import type {
   GuestSettings,
   LightConfig,
   LightStatus,
+  LoopClip,
   Mood,
   MoodSettings,
   PlayerState,
@@ -123,6 +124,7 @@ export function timelineTick(): Promise<number | null> {
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
 
@@ -170,6 +172,12 @@ export const videoPreviewOpen = () => invoke<boolean>('video_preview_open')
 export const qrSvg = (text: string) => invoke<string>('qr_svg', { text })
 
 /** Lets the user pick the music video folder; null if cancelled. */
+export const videoLoops = () => invoke<LoopClip[]>('video_loops')
+export async function pickLoopsFolder(): Promise<string | null> {
+  const dir = await open({ directory: true, multiple: false, title: 'Choose your VJ loops folder' })
+  return typeof dir === 'string' ? dir : null
+}
+
 export async function pickVideoFolder(): Promise<string | null> {
   const dir = await open({ directory: true, multiple: false, title: 'Choose your music video folder' })
   return typeof dir === 'string' ? dir : null

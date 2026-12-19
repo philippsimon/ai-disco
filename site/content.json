@@ -80,7 +80,7 @@
       "id": "requests",
       "icon": "🙋",
       "title": "Guest wishes",
-      "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts.",
+      "text": "Guests request songs, genres or just a vibe from their phones and see when their song is coming. You approve what does not fit, and the playlist adapts. A wish can carry a dedication that appears on the screens when the song starts, once you approve it.",
       "status": "available",
       "screenshot": "guest-wishes"
     },
@@ -103,7 +103,7 @@
       "id": "videos",
       "icon": "🖥️",
       "title": "Videos on every screen",
-      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors.",
+      "text": "Music videos and visual effects on one or many screens, synced across computers, even spanning several monitors. Optional overlays show the song playing now, a QR code for guest wishes with the Wi-Fi, an info line and a countdown to midnight. An AI VJ mixes your royalty-free VJ loops for songs without a video, picked by colour and motion, cut on the beat. A live camera puts the guests on the screens, mirrored, as a kaleidoscope or in the song colours.",
       "status": "available",
       "screenshot": "desktop-video"
     },

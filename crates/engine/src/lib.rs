@@ -33,6 +33,7 @@ pub mod songdb;
 pub(crate) mod testutil;
 pub mod timeline;
 pub mod video;
+pub mod vj;
 
 use serde::Serialize;
 

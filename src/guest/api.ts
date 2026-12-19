@@ -25,11 +25,11 @@ export async function myWishes(): Promise<GuestWish[]> {
   return r.json()
 }
 
-export async function wish(kind: WishKind, text: string, name: string): Promise<void> {
+export async function wish(kind: WishKind, text: string, name: string, dedication = ''): Promise<void> {
   const r = await fetch('/api/guest/wishes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ guest: guestId(), kind, text, name }),
+    body: JSON.stringify({ guest: guestId(), kind, text, name, dedication }),
   })
   if (!r.ok) throw new Error(await r.text())
 }
