@@ -39,6 +39,16 @@ async function decide(id: number, approve: boolean) {
   await refresh()
 }
 
+async function dedicate(id: number, show: boolean) {
+  error.value = ''
+  try {
+    await engine.decideDedication(id, show)
+  } catch (e) {
+    error.value = String(e)
+  }
+  await refresh()
+}
+
 const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}`)
 </script>
 
@@ -61,6 +71,16 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
           <div class="text">
             <strong>{{ label(w) }}</strong>
             <small v-if="w.name" class="from">{{ t('common.from', { name: w.name }) }}</small>
+            <div v-if="w.dedication" class="dedication" data-testid="dedication">
+              <span>“{{ w.dedication }}”</span>
+              <small class="status">{{ t(`desktop.wishes.dedicationStatus.${w.dedicationStatus}`) }}</small>
+              <button v-if="w.dedicationStatus !== 'approved'" type="button" class="small" @click="dedicate(w.id, true)">
+                {{ t('desktop.wishes.showDedication') }}
+              </button>
+              <button v-if="w.dedicationStatus !== 'rejected'" type="button" class="small" @click="dedicate(w.id, false)">
+                {{ t('desktop.wishes.hideDedication') }}
+              </button>
+            </div>
             <div class="muted">{{ w.tracks.map(trackLabel).join(' · ') }}</div>
             <div class="muted">{{ w.reason }}</div>
           </div>
@@ -77,6 +97,16 @@ const label = (w: Wish) => (w.kind === 'song' ? `♪ ${w.text}` : `≋ ${w.text}
           <div class="text">
             <strong>{{ label(w) }}</strong>
             <small v-if="w.name" class="from">{{ t('common.from', { name: w.name }) }}</small>
+            <div v-if="w.dedication" class="dedication" data-testid="dedication">
+              <span>“{{ w.dedication }}”</span>
+              <small class="status">{{ t(`desktop.wishes.dedicationStatus.${w.dedicationStatus}`) }}</small>
+              <button v-if="w.dedicationStatus !== 'approved'" type="button" class="small" @click="dedicate(w.id, true)">
+                {{ t('desktop.wishes.showDedication') }}
+              </button>
+              <button v-if="w.dedicationStatus !== 'rejected'" type="button" class="small" @click="dedicate(w.id, false)">
+                {{ t('desktop.wishes.hideDedication') }}
+              </button>
+            </div>
             <div class="muted">{{ w.tracks.map(trackLabel).join(' · ') || w.reason }}</div>
           </div>
           <span class="status">{{ status(w.status) }}</span>
@@ -111,4 +141,6 @@ ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: col
 .status { color: var(--muted); font-size: 0.8rem; }
 .wish.played, .wish.notFound, .wish.rejected { opacity: 0.6; }
 .warn { color: var(--danger); margin: 0; }
+.dedication { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; margin-block: 0.25rem; font-style: italic; }
+.dedication button { font-style: normal; }
 </style>
