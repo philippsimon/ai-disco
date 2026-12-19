@@ -373,6 +373,7 @@ impl Engine {
             master: 1.0,
             // The preview shows the song's scene, not the look the DJ triggered.
             look: String::new(),
+            target: String::new(),
             ..cfg.show.clone()
         };
         let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len());
@@ -564,6 +565,7 @@ mod tests {
             .into_iter()
             .map(|kind| crate::lights::figures::SectionPlan {
                 look: String::new(),
+                target: String::new(),
                 kind,
                 cues: vec![crate::lights::figures::Cue {
                     fixture: 0,
