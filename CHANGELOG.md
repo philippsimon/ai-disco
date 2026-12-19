@@ -14,6 +14,7 @@
 
 ### Bug fixes
 
+* beats follow tempo changes instead of one even grid ([#200](https://github.com/philippsimon/ai-disco/pull/200))
 * keep the window responsive and quit cleanly when it closes ([#192](https://github.com/philippsimon/ai-disco/pull/192))
 
 ### Documentation
