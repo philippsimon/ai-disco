@@ -251,6 +251,11 @@
     "votes_feedback": {"reactions": {"fire": 7, "love": 3, "tooLoud": 1}, "voted": [{"id": "t5", "title": "Satellite Hearts", "artist": "Echo Avenue", "votes": 5, "mine": false}, {"id": "t4", "title": "Midnight Roller", "artist": "Velvet Engine", "votes": 2, "mine": true}]},
     "votes_settings": {"enabled": true, "promoteAt": 3, "flash": true},
     "votes_set_settings": null,
+    "demo_start": {
+      "tracks": [],
+      "rigAdded": true,
+      "folder": "~/.local/share/ai-disco/demo-songs"
+    },
     "prepare_event": true,
     "lights_identify": null,
     "prepare_report": {
