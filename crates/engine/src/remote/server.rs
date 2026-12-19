@@ -136,6 +136,8 @@ fn router(state: AppState) -> Router {
         )
         .route("/api/guest/queue", get(guest_queue))
         .route("/api/guest/wishes", get(guest_wishes).post(add_wish))
+        .route("/api/guest/votes", get(guest_votes).post(vote))
+        .route("/api/guest/react", post(react))
         .merge(protected)
         .merge(screens)
         .fallback(static_asset)
@@ -317,6 +319,49 @@ struct GuestQuery {
 
 async fn guest_wishes(State(s): State<AppState>, Query(q): Query<GuestQuery>) -> Response {
     Json(s.engine.guest_wishes(&q.guest)).into_response()
+}
+
+async fn guest_votes(State(s): State<AppState>, Query(q): Query<GuestQuery>) -> Response {
+    Json(s.engine.guest_votes(&q.guest)).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VoteBody {
+    guest: String,
+    track_id: String,
+    up: bool,
+}
+
+fn vote_error(e: crate::votes::VoteError) -> Response {
+    use crate::votes::VoteError;
+    let code = match e {
+        VoteError::Closed => StatusCode::FORBIDDEN,
+        VoteError::Unknown => StatusCode::NOT_FOUND,
+        VoteError::Guest => StatusCode::BAD_REQUEST,
+        VoteError::TooMany | VoteError::TooFast => StatusCode::TOO_MANY_REQUESTS,
+    };
+    (code, e.to_string()).into_response()
+}
+
+async fn vote(State(s): State<AppState>, Json(b): Json<VoteBody>) -> Response {
+    match s.engine.vote(&b.guest, &b.track_id, b.up) {
+        Ok(n) => Json(serde_json::json!({ "votes": n })).into_response(),
+        Err(e) => vote_error(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct ReactBody {
+    guest: String,
+    kind: crate::votes::Reaction,
+}
+
+async fn react(State(s): State<AppState>, Json(b): Json<ReactBody>) -> Response {
+    match s.engine.react(&b.guest, b.kind) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => vote_error(e),
+    }
 }
 
 async fn add_wish(State(s): State<AppState>, Json(w): Json<NewWish>) -> Response {

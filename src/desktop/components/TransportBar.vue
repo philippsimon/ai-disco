@@ -5,6 +5,7 @@ import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import TalkButton from '../../shared/TalkButton.vue'
 import { micTalk } from '../engine'
+import KaraokeToggle from './KaraokeToggle.vue'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -88,6 +89,7 @@ const playing = computed(() => !!current.value && !props.state.paused)
         {{ t('common.fadeToNext') }}
       </button>
       <TalkButton :send="micTalk" />
+      <KaraokeToggle />
       <label class="xfade">
         {{ t('desktop.transport.crossfade', { secs: state.crossfadeSecs.toFixed(0) }) }}
         <input
