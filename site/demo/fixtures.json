@@ -233,6 +233,12 @@
     ]
   },
   "ipc": {
+    "replan_view": {"settings": {"enabled": true, "everySongs": 3, "window": 6, "autoApply": false}, "locked": ["t3"], "proposal": {"before": [{"id": "t3", "path": "/Music/Pixel Parade/Dance Floor Fever.flac", "title": "Dance Floor Fever", "artist": "Pixel Parade", "album": null, "genre": "Dance", "year": 1994, "durationSecs": 208}, {"id": "t4", "path": "/Music/Velvet Engine/Midnight Roller.flac", "title": "Midnight Roller", "artist": "Velvet Engine", "album": null, "genre": "Funk", "year": 1983, "durationSecs": 236}], "after": [{"id": "t3", "path": "/Music/Pixel Parade/Dance Floor Fever.flac", "title": "Dance Floor Fever", "artist": "Pixel Parade", "album": null, "genre": "Dance", "year": 1994, "durationSecs": 208}, {"id": "t2", "path": "/Music/Lena & The Lights/Golden Hour Groove.flac", "title": "Golden Hour Groove", "artist": "Lena & The Lights", "album": null, "genre": "Disco", "year": 1979, "durationSecs": 251}], "reason": "The floor is full: keep the disco energy before the breather.", "automatic": true}, "songsSince": 0},
+    "replan_now": null,
+    "replan_lock": null,
+    "replan_apply": null,
+    "replan_dismiss": null,
+    "replan_set_settings": null,
     "engine_info": {
       "name": "AI Disco",
       "version": "0.1.0"

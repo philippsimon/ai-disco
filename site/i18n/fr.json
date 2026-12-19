@@ -40,6 +40,7 @@
     "tagline": "Votre DJ IA. Playlist, mix et show lumière pour toutes les fêtes.",
     "pitch": "Dites à AI Disco ce que vous fêtez. Il compose la playlist, mixe les morceaux comme un DJ et transforme vos lumières en un show qui suit le rythme, le refrain et les paroles. Les invités envoient leurs envies depuis leur téléphone, vous gardez le contrôle depuis le vôtre.",
     "features": {
+      "replan": { "title": "Replanification en direct", "text": "Tous les quelques titres, ou à votre demande, l’IA revoit les prochains titres selon l’ambiance, les vœux des invités et ce qui a déjà été joué. Vous voyez ce qui changerait et l’appliquez d’un clic. Verrouillez les titres à garder ; les vœux des invités restent en place." },
       "playlist": { "title": "Une playlist pour l’occasion", "text": "Décrivez l’événement avec vos propres mots, par exemple « 40 ans, années 80 et 90, slows pour finir », et l’IA choisit et ordonne les morceaux de votre bibliothèque. Pas encore d'idée ? Laissez vide et obtenez le meilleur mix de votre bibliothèque." },
       "providers": { "title": "L'IA de votre choix", "text": "Planifiez avec Claude, avec une clé Gemini gratuite ou avec un modèle local via Ollama qui fonctionne hors ligne sur votre ordinateur. Les demandes des invités utilisent la même IA." },
       "mixing": { "title": "Mixe comme un DJ", "text": "Deux platines avec des fondus enchaînés en douceur. Enchaînez sur n’importe quel morceau ou coupez net, et voyez quand chaque morceau à venir commence." },

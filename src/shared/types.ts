@@ -452,3 +452,25 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+// Live replanning (crates/engine/src/replan.rs)
+export interface ReplanSettings {
+  enabled: boolean
+  everySongs: number
+  window: number
+  autoApply: boolean
+}
+
+export interface ReplanProposal {
+  before: Track[]
+  after: Track[]
+  reason: string
+  automatic: boolean
+}
+
+export interface ReplanView {
+  settings: ReplanSettings
+  locked: string[]
+  proposal: ReplanProposal | null
+  songsSince: number
+}

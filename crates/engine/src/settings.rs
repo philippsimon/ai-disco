@@ -25,6 +25,7 @@ pub struct Settings {
     pub video: crate::video::VideoSettings,
     pub mood: MoodSettings,
     pub ai: AiSettings,
+    pub replan: crate::replan::ReplanSettings,
 }
 
 /// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
@@ -108,6 +109,7 @@ impl Default for Settings {
             video: crate::video::VideoSettings::default(),
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
+            replan: crate::replan::ReplanSettings::default(),
         }
     }
 }

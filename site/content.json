@@ -128,6 +128,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "replan",
+      "icon": "🔄",
+      "title": "Live replanning",
+      "text": "Every few songs, or when you ask, the AI looks at the next songs again: for the crowd's mood, guest wishes and what has been played. You see what would change and apply it with one click. Lock songs you want to keep; guest wishes stay in place.",
+      "status": "in-progress",
+      "screenshot": "desktop-replan"
     }
   ],
   "useCases": [

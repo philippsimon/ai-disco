@@ -45,6 +45,8 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Live replanning state (locks, proposal), see `replan.rs`.
+    pub(crate) replan: Mutex<crate::replan::ReplanState>,
 }
 
 /// Mood must hold this long before the playlist adapts by itself.
@@ -166,6 +168,7 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            replan: Mutex::new(Default::default()),
         });
         {
             let weak = Arc::downgrade(&engine);

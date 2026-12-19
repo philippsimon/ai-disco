@@ -23,6 +23,7 @@ pub mod output;
 pub mod palette;
 pub mod player;
 pub mod remote;
+pub mod replan;
 pub mod requests;
 pub mod scenes;
 pub mod secrets;

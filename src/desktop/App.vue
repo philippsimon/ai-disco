@@ -8,6 +8,7 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
+import ReplanPanel from './components/ReplanPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
 import type { SettingsSection } from './settings'
@@ -120,7 +121,10 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           <button type="button" role="tab" :aria-selected="source === 'ai'" @click="source = 'ai'">{{ t('desktop.ai.title') }}</button>
           <button type="button" role="tab" :aria-selected="source === 'library'" @click="source = 'library'">{{ t('desktop.library.title') }}</button>
         </div>
-        <AiPlaylistPanel v-if="source === 'ai' && info" @use="useAi" @open-settings="openSettings('ai')" />
+        <div v-if="source === 'ai' && info" class="ai-stack">
+          <AiPlaylistPanel @use="useAi" @open-settings="openSettings('ai')" />
+          <ReplanPanel :state="state" />
+        </div>
         <LibraryPanel
           v-else
           :tracks="library"
@@ -176,6 +180,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 }
 .add { grid-area: add; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
 .add > :last-child { flex: 1; }
+.ai-stack { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
 .wishes { grid-area: wishes; }
 .segmented { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }

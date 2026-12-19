@@ -237,6 +237,19 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-replan",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        {
+          "scrollTo": "#replan-heading"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }

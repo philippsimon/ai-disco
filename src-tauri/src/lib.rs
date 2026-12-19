@@ -11,6 +11,7 @@ use ai_disco_engine::lightshow::LightStatus;
 use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
+use ai_disco_engine::replan::{Proposal, ReplanSettings, ReplanView};
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
@@ -214,6 +215,37 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
     ai_disco_engine::llm::ollama_models(&url)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn replan_view(engine: Eng) -> ReplanView {
+    engine.replan_view()
+}
+
+#[tauri::command]
+fn replan_set_settings(engine: Eng, settings: ReplanSettings) {
+    engine.set_replan_settings(settings);
+}
+
+#[tauri::command]
+fn replan_lock(engine: Eng, track_id: String, locked: bool) {
+    engine.set_locked(&track_id, locked);
+}
+
+#[tauri::command]
+async fn replan_now(engine: Eng<'_>) -> Result<Proposal, String> {
+    let engine = engine.inner().clone();
+    engine.replan(false).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn replan_apply(engine: Eng) -> Result<(), String> {
+    engine.apply_replan()
+}
+
+#[tauri::command]
+fn replan_dismiss(engine: Eng) {
+    engine.dismiss_replan();
 }
 
 #[tauri::command]
@@ -536,6 +568,19 @@ pub fn run() {
                     }
                 });
             }
+            {
+                // Replans the next songs every few songs when the DJ allows it.
+                let engine = engine.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        if let Some(p) = engine.auto_replan_tick().await {
+                            let _ = handle.emit("replan-proposed", p);
+                        }
+                    }
+                });
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 let _ = handle.emit("player-state", engine.player.state());
@@ -576,6 +621,12 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            replan_view,
+            replan_set_settings,
+            replan_lock,
+            replan_now,
+            replan_apply,
+            replan_dismiss,
             wishes_list,
             wishes_approve,
             wishes_reject,
