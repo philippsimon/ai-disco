@@ -52,6 +52,8 @@ pub struct Engine {
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
     audio_status: Mutex<AudioStatus>,
+    /// Text the MC speaks now.
+    speaking: Mutex<Option<String>>,
 }
 
 /// Live sound state for the settings view.
@@ -204,6 +206,7 @@ impl Engine {
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
             audio_status: Mutex::new(AudioStatus::default()),
+            speaking: Mutex::new(None),
         });
         {
             let weak = Arc::downgrade(&engine);
@@ -471,6 +474,67 @@ impl Engine {
         self.player.insert(s.playlist.len(), picks);
         lock(&self.audio_status).emergency_songs += n;
         tracing::info!("playlist ran out: added {n} songs from the library");
+    }
+
+    pub fn mc_settings(&self) -> crate::announce::McSettings {
+        self.settings().mc
+    }
+
+    pub fn set_mc_settings(&self, mut mc: crate::announce::McSettings) {
+        mc.duck_db = mc.duck_db.clamp(-40.0, 0.0);
+        for (i, a) in mc.announcements.iter_mut().enumerate() {
+            if a.id.is_empty() {
+                a.id = format!("a{}-{i}", crate::output::now_ms());
+            }
+        }
+        self.update_settings(|s| s.mc = mc);
+    }
+
+    /// An announcement starts: duck the music, calm the lights, show the
+    /// text on the screens.
+    pub fn announce_start(&self, text: &str) {
+        let duck = self.settings().mc.duck_db;
+        lock(self.player.mixer()).duck_target = crate::loudness::db_to_gain(duck);
+        self.lights.set_calm(Some(crate::announce::CALM_LIGHTS));
+        *lock(&self.speaking) = Some(text.trim().to_string());
+    }
+
+    /// The announcement is over; a scheduled one (`id`) is marked done.
+    pub fn announce_end(&self, id: Option<&str>) {
+        lock(self.player.mixer()).duck_target = 1.0;
+        self.lights.set_calm(None);
+        *lock(&self.speaking) = None;
+        if let Some(id) = id {
+            self.update_settings(|s| {
+                if let Some(a) = s.mc.announcements.iter_mut().find(|a| a.id == id) {
+                    a.done = true;
+                }
+            });
+        }
+    }
+
+    /// What is spoken now and which scheduled announcement is due.
+    pub fn mc_status(&self) -> crate::announce::McStatus {
+        self.mc_status_at(crate::volume::local_minute())
+    }
+
+    fn mc_status_at(&self, minute: u32) -> crate::announce::McStatus {
+        let speaking = lock(&self.speaking).clone();
+        let due = if speaking.is_some() {
+            None
+        } else {
+            self.settings().mc.due(minute).cloned()
+        };
+        crate::announce::McStatus { speaking, due }
+    }
+
+    /// Lets the AI write an announcement for `what` in `language`.
+    pub async fn write_announcement(&self, what: &str, language: &str) -> Result<String, String> {
+        let llm = self.llm().map_err(|e| e.to_string())?;
+        let occasion = self.settings().guests.occasion;
+        crate::announce::write(&llm, &occasion, what, language)
+            .await
+            .map_err(|e| e.to_string())
     }
 
     /// Starts or stops recording the master output; returns the file.
@@ -974,6 +1038,12 @@ impl Engine {
             dedication,
             vj,
             camera: video.camera.enabled.then_some(video.camera),
+            announcement: self
+                .settings()
+                .mc
+                .show_text
+                .then(|| lock(&self.speaking).clone())
+                .flatten(),
         }
     }
 
@@ -1199,6 +1269,34 @@ mod tests {
         // All played: oldest first, never the one playing now.
         assert_eq!(ids(emergency_picks(&lib[..2], &list, 5)), ["a"]);
         assert!(emergency_picks(&[], &list, 5).is_empty());
+    }
+
+    #[test]
+    fn announcements_duck_and_are_spoken_once() {
+        use crate::announce::{Announcement, McSettings};
+        let e = Engine::headless(None);
+        e.set_mc_settings(McSettings {
+            announcements: vec![Announcement {
+                title: "Dinner".into(),
+                text: "Dinner is served!".into(),
+                at: Some("19:30".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let due = e.mc_status_at(19 * 60 + 31).due.unwrap();
+        assert!(!due.id.is_empty());
+        e.announce_start(&due.text);
+        assert!(lock(e.player.mixer()).duck_target < 0.2);
+        assert_eq!(
+            e.show_frame().announcement.as_deref(),
+            Some("Dinner is served!")
+        );
+        assert_eq!(e.mc_status_at(19 * 60 + 31).due, None, "not while speaking");
+        e.announce_end(Some(&due.id));
+        assert_eq!(lock(e.player.mixer()).duck_target, 1.0);
+        assert_eq!(e.show_frame().announcement, None);
+        assert_eq!(e.mc_status_at(19 * 60 + 31).due, None, "spoken once");
     }
 
     #[test]

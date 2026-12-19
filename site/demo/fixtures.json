@@ -1403,6 +1403,21 @@
     "audio_status": { "masterDb": 0, "rule": null, "limiterDb": 0, "outputRestarts": 0, "outputDown": false, "emergencySongs": 0, "recording": null },
     "audio_record": "/Users/demo/AI Disco/recordings/set-2026-12-19-2130.wav",
     "audio_set_settings": null,
+    "mc_settings": {
+      "announcements": [
+        { "id": "a1", "title": "Welcome", "text": "Good evening and welcome to Lena and Max's wedding! Grab a drink, the dance floor opens after dinner.", "at": "18:00", "done": true },
+        { "id": "a2", "title": "Dinner", "text": "Dinner is served! Please take your seats, the buffet is open.", "at": "19:30", "done": false },
+        { "id": "a3", "title": "First dance", "text": "Ladies and gentlemen, please welcome the newlyweds to their first dance!", "at": null, "done": false }
+      ],
+      "duckDb": -18,
+      "showText": true,
+      "voice": null
+    },
+    "mc_set_settings": null,
+    "mc_status": { "speaking": null, "due": null },
+    "mc_start": null,
+    "mc_end": null,
+    "mc_write": "Dinner is served! Please take your seats.",
     "video_settings": {
       "videoDir": "/Users/demo/Music Videos",
       "key": "demo-screen-key",

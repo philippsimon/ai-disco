@@ -532,6 +532,30 @@ export interface ShowFrame {
   vj: VjFrame | null
   /** Live camera, when the DJ turned it on. */
   camera: CameraSettings | null
+  /** Text of the announcement the MC speaks now (#104). */
+  announcement?: string | null
+}
+
+/** An MC announcement (#104). */
+export interface Announcement {
+  id: string
+  title: string
+  text: string
+  /** Local "HH:MM" to speak it by itself; null = by button only. */
+  at: string | null
+  done: boolean
+}
+
+export interface McSettings {
+  announcements: Announcement[]
+  duckDb: number
+  showText: boolean
+  voice: string | null
+}
+
+export interface McStatus {
+  speaking: string | null
+  due: Announcement | null
 }
 
 export type ScreenMessage =

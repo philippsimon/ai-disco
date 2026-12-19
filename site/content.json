@@ -37,6 +37,14 @@
       "screenshot": "desktop-sound"
     },
     {
+      "id": "mc",
+      "icon": "🎤",
+      "title": "Your MC for the big moments",
+      "text": "Welcome, dinner, first dance, last call: write announcements yourself or let the AI write them for your occasion. At the planned time or by button the app speaks them, turns the music down, calms the lights and shows the text on the screens.",
+      "status": "in-progress",
+      "screenshot": "desktop-mc"
+    },
+    {
       "id": "desktop",
       "icon": "🎛️",
       "title": "Everything at a glance",

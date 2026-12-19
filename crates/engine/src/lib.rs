@@ -7,6 +7,7 @@
 
 pub mod ai;
 pub mod analysis;
+pub mod announce;
 pub mod decode;
 pub mod engine;
 pub mod error;

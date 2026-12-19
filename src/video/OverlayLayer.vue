@@ -18,6 +18,8 @@ const props = defineProps<{
   screenKey: string
   /** A guest's approved dedication for this song (#96). */
   dedication?: Dedication | null
+  /** Text the MC speaks now (#104). */
+  announcement?: string | null
   /** Wall clock for the countdown (tests set it). */
   now?: number
 }>()
@@ -55,6 +57,9 @@ const qrUrl = computed(() => `/api/show/guest-qr?key=${encodeURIComponent(props.
         <blockquote>{{ dedication.text }}</blockquote>
         <figcaption v-if="dedication.name">{{ t('common.from', { name: dedication.name }) }}</figcaption>
       </figure>
+    </Transition>
+    <Transition name="fade">
+      <p v-if="announcement" class="announcement" data-testid="announcement">{{ announcement }}</p>
     </Transition>
     <p v-if="overlays.info" class="info" data-testid="info">{{ overlays.info }}</p>
     <figure v-if="overlays.wishQr" class="qr" data-testid="wish-qr">
@@ -166,6 +171,20 @@ const qrUrl = computed(() => `/api/show/guest-qr?key=${encodeURIComponent(props.
   background: rgb(0 0 0 / 55%);
   box-shadow: 0 0 4cqh var(--c0);
   border: 0.4cqh solid var(--c1);
+}
+.announcement {
+  position: absolute;
+  margin: 0;
+  inset-block-start: 30cqh;
+  inset-inline: 8cqw;
+  text-align: center;
+  padding: 3cqh 3cqw;
+  border-radius: 2cqh;
+  background: rgb(0 0 0 / 70%);
+  border: 0.4cqh solid var(--c0);
+  font-size: 7cqh;
+  font-weight: 800;
+  line-height: 1.15;
 }
 .dedication blockquote { margin: 0; font-size: 6cqh; font-weight: 700; font-style: italic; line-height: 1.15; }
 .dedication figcaption { margin-block-start: 1cqh; font-size: 3cqh; color: var(--c1); }

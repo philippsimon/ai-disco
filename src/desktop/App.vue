@@ -11,7 +11,8 @@ import WishesPanel from './components/WishesPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
 import type { SettingsSection } from './settings'
-import { t } from '../shared/i18n'
+import { locale, t } from '../shared/i18n'
+import { announce } from './mc'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -41,6 +42,16 @@ const waitingWishes = ref(0)
 const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id)))
 let unlisten: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
+let mcTimer: ReturnType<typeof setInterval> | undefined
+
+/** Speaks a scheduled announcement when its time has come (#104). */
+async function checkAnnouncements() {
+  const s = await engine.mcStatus()
+  if (s.due) {
+    const mc = await engine.mcSettings()
+    await announce(s.due.text, s.due.id, locale.value, mc.voice)
+  }
+}
 
 async function countWishes() {
   waitingWishes.value = (await engine.wishes()).filter((w) => w.status === 'needsApproval').length
@@ -55,10 +66,12 @@ onMounted(async () => {
   unlisten = await engine.onPlayerState((s) => (state.value = s))
   // Show waiting guest wishes on the music tab while the settings are open.
   wishTimer = setInterval(countWishes, 5000)
+  mcTimer = setInterval(() => void checkAnnouncements(), 5000)
 })
 onUnmounted(() => {
   unlisten?.()
   clearInterval(wishTimer)
+  clearInterval(mcTimer)
 })
 
 async function chooseFolder() {

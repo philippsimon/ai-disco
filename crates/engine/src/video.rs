@@ -316,6 +316,8 @@ pub struct ShowFrame {
     pub vj: Option<crate::vj::VjFrame>,
     /// Live camera, when it is on.
     pub camera: Option<Camera>,
+    /// Text of the announcement the MC speaks now.
+    pub announcement: Option<String>,
 }
 
 /// Builds a deck entry from the mixer's view and the song's analysis.

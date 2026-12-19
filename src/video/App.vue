@@ -238,6 +238,7 @@ onUnmounted(() => {
         :playing="frame.playing"
         :screen-key="key"
         :dedication="frame.dedication"
+        :announcement="frame.announcement"
       />
     </div>
     <KaraokeLayer

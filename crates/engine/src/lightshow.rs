@@ -105,6 +105,8 @@ pub struct LightShow {
     last_lead: Mutex<Option<(String, f64)>>,
     /// Crowd energy from the webcam and when it was measured.
     crowd: Mutex<Option<(f32, Instant)>>,
+    /// Light level while the MC speaks or the microphone is on.
+    calm: Mutex<Option<f32>>,
     /// Palettes from videos or lyrics (songs without one use their seed).
     palettes: Mutex<HashMap<String, Arc<Palette>>>,
     palette_cache: Option<PaletteCache>,
@@ -131,6 +133,7 @@ impl LightShow {
             lyrics_cache,
             last_lead: Mutex::new(None),
             crowd: Mutex::new(None),
+            calm: Mutex::new(None),
             analyses: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
@@ -235,6 +238,11 @@ impl LightShow {
     }
 
     /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
+    /// Dims the show to `level` (e.g. during an announcement); None = full.
+    pub fn set_calm(&self, level: Option<f32>) {
+        *lock(&self.calm) = level.map(|l| l.clamp(0.0, 1.0));
+    }
+
     pub fn set_crowd(&self, energy: Option<f32>) {
         *lock(&self.crowd) = energy.map(|e| (e, Instant::now()));
     }
@@ -492,6 +500,12 @@ impl LightShow {
             let k = crate::mood::light_scale(e);
             for l in &mut looks {
                 l.dimmer *= k;
+            }
+        }
+        if let Some(k) = *lock(&self.calm) {
+            for l in &mut looks {
+                l.dimmer *= k;
+                l.strobe = 0.0;
             }
         }
         // Figures switch hard: the most audible song chooses them.

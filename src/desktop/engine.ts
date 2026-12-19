@@ -9,6 +9,8 @@ import type {
   AiSettings,
   AiStatus,
   AudioSettings,
+  McSettings,
+  McStatus,
   AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
@@ -151,6 +153,12 @@ export interface MonitorInfo {
 
 export const audioSettings = () => invoke<AudioSettings>('audio_settings')
 export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const mcSettings = () => invoke<McSettings>('mc_settings')
+export const setMcSettings = (settings: McSettings) => invoke<void>('mc_set_settings', { settings })
+export const mcStatus = () => invoke<McStatus>('mc_status')
+export const mcStart = (text: string) => invoke<void>('mc_start', { text })
+export const mcEnd = (id: string | null) => invoke<void>('mc_end', { id })
+export const mcWrite = (what: string, language: string) => invoke<string>('mc_write', { what, language })
 export const audioRecord = (on: boolean) => invoke<string | null>('audio_record', { on })
 export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')

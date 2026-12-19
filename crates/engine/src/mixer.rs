@@ -92,6 +92,10 @@ pub struct Mixer {
     pub master_gain: f32,
     /// Master gain that `master_gain` glides to (volume rules).
     pub master_target: f32,
+    /// Ducking for announcements and the microphone (1.0 = none); glides
+    /// faster than the master so speech is understood at once.
+    pub duck_target: f32,
+    duck_gain: f32,
     /// Master peak limiter; None = off.
     pub limiter: Option<Limiter>,
     /// Set recording of the master output; None = off.
@@ -109,6 +113,8 @@ impl Mixer {
             paused: false,
             master_gain: 1.0,
             master_target: 1.0,
+            duck_target: 1.0,
+            duck_gain: 1.0,
             limiter: None,
             recorder: None,
         }
@@ -391,9 +397,24 @@ impl Mixer {
                 *s *= self.master_gain;
             }
         }
+        if self.duck_gain != self.duck_target || self.duck_gain != 1.0 {
+            // A full step in 0.4 s.
+            let step = 1.0 / (0.4 * self.rate.max(1) as f32);
+            for frame in out.as_chunks_mut::<2>().0 {
+                let diff = self.duck_target - self.duck_gain;
+                self.duck_gain += diff.clamp(-step, step);
+                frame[0] *= self.duck_gain;
+                frame[1] *= self.duck_gain;
+            }
+        }
         if let Some(l) = &mut self.limiter {
             l.process(out);
         }
+    }
+
+    /// Current ducking gain (1.0 = none).
+    pub fn duck_gain(&self) -> f32 {
+        self.duck_gain
     }
 }
 
@@ -526,6 +547,19 @@ mod tests {
         let mut out = vec![0.0; 2 * 500];
         m.render(&mut out);
         assert!((m.active_deck().speed - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ducking_glides_down_and_back() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.duck_target = 0.25;
+        let mut out = vec![0.0; 2 * 40];
+        m.render(&mut out);
+        assert!((out[2 * 39] - 0.25).abs() < 1e-4);
+        m.duck_target = 1.0;
+        m.render(&mut out);
+        assert!((m.duck_gain() - 1.0).abs() < 1e-6);
     }
 
     #[test]

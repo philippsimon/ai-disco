@@ -378,6 +378,36 @@ fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
 }
 
 #[tauri::command]
+fn mc_settings(engine: Eng) -> ai_disco_engine::announce::McSettings {
+    engine.mc_settings()
+}
+
+#[tauri::command]
+fn mc_set_settings(engine: Eng, settings: ai_disco_engine::announce::McSettings) {
+    engine.set_mc_settings(settings)
+}
+
+#[tauri::command]
+fn mc_status(engine: Eng) -> ai_disco_engine::announce::McStatus {
+    engine.mc_status()
+}
+
+#[tauri::command]
+fn mc_start(engine: Eng, text: String) {
+    engine.announce_start(&text)
+}
+
+#[tauri::command]
+fn mc_end(engine: Eng, id: Option<String>) {
+    engine.announce_end(id.as_deref())
+}
+
+#[tauri::command]
+async fn mc_write(engine: Eng<'_>, what: String, language: String) -> Result<String, String> {
+    engine.write_announcement(&what, &language).await
+}
+
+#[tauri::command]
 fn audio_record(engine: Eng, on: bool) -> Result<Option<String>, String> {
     engine
         .set_recording(on)
@@ -691,6 +721,12 @@ pub fn run() {
             audio_set_settings,
             audio_status,
             audio_record,
+            mc_settings,
+            mc_set_settings,
+            mc_status,
+            mc_start,
+            mc_end,
+            mc_write,
             video_settings,
             video_set_settings,
             video_new_key,
