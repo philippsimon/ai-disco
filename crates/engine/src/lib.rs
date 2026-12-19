@@ -45,6 +45,7 @@ pub mod updates;
 pub mod video;
 pub mod vj;
 pub mod volume;
+pub mod votes;
 
 use serde::Serialize;
 

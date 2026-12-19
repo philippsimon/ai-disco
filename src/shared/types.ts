@@ -796,3 +796,37 @@ export interface PlayRecord {
   crowd: number | null
   wished: boolean
 }
+
+// Guest votes and reactions (crates/engine/src/votes.rs)
+export type Reaction = 'fire' | 'love' | 'tooLoud'
+
+export interface VoteSettings {
+  enabled: boolean
+  promoteAt: number
+  flash: boolean
+}
+
+export interface ReactionCounts {
+  fire: number
+  love: number
+  tooLoud: number
+}
+
+export interface VoteSong {
+  id: string
+  title: string
+  artist: string | null
+  votes: number
+  mine: boolean
+}
+
+export interface GuestVotes {
+  open: boolean
+  upcoming: VoteSong[]
+  reactions: ReactionCounts
+}
+
+export interface DjFeedback {
+  reactions: ReactionCounts
+  voted: VoteSong[]
+}

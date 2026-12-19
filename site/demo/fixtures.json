@@ -248,6 +248,9 @@
     }
   },
   "ipc": {
+    "votes_feedback": {"reactions": {"fire": 7, "love": 3, "tooLoud": 1}, "voted": [{"id": "t5", "title": "Satellite Hearts", "artist": "Echo Avenue", "votes": 5, "mine": false}, {"id": "t4", "title": "Midnight Roller", "artist": "Velvet Engine", "votes": 2, "mine": true}]},
+    "votes_settings": {"enabled": true, "promoteAt": 3, "flash": true},
+    "votes_set_settings": null,
     "history_settings": {"enabled": true, "useInPlanning": true, "avoidLastEvent": false},
     "history_set_settings": null,
     "history_events": [{"id": "2026-12-19T19-00", "startedAt": 1766170800, "songs": 6, "skipped": 1}, {"id": "2026-11-28T18-30", "startedAt": 1764354600, "songs": 58, "skipped": 4}],
