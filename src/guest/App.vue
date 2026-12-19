@@ -10,6 +10,7 @@ const queue = ref<GuestQueue | null>(null)
 const mine = ref<GuestWish[]>([])
 const kind = ref<WishKind>('song')
 const text = ref('')
+const dedication = ref('')
 const name = ref(localStorage.getItem('ai-disco-guest-name') ?? '')
 const message = ref('')
 const error = ref('')
@@ -37,8 +38,9 @@ async function send() {
   sending.value = true
   try {
     localStorage.setItem('ai-disco-guest-name', name.value)
-    await api.wish(kind.value, text.value, name.value)
+    await api.wish(kind.value, text.value, name.value, dedication.value)
     text.value = ''
+    dedication.value = ''
     message.value = t('guest.thanks')
     await refresh()
   } catch (e) {
@@ -98,6 +100,13 @@ function status(w: GuestWish): string {
         required
       />
       <input v-model="name" :aria-label="t('guest.name')" :placeholder="t('guest.name')" maxlength="40" />
+      <input
+        v-model="dedication"
+        :aria-label="t('guest.dedication')"
+        :placeholder="t('guest.dedicationPlaceholder')"
+        maxlength="80"
+      />
+      <small class="hint">{{ t('guest.dedicationHint') }}</small>
       <button type="submit" :disabled="sending">{{ t('guest.send') }}</button>
     </form>
     <p v-else role="status">{{ t('guest.closed') }}</p>
@@ -112,6 +121,9 @@ function status(w: GuestWish): string {
             <span>{{ w.songs.length === 1 && w.kind === 'song' ? w.songs[0] : w.text }}</span>
             <small v-if="w.kind === 'style' && w.songs.length">{{ w.songs.join(' · ') }}</small>
             <small v-if="w.reason && w.status !== 'scheduled' && w.status !== 'blocked'">{{ w.reason }}</small>
+            <small v-if="w.dedication" data-testid="dedication">
+              “{{ w.dedication }}” · {{ t(`guest.dedicationStatus.${w.dedicationStatus}`) }}
+            </small>
           </div>
           <strong data-testid="wish-status">{{ status(w) }}</strong>
         </li>

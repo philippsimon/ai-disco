@@ -288,6 +288,17 @@ fn wishes_approve(engine: Eng, id: u64) -> Result<(), String> {
     engine.approve_wish(id)
 }
 
+/// VJ loops in the visuals folder.
+#[tauri::command]
+fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
+    engine.vj_loops().as_ref().clone()
+}
+
+#[tauri::command]
+fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
+    engine.decide_dedication(id, show)
+}
+
 #[tauri::command]
 fn wishes_reject(engine: Eng, id: u64) -> Result<(), String> {
     engine.reject_wish(id)
@@ -569,6 +580,12 @@ fn player_state(engine: Eng) -> PlayerState {
     engine.player.state()
 }
 
+/// Tempo to show per playlist song, by track id (analyses missing ones).
+#[tauri::command]
+fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
+    engine.playlist_tempos()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -616,6 +633,7 @@ pub fn run() {
             player_pause,
             player_crossfade,
             player_state,
+            playlist_tempos,
             remote_info,
             remote_set_password,
             lights_config,
@@ -643,6 +661,8 @@ pub fn run() {
             wishes_list,
             wishes_approve,
             wishes_reject,
+            wishes_dedication,
+            video_loops,
             guests_settings,
             guests_set_settings,
             images_list,

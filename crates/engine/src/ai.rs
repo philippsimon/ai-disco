@@ -480,6 +480,8 @@ mod tests {
             std::sync::Arc::new(Analysis {
                 version: 1,
                 bpm: 123.6,
+                bpm_start: None,
+                tempo_changes: false,
                 beats: vec![],
                 downbeats: vec![],
                 energy: vec![],
