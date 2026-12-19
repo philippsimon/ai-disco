@@ -161,7 +161,7 @@ const es: Messages = {
       moveDown: 'Bajar {track}',
       remove: 'Quitar {track}',
     },
-    transport: { crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}" },
+    transport: { crossfading: 'mezclando', crossfade: 'Crossfade {secs} s', label: "Sonando ahora", upNext: "A continuación: {track}", vocalsOff: "Sin voz", vocalsBack: "Con voz", vocalsOffHint: "Karaoke: quita la voz principal del centro de la mezcla estéreo y conserva el bajo. Funciona mejor con mezclas de estudio con la voz centrada." },
     remote: {
       button: 'Control desde el móvil',
       openOnPhone: 'Ábrelo en un móvil conectado a la misma wifi:',

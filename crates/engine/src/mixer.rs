@@ -41,6 +41,8 @@ pub struct Mixer {
     fade: Option<Fade>,
     pub paused: bool,
     pub master_gain: f32,
+    /// Karaoke: lead vocals removed from the output (#100).
+    pub vocals: crate::vocals::VocalRemover,
 }
 
 impl Mixer {
@@ -52,6 +54,7 @@ impl Mixer {
             fade: None,
             paused: false,
             master_gain: 1.0,
+            vocals: crate::vocals::VocalRemover::new(rate),
         }
     }
 
@@ -183,6 +186,7 @@ impl Mixer {
                 }
             }
         }
+        self.vocals.process(out);
         if self.master_gain != 1.0 {
             for s in out.iter_mut() {
                 *s *= self.master_gain;

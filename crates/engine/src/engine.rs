@@ -686,6 +686,15 @@ impl Engine {
         p
     }
 
+    /// Karaoke: lead vocals removed from the output (#100).
+    pub fn vocals_off(&self) -> bool {
+        lock(self.player.mixer()).vocals.enabled
+    }
+
+    pub fn set_vocals_off(&self, off: bool) {
+        lock(self.player.mixer()).vocals.enabled = off;
+    }
+
     /// Milliseconds on the show clock.
     pub fn clock_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0

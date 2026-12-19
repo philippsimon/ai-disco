@@ -168,7 +168,7 @@ const ar: Messages = {
       moveDown: 'نقل {track} لأسفل',
       remove: 'إزالة {track}',
     },
-    transport: { crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث', label: "يُعزف الآن", upNext: "التالي: {track}" },
+    transport: { crossfading: 'انتقال تدريجي جارٍ', crossfade: 'مدة الانتقال {secs} ث', label: "يُعزف الآن", upNext: "التالي: {track}", vocalsOff: "إيقاف الغناء", vocalsBack: "تشغيل الغناء", vocalsOffHint: "كاريوكي: يزيل الصوت الرئيسي من منتصف المزج الستيريو ويحافظ على الجهير. يعمل بشكل أفضل مع مزجات الاستوديو ذات الصوت المتمركز." },
     remote: {
       button: 'التحكم من الهاتف',
       openOnPhone: 'افتح الرابط على هاتف متصل بشبكة Wi-Fi نفسها:',

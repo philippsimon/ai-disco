@@ -161,7 +161,7 @@ const de: Messages = {
       moveDown: '{track} nach unten',
       remove: '{track} entfernen',
     },
-    transport: { crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}" },
+    transport: { crossfading: 'blendet über', crossfade: 'Überblendung {secs} s', label: "Läuft gerade", upNext: "Als Nächstes: {track}", vocalsOff: "Gesang aus", vocalsBack: "Gesang an", vocalsOffHint: "Karaoke: entfernt die Leadstimme aus der Mitte des Stereomixes und behält den Bass. Klappt am besten bei Studiomixen mit mittiger Stimme." },
     remote: {
       button: 'Handy-Fernbedienung',
       openOnPhone: 'Auf einem Handy im selben WLAN öffnen:',

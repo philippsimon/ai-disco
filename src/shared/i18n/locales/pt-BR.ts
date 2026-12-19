@@ -161,7 +161,7 @@ const ptBR: Messages = {
       moveDown: 'Mover {track} para baixo',
       remove: 'Remover {track}',
     },
-    transport: { crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}" },
+    transport: { crossfading: 'em transição', crossfade: 'Crossfade {secs} s', label: "Tocando agora", upNext: "A seguir: {track}", vocalsOff: "Sem voz", vocalsBack: "Com voz", vocalsOffHint: "Karaokê: remove a voz principal do centro da mixagem estéreo e mantém o grave. Funciona melhor em mixagens de estúdio com a voz centralizada." },
     remote: {
       button: 'Controle pelo celular',
       openOnPhone: 'Abra em um celular na mesma rede Wi-Fi:',

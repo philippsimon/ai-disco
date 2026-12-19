@@ -111,7 +111,7 @@
       "id": "karaoke",
       "icon": "🎤",
       "title": "Sing along",
-      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics.",
+      "text": "Karaoke on any screen: lyrics files with word timing, five artistic styles, an optional marker on the word being sung, and one colour scheme per song for lights, visuals and lyrics. Switch the lead vocals off to make any song real karaoke.",
       "status": "available",
       "screenshot": "desktop-video"
     },
