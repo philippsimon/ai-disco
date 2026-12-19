@@ -5,7 +5,6 @@ import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import TalkButton from '../../shared/TalkButton.vue'
 import { continueHold, micTalk } from '../engine'
-import { micTalk } from '../engine'
 import KaraokeToggle from './KaraokeToggle.vue'
 
 const props = defineProps<{ state: PlayerState }>()
