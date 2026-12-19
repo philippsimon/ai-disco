@@ -5,6 +5,7 @@ import type { MessageShape } from '../core'
 
 const en = {
   common: {
+    continueHold: "Continue ▶",
     talk: "Hold to talk",
     talking: "Talking – music down",
     language: 'Language',
@@ -306,6 +307,11 @@ const en = {
       onePerLine: 'One entry per line. Genres and artists also match when they are part of a longer name.',
     },
     playlist: {
+      hold: "Hold for the moment",
+      holdFor: "Hold options for {track}",
+      holdLoop: "Loop until “continue”",
+      holdChorus: "Start at the chorus",
+      holdMinutes: "Play for (min)",
       title: 'Playlist',
       empty: 'Add songs from the library.',
       now: 'now',

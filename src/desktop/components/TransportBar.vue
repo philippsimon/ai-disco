@@ -4,7 +4,7 @@ import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import TalkButton from '../../shared/TalkButton.vue'
-import { micTalk } from '../engine'
+import { continueHold, micTalk } from '../engine'
 
 const props = defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -86,6 +86,9 @@ const playing = computed(() => !!current.value && !props.state.paused)
       </button>
       <button type="button" class="next-btn" :disabled="state.playlist.length === 0" @click="emit('next')">
         {{ t('common.fadeToNext') }}
+      </button>
+      <button v-if="state.looping" type="button" class="primary" data-testid="continue" @click="continueHold()">
+        {{ t('common.continueHold') }}
       </button>
       <TalkButton :send="micTalk" />
       <label class="xfade">

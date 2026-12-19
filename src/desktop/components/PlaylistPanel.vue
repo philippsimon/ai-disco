@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { PlayerState } from '../../shared/types'
+import type { PlayerState, Hold } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
 import { playlistTempos } from '../engine'
@@ -11,7 +11,24 @@ const emit = defineEmits<{
   playNow: [index: number]
   remove: [index: number]
   move: [from: number, to: number]
+  hold: [trackId: string, hold: Hold | null]
 }>()
+
+const holdOpen = ref<string | null>(null)
+const NO_HOLD: Hold = { loopUntilContinue: false, fromChorus: false, playSecs: null }
+const holdOf = (id: string): Hold => props.state.holds?.[id] ?? NO_HOLD
+const isHeld = (id: string) => {
+  const h = holdOf(id)
+  return h.loopUntilContinue || h.fromChorus || h.playSecs !== null
+}
+function changeHold(id: string, patch: Partial<Hold>) {
+  const h = { ...holdOf(id), ...patch }
+  emit('hold', id, h.loopUntilContinue || h.fromChorus || h.playSecs !== null ? h : null)
+}
+function playMinutes(id: string, v: string) {
+  const m = Number(v)
+  changeHold(id, { playSecs: v === '' || !Number.isFinite(m) || m <= 0 ? null : Math.round(m * 60) })
+}
 
 const startsIn = computed(() => new Map(props.state.upcoming.map((u) => [u.index, u.startsInSecs])))
 const totalSecs = computed(() => props.state.playlist.reduce((s, x) => s + x.durationSecs, 0))
@@ -69,6 +86,18 @@ onUnmounted(() => clearInterval(timer))
           <button type="button" class="icon" :title="t('common.cut')" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l9-7zM16 5h3v14h-3z" /></svg>
           </button>
+          <button
+            type="button"
+            class="icon"
+            data-testid="hold"
+            :class="{ held: isHeld(track.id) }"
+            :aria-expanded="holdOpen === track.id"
+            :aria-label="t('desktop.playlist.holdFor', { track: trackLabel(track) })"
+            :title="t('desktop.playlist.hold')"
+            @click="holdOpen = holdOpen === track.id ? null : track.id"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 108 8h-2a6 6 0 11-1.8-4.3L14 10h6V4l-2.4 2.4A8 8 0 0012 4zm-1 4h2v5h-2z" /></svg>
+          </button>
           <button type="button" class="icon" :disabled="i === 0" :aria-label="t('desktop.playlist.moveUp', { track: trackLabel(track) })" @click="emit('move', i, i - 1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 7h4v5h4v-5h4z" /></svg>
           </button>
@@ -85,6 +114,27 @@ onUnmounted(() => clearInterval(timer))
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l10 12M17 6L7 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" /></svg>
           </button>
         </span>
+        <div v-if="holdOpen === track.id" class="hold" data-testid="hold-options">
+          <label>
+            <input type="checkbox" :checked="holdOf(track.id).loopUntilContinue" data-testid="hold-loop" @change="changeHold(track.id, { loopUntilContinue: ($event.target as HTMLInputElement).checked })" />
+            {{ t('desktop.playlist.holdLoop') }}
+          </label>
+          <label>
+            <input type="checkbox" :checked="holdOf(track.id).fromChorus" @change="changeHold(track.id, { fromChorus: ($event.target as HTMLInputElement).checked })" />
+            {{ t('desktop.playlist.holdChorus') }}
+          </label>
+          <label>
+            {{ t('desktop.playlist.holdMinutes') }}
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              class="minutes"
+              :value="holdOf(track.id).playSecs ? holdOf(track.id).playSecs! / 60 : ''"
+              @change="playMinutes(track.id, ($event.target as HTMLInputElement).value)"
+            />
+          </label>
+        </div>
       </li>
     </ol>
   </section>
@@ -98,6 +148,11 @@ h2 { margin: 0; font-size: 1.05rem; }
 ol { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
 li { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); min-width: 0; }
 li:hover { background: var(--surface-2); }
+li:has(.hold) { flex-wrap: wrap; }
+.hold { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding-inline-start: 1.8rem; font-size: 0.82rem; color: var(--muted); }
+.hold label { display: flex; gap: 0.35rem; align-items: center; }
+.hold .minutes { inline-size: 4.5rem; }
+.icon.held { color: var(--accent); }
 li.current { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent-2) 10%, transparent)); }
 li.past { opacity: 0.45; }
 .pos { flex: none; width: 1.6rem; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }

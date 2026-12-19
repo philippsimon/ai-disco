@@ -120,6 +120,9 @@ async function act(fn: () => Promise<unknown>) {
             {{ state.paused ? t('common.resume') : t('common.pause') }}
           </button>
           <button type="button" @click="act(() => api.next('fade'))">{{ t('common.fadeToNext') }}</button>
+          <button v-if="state.looping" type="button" class="primary" @click="act(() => api.continueHold())">
+            {{ t('common.continueHold') }}
+          </button>
           <TalkButton :send="(on) => act(() => api.talk(on))" />
         </div>
       </section>

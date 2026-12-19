@@ -729,6 +729,16 @@ impl Engine {
         }
     }
 
+    /// Sets how a song waits for its moment (None = plays normally).
+    pub fn set_hold(&self, track_id: &str, hold: Option<crate::player::Hold>) {
+        self.player.set_hold(track_id, hold);
+    }
+
+    /// The held moment is over: mix into the next song on the next downbeat.
+    pub fn continue_hold(&self) {
+        self.player.continue_hold();
+    }
+
     pub fn set_crossfade(&self, secs: f64) {
         self.player.set_crossfade(secs);
         let secs = self.player.state().crossfade_secs;

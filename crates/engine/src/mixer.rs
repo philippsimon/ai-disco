@@ -28,6 +28,8 @@ pub struct Deck {
     pub speed: f64,
     /// Fraction of a frame between `position` and the next one.
     frac: f64,
+    /// Loop from the first to the second frame (a held moment).
+    pub loop_frames: Option<(usize, usize)>,
 }
 
 impl Default for Deck {
@@ -40,6 +42,7 @@ impl Default for Deck {
             applied_gain: 1.0,
             speed: 1.0,
             frac: 0.0,
+            loop_frames: None,
         }
     }
 }
@@ -204,6 +207,20 @@ impl Mixer {
     pub fn finished(&self) -> bool {
         let d = self.active_deck();
         d.pcm.is_some() && d.remaining_frames() == 0 && self.fade.is_none()
+    }
+
+    /// Loops the playing deck between `range` seconds (None ends the loop).
+    pub fn set_loop(&mut self, range: Option<(f64, f64)>) {
+        let rate = self.rate as f64;
+        let d = &mut self.decks[self.active];
+        d.loop_frames = range
+            .filter(|(a, b)| b > a)
+            .map(|(a, b)| ((a.max(0.0) * rate) as usize, (b * rate) as usize));
+    }
+
+    /// True when the playing deck loops.
+    pub fn is_looping(&self) -> bool {
+        self.active_deck().loop_frames.is_some()
     }
 
     /// True while a crossfade waits for its start point.
@@ -372,6 +389,11 @@ impl Mixer {
                             let next = d.frac + d.speed;
                             d.position += next.floor() as usize;
                             d.frac = next.fract();
+                        }
+                        if let Some((from, to)) = d.loop_frames {
+                            if d.position >= to && d.position < to + 4 {
+                                d.position = from + (d.position - to);
+                            }
                         }
                     }
                 }
@@ -560,6 +582,22 @@ mod tests {
         m.duck_target = 1.0;
         m.render(&mut out);
         assert!((m.duck_gain() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn loop_repeats_a_range_until_released() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(1.0, 1000));
+        m.set_loop(Some((1.0, 2.0)));
+        assert!(m.is_looping());
+        let mut out = vec![0.0; 2 * 350];
+        m.render(&mut out);
+        // 0..200, then 100..200 once, then 50 more frames.
+        assert_eq!(m.active_deck().position, 150);
+        m.set_loop(None);
+        let mut out = vec![0.0; 2 * 100];
+        m.render(&mut out);
+        assert_eq!(m.active_deck().position, 250);
     }
 
     #[test]

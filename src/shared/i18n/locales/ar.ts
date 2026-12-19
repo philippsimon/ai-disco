@@ -2,6 +2,7 @@ import type { Messages } from './en'
 
 const ar: Messages = {
   common: {
+    continueHold: "متابعة ▶",
     talk: "اضغط مطولًا للتحدث",
     talking: "تتحدث الآن – الموسيقى منخفضة",
     language: 'اللغة',
@@ -304,6 +305,11 @@ const ar: Messages = {
       onePerLine: 'مُدخل واحد في كل سطر. تتطابق الأنواع والفنانون أيضًا إذا كانت جزءًا من اسم أطول.',
     },
     playlist: {
+      hold: "انتظر اللحظة المناسبة",
+      holdFor: "خيارات الانتظار لـ {track}",
+      holdLoop: "كرّر حتى «متابعة»",
+      holdChorus: "ابدأ من اللازمة",
+      holdMinutes: "شغّل لمدة (دقيقة)",
       title: 'قائمة التشغيل',
       empty: 'أضف أغاني من المكتبة.',
       now: 'الآن',

@@ -95,6 +95,16 @@ fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Op
 }
 
 #[tauri::command]
+fn player_set_hold(engine: Eng, track_id: String, hold: Option<ai_disco_engine::player::Hold>) {
+    engine.set_hold(&track_id, hold);
+}
+
+#[tauri::command]
+fn player_continue(engine: Eng) {
+    engine.continue_hold();
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -745,6 +755,8 @@ pub fn run() {
             playlist_set,
             player_switch,
             song_set_cues,
+            player_set_hold,
+            player_continue,
             player_next,
             player_pause,
             player_crossfade,

@@ -32,6 +32,17 @@ export interface PlayerState {
   /** Where the playing song starts and mixes out (detected or set by the DJ). */
   cueInSecs?: number
   cueOutSecs?: number | null
+  /** Held moments by track id (#108). */
+  holds?: Record<string, Hold>
+  /** The playing song loops until "continue". */
+  looping?: boolean
+}
+
+/** How a song waits for its moment (#108). */
+export interface Hold {
+  loopUntilContinue: boolean
+  fromChorus: boolean
+  playSecs: number | null
 }
 
 // Lights (crates/engine/src/lights/fixture.rs)

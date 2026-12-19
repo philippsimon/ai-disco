@@ -493,6 +493,8 @@ mod tests {
             error: None,
             cue_in_secs: 0.0,
             cue_out_secs: None,
+            holds: Default::default(),
+            looping: false,
         }
     }
 

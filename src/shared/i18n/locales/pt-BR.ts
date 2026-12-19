@@ -2,6 +2,7 @@ import type { Messages } from './en'
 
 const ptBR: Messages = {
   common: {
+    continueHold: "Continuar ▶",
     talk: "Segure para falar",
     talking: "Falando – música baixa",
     language: 'Idioma',
@@ -297,6 +298,11 @@ const ptBR: Messages = {
       onePerLine: 'Uma entrada por linha. Gêneros e artistas também valem quando fazem parte de um nome maior.',
     },
     playlist: {
+      hold: "Segurar para o momento",
+      holdFor: "Opções de espera para {track}",
+      holdLoop: "Repetir até “continuar”",
+      holdChorus: "Começar no refrão",
+      holdMinutes: "Tocar por (min)",
       title: 'Playlist',
       empty: 'Adicione músicas da biblioteca.',
       now: 'agora',

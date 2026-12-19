@@ -17,6 +17,7 @@ import type {
   McStatus,
   AudioStatus,
   GeneratedPlaylist,
+  Hold,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
@@ -70,6 +71,10 @@ export const setPaused = (paused: boolean) => invoke<void>('player_pause', { pau
 /** Sets the DJ's start and mix-out point of a song; null = detected. */
 export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
   invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
+/** Sets how a song waits for its moment; null = plays normally. */
+export const setHold = (trackId: string, hold: Hold | null) => invoke<void>('player_set_hold', { trackId, hold })
+/** The held moment is over: mix into the next song on the next downbeat. */
+export const continueHold = () => invoke<void>('player_continue')
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */

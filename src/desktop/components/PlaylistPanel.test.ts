@@ -36,4 +36,11 @@ describe('PlaylistPanel', () => {
     await w.get('[aria-label="Fade to Band – Three"]').trigger('click')
     expect(w.emitted('fadeTo')).toEqual([[2]])
   })
+
+  it('sets a song to loop until the DJ continues', async () => {
+    const w = mount(PlaylistPanel, { props: { state } })
+    await w.findAll('[data-testid=hold]')[1]!.trigger('click')
+    await w.get('[data-testid=hold-loop]').setValue(true)
+    expect(w.emitted('hold')).toEqual([['b', { loopUntilContinue: true, fromChorus: false, playSecs: null }]])
+  })
 })

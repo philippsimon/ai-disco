@@ -166,6 +166,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"
         @move="move"
+        @hold="engine.setHold"
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
