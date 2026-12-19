@@ -100,6 +100,16 @@ pub struct SongRecord {
     pub duration_secs: f64,
     pub bpm: Option<f64>,
     pub sections: Vec<SectionSummary>,
+    /// Detected start of the music and mix-out point, in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_cue_in: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_cue_out: Option<f64>,
+    /// The DJ's own start and mix-out points; they win over the detected ones.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue_in: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cue_out: Option<f64>,
     /// Free notes by the DJ.
     pub notes: String,
     pub scenes: Vec<LightScene>,
@@ -374,6 +384,8 @@ impl SongDb {
         r.duration_secs = round(t.duration_secs, 1);
         if let Some(a) = a {
             r.bpm = Some(round(a.bpm, 1));
+            r.detected_cue_in = Some(round(a.cue_in, 2));
+            r.detected_cue_out = a.cue_out.map(|v| round(v, 2));
             r.sections = a
                 .sections
                 .iter()
@@ -473,6 +485,7 @@ mod tests {
                 energy: 0.4567,
             }],
             duration: 251.2,
+            ..Default::default()
         }
     }
 

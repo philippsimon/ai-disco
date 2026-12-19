@@ -13,7 +13,7 @@ use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
 use ai_disco_engine::rules::ContentRules;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -61,6 +61,38 @@ async fn demo_start(
 }
 
 #[tauri::command]
+fn updates_settings(engine: Eng) -> ai_disco_engine::updates::UpdateSettings {
+    engine.update_settings_get()
+}
+
+#[tauri::command]
+fn updates_set_settings(engine: Eng, settings: ai_disco_engine::updates::UpdateSettings) {
+    engine.set_update_settings(settings);
+}
+
+#[tauri::command]
+async fn updates_check(
+    engine: Eng<'_>,
+) -> Result<Option<ai_disco_engine::updates::UpdateInfo>, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.check_for_update())
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a release page of this project in the browser (no other URLs).
+#[tauri::command]
+fn updates_open(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://github.com/philippsimon/ai-disco/releases/") {
+        return Err("not a release page".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
@@ -90,6 +122,11 @@ fn player_pause(engine: Eng, paused: bool) {
 }
 
 #[tauri::command]
+fn song_set_cues(engine: Eng, track_id: String, cue_in: Option<f64>, cue_out: Option<f64>) {
+    engine.set_cue_points(&track_id, cue_in, cue_out);
+}
+
+#[tauri::command]
 fn player_crossfade(engine: Eng, secs: f64) {
     engine.set_crossfade(secs);
 }
@@ -108,6 +145,12 @@ fn lights_set_config(engine: Eng, config: LightConfig) {
 #[tauri::command]
 fn lights_focus(engine: Eng, focus: Option<ai_disco_engine::lights::targets::Focus>) {
     engine.lights.set_focus(focus);
+}
+
+/// Triggers a live light effect, snapped to the beat.
+#[tauri::command]
+fn lights_live(engine: Eng, fx: ai_disco_engine::lights::live::LiveFx) {
+    engine.lights.live(fx);
 }
 
 #[tauri::command]
@@ -417,6 +460,21 @@ fn images_set_settings(engine: Eng, settings: ImageSettings) {
 }
 
 #[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_status(engine: Eng) -> ai_disco_engine::engine::AudioStatus {
+    engine.audio_status()
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
+}
+
+#[tauri::command]
 fn video_settings(engine: Eng) -> VideoSettings {
     engine.video_settings()
 }
@@ -633,6 +691,7 @@ fn playlist_tempos(engine: Eng) -> std::collections::HashMap<String, f64> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let settings = app
                 .path()
@@ -670,9 +729,14 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            updates_settings,
+            updates_set_settings,
+            updates_check,
+            updates_open,
             demo_start,
             playlist_set,
             player_switch,
+            song_set_cues,
             player_next,
             player_pause,
             player_crossfade,
@@ -683,6 +747,7 @@ pub fn run() {
             lights_config,
             lights_set_config,
             lights_focus,
+            lights_live,
             lights_profiles,
             lights_serial_ports,
             lights_import_ofl,
@@ -720,6 +785,9 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
+            audio_status,
             video_settings,
             video_set_settings,
             video_new_key,

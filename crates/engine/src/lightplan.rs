@@ -520,6 +520,7 @@ mod tests {
             energy: vec![],
             sections: vec![],
             duration: 60.0,
+            ..Default::default()
         };
         let plan = LightPlan {
             sections: vec![SectionPlan {

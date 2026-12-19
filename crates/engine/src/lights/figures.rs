@@ -205,6 +205,7 @@ mod tests {
                 sec(16.0, 48.0, SectionKind::Chorus),
             ],
             duration: 100.0,
+            ..Default::default()
         }
     }
 

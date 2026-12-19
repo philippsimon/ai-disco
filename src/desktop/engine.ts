@@ -11,11 +11,14 @@ import type {
   AiProvider,
   AiSettings,
   AiStatus,
+  AudioSettings,
+  AudioStatus,
   GeneratedPlaylist,
   ImageSettings,
   ImageUpdate,
   GuestSettings,
   LightConfig,
+  LiveFx,
   LightStatus,
   LoopClip,
   Mood,
@@ -28,6 +31,8 @@ import type {
   Profile,
   Track,
   Transition,
+  UpdateInfo,
+  UpdateSettings,
   VideoSettings,
   Wish,
 } from '../shared/types'
@@ -55,6 +60,11 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+/** New-version notice (crates/engine/src/updates.rs). */
+export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
+export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
+export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
+export const openRelease = (url: string) => invoke<void>('updates_open', { url })
 /** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
 export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
@@ -62,6 +72,9 @@ export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
 export const next = (transition: Transition) => invoke<void>('player_next', { transition })
 export const setPaused = (paused: boolean) => invoke<void>('player_pause', { paused })
+/** Sets the DJ's start and mix-out point of a song; null = detected. */
+export const setCuePoints = (trackId: string, cueIn: number | null, cueOut: number | null) =>
+  invoke<void>('song_set_cues', { trackId, cueIn, cueOut })
 export const setCrossfade = (secs: number) => invoke<void>('player_crossfade', { secs })
 export const playerState = () => invoke<PlayerState>('player_state')
 /** Tempo to show per playlist song, by track id; missing songs get analysed in the background. */
@@ -92,6 +105,8 @@ export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 /** Aims a moving head by hand while calibrating a target; null ends it. */
 export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
+/** Triggers a live light effect (snapped to the beat). */
+export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
 /** Lets the DJ pick an Open Fixture Library JSON file; null if cancelled. */
 export async function pickFixtureFile(): Promise<string | null> {
@@ -162,6 +177,9 @@ export interface MonitorInfo {
   primary: boolean
 }
 
+export const audioSettings = () => invoke<AudioSettings>('audio_settings')
+export const audioStatus = () => invoke<AudioStatus>('audio_status')
+export const setAudioSettings = (settings: AudioSettings) => invoke<void>('audio_set_settings', { settings })
 export const videoSettings = () => invoke<VideoSettings>('video_settings')
 export const setVideoSettings = (settings: VideoSettings) => invoke<void>('video_set_settings', { settings })
 export const videoNewKey = () => invoke<string>('video_new_key')
