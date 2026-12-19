@@ -13,6 +13,7 @@ import type {
   ControlAction,
   ControlSettings,
   MidiStatus,
+  CueParts,
   CueSettings,
   CueStatus,
   DemoInfo,
@@ -359,6 +360,7 @@ export const cuePlay = (trackId: string, from: number | null = null) => invoke<v
 export const cueStop = () => invoke<void>('cue_stop')
 export const cueSeek = (secs: number) => invoke<void>('cue_seek', { secs })
 export const cueStatus = () => invoke<CueStatus>('cue_status')
+export const cueParts = (trackId: string) => invoke<CueParts | null>('cue_parts', { trackId })
 export const micSettings = () => invoke<MicSettings>('mic_settings')
 export const setMicSettings = (settings: MicSettings) => invoke<void>('mic_set_settings', { settings })
 export const micTalk = (on: boolean) => invoke<void>('mic_talk', { on })
