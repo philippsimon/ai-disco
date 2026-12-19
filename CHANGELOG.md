@@ -4,6 +4,7 @@
 
 ### Features
 
+* let guests vote for upcoming songs and react to the playing one ([#158](https://github.com/philippsimon/ai-disco/pull/158))
 * remember played songs and learn floor fillers for planning ([#150](https://github.com/philippsimon/ai-disco/pull/150))
 * save and reuse playlists and event templates ([#130](https://github.com/philippsimon/ai-disco/pull/130))
 * plan the evening in phases with their own mood and energy ([#147](https://github.com/philippsimon/ai-disco/pull/147))
