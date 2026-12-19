@@ -803,6 +803,11 @@ impl Engine {
         }
     }
 
+    /// The video's length, once a window reported it.
+    pub(crate) fn youtube_duration(&self, video_id: &str) -> Option<f64> {
+        lock(&self.youtube.state).durations.get(video_id).copied()
+    }
+
     /// Applies the saved settings at start.
     pub(crate) fn youtube_init(&self) {
         LOOPBACK.store(self.settings().youtube.loopback, Ordering::Relaxed);
@@ -996,6 +1001,8 @@ mod tests {
         let st = engine.player.state();
         assert_eq!(st.playlist[1].title, "Second");
         assert_eq!(st.playlist[1].duration_secs, 8.0);
+        // A deck loaded before the length was known still ends with the video.
+        assert_eq!(engine.track_hints(&st.playlist[1].id).cue_out, Some(8.0));
 
         // At 2x a 48 kHz context hears 48 000 samples per video second
         // (after halving); the blocks arrive in video time.

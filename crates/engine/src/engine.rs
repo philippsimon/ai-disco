@@ -793,10 +793,19 @@ impl Engine {
             .get(track_id)
             .map(|r| (r.cue_in, r.cue_out))
             .unwrap_or_default();
+        let cue_out = dj_out.or(a.as_ref().and_then(|a| a.cue_out));
+        // A YouTube song's silent deck may be longer than the video (its
+        // length was unknown when it was loaded): end with the video.
+        let video_end =
+            crate::youtube::video_of_track(track_id).and_then(|v| self.youtube_duration(v));
+        let cue_out = match (cue_out, video_end) {
+            (Some(o), Some(e)) => Some(o.min(e)),
+            (o, e) => o.or(e),
+        };
         crate::player::TrackHints {
             gain: self.track_gain(track_id),
             cue_in: dj_in.or(a.as_ref().map(|a| a.cue_in)).unwrap_or(0.0),
-            cue_out: dj_out.or(a.as_ref().and_then(|a| a.cue_out)),
+            cue_out,
             analysis: a,
         }
     }
