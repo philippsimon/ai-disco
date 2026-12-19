@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode::Pcm;
 
 /// Bump when the algorithm changes, so cached results are recomputed.
-pub const ANALYSIS_VERSION: u32 = 5;
+pub const ANALYSIS_VERSION: u32 = 6;
 
 const FRAME: usize = 1024;
 const HOP: usize = 512;
@@ -95,6 +95,24 @@ impl Analysis {
         Some((i - 1, ((t - b) / (next - b)).clamp(0.0, 1.0)))
     }
 
+    /// Tempo of the music around `t` from the beats nearby (the beats follow
+    /// tempo changes); the song's tempo where there are too few beats.
+    pub fn tempo_at(&self, t: f64) -> f64 {
+        let i = self.beats.partition_point(|b| *b <= t);
+        let from = i.saturating_sub(4);
+        let to = (i + 4).min(self.beats.len());
+        let mut gaps: Vec<f64> = self.beats[from..to]
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|g| *g > 0.0)
+            .collect();
+        if gaps.len() < 2 {
+            return self.bpm;
+        }
+        gaps.sort_by(f64::total_cmp);
+        60.0 / gaps[gaps.len() / 2]
+    }
+
     pub fn energy_at(&self, t: f64) -> f32 {
         let i = (t / ENERGY_STEP).max(0.0) as usize;
         self.energy.get(i).copied().unwrap_or(0.0)
@@ -129,9 +147,10 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
     // Flux frame i is centred at i * hop + FRAME / 2.
     let offset = FRAME as f64 / 2.0 / rate;
     let rough_bpm = estimate_tempo(&flux, hop_secs);
-    let grid = beat_grid(&flux, hop_secs, rough_bpm, duration - offset);
-    let snapped = snap_beats(&grid, &flux, hop_secs, 60.0 / rough_bpm);
-    let fitted = refine_bpm(&snapped);
+    // Beat tracking: the beats follow the music where it drifts, speeds
+    // up or slows down, instead of one evenly spaced grid (#197).
+    let tracked = track_beats(&flux, hop_secs, rough_bpm, duration - offset);
+    let fitted = refine_bpm(&tracked);
     let bpm = fitted.unwrap_or(rough_bpm);
     let windows = window_tempos(&flux, hop_secs);
     let bpm_start = windows.first().copied().flatten();
@@ -140,7 +159,7 @@ pub fn analyze(pcm: &Pcm) -> Analysis {
             .iter()
             .flatten()
             .any(|w| !same_tempo(*w, bpm, TEMPO_TOLERANCE));
-    let beats: Vec<f64> = beat_grid_fit(&snapped, bpm, duration - offset)
+    let beats: Vec<f64> = tracked
         .into_iter()
         .map(|b| ((b + offset) * 1000.0).round() / 1000.0)
         .collect();
@@ -421,27 +440,188 @@ fn refine_bpm(beats: &[f64]) -> Option<f64> {
     (period > 0.0).then(|| ((60.0 / period) * 10.0).round() / 10.0)
 }
 
-/// Evenly spaced beats at `bpm` whose phase best fits the snapped beats.
-fn beat_grid_fit(snapped: &[f64], bpm: f64, duration: f64) -> Vec<f64> {
-    let period = 60.0 / bpm;
-    // Circular mean of the beat phases.
-    let (mut sx, mut sy) = (0.0f64, 0.0f64);
-    for b in snapped {
-        let a = 2.0 * std::f64::consts::PI * (b / period).fract();
-        sx += a.cos();
-        sy += a.sin();
+/// Length of the windows the local tempo is measured in, and their step.
+const LOCAL_WINDOW_SECS: f64 = 8.0;
+const LOCAL_STEP_SECS: f64 = 2.0;
+/// How far the local tempo may move from the song's tempo (factor).
+const LOCAL_RANGE: f64 = 1.3;
+/// How strictly beats keep the local tempo (dynamic programming penalty
+/// for a beat interval that differs from the local beat period).
+const TIGHTNESS: f64 = 100.0;
+
+/// Beat period (in frames) for every frame: the tempo of the
+/// [`LOCAL_WINDOW_SECS`] around it, kept near the song's tempo so it does
+/// not jump to double or half time. Weak windows (breaks) take the song's.
+fn local_periods(flux: &[f32], hop_secs: f64, period: f64) -> Vec<f64> {
+    let n = flux.len();
+    let win = (LOCAL_WINDOW_SECS / hop_secs) as usize;
+    let step = ((LOCAL_STEP_SECS / hop_secs) as usize).max(1);
+    let min_lag = ((period / LOCAL_RANGE).floor() as usize).max(2);
+    let max_lag = (period * LOCAL_RANGE).ceil() as usize;
+    if n < win || max_lag * 3 > win {
+        return vec![period; n];
     }
-    let mut phase = sy.atan2(sx) / (2.0 * std::f64::consts::PI) * period;
-    if phase < 0.0 {
-        phase += period;
+    // (centre frame, period) per window.
+    let mut points: Vec<(f64, f64)> = Vec::new();
+    let mut start = 0;
+    while start + win <= n {
+        let w = &flux[start..start + win];
+        let mean = w.iter().sum::<f32>() / win as f32;
+        let x: Vec<f32> = w.iter().map(|v| v - mean).collect();
+        let energy: f64 = x.iter().map(|v| (v * v) as f64).sum::<f64>() / win as f64;
+        let ac = |lag: usize| -> f64 {
+            (lag..win).map(|i| (x[i] * x[i - lag]) as f64).sum::<f64>() / (win - lag) as f64
+        };
+        let mut best = (0usize, f64::MIN);
+        for lag in min_lag..=max_lag {
+            let v = ac(lag);
+            if v > best.1 {
+                best = (lag, v);
+            }
+        }
+        let centre = (start + win / 2) as f64;
+        // A clear periodicity: interpolate the peak; else the song's tempo.
+        let p = if energy > 1e-9 && best.1 > 0.2 * energy && best.0 > min_lag && best.0 < max_lag {
+            let (a, b, c) = (ac(best.0 - 1), best.1, ac(best.0 + 1));
+            let denom = a - 2.0 * b + c;
+            let shift = if denom.abs() > 1e-12 {
+                (0.5 * (a - c) / denom).clamp(-0.5, 0.5)
+            } else {
+                0.0
+            };
+            best.0 as f64 + shift
+        } else {
+            period
+        };
+        points.push((centre, p));
+        start += step;
     }
-    let mut out = Vec::new();
-    let mut t = phase;
+    // Median of three neighbouring windows against single outliers.
+    let smooth: Vec<(f64, f64)> = (0..points.len())
+        .map(|i| {
+            let mut v: Vec<f64> = points[i.saturating_sub(1)..(i + 2).min(points.len())]
+                .iter()
+                .map(|p| p.1)
+                .collect();
+            v.sort_by(f64::total_cmp);
+            (points[i].0, v[v.len() / 2])
+        })
+        .collect();
+    (0..n)
+        .map(|f| {
+            let f = f as f64;
+            let i = smooth.partition_point(|p| p.0 <= f);
+            match (i.checked_sub(1).map(|j| smooth[j]), smooth.get(i)) {
+                (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (f - a.0) / (b.0 - a.0),
+                (Some(a), None) => a.1,
+                (None, Some(b)) => b.1,
+                (None, None) => period,
+            }
+        })
+        .collect()
+}
+
+/// Beats that follow the music (dynamic programming beat tracking after
+/// Ellis 2007): every beat sits on a strong onset, and the interval to the
+/// previous beat stays close to the local beat period. Returns beat times
+/// (frame centres, sub-frame accurate) covering the whole song; before the
+/// first and after the last tracked beat the local period continues.
+fn track_beats(flux: &[f32], hop_secs: f64, bpm: f64, duration: f64) -> Vec<f64> {
+    let n = flux.len();
+    let period = 60.0 / bpm / hop_secs;
+    if n < 4 || !period.is_finite() || period < 2.0 {
+        return Vec::new();
+    }
+    let periods = local_periods(flux, hop_secs, period);
+    // Onset strength in units of its standard deviation.
+    let mean = flux.iter().map(|v| *v as f64).sum::<f64>() / n as f64;
+    let sd = (flux.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
+    let onset: Vec<f64> = flux.iter().map(|v| *v as f64 / sd.max(1e-9)).collect();
+    let mut score = vec![0f64; n];
+    let mut back: Vec<Option<usize>> = vec![None; n];
+    for i in 0..n {
+        let p = periods[i];
+        let lo = i.saturating_sub((2.0 * p).round() as usize);
+        let hi = i.saturating_sub((p / 2.0).round() as usize);
+        let mut best: Option<(usize, f64)> = None;
+        if i >= (p / 2.0).round() as usize {
+            for (j, prev) in score.iter().enumerate().take(hi + 1).skip(lo) {
+                let d = ((i - j) as f64 / p).ln();
+                let v = prev - TIGHTNESS * d * d;
+                if best.is_none_or(|b| v > b.1) {
+                    best = Some((j, v));
+                }
+            }
+        }
+        match best {
+            Some((j, v)) if v > 0.0 => {
+                score[i] = onset[i] + v;
+                back[i] = Some(j);
+            }
+            _ => score[i] = onset[i],
+        }
+    }
+    // The last beat: the last local maximum of the score that is not weak
+    // (the score grows along the song, so the global maximum is no help).
+    let peaks: Vec<usize> = (1..n.saturating_sub(1))
+        .filter(|&i| score[i] > score[i - 1] && score[i] >= score[i + 1])
+        .collect();
+    let mut values: Vec<f64> = peaks.iter().map(|&i| score[i]).collect();
+    values.sort_by(f64::total_cmp);
+    let Some(median) = values.get(values.len() / 2).copied() else {
+        return Vec::new();
+    };
+    let Some(mut i) = peaks
+        .iter()
+        .rev()
+        .copied()
+        .find(|&i| score[i] >= 0.5 * median)
+    else {
+        return Vec::new();
+    };
+    let mut frames = vec![i];
+    while let Some(j) = back[i] {
+        frames.push(j);
+        i = j;
+    }
+    frames.reverse();
+    // Sub-frame position from the onset peak around each beat frame.
+    let mut beats: Vec<f64> = frames
+        .iter()
+        .map(|&f| {
+            let shift = if f > 0 && f + 1 < n {
+                let (a, b, c) = (flux[f - 1] as f64, flux[f] as f64, flux[f + 1] as f64);
+                let denom = a - 2.0 * b + c;
+                if b >= a && b >= c && denom.abs() > 1e-12 {
+                    (0.5 * (a - c) / denom).clamp(-0.5, 0.5)
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+            (f as f64 + shift) * hop_secs
+        })
+        .collect();
+    // Continue at the local period to the start and the end of the song.
+    let period_at = |t: f64| {
+        let f = ((t / hop_secs).round().max(0.0) as usize).min(n - 1);
+        periods[f] * hop_secs
+    };
+    let mut head = Vec::new();
+    let mut t = beats[0] - period_at(beats[0]);
+    while t >= 0.0 {
+        head.push(t);
+        t -= period_at(t);
+    }
+    head.reverse();
+    let mut t = beats[beats.len() - 1] + period_at(beats[beats.len() - 1]);
     while t < duration {
-        out.push(t);
-        t += period;
+        beats.push(t);
+        t += period_at(t);
     }
-    out
+    head.extend(beats);
+    head.into_iter().filter(|b| *b < duration).collect()
 }
 
 /// Every fourth beat, starting where the kick is strongest.
@@ -629,6 +809,93 @@ mod tests {
                 assert!(err < 0.025, "{bpm} BPM: beat {beat} is {err:.3} s off");
             }
         }
+    }
+
+    /// Clicks at the given times (accent on every fourth), like `clicks`.
+    fn clicks_at(times: &[f64], secs: f64) -> Pcm {
+        let rate = 44_100u32;
+        let frames = (secs * rate as f64) as usize;
+        let mut samples = vec![0f32; frames * 2];
+        for (k, t) in times.iter().enumerate() {
+            let start = (t * rate as f64) as usize;
+            if start >= frames {
+                break;
+            }
+            let (freq, amp) = if k % 4 == 0 {
+                (60.0, 0.9)
+            } else {
+                (1500.0, 0.5)
+            };
+            for i in 0..(rate as usize / 25).min(frames - start) {
+                let env = (-(i as f32) / (rate as f32 / 120.0)).exp();
+                let v =
+                    amp * env * (2.0 * std::f32::consts::PI * freq * i as f32 / rate as f32).sin();
+                samples[(start + i) * 2] = v;
+                samples[(start + i) * 2 + 1] = v;
+            }
+        }
+        Pcm { rate, samples }
+    }
+
+    /// Beat times from a tempo curve (BPM at time t).
+    fn times(secs: f64, bpm: impl Fn(f64) -> f64) -> Vec<f64> {
+        let mut out = Vec::new();
+        let mut t = 0.25;
+        while t < secs {
+            out.push(t);
+            t += 60.0 / bpm(t);
+        }
+        out
+    }
+
+    /// Every real beat (away from the ends) has a detected beat within
+    /// 25 ms, and there are no extra beats in between.
+    fn assert_follows(a: &Analysis, truth: &[f64], secs: f64) {
+        for t in truth.iter().filter(|t| **t > 3.0 && **t < secs - 3.0) {
+            let err = a
+                .beats
+                .iter()
+                .map(|b| (b - t).abs())
+                .fold(f64::MAX, f64::min);
+            assert!(err < 0.025, "beat at {t:.3} missed by {err:.3} s");
+        }
+        let inner = |v: &[f64]| v.iter().filter(|t| **t > 3.0 && **t < secs - 3.0).count();
+        let (found, real) = (inner(&a.beats) as i64, inner(truth) as i64);
+        assert!((found - real).abs() <= 1, "{found} beats for {real}");
+    }
+
+    #[test]
+    fn beats_follow_a_tempo_that_speeds_up() {
+        // A band speeding up from 116 to 132 BPM over 40 s.
+        let secs = 40.0;
+        let truth = times(secs, |t| 116.0 + 16.0 * t / secs);
+        let a = analyze(&clicks_at(&truth, secs));
+        assert_follows(&a, &truth, secs);
+    }
+
+    #[test]
+    fn beats_follow_a_band_that_drags_and_rushes() {
+        // 120 BPM, a slower part (110) in the middle and slight human timing.
+        let secs = 50.0;
+        let truth: Vec<f64> = times(secs, |t| {
+            if (18.0..32.0).contains(&t) {
+                110.0
+            } else {
+                120.0
+            }
+        })
+        .into_iter()
+        .enumerate()
+        .map(|(k, t)| t + 0.008 * ((k * 7 % 5) as f64 - 2.0))
+        .collect();
+        let a = analyze(&clicks_at(&truth, secs));
+        assert_follows(&a, &truth, secs);
+        assert!(
+            (a.tempo_at(25.0) - 110.0).abs() < 3.0,
+            "{}",
+            a.tempo_at(25.0)
+        );
+        assert!((a.tempo_at(8.0) - 120.0).abs() < 3.0, "{}", a.tempo_at(8.0));
     }
 
     #[test]
