@@ -81,6 +81,9 @@ export interface EngineInfo {
 
 export const inApp = () => isTauri()
 
+/** Toggles real full screen (no title bar, no task bar); returns the new state (#188). */
+export const toggleFullscreen = () => invoke<boolean>('window_toggle_fullscreen')
+
 /** Engine name and version, or null when running in a plain browser (vite dev). */
 export async function engineInfo(): Promise<EngineInfo | null> {
   if (!isTauri()) return null
