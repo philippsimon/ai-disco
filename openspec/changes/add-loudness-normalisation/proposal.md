@@ -9,7 +9,7 @@ crossfade the volume jumps, which is the most common complaint at parties
 ## What Changes
 
 - The track analysis measures integrated loudness (EBU R128 / BS.1770) and
-  caches it with the beat grid (analysis version 2).
+  caches it with the beat grid (analysis version 3).
 - Each deck plays with a gain that brings its song to a target loudness
   (default -14 LUFS, at most 12 dB down or 9 dB up). Gain changes glide so
   they never click.

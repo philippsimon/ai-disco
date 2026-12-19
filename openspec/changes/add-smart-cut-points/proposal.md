@@ -10,7 +10,7 @@ already fading (issue #84).
 
 - The analysis detects a cue-in point (end of leading silence) and a
   cue-out point (start of a fade-out, trailing silence or the gap before a
-  hidden track); analysis version 3.
+  hidden track); analysis version 4.
 - Songs start at their cue-in point; the automix starts the crossfade so
   that it ends at the cue-out point, and the upcoming start times use the
   same points.
