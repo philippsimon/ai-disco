@@ -657,3 +657,40 @@ export interface DemoInfo {
   rigAdded: boolean
   folder: string
 }
+
+/** Live control (crates/engine/src/control.rs). */
+export type ControlAction =
+  | { type: 'next' }
+  | { type: 'cut' }
+  | { type: 'playPause' }
+  | { type: 'blackout' }
+  | { type: 'fogOff' }
+  | { type: 'master' }
+  | { type: 'look'; look: string }
+  | { type: 'blinder' }
+  | { type: 'strobeBurst' }
+  | { type: 'colourHit'; hue: number }
+export type ControlActionType = ControlAction['type']
+/** A MIDI note (pads, keys) or controller (knobs, faders) on a channel 0..15. */
+export interface MidiTrigger {
+  cc: boolean
+  channel: number
+  number: number
+}
+export interface ControlBinding {
+  action: ControlAction
+  /** `KeyboardEvent.code` with modifiers, e.g. "Shift+KeyB"; '' = none. */
+  key: string
+  midi: MidiTrigger | null
+}
+export interface ControlSettings {
+  midi: boolean
+  keys: boolean
+  bindings: ControlBinding[]
+}
+export interface MidiStatus {
+  ports: string[]
+  learning: number | null
+  last: MidiTrigger | null
+  error: string | null
+}

@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lights::live::LiveFx;
+
 /// What a button, pad, knob or key does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -26,6 +28,12 @@ pub enum Action {
     /// Trigger a look from the look library (again = back to automatic).
     Look {
         look: String,
+    },
+    /// Live hits on the beat (see `lights::live`).
+    Blinder,
+    StrobeBurst,
+    ColourHit {
+        hue: f32,
     },
 }
 
@@ -80,6 +88,8 @@ impl Default for ControlSettings {
                 key(Action::PlayPause, "Space"),
                 key(Action::Blackout, "KeyB"),
                 key(Action::FogOff, "KeyF"),
+                key(Action::Blinder, "KeyW"),
+                key(Action::StrobeBurst, "KeyS"),
                 key(Action::Master, ""),
             ],
         }
@@ -265,6 +275,9 @@ impl crate::engine::Engine {
                 };
                 self.set_light_config(c);
             }
+            Action::Blinder => self.lights.live(LiveFx::Blinder),
+            Action::StrobeBurst => self.lights.live(LiveFx::StrobeBurst),
+            Action::ColourHit { hue } => self.lights.live(LiveFx::ColourHit { hue: *hue }),
         }
     }
 
@@ -477,6 +490,13 @@ mod tests {
         // Nothing to play: next and pause do not fail.
         e.control(&Action::Next, 1.0);
         e.control(&Action::PlayPause, 1.0);
+        e.control(&Action::Blinder, 1.0);
+        // The light loop shows it within a few frames.
+        let start = std::time::Instant::now();
+        while e.lights.status().live.is_empty() {
+            assert!(start.elapsed() < std::time::Duration::from_secs(2));
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         e.midi_learn(Some(2));
         assert_eq!(e.midi_status().learning, Some(2));
     }

@@ -4,6 +4,9 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  ControlAction,
+  ControlSettings,
+  MidiStatus,
   DemoInfo,
   EventImage,
   ContentRules,
@@ -102,6 +105,15 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+
+export const controlSettings = () => invoke<ControlSettings>('control_settings')
+export const setControlSettings = (settings: ControlSettings) => invoke<void>('control_set_settings', { settings })
+/** Runs a live-control action; `value` 0..1 for the master. */
+export const controlRun = (action: ControlAction, value?: number) => invoke<void>('control_run', { action, value })
+export const midiStatus = () => invoke<MidiStatus>('midi_status')
+/** Learns the next MIDI control for binding `index`; null stops. */
+export const midiLearn = (index: number | null) => invoke<void>('midi_learn', { index })
+export const midiRescan = () => invoke<void>('midi_rescan')
 /** Triggers a live light effect (snapped to the beat). */
 export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
