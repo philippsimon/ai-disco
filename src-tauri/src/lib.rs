@@ -26,6 +26,8 @@ use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod youtube;
+
 /// The running phone-remote server, or why it is not running.
 struct Remote(Mutex<Result<RemoteHandle, String>>);
 
@@ -1087,6 +1089,30 @@ fn video_preview_open(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
+fn youtube_settings(engine: Eng) -> ai_disco_engine::youtube::YouTubeSettings {
+    engine.youtube_settings()
+}
+
+#[tauri::command]
+fn youtube_set_settings(engine: Eng, settings: ai_disco_engine::youtube::YouTubeSettings) {
+    engine.set_youtube_settings(settings);
+}
+
+#[tauri::command]
+fn youtube_status(engine: Eng) -> ai_disco_engine::youtube::YouTubeStatus {
+    engine.youtube_status()
+}
+
+/// Adds a YouTube link to the playlist (title lookup runs off the UI thread).
+#[tauri::command]
+async fn youtube_add(engine: Eng<'_>, link: String, next: bool) -> Result<Track, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.youtube_add(&link, next))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn mood_settings(engine: Eng) -> MoodSettings {
     engine.mood_settings()
 }
@@ -1188,6 +1214,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(youtube::plugin())
         .setup(|app| {
             let settings = app
                 .path()
@@ -1201,6 +1228,7 @@ pub fn run() {
             app.manage(Remote(Mutex::new(server)));
             app.manage(engine.clone());
             engine.start_midi();
+            youtube::spawn(app.handle().clone(), engine.clone());
             {
                 // Adapts the playlist to the crowd when the DJ allows it.
                 let engine = engine.clone();
@@ -1403,6 +1431,10 @@ pub fn run() {
             mood_steer,
             floor_view,
             floor_reset,
+            youtube_settings,
+            youtube_set_settings,
+            youtube_status,
+            youtube_add,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Disco")
