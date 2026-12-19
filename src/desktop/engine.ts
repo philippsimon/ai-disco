@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
+  DemoInfo,
   EventImage,
   AiProvider,
   AiSettings,
@@ -59,6 +60,8 @@ export const updateSettings = () => invoke<UpdateSettings>('updates_settings')
 export const setUpdateSettings = (settings: UpdateSettings) => invoke<void>('updates_set_settings', { settings })
 export const checkForUpdate = () => invoke<UpdateInfo | null>('updates_check')
 export const openRelease = (url: string) => invoke<void>('updates_open', { url })
+/** Demo mode: generated songs and a virtual rig (crates/engine/src/demo.rs). */
+export const startDemo = () => invoke<DemoInfo>('demo_start')
 export const setPlaylist = (ids: string[]) => invoke<void>('playlist_set', { ids })
 export const switchTo = (index: number, transition: Transition) =>
   invoke<void>('player_switch', { index, transition })
