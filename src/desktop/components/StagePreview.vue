@@ -15,6 +15,8 @@ const props = defineProps<{
   /** Seconds, turns the figures. */
   time: number
   label: string
+  /** Haze in the air 0..1 (fog machines): beams show more. */
+  haze?: number
 }>()
 
 const W = 800
@@ -163,6 +165,7 @@ function shapePath(s: FigureShape, r: number): string {
         <text class="figure-name" :x="z.cx" y="232" text-anchor="middle">{{ z.figure }}</text>
       </template>
     </g>
+    <rect v-if="haze" class="haze" data-testid="haze" x="0" y="0" :width="W" :height="TRUSS" :opacity="Math.min(0.35, haze * 0.35)" />
     <rect class="truss" x="10" :y="TRUSS - 4" :width="W - 20" height="8" rx="3" />
     <g v-for="(l, i) in parts.lamps" :key="`l${i}`">
       <circle :cx="l.x" :cy="TRUSS + 14" r="11" :fill="l.color" :opacity="0.25 + 0.75 * l.on" stroke="#3a3352" stroke-width="2" />
@@ -177,6 +180,7 @@ function shapePath(s: FigureShape, r: number): string {
 </template>
 
 <style scoped>
+.haze { fill: #b8b4c8; }
 .stage { width: 100%; height: auto; max-height: 320px; border-radius: 10px; background: #07060c; display: block; }
 .wall { fill: #0d0b16; }
 .floor { fill: #110f1c; }

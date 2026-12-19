@@ -26,6 +26,8 @@ pub struct Settings {
     pub mood: MoodSettings,
     pub ai: AiSettings,
     pub replan: crate::replan::ReplanSettings,
+    /// Do-not-play list and content filters.
+    pub rules: crate::rules::ContentRules,
 }
 
 /// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
@@ -110,6 +112,7 @@ impl Default for Settings {
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
             replan: crate::replan::ReplanSettings::default(),
+            rules: crate::rules::ContentRules::default(),
         }
     }
 }

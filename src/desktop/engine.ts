@@ -9,6 +9,7 @@ import type {
   ReplanProposal,
   ReplanSettings,
   ReplanView,
+  ContentRules,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -79,6 +80,8 @@ export interface RemoteInfo {
   error: string | null
   guestUrl: string | null
   guestQrSvg: string | null
+  /** mDNS address (`http://ai-disco.local:port/`), when it is announced. */
+  localUrl: string | null
 }
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
@@ -126,6 +129,9 @@ export const replanNow = () => invoke<ReplanProposal>('replan_now')
 export const replanApply = () => invoke<void>('replan_apply')
 export const replanDismiss = () => invoke<void>('replan_dismiss')
 export const onReplanProposed = (cb: (p: ReplanProposal) => void) => listen<ReplanProposal>('replan-proposed', (e) => cb(e.payload))
+
+export const rules = () => invoke<ContentRules>('rules_get')
+export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
