@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.3.0](https://github.com/philippsimon/ai-disco/compare/v0.2.0...v0.3.0) (2026-12-19)
+
+### Features
+
+* **lights:** rig templates for typical mobile-DJ setups ([#159](https://github.com/philippsimon/ai-disco/pull/159))
+* pre-listen on headphones through a second output ([#168](https://github.com/philippsimon/ai-disco/pull/168))
+* named light presets instead of blackout, lights stay on in music pauses ([#69](https://github.com/philippsimon/ai-disco/pull/69))
+* **lights:** play the show on Philips Hue lamps ([#155](https://github.com/philippsimon/ai-disco/pull/155))
+* watched library folders, missing genre/year from MusicBrainz, duplicates ([#142](https://github.com/philippsimon/ai-disco/pull/142))
+* sound-to-light for unanalysed songs and line-in ([#163](https://github.com/philippsimon/ai-disco/pull/163))
+* switch the lead vocals off for karaoke ([#154](https://github.com/philippsimon/ai-disco/pull/154))
+* read the dance floor and rescue an emptying one ([#165](https://github.com/philippsimon/ai-disco/pull/165))
+* let guests vote for upcoming songs and react to the playing one ([#158](https://github.com/philippsimon/ai-disco/pull/158))
+* remember played songs and learn floor fillers for planning ([#150](https://github.com/philippsimon/ai-disco/pull/150))
+* save and reuse playlists and event templates ([#130](https://github.com/philippsimon/ai-disco/pull/130))
+* plan the evening in phases with their own mood and energy ([#147](https://github.com/philippsimon/ai-disco/pull/147))
+* replan the upcoming songs live for the crowd ([#133](https://github.com/philippsimon/ai-disco/pull/133))
+* never go silent: output watchdog, skip broken songs, keep playing ([#151](https://github.com/philippsimon/ai-disco/pull/151))
+* start crossfades on a phrase and match the tempo ([#141](https://github.com/philippsimon/ai-disco/pull/141))
+* **lights:** point moving heads at calibrated targets ([#145](https://github.com/philippsimon/ai-disco/pull/145))
+* **lights:** live buttons for blinder, strobe, colour hits and blackout ([#161](https://github.com/philippsimon/ai-disco/pull/161))
+* notice when a new release is out ([#156](https://github.com/philippsimon/ai-disco/pull/156))
+* add venue volume rules with quiet hours and a level warning ([#137](https://github.com/philippsimon/ai-disco/pull/137))
+* start songs after silence and mix out before fade-outs ([#132](https://github.com/philippsimon/ai-disco/pull/132))
+* normalise loudness of every song and limit master peaks ([#129](https://github.com/philippsimon/ai-disco/pull/129))
+* **lights:** blackout watchdog, flash limit and beam zones ([#138](https://github.com/philippsimon/ai-disco/pull/138))
+* do-not-play list and content filters for the event ([#139](https://github.com/philippsimon/ai-disco/pull/139))
+* phone pages survive party Wi-Fi and the app answers as ai-disco.local ([#136](https://github.com/philippsimon/ai-disco/pull/136))
+* **lights:** time fog and haze machines for lasers and beams ([#127](https://github.com/philippsimon/ai-disco/pull/127))
+* first-run setup guide and demo mode ([#148](https://github.com/philippsimon/ai-disco/pull/148))
+* **lights:** library of proven light looks for party rigs ([#135](https://github.com/philippsimon/ai-disco/pull/135))
+* pre-event check prepares the playlist and tests the rig ([#131](https://github.com/philippsimon/ai-disco/pull/131))
+* projection mapping by dragging screen corners ([#149](https://github.com/philippsimon/ai-disco/pull/149))
+* live camera on the screens with beat-synced effects ([#143](https://github.com/philippsimon/ai-disco/pull/143))
+* AI VJ mixes loops from a visuals folder on the beat ([#140](https://github.com/philippsimon/ai-disco/pull/140))
+* guest dedications on the screens after DJ approval ([#134](https://github.com/philippsimon/ai-disco/pull/134))
+* now-playing, wish QR, info and countdown overlays on the screens ([#128](https://github.com/philippsimon/ai-disco/pull/128))
+* show song tempos in the playlist ([#68](https://github.com/philippsimon/ai-disco/pull/68))
+* preview all video screens in a closable window ([#109](https://github.com/philippsimon/ai-disco/pull/109))
+* plan an AI playlist without an occasion ([#78](https://github.com/philippsimon/ai-disco/pull/78))
+* group fixtures so each group plays its own synced effects ([#64](https://github.com/philippsimon/ai-disco/pull/64))
+* redesign the desktop UI with a music view and one settings menu ([#67](https://github.com/philippsimon/ai-disco/pull/67))
+
+### Documentation
+
+* put the light idea features into the v0.3.0 roadmap ([#175](https://github.com/philippsimon/ai-disco/pull/175))
+* list remote, library and update features in 0.3.0 ([#173](https://github.com/philippsimon/ai-disco/pull/173))
+* put the AI playlist and event features on the 0.3.0 roadmap ([#172](https://github.com/philippsimon/ai-disco/pull/172))
+* plan app, library and remote ideas for 0.3.0 ([#152](https://github.com/philippsimon/ai-disco/pull/152))
+* ADR-0009 streaming sources besides Amazon Music ([#144](https://github.com/philippsimon/ai-disco/pull/144))
+* put the release check fix into the v0.3.0 roadmap ([#146](https://github.com/philippsimon/ai-disco/pull/146))
+* plan the accepted ideas into v0.3.0 and v0.4.0 ([#126](https://github.com/philippsimon/ai-disco/pull/126))
+
 ## [0.2.0](https://github.com/philippsimon/ai-disco/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 ### Features
