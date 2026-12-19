@@ -10,6 +10,7 @@ import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import CrowdPanel from './components/CrowdPanel.vue'
 import SettingsView from './components/SettingsView.vue'
+import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
 import { t } from '../shared/i18n'
@@ -118,6 +119,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <CrowdPanel v-if="info" />
       </div>
     </header>
+    <UpdateNotice v-if="info" />
     <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
     <p v-if="state.error" role="alert" class="warn">{{ state.error }}</p>
     <SetupWizard
@@ -161,6 +163,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @toggle-pause="engine.setPaused(!state.paused)"
       @next="engine.next('fade')"
       @crossfade="engine.setCrossfade"
+      @cues="engine.setCuePoints"
     />
   </div>
 </template>

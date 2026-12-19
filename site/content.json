@@ -29,6 +29,14 @@
       "screenshot": "desktop-playlist"
     },
     {
+      "id": "sound",
+      "icon": "🔊",
+      "title": "Even loudness, safe peaks",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached.",
+      "status": "in-progress",
+      "screenshot": "desktop-sound"
+    },
+    {
       "id": "desktop",
       "icon": "🎛️",
       "title": "Everything at a glance",
@@ -81,6 +89,13 @@
       "icon": "💡",
       "title": "Philips Hue joins the party",
       "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once, pick an entertainment area, and the lamps follow beats, sections and lyrics in real time through the Hue Entertainment API, alone or together with DMX lights and in your groups.",
+      "status": "available"
+    },
+    {
+      "id": "live",
+      "icon": "🎹",
+      "title": "Live buttons for accents",
+      "text": "Add your own accents to the automatic show from the desktop or your phone: a blinder hit on the drop, a strobe burst, a colour hit, blackout while you hold the button, and a colour fader. Hits land on the next beat.",
       "status": "available"
     },
     {
@@ -164,6 +179,13 @@
       "icon": "📶",
       "title": "Made for party Wi-Fi",
       "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
+      "id": "updates",
+      "icon": "🔔",
+      "title": "Know when there is something new",
+      "text": "The app tells you when a new version is out and links to its download, stable releases or, for testers, test builds too. Nothing installs by itself.",
       "status": "in-progress"
     },
     {

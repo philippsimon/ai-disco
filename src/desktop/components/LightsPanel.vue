@@ -8,6 +8,7 @@ import FixtureTypeEditor from './FixtureTypeEditor.vue'
 import FogPanel from './FogPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import HuePanel from './HuePanel.vue'
+import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
 import LookPicker from './LookPicker.vue'
 import ScenePanel from './ScenePanel.vue'
@@ -137,6 +138,11 @@ async function importOfl() {
         <strong v-for="(f, i) in status.figures" :key="i" class="figure">{{ t('desktop.lights.figureLine', { fixture: f.fixture, figure: f.figure }) }}</strong>
       </span>
     </div>
+
+    <fieldset>
+      <legend>{{ t('live.title') }}</legend>
+      <LivePad :send="engine.lightsLive" :strobe-allowed="config.show.strobeAllowed" :active="status?.live ?? []" />
+    </fieldset>
 
     <p v-if="config.output.kind === 'off' || status?.outputError" class="muted" data-testid="preview-only">
       {{ t('desktop.lights.scenes.previewOnly') }}

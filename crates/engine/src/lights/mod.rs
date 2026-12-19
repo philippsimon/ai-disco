@@ -6,6 +6,7 @@ pub mod fixture;
 pub mod fog;
 pub mod groups;
 pub mod hue;
+pub mod live;
 pub mod looks;
 pub mod ofl;
 pub mod safety;
