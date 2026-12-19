@@ -4,6 +4,7 @@
 
 ### Features
 
+* never go silent: output watchdog, skip broken songs, keep playing ([#151](https://github.com/philippsimon/ai-disco/pull/151))
 * start crossfades on a phrase and match the tempo ([#141](https://github.com/philippsimon/ai-disco/pull/141))
 * **lights:** point moving heads at calibrated targets ([#145](https://github.com/philippsimon/ai-disco/pull/145))
 * **lights:** live buttons for blinder, strobe, colour hits and blackout ([#161](https://github.com/philippsimon/ai-disco/pull/161))
