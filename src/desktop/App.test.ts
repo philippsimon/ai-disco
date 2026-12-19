@@ -7,4 +7,25 @@ describe('desktop App', () => {
     await flushPromises()
     expect(w.get('[data-testid="engine-info"]').text()).toBe('Engine not connected')
   })
+
+  it('hides the DJ bar while the settings are open', async () => {
+    const w = mount(App, { attachTo: document.body, global: { stubs: { SettingsView: true } } })
+    await flushPromises()
+    expect(w.get('footer.transport').isVisible()).toBe(true)
+    await w.get('[data-testid="open-settings"]').trigger('click')
+    expect(w.get('footer.transport').isVisible()).toBe(false)
+    w.unmount()
+  })
+
+  it('puts the DJ controls in the deck above the music, with no bar at the bottom (#193)', async () => {
+    const w = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const deck = w.get('[data-testid="deck"]')
+    expect(deck.find('footer.transport').exists()).toBe(true)
+    // The deck comes before the music view, nothing follows it.
+    const app = w.get('.app').element
+    expect(app.lastElementChild?.matches('main.music')).toBe(true)
+    expect(deck.element.compareDocumentPosition(w.get('main.music').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    w.unmount()
+  })
 })

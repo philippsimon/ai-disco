@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { PlayerState, Hold, KeyInfo } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
 import { cuePlay, playlistKeys, playlistTempos } from '../engine'
 import CueBar from './CueBar.vue'
+import { registerDropTarget } from '../songDrag'
 import { camelotCompatible } from '../../shared/camelot'
 
 const props = defineProps<{ state: PlayerState }>()
@@ -13,6 +14,7 @@ const emit = defineEmits<{
   playNow: [index: number]
   remove: [index: number]
   move: [from: number, to: number]
+  insert: [trackId: string, index: number]
   hold: [trackId: string, hold: Hold | null]
 }>()
 
@@ -72,10 +74,157 @@ async function cue(id: string) {
     cueError.value = String(e)
   }
 }
+// Drag and drop (#190). Pointer events instead of HTML5 drag and drop: the
+// Tauri window takes native file drops, which blocks HTML5 drag events on
+// Windows, and pointer events work with touch too.
+const DRAG_THRESHOLD = 5
+const EDGE = 36
+const listEl = ref<HTMLOListElement>()
+/** `from`: dragged row; `slot`: gap it would land in (0 = before the first row, n = after the last). */
+const drag = ref<{ from: number; slot: number } | null>(null)
+let pending: { from: number; x: number; y: number; pointerId: number } | null = null
+let lastY = 0
+let scrollTimer: ReturnType<typeof setInterval> | undefined
+
+/** Final index of the dragged song if it were dropped now. */
+const dropIndex = computed(() => {
+  const d = drag.value
+  if (!d) return null
+  return d.slot > d.from ? d.slot - 1 : d.slot
+})
+/** Row index that shows the drop line before it, or `length` for after the last row. */
+const dropLine = computed(() =>
+  drag.value ? (dropIndex.value !== drag.value.from ? drag.value.slot : null) : incomingSlot.value,
+)
+/** Gap a library song dragged over the playlist would land in. */
+const incomingSlot = ref<number | null>(null)
+const panelEl = ref<HTMLElement>()
+
+function rows(): HTMLElement[] {
+  return listEl.value ? Array.from(listEl.value.querySelectorAll<HTMLElement>(':scope > li')) : []
+}
+function slotAt(y: number): number {
+  const all = rows()
+  for (let j = 0; j < all.length; j++) {
+    const r = all[j]!.getBoundingClientRect()
+    if (y < r.top + r.height / 2) return j
+  }
+  return all.length
+}
+
+function onPointerDown(e: PointerEvent, i: number) {
+  if (e.button !== 0 || drag.value) return
+  const target = e.target as HTMLElement
+  const onGrip = !!target.closest('.grip')
+  if (!onGrip && target.closest('button, input, label, select, textarea, a, .hold')) return
+  // On touch screens the row scrolls the list; only the handle drags.
+  if (e.pointerType === 'touch' && !onGrip) return
+  pending = { from: i, x: e.clientX, y: e.clientY, pointerId: e.pointerId }
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', cancelDrag)
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!pending || e.pointerId !== pending.pointerId) return
+  lastY = e.clientY
+  if (!drag.value) {
+    if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < DRAG_THRESHOLD) return
+    drag.value = { from: pending.from, slot: pending.from }
+    scrollTimer = setInterval(edgeScroll, 16)
+  }
+  e.preventDefault()
+  drag.value.slot = slotAt(e.clientY)
+}
+
+/** Scrolls the list while the pointer is near its top or bottom edge. */
+function edgeScroll() {
+  const el = listEl.value
+  if (!el || (!drag.value && incomingSlot.value === null)) return
+  const r = el.getBoundingClientRect()
+  const step = lastY < r.top + EDGE ? -(r.top + EDGE - lastY) / 3 : lastY > r.bottom - EDGE ? (lastY - (r.bottom - EDGE)) / 3 : 0
+  if (step === 0) return
+  el.scrollTop += Math.max(-12, Math.min(12, step))
+  if (drag.value) drag.value.slot = slotAt(lastY)
+  else incomingSlot.value = slotAt(lastY)
+}
+
+function onPointerUp(e: PointerEvent) {
+  if (pending && e.pointerId !== pending.pointerId) return
+  const d = drag.value
+  const to = dropIndex.value
+  cancelDrag()
+  if (d && to !== null && to !== d.from) emit('move', d.from, to)
+}
+
+function cancelDrag() {
+  pending = null
+  drag.value = null
+  clearInterval(scrollTimer)
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', cancelDrag)
+}
+onUnmounted(cancelDrag)
+
+// Library songs dragged onto the playlist.
+function inPanel(x: number, y: number) {
+  const r = panelEl.value?.getBoundingClientRect()
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+}
+function leaveIncoming() {
+  if (incomingSlot.value === null) return
+  incomingSlot.value = null
+  if (!drag.value) clearInterval(scrollTimer)
+}
+const unregister = registerDropTarget({
+  over(x, y) {
+    if (!inPanel(x, y)) {
+      leaveIncoming()
+      return false
+    }
+    lastY = y
+    if (incomingSlot.value === null) scrollTimer = setInterval(edgeScroll, 16)
+    incomingSlot.value = slotAt(y)
+    return true
+  },
+  leave: leaveIncoming,
+  drop(x, y, trackId) {
+    if (!inPanel(x, y)) return false
+    emit('insert', trackId, slotAt(y))
+    return true
+  },
+})
+onUnmounted(() => {
+  unregister()
+  leaveIncoming()
+})
+
+// Keyboard: arrow keys on the handle move the song; focus follows it.
+let refocus: string | null = null
+function onGripKey(e: KeyboardEvent, i: number, id: string) {
+  const last = props.state.playlist.length - 1
+  const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: last }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  if (to < 0 || to > last || to === i) return
+  refocus = id
+  emit('move', i, to)
+}
+watch(
+  () => props.state.playlist.map((x) => x.id).join('\n'),
+  async () => {
+    if (!refocus) return
+    const id = refocus
+    refocus = null
+    await nextTick()
+    listEl.value?.querySelector<HTMLElement>(`.grip[data-id="${CSS.escape(id)}"]`)?.focus()
+  },
+)
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="playlist-heading">
+  <section ref="panelEl" class="panel" :class="{ incoming: incomingSlot !== null }" aria-labelledby="playlist-heading">
     <div class="head">
       <h2 id="playlist-heading">{{ t('desktop.playlist.title') }}</h2>
       <span class="sum">{{ tn('desktop.ai.songs', state.playlist.length) }} · {{ formatTime(totalSecs) }}</span>
@@ -86,13 +235,31 @@ async function cue(id: string) {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm12-2a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
       <p>{{ t('desktop.playlist.empty') }}</p>
     </div>
-    <ol>
+    <ol ref="listEl" :class="{ dragging: drag }">
       <li
         v-for="(track, i) in state.playlist"
         :key="track.id"
-        :class="{ current: state.current === i, past: state.current !== null && i < state.current }"
+        :class="{
+          current: state.current === i,
+          past: state.current !== null && i < state.current,
+          dragged: drag?.from === i,
+          'drop-before': dropLine === i,
+          'drop-after': dropLine === state.playlist.length && i === state.playlist.length - 1,
+        }"
         :aria-current="state.current === i ? 'true' : undefined"
+        @pointerdown="onPointerDown($event, i)"
       >
+        <button
+          type="button"
+          class="grip"
+          data-testid="drag-handle"
+          :data-id="track.id"
+          :aria-label="t('desktop.playlist.dragHandle', { track: trackLabel(track) })"
+          :title="t('desktop.playlist.dragHandle', { track: trackLabel(track) })"
+          @keydown="onGripKey($event, i, track.id)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+        </button>
         <span class="pos" aria-hidden="true">{{ state.current === i ? '▶' : i + 1 }}</span>
         <span class="label" :title="trackLabel(track)">
           <span class="title">{{ track.title }}</span>
@@ -113,15 +280,16 @@ async function cue(id: string) {
           <template v-else>{{ formatTime(track.durationSecs) }}</template>
         </span>
         <span class="actions">
-          <button type="button" class="fade" :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })" @click="emit('fadeTo', i)">
+          <button type="button" class="fade" :class="{ off: state.current === i }" :aria-label="t('common.fadeToTrack', { track: trackLabel(track) })" @click="emit('fadeTo', i)">
             {{ t('common.fade') }}
           </button>
-          <button type="button" class="icon" :title="t('common.cut')" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">
+          <button type="button" class="icon" :class="{ off: state.current === i }" :title="t('common.cut')" :aria-label="t('desktop.playlist.playNow', { track: trackLabel(track) })" @click="emit('playNow', i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l9-7zM16 5h3v14h-3z" /></svg>
           </button>
           <button
             type="button"
             class="icon"
+            :class="{ off: state.current === i }"
             data-testid="cue"
             :aria-label="t('desktop.cue.listenTo', { track: trackLabel(track) })"
             :title="t('desktop.cue.listen')"
@@ -140,18 +308,6 @@ async function cue(id: string) {
             @click="holdOpen = holdOpen === track.id ? null : track.id"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 108 8h-2a6 6 0 11-1.8-4.3L14 10h6V4l-2.4 2.4A8 8 0 0012 4zm-1 4h2v5h-2z" /></svg>
-          </button>
-          <button type="button" class="icon" :disabled="i === 0" :aria-label="t('desktop.playlist.moveUp', { track: trackLabel(track) })" @click="emit('move', i, i - 1)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 7h4v5h4v-5h4z" /></svg>
-          </button>
-          <button
-            type="button"
-            class="icon"
-            :disabled="i === state.playlist.length - 1"
-            :aria-label="t('desktop.playlist.moveDown', { track: trackLabel(track) })"
-            @click="emit('move', i, i + 1)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18l6-7h-4V6h-4v5H6z" /></svg>
           </button>
           <button type="button" class="icon" :disabled="state.current === i" :aria-label="t('desktop.playlist.remove', { track: trackLabel(track) })" @click="emit('remove', i)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l10 12M17 6L7 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none" /></svg>
@@ -184,25 +340,40 @@ async function cue(id: string) {
 </template>
 
 <style scoped>
+.panel.incoming { border-color: var(--accent); }
 .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
 h2 { margin: 0; font-size: 1.05rem; }
 .sum { color: var(--muted); font-size: 0.85rem; }
 ol { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-li { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); min-width: 0; }
+li { display: flex; gap: 0.6rem; align-items: center; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); min-width: 0; position: relative; }
+ol.dragging, ol.dragging * { cursor: grabbing !important; }
+li.dragged { opacity: 0.35; }
+li.drop-before::before, li.drop-after::after { content: ''; position: absolute; inset-inline: 0.3rem; block-size: 3px; border-radius: 2px; background: var(--gradient); pointer-events: none; }
+li.drop-before::before { inset-block-start: -2.5px; }
+li.drop-after::after { inset-block-end: -2.5px; }
+.grip { flex: none; width: 1.2rem; height: 1.9rem; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; color: var(--muted); cursor: grab; touch-action: none; opacity: 0.5; }
+li:hover .grip, .grip:focus-visible { opacity: 1; }
+.grip svg { width: 1rem; height: 1rem; fill: currentColor; }
+li > .label, li > .pos { cursor: grab; }
 li:hover { background: var(--surface-2); }
 li:has(.hold) { flex-wrap: wrap; }
 .hold { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding-inline-start: 1.8rem; font-size: 0.82rem; color: var(--muted); }
 .hold label { display: flex; gap: 0.35rem; align-items: center; }
 .hold .minutes { inline-size: 4.5rem; }
 .icon.held { color: var(--accent); }
+/* Fade, cut and pre-listen make no sense for the playing song; hidden but keeping the columns aligned. */
+.actions .off { visibility: hidden; }
 li.current { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent-2) 10%, transparent)); }
 li.past { opacity: 0.45; }
 .pos { flex: none; width: 1.6rem; text-align: center; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 li.current .pos { color: var(--accent-2); }
 li.current .pos:dir(rtl) { transform: scaleX(-1); }
-.label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Title and artist on one line (#193); the artist gives way first. */
+.label { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.45rem; }
 .title, .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { flex: 0 1 auto; min-width: 3rem; }
+.artist { flex: 0 4 auto; min-width: 0; }
 li.current .title { font-weight: 600; }
 .artist { color: var(--muted); font-size: 0.82rem; }
 .meta { flex: none; color: var(--muted); font-size: 0.8rem; text-align: end; font-variant-numeric: tabular-nums; }

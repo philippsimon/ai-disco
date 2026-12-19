@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState, Track } from '../shared/types'
-import { moveItem } from '../shared/format'
+import { insertItem, moveItem } from '../shared/format'
 import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import WaveDecks from './components/WaveDecks.vue'
+import DeckFader from './components/DeckFader.vue'
 import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import YouTubePanel from './components/YouTubePanel.vue'
@@ -40,6 +41,8 @@ const state = ref<PlayerState>({
   error: null,
 })
 const view = ref<'music' | 'settings'>('music')
+/** Crossfader position between deck A (0) and B (1), from the waveform decks (#198). */
+const fader = ref(0)
 const section = ref<SettingsSection>('ai')
 /** First-run setup; shown until finished or skipped once. */
 const SETUP_KEY = 'ai-disco.setupDone'
@@ -77,6 +80,17 @@ async function countWishes() {
 
 let stopShortcuts: (() => void) | undefined
 
+/** Real full screen without title and task bar, also on F11 (#188). */
+const fullscreen = ref(false)
+async function toggleFullscreen() {
+  fullscreen.value = await engine.toggleFullscreen()
+}
+function onF11(e: KeyboardEvent) {
+  if (e.key !== 'F11') return
+  e.preventDefault()
+  void toggleFullscreen()
+}
+
 onMounted(async () => {
   info.value = await engine.engineInfo()
   if (!engine.inApp()) return
@@ -91,12 +105,14 @@ onMounted(async () => {
   // Keyboard shortcuts for live control (MIDI runs in the engine).
   controlSettings.value = await engine.controlSettings().catch(() => null)
   stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
+  window.addEventListener('keydown', onF11)
   mcTimer = setInterval(() => void checkAnnouncements(), 5000)
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
 onUnmounted(() => {
   stopShortcuts?.()
+  window.removeEventListener('keydown', onF11)
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)
@@ -120,10 +136,17 @@ async function updatePlaylist(ids: string[]) {
   state.value = await engine.playerState()
 }
 
+/** Play before anything played: start the first song, or the one loading (#189). */
+async function startPlaylist() {
+  await engine.setPaused(false)
+  if (state.value.loading === null) await engine.switchTo(0, 'cut')
+}
+
 const ids = () => state.value.playlist.map((t) => t.id)
 const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
 const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
+const insert = (id: string, index: number) => updatePlaylist(insertItem(ids(), id, index))
 const useAi = (newIds: string[], mode: 'replace' | 'append') => {
   const current = state.value.current !== null ? state.value.playlist[state.value.current]?.id : undefined
   // Keep the playing song first when replacing, so music does not stop.
@@ -151,6 +174,21 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <span v-if="!info" class="chip warn-chip" data-testid="engine-info">{{ t('desktop.engineMissing') }}</span>
         <UpdateNotice v-if="info" :playing="state.current !== null && !state.paused" />
         <CrowdPanel v-if="info" />
+        <button
+          v-if="info"
+          type="button"
+          class="fullscreen"
+          data-testid="fullscreen"
+          :aria-pressed="fullscreen"
+          :aria-label="fullscreen ? t('desktop.exitFullscreen') : t('desktop.fullscreen')"
+          :title="fullscreen ? t('desktop.exitFullscreen') : t('desktop.fullscreen')"
+          @click="toggleFullscreen"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-if="fullscreen" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+            <path v-else d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+        </button>
       </div>
     </header>
     <p v-if="audioError" role="alert" class="warn">{{ t('desktop.noSound', { error: audioError }) }}</p>
@@ -162,7 +200,22 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @demo="async () => (library = await engine.getLibrary())"
       @open-settings="openSettings"
     />
-    <WaveDecks v-if="view === 'music' && info" />
+    <!-- Deck (#193): controls left of the waveforms, no bar at the bottom.
+         v-show keeps the controls (and the light presets) alive in the settings. -->
+    <section v-show="view === 'music'" class="deck" data-testid="deck">
+      <TransportBar
+        :state="state"
+        @toggle-pause="engine.setPaused(!state.paused)"
+        @start="startPlaylist"
+        @next="engine.next('fade')"
+        @crossfade="engine.setCrossfade"
+        @cues="engine.setCuePoints"
+      >
+        <template #deck><DeckFader v-if="info" :position="fader" /></template>
+        <template #controls><PresetBar v-if="info" /></template>
+      </TransportBar>
+      <WaveDecks v-if="view === 'music' && info" class="deck-waves" @fader="(p) => (fader = p)" />
+    </section>
     <main v-if="view === 'settings'" class="settings-main">
       <SettingsView v-model:section="section" :info="info" @setup="showSetup = true" />
     </main>
@@ -198,68 +251,67 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"
         @move="move"
+        @insert="insert"
         @hold="engine.setHold"
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>
-    <TransportBar
-      :state="state"
-      @toggle-pause="engine.setPaused(!state.paused)"
-      @next="engine.next('fade')"
-      @crossfade="engine.setCrossfade"
-      @cues="engine.setCuePoints"
-    >
-      <template #controls><PresetBar v-if="info" /></template>
-    </TransportBar>
   </div>
 </template>
 
 <style scoped>
-.app { display: flex; flex-direction: column; gap: 0.85rem; height: 100vh; padding: 0.9rem 1rem 1rem; overflow: hidden; }
-.top { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; min-width: 0; }
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; padding: 0.3rem 0.6rem; border-block-end: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
 .brand { display: flex; align-items: center; gap: 0.6rem; }
-.logo { width: 2rem; height: 2rem; border-radius: 9px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0.45rem 0.4rem; }
+.logo { width: 1.6rem; height: 1.6rem; border-radius: 7px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0.35rem 0.3rem; }
 .logo i { width: 4px; background: rgb(255 255 255 / 0.9); border-radius: 2px; }
 .logo i:nth-child(1) { height: 45%; }
 .logo i:nth-child(2) { height: 100%; }
 .logo i:nth-child(3) { height: 70%; }
-h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.02em; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .views { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
-.views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.4rem 1rem; color: var(--muted); }
+.views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.2rem 0.9rem; color: var(--muted); }
 .views button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
 .status { margin-inline-start: auto; display: flex; align-items: center; gap: 0.5rem; }
+.fullscreen { width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; }
+.fullscreen svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chip { padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; background: var(--surface-2); }
 .warn-chip { color: var(--danger); }
 .badge { margin-inline-start: 0.35rem; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.45rem; font-size: 0.8rem; }
-.warn { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
+.warn { margin: 0; padding: 0.4rem 0.75rem; background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
 main { flex: 1; min-height: 0; min-width: 0; }
-.settings-main { display: flex; }
+.settings-main { display: flex; padding: 0.75rem; }
+/* Deck (#193): controls column left of both waveform lanes, 1px lines instead of gaps. */
+.deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
+.deck:has(.deck-waves) { grid-template-columns: 21rem minmax(0, 1fr); }
+.deck > :deep(*) { border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
 .music {
-  display: grid; gap: 0.85rem;
-  grid-template-columns: minmax(17rem, 0.95fr) minmax(0, 1.6fr) minmax(16rem, 0.95fr);
-  grid-template-areas: 'add playlist wishes';
+  display: grid; gap: 1px; background: var(--border);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-areas: 'playlist add' 'playlist wishes';
 }
-.add { grid-area: add; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
+/* Panels touch each other: no card frame inside the music view. */
+.music .panel, .music .segmented { border: 0; border-radius: 0; box-shadow: none; }
+.music .playlist { padding: 0.5rem 0.6rem 0; }
+.add { grid-area: add; display: flex; flex-direction: column; gap: 1px; min-height: 0; min-width: 0; background: var(--border); }
 .add > :last-child { flex: 1; }
-.ai-stack { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: auto; }
+.ai-stack { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: auto; background: var(--surface); }
 .ai-stack > * { flex: none; }
 .playlist { grid-area: playlist; }
 .wishes { grid-area: wishes; }
-.segmented { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.segmented { display: flex; gap: 0.2rem; padding: 0.25rem; background: var(--surface); }
 .segmented button { flex: 1; padding: 0.35rem 0.5rem; border-color: transparent; background: transparent; color: var(--muted); font-size: 0.9rem; border-radius: 7px; }
 .segmented button[aria-selected='true'] { background: var(--surface-3); color: var(--text); }
 @media (max-width: 1179px) {
-  .music {
-    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.4fr);
-    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'add playlist' 'wishes playlist';
-  }
+  .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+  .deck:has(.deck-waves) { grid-template-columns: 18rem minmax(0, 1fr); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
+  .deck:has(.deck-waves) { grid-template-columns: minmax(0, 1fr); }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'playlist' 'wishes' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :last-child { min-height: 18rem; }
-  :deep(.transport) { position: sticky; bottom: 0.5rem; }
 }
 </style>

@@ -43,4 +43,87 @@ describe('PlaylistPanel', () => {
     await w.get('[data-testid=hold-loop]').setValue(true)
     expect(w.emitted('hold')).toEqual([['b', { loopUntilContinue: true, fromChorus: false, playSecs: null }]])
   })
+
+  describe('drag and drop', () => {
+    const pointer = (type: string, y: number, extra: Record<string, unknown> = {}) =>
+      Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX: 10, clientY: y, pointerId: 1, button: 0, pointerType: 'mouse', ...extra })
+    // Rows are 40 px high, starting at y = 0.
+    function mountWithRows() {
+      const w = mount(PlaylistPanel, { props: { state }, attachTo: document.body })
+      w.findAll('li').forEach((li, j) => {
+        li.element.getBoundingClientRect = () => ({ top: j * 40, bottom: j * 40 + 40, height: 40, left: 0, right: 300, width: 300, x: 0, y: j * 40, toJSON: () => ({}) })
+      })
+      return w
+    }
+
+    it('has no up/down arrow buttons', () => {
+      const w = mount(PlaylistPanel, { props: { state } })
+      expect(w.html()).not.toContain('Move Band – One up')
+      expect(w.findAll('[data-testid=drag-handle]')).toHaveLength(3)
+    })
+
+    it('moves a song to where it is dropped and shows a drop line', async () => {
+      const w = mountWithRows()
+      w.findAll('li')[2]!.find('.label').element.dispatchEvent(pointer('pointerdown', 100))
+      window.dispatchEvent(pointer('pointermove', 70))
+      window.dispatchEvent(pointer('pointermove', 10))
+      await w.vm.$nextTick()
+      expect(w.findAll('li')[0]!.classes()).toContain('drop-before')
+      expect(w.findAll('li')[2]!.classes()).toContain('dragged')
+      window.dispatchEvent(pointer('pointerup', 10))
+      expect(w.emitted('move')).toEqual([[2, 0]])
+      w.unmount()
+    })
+
+    it('drops after the last song', () => {
+      const w = mountWithRows()
+      w.findAll('li')[0]!.find('.label').element.dispatchEvent(pointer('pointerdown', 20))
+      window.dispatchEvent(pointer('pointermove', 115))
+      window.dispatchEvent(pointer('pointerup', 115))
+      expect(w.emitted('move')).toEqual([[0, 2]])
+      w.unmount()
+    })
+
+    it('does not move on a click without movement or from a button', () => {
+      const w = mountWithRows()
+      w.findAll('li')[1]!.find('.label').element.dispatchEvent(pointer('pointerdown', 60))
+      window.dispatchEvent(pointer('pointermove', 62))
+      window.dispatchEvent(pointer('pointerup', 62))
+      w.findAll('li')[1]!.find('.fade').element.dispatchEvent(pointer('pointerdown', 60))
+      window.dispatchEvent(pointer('pointermove', 5))
+      window.dispatchEvent(pointer('pointerup', 5))
+      expect(w.emitted('move')).toBeUndefined()
+      w.unmount()
+    })
+
+    it('on touch only the handle starts a drag', () => {
+      const w = mountWithRows()
+      w.findAll('li')[2]!.find('.label').element.dispatchEvent(pointer('pointerdown', 100, { pointerType: 'touch' }))
+      window.dispatchEvent(pointer('pointermove', 10, { pointerType: 'touch' }))
+      window.dispatchEvent(pointer('pointerup', 10, { pointerType: 'touch' }))
+      expect(w.emitted('move')).toBeUndefined()
+      w.findAll('[data-testid=drag-handle]')[2]!.element.dispatchEvent(pointer('pointerdown', 100, { pointerType: 'touch' }))
+      window.dispatchEvent(pointer('pointermove', 10, { pointerType: 'touch' }))
+      window.dispatchEvent(pointer('pointerup', 10, { pointerType: 'touch' }))
+      expect(w.emitted('move')).toEqual([[2, 0]])
+      w.unmount()
+    })
+
+    it('moves a song with the arrow keys on its handle', async () => {
+      const w = mount(PlaylistPanel, { props: { state } })
+      const grips = w.findAll('[data-testid=drag-handle]')
+      await grips[2]!.trigger('keydown', { key: 'ArrowUp' })
+      await grips[0]!.trigger('keydown', { key: 'ArrowUp' })
+      await grips[0]!.trigger('keydown', { key: 'End' })
+      expect(w.emitted('move')).toEqual([[2, 1], [0, 2]])
+    })
+  })
+
+  it('hides fade, cut and pre-listen for the playing song', () => {
+    const w = mount(PlaylistPanel, { props: { state } })
+    const [now, next] = w.findAll('li')
+    expect(now!.findAll('.actions .off')).toHaveLength(3)
+    expect(now!.find('[data-testid=cue]').classes()).toContain('off')
+    expect(next!.findAll('.actions .off')).toHaveLength(0)
+  })
 })
