@@ -51,6 +51,8 @@ pub struct Engine {
     mood: Mutex<MoodTracker>,
     /// When and for which mood the playlist was last adapted.
     last_steer: Mutex<Option<(std::time::Instant, MoodLevel)>>,
+    /// Watched folders, looked-up metadata, duplicates (`catalog.rs`).
+    pub(crate) catalog: Mutex<crate::catalog::Catalog>,
     /// Guest votes and reactions, see `votes.rs`.
     pub(crate) votes: Mutex<crate::votes::Votes>,
     /// Played history of this event, see `history.rs`.
@@ -194,6 +196,10 @@ impl Engine {
             player.set_on_loaded(Arc::new(move |t, pcm| l.track_loaded(t, pcm)));
         }
         lights.spawn_loop(mixer);
+        let settings_dir = settings_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(Path::to_path_buf);
         let library = settings
             .music_dir
             .as_deref()
@@ -225,6 +231,9 @@ impl Engine {
             started: std::time::Instant::now(),
             mood: Mutex::new(MoodTracker::default()),
             last_steer: Mutex::new(None),
+            catalog: Mutex::new(crate::catalog::Catalog::open(
+                settings_dir.as_ref().map(|d| d.join("metadata.json")),
+            )),
             votes: Mutex::new(Default::default()),
             history: Mutex::new(crate::history::History::new(history_dir)),
             replan: Mutex::new(Default::default()),
@@ -261,6 +270,10 @@ impl Engine {
             engine.apply_audio(&audio);
         }
         spawn_control_loop(Arc::downgrade(&engine));
+        // Tests drive the library themselves (`refresh_library`).
+        if !cfg!(test) {
+            crate::catalog::spawn_watcher(Arc::downgrade(&engine));
+        }
         crate::history::start_recording(&engine);
         crate::playlists::start_session(&engine);
         engine
@@ -279,10 +292,9 @@ impl Engine {
     /// Scans a folder, replaces the library with its songs and remembers
     /// the folder for the next start.
     pub fn scan_library(&self, dir: &Path) -> Vec<Track> {
-        let tracks = library::scan(dir);
-        *lock(&self.library) = tracks.clone();
         self.update_settings(|s| s.music_dir = Some(dir.to_path_buf()));
-        tracks
+        self.refresh_library(true);
+        self.library()
     }
 
     pub fn settings(&self) -> Settings {
