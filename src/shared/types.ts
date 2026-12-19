@@ -769,3 +769,30 @@ export interface EventTemplate {
   images: ImageSettings
   mood: MoodSettings
 }
+
+// Played history (crates/engine/src/history.rs)
+export interface HistorySettings {
+  enabled: boolean
+  useInPlanning: boolean
+  avoidLastEvent: boolean
+}
+
+export interface EventSummary {
+  id: string
+  startedAt: number
+  songs: number
+  skipped: number
+}
+
+export interface PlayRecord {
+  trackId: string
+  path: string
+  title: string
+  artist: string | null
+  startedAt: number
+  playedSecs: number
+  durationSecs: number
+  skipped: boolean
+  crowd: number | null
+  wished: boolean
+}

@@ -11,6 +11,7 @@ pub mod decode;
 pub mod demo;
 pub mod engine;
 pub mod error;
+pub mod history;
 pub mod images;
 pub mod library;
 pub mod lightplan;
