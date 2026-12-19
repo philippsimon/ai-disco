@@ -77,6 +77,13 @@
       "screenshot": "desktop-groups"
     },
     {
+      "id": "safety",
+      "icon": "🛡️",
+      "title": "Safe by default",
+      "text": "When the app closes or crashes, every DMX channel goes dark, so no laser or strobe stays on. Photosensitivity protection keeps flashes to three per second, and zones keep lasers and moving heads away from the audience, whatever the AI plans.",
+      "status": "available"
+    },
+    {
       "id": "fog",
       "icon": "🌫️",
       "title": "Fog timed for lasers",
@@ -173,6 +180,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "rules",
+      "icon": "🚫",
+      "title": "Do-not-play list",
+      "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
+      "status": "in-progress",
+      "screenshot": "desktop-rules"
     }
   ],
   "useCases": [

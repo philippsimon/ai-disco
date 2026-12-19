@@ -27,6 +27,8 @@ pub struct Settings {
     pub ai: AiSettings,
     /// Watched folders, metadata lookups, duplicates (`catalog.rs`).
     pub library: crate::catalog::LibrarySettings,
+    /// Do-not-play list and content filters.
+    pub rules: crate::rules::ContentRules,
 }
 
 /// Which AI plans playlists and judges guest wishes (ADR-0005). API keys
@@ -111,6 +113,7 @@ impl Default for Settings {
             mood: MoodSettings::default(),
             ai: AiSettings::default(),
             library: crate::catalog::LibrarySettings::default(),
+            rules: crate::rules::ContentRules::default(),
         }
     }
 }
