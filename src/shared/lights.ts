@@ -151,7 +151,7 @@ export function renameGroup(config: LightConfig, oldName: string, name: string):
   const g = config.groups.find((x) => x.name === oldName)
   if (!g) return false
   g.name = clean
-  for (const f of config.patch) if (f.group === oldName) f.group = clean
+  for (const f of groupables(config)) if (f.group === oldName) f.group = clean
   for (const o of config.groups) if (o.linkedTo === oldName) o.linkedTo = clean
   return true
 }
@@ -159,7 +159,7 @@ export function renameGroup(config: LightConfig, oldName: string, name: string):
 /** Removes a group; its fixtures play on their own again. */
 export function removeGroup(config: LightConfig, name: string) {
   config.groups = config.groups.filter((g) => g.name !== name)
-  for (const f of config.patch) if (f.group === name) f.group = ''
+  for (const f of groupables(config)) if (f.group === name) f.group = ''
   for (const o of config.groups) if (o.linkedTo === name) o.linkedTo = ''
 }
 
@@ -172,7 +172,16 @@ export function linkTargets(config: LightConfig, name: string): FixtureGroup[] {
   return config.groups.filter((g) => g.name !== name && !belongsTo(g))
 }
 
-export const groupMembers = (config: LightConfig, name: string) => config.patch.filter((f) => f.group === name)
+/** Everything that can join a group: DMX fixtures, picked Hue lamps and their streaming channels. */
+function groupables(config: LightConfig): { group?: string }[] {
+  return [...config.patch, ...(config.hue?.lamps ?? []), ...(config.hue?.channels ?? [])]
+}
+
+/** Devices in group `name`: DMX fixtures and Hue lamps (by name). */
+export const groupMembers = (config: LightConfig, name: string): { name: string }[] => [
+  ...config.patch.filter((f) => f.group === name),
+  ...(config.hue?.lamps ?? []).filter((l) => l.group === name),
+]
 
 /** Most presets the DJ can keep (as in the engine). */
 export const MAX_PRESETS = 4

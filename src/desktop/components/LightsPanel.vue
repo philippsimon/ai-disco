@@ -168,6 +168,8 @@ async function importOfl() {
       <DeviceTable :config="config" :status="status" @save="save" @edit-type="editType" />
     </fieldset>
 
+    <GroupsEditor :config="config" @save="save" />
+
     <fieldset>
       <legend>{{ t('desktop.lights.show') }}</legend>
       <label class="check">
@@ -245,8 +247,6 @@ async function importOfl() {
         </select>
       </label>
     </fieldset>
-
-    <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
 
     <HuePanel :config="config" :status="status" @save="save" />
     <TargetsPanel :config="config" @save="save" />
