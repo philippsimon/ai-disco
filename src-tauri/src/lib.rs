@@ -1057,6 +1057,15 @@ fn video_preview_close(app: AppHandle) {
     }
 }
 
+/// Switches the main window between real full screen (no title or task
+/// bar) and a normal window; returns the new state (#188).
+#[tauri::command(async)]
+fn window_toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let on = !window.is_fullscreen().map_err(|e| e.to_string())?;
+    window.set_fullscreen(on).map_err(|e| e.to_string())?;
+    Ok(on)
+}
+
 #[tauri::command(async)]
 fn video_preview_open(app: AppHandle) -> bool {
     app.get_webview_window(PREVIEW_LABEL).is_some()
@@ -1379,6 +1388,7 @@ pub fn run() {
             video_preview_close,
             video_preview_open,
             video_open_monitors,
+            window_toggle_fullscreen,
             qr_svg,
             mood_settings,
             mood_set_settings,

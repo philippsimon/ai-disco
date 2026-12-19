@@ -22,6 +22,8 @@ const ar: Messages = {
   desktop: {
     engineInfo: 'محرك {name} {version}',
     engineMissing: 'المحرك غير متصل',
+    fullscreen: 'ملء الشاشة (F11)',
+    exitFullscreen: 'الخروج من ملء الشاشة (F11)',
     views: 'العروض',
     wishesView: 'الطلبات',
     imagesView: "الصور",

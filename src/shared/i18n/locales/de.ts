@@ -22,6 +22,8 @@ const de: Messages = {
   desktop: {
     engineInfo: '{name}-Engine {version}',
     engineMissing: 'Engine nicht verbunden',
+    fullscreen: 'Vollbild (F11)',
+    exitFullscreen: 'Vollbild verlassen (F11)',
     views: 'Ansichten',
     wishesView: 'Wünsche',
     imagesView: "Bilder",

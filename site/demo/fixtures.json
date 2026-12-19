@@ -319,6 +319,7 @@
     },
     "updates_set_settings": null,
     "updates_open": null,
+    "window_toggle_fullscreen": true,
     "rules_get": {"songs": ["The Night Shifts - Neon Skyline"], "artists": [], "genres": ["Schlager"], "noExplicit": true},
     "rules_set": null,
     "demo_start": {

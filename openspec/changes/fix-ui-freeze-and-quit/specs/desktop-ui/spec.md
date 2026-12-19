@@ -15,3 +15,11 @@ title bar.
 #### Scenario: Start the app
 - **WHEN** the DJ starts the app
 - **THEN** the window fills the screen
+
+### Requirement: Full screen
+The DJ SHALL be able to switch the main window to real full screen without
+title bar and task bar, and back, with a button in the top bar or F11.
+
+#### Scenario: Toggle full screen
+- **WHEN** the DJ presses F11 or the full screen button
+- **THEN** the window covers the whole screen without title and task bar, and pressing it again restores the window

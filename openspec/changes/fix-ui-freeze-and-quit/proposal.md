@@ -15,7 +15,8 @@ playlist has songs (#189).
   from a sync command deadlocks on Windows.
 - Closing the main window quits the app: screen and preview windows close
   too, the audio output stops and the rig goes dark.
-- The main window opens maximised.
+- The main window opens maximised. A top bar button and F11 switch to real
+  full screen (no title or task bar) and back.
 - Play (desktop and phone remote) is enabled as soon as the playlist has
   songs; before anything played it starts the first song.
 
