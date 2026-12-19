@@ -17,6 +17,7 @@ use crate::library::Track;
 use crate::lightplan;
 use crate::lights::dmx::{self, DmxSink};
 use crate::lights::figures::{self, LightPlan, Selection};
+use crate::lights::hue::{self, HueStream};
 use crate::lights::show::{self, DeckInput, Flash};
 use crate::lights::sound::{self, Detector};
 use crate::lights::{presets, LightConfig, Look};
@@ -57,6 +58,10 @@ pub struct LightStatus {
     pub preset: Option<String>,
     /// The music pauses and the lights hold their last look.
     pub held: bool,
+    /// Looks of the Hue channels (left to right) and the Hue output state.
+    pub hue_looks: Vec<Look>,
+    pub hue_streaming: bool,
+    pub hue_error: Option<String>,
     /// Live effects playing now (blinder, strobeBurst, colourHit, blackout, colour).
     pub live: Vec<&'static str>,
     /// Fog output now (0..1) and whether the rig has a fog or haze machine.
@@ -101,6 +106,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Last looks (DMX fixtures, Hue lamps) and figures while music played.
+type Held = (Vec<Look>, Vec<Look>, Selection);
+
 pub struct LightShow {
     analyses: Mutex<HashMap<String, Arc<Analysis>>>,
     analyzing: Mutex<Vec<String>>,
@@ -119,7 +127,7 @@ pub struct LightShow {
     planner: Mutex<Option<Planner>>,
     selection: Mutex<Selection>,
     /// Last automatic looks and figures, held while the music pauses.
-    held: Mutex<Option<(Vec<Look>, Selection)>>,
+    held: Mutex<Option<Held>>,
     lyrics: Mutex<HashMap<String, Arc<Lyrics>>>,
     lyrics_cache: Option<LyricsCache>,
     /// Lead track and position of the last frame, to find new lyric lines.
@@ -132,6 +140,9 @@ pub struct LightShow {
     palette_ai: Mutex<Option<PaletteAi>>,
     /// Songs the AI was asked about in this session (asked once).
     palette_asked: Mutex<HashSet<String>>,
+    /// Hue stream and the settings it was opened for.
+    hue: Mutex<Option<(crate::lights::hue::HueSettings, Arc<HueStream>)>>,
+    hue_opening: Mutex<Option<crate::lights::hue::HueSettings>>,
     /// Head being aimed by hand while the DJ calibrates a target.
     focus: Mutex<Option<crate::lights::targets::Focus>>,
     /// Live effects, the lead song's tempo and beat phase for snapping, and
@@ -173,6 +184,8 @@ impl LightShow {
             palette_cache,
             palette_ai: Mutex::new(None),
             palette_asked: Mutex::new(HashSet::new()),
+            hue: Mutex::new(None),
+            hue_opening: Mutex::new(None),
             focus: Mutex::new(None),
             live: Mutex::new(Default::default()),
             beat: Mutex::new((None, 0.0)),
@@ -624,9 +637,13 @@ impl LightShow {
             }
         };
         // At least four virtual fixtures so screens get colours without lights.
-        let slots = crate::lights::groups::slots(&cfg.patch, &cfg.groups, cfg.patch.len().max(4));
+        // Hue lamps play after the DMX fixtures, in their groups.
+        let hue_fixtures = hue::fixtures(&cfg.hue);
+        let all: Vec<_> = cfg.patch.iter().cloned().chain(hue_fixtures).collect();
+        let slots = crate::lights::groups::slots(&all, &cfg.groups, all.len().max(4));
         let mut looks = show::render_slots(&slots, &decks, flash, &cfg.show);
         let color = crate::video::average_color(&looks);
+        let mut hue_looks: Vec<Look> = looks[cfg.patch.len()..all.len()].to_vec();
         looks.truncate(cfg.patch.len());
         let crowd = match *lock(&self.crowd) {
             Some((e, at)) if at.elapsed() < crate::mood::STALE => Some(e),
@@ -634,7 +651,7 @@ impl LightShow {
         };
         if let Some(e) = crowd {
             let k = crate::mood::light_scale(e);
-            for l in &mut looks {
+            for l in looks.iter_mut().chain(hue_looks.iter_mut()) {
                 l.dimmer *= k;
             }
         }
@@ -683,28 +700,32 @@ impl LightShow {
         let music_paused = !line_in_plays && (paused || !audible.iter().any(|(_, _, g)| *g > 0.0));
         let preset = presets::current(&cfg.show.presets, cfg.show.active_preset, music_paused);
         let mut held = false;
-        let (mut looks, sel, color) = {
+        // Hue lamps take the preset or hold their look as well.
+        let (mut looks, hue_looks, sel, color) = {
             let mut last = lock(&self.held);
             match (preset, last.as_ref()) {
                 (Some(p), _) => {
-                    let (mut l, s) = p.apply(&cfg.patch, cfg.patch.len());
+                    let (mut l, s) = p.apply(&all, all.len());
                     for x in &mut l {
                         x.dimmer = (x.dimmer * cfg.show.master).clamp(0.0, 1.0);
                     }
+                    let h = l.split_off(cfg.patch.len());
                     let c = crate::video::average_color(&[p.look()]);
-                    (l, s, c)
+                    (l, h, s, c)
                 }
-                (None, Some((l, s))) if music_paused && l.len() == cfg.patch.len() => {
+                (None, Some((l, h, s)))
+                    if music_paused && l.len() == cfg.patch.len() && h.len() == hue_looks.len() =>
+                {
                     held = true;
-                    (l.clone(), s.clone(), lock(&self.status).color)
+                    (l.clone(), h.clone(), s.clone(), lock(&self.status).color)
                 }
                 _ => {
                     // Only music sets the look to hold (before the first song
                     // the show stays live, e.g. for flashes).
                     if !music_paused {
-                        *last = Some((looks.clone(), sel.clone()));
+                        *last = Some((looks.clone(), hue_looks.clone(), sel.clone()));
                     }
-                    (looks, sel, color)
+                    (looks, hue_looks, sel, color)
                 }
             }
         };
@@ -777,6 +798,7 @@ impl LightShow {
         st.color = color;
         st.preset = preset.map(|p| p.name.clone());
         st.held = held;
+        st.hue_looks = hue_looks;
         st.live = live_now;
         st.fog = fog;
         st.has_fog = has_fog;
@@ -897,6 +919,78 @@ impl LightShow {
             .filter(|t| !t.is_empty())
     }
 
+    /// Streams the current Hue looks; (re)opens or closes the stream in the
+    /// background when the Hue settings change.
+    fn hue_frame(self: &Arc<Self>) {
+        let want = lock(&self.config).hue.clone();
+        let open = lock(&self.hue).clone();
+        let wanted = want.enabled && !want.bridge.trim().is_empty() && !want.area.is_empty();
+        let same = |a: &hue::HueSettings| a.bridge == want.bridge && a.area == want.area;
+        match open {
+            Some((s, stream)) if wanted && same(&s) => {
+                let colours: Vec<(u8, [u16; 3])> = hue::ordered(&want.channels)
+                    .iter()
+                    .zip(&lock(&self.status).hue_looks)
+                    .map(|(c, l)| (c.id, hue::rgb16(l)))
+                    .collect();
+                if let Err(e) = stream.send(colours) {
+                    lock(&self.status).hue_error = Some(e.to_string());
+                    *lock(&self.hue) = None;
+                }
+            }
+            Some((s, _)) => {
+                // Settings changed or Hue switched off: give the lamps back.
+                *lock(&self.hue) = None;
+                lock(&self.status).hue_streaming = false;
+                std::thread::spawn(move || {
+                    if let (Ok(b), Some(keys)) =
+                        (hue::Bridge::new(&s.bridge), crate::secrets::hue_keys())
+                    {
+                        let _ = b.set_streaming(&keys, &s.area, false);
+                    }
+                });
+            }
+            None if wanted => {
+                let mut opening = lock(&self.hue_opening);
+                if opening.as_ref().is_some_and(&same) {
+                    return;
+                }
+                *opening = Some(want.clone());
+                let me = self.clone();
+                std::thread::spawn(move || {
+                    let result = (|| {
+                        let keys = crate::secrets::hue_keys()
+                            .ok_or_else(|| "pair the Hue Bridge first".to_string())?;
+                        let b = hue::Bridge::new(&want.bridge).map_err(|e| e.to_string())?;
+                        b.set_streaming(&keys, &want.area, true)
+                            .map_err(|e| e.to_string())?;
+                        let ip: std::net::IpAddr = want
+                            .bridge
+                            .trim()
+                            .parse()
+                            .map_err(|_| format!("not an IP address: {}", want.bridge))?;
+                        HueStream::start((ip, 2100).into(), want.area.clone(), keys)
+                            .map_err(|e| e.to_string())
+                    })();
+                    let failed = result.is_err();
+                    {
+                        let mut st = lock(&me.status);
+                        st.hue_streaming = !failed;
+                        st.hue_error = result.as_ref().err().cloned();
+                    }
+                    if let Ok(stream) = result {
+                        *lock(&me.hue) = Some((want, Arc::new(stream)));
+                    } else {
+                        // Try again after a while.
+                        std::thread::sleep(Duration::from_secs(5));
+                    }
+                    *lock(&me.hue_opening) = None;
+                });
+            }
+            None => {}
+        }
+    }
+
     /// Starts the 40 Hz output loop; stops when the show is dropped.
     pub fn spawn_loop(self: &Arc<Self>, mixer: Arc<Mutex<Mixer>>) {
         let weak: Weak<Self> = Arc::downgrade(self);
@@ -949,6 +1043,7 @@ impl LightShow {
                         let sel = lock(&me.selection).clone();
                         show::to_dmx_with(&patch, &looks, &sel)
                     }));
+                    me.hue_frame();
                     let universes = match frame {
                         Ok(u) => {
                             dark = blackout_like(&u);
@@ -1063,6 +1158,72 @@ pub fn seed(id: &str) -> u64 {
 mod tests {
     use super::*;
     use crate::lights::{builtin_profiles, PatchedFixture};
+
+    #[test]
+    fn hue_lamps_take_the_picked_preset() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        let mut cfg = LightConfig {
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![HueChannel {
+                    id: 0,
+                    name: "Hue 0".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // Default presets: Blackout, White.
+        cfg.show.active_preset = Some(1);
+        let show = LightShow::new(cfg, None);
+        show.frame(&Mixer::new(44_100));
+        let st = show.status();
+        assert_eq!(st.preset.as_deref(), Some("White"));
+        let hue = st.hue_looks[0];
+        assert!(hue.dimmer > 0.5 && hue.r > 0.9 && hue.g > 0.9 && hue.b > 0.9);
+    }
+
+    #[test]
+    fn hue_lamps_play_with_their_group() {
+        use crate::lights::hue::{HueChannel, HueSettings};
+        let par = PatchedFixture {
+            name: "Par".into(),
+            profile: builtin_profiles()[1].clone(),
+            group: "Room".into(),
+            address: 1,
+            ..Default::default()
+        };
+        let ch = |id, x: f32, group: &str| HueChannel {
+            id,
+            name: format!("Hue {id}"),
+            x,
+            group: group.into(),
+            ..Default::default()
+        };
+        let cfg = LightConfig {
+            patch: vec![par],
+            groups: vec![crate::lights::FixtureGroup {
+                name: "Room".into(),
+                ..Default::default()
+            }],
+            hue: HueSettings {
+                enabled: true,
+                channels: vec![ch(0, 0.5, "Room"), ch(1, -0.5, "")],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg, None);
+        let looks = show.frame(&Mixer::new(44_100));
+        let st = show.status();
+        assert_eq!(looks.len(), 1);
+        assert_eq!(st.hue_looks.len(), 2);
+        // Ordered left to right: channel 1 first; channel 0 shares the par's group.
+        let (par, room) = (looks[0], st.hue_looks[1]);
+        assert_eq!((par.r, par.g, par.b), (room.r, room.g, room.b));
+        assert!(!st.hue_streaming);
+    }
 
     #[test]
     fn unanalysed_songs_follow_live_beats() {

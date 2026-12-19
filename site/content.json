@@ -86,11 +86,18 @@
     },
     {
       "id": "presets",
-      "icon": "💡",
+      "icon": "🎚️",
       "title": "Light presets for every moment",
       "text": "Switch to up to four named looks with one click, from blackout and bright white to a warm light for speeches. When the music pauses the lights keep their look, or switch to the preset you chose for pauses.",
       "status": "available",
       "screenshot": "desktop-presets"
+    },
+    {
+      "id": "hue",
+      "icon": "💡",
+      "title": "Philips Hue joins the party",
+      "text": "No DMX gear? Your Philips Hue lamps play the show: pair the Hue Bridge once, pick an entertainment area, and the lamps follow beats, sections and lyrics in real time through the Hue Entertainment API, alone or together with DMX lights and in your groups.",
+      "status": "available"
     },
     {
       "id": "live",

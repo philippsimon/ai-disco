@@ -10,6 +10,7 @@ import SoundPanel from './SoundPanel.vue'
 import GroupsEditor from './GroupsEditor.vue'
 import LightPresets from './LightPresets.vue'
 import PresetButtons from './PresetButtons.vue'
+import HuePanel from './HuePanel.vue'
 import LivePad from '../../shared/LivePad.vue'
 import SafetyPanel from './SafetyPanel.vue'
 import LookPicker from './LookPicker.vue'
@@ -325,6 +326,7 @@ async function importOfl() {
 
     <GroupsEditor v-if="config.patch.length" :config="config" @save="save" />
 
+    <HuePanel :config="config" :status="status" @save="save" />
     <TargetsPanel :config="config" @save="save" />
     <SafetyPanel :config="config" @save="save" />
   </section>

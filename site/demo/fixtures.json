@@ -1340,6 +1340,9 @@
       ]
     },
     "lights_set_config": null,
+    "hue_discover": [],
+    "hue_paired": false,
+    "hue_areas": [],
     "lights_focus": null,
     "lights_live": null,
     "lights_profiles": [
