@@ -1065,6 +1065,7 @@ mod tests {
         assert!(!show.status().listening && show.status().bpm.is_none());
     }
 
+    #[test]
     fn dj_target_and_focus_aim_the_heads() {
         let mut head = PatchedFixture {
             name: "Head".into(),
