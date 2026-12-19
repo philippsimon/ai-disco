@@ -56,6 +56,7 @@ const ar: Messages = {
       cc: 'CC',
       actions: { next: 'تلاشٍ إلى الأغنية التالية', cut: 'قطع إلى الأغنية التالية', playPause: 'تشغيل / إيقاف مؤقت', blackout: 'إظلام تشغيل/إيقاف', fogOff: 'الضباب إيقاف/تشغيل', master: 'شدة الإضاءة العامة (مقبض/فيدر)', blinder: 'ومضة بيضاء', strobeBurst: 'دفعة ستروب', colourHit: 'ومضة لون: {colour}', look: 'مظهر: {look}', preset: 'إعداد الإضاءة {n}' },
       colours: { red: 'أحمر', green: 'أخضر', blue: 'أزرق', purple: 'بنفسجي' },
+      pads: { connected: '{name} متصل · التعيين الجاهز مفعّل', mode: 'وضع الأزرار', layer: 'الطبقة', fx: 'FX', sampler: 'Sampler', normal: 'عادي', shift: 'مع SHIFT', hint: 'انقر على زر لتعيين مجموعة إضاءة له. مضيء = يعمل الآن.', deckA: 'المشغل A', deckB: 'المشغل B', pad: 'زر {n}', free: '– فارغ –', clear: 'إفراغ الزر', looks: 'المظاهر', presets: 'إعدادات الإضاءة', live: 'تأثيرات مباشرة', fixed: 'أزرار ثابتة', ignored: 'عجلات التشغيل والمعادل والفلتر والكسب ودرجة الصوت والمزامنة وCue والإشارات السريعة والـ crossfader ليس لها وظيفة في AI Disco ويتم تجاهلها.' },
     },
     settings: {
       sections: "أقسام الإعدادات",

@@ -3,7 +3,8 @@
 // song, blackout, fog, live hits, looks and the light master. MIDI learn:
 // press "Learn", then move a pad, key, knob or fader on the controller.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { LOOKS, type ControlAction, type ControlBinding, type ControlSettings, type MidiStatus } from '../../shared/types'
+import ControllerPads from './ControllerPads.vue'
+import { LOOKS, type ControlAction, type ControlBinding, type ControlSettings, type MidiStatus, type PadBinding } from '../../shared/types'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
 import { comboOf, controlSettings, keyLabel, midiLabel, recording } from '../shortcuts'
@@ -102,6 +103,12 @@ function remove(i: number) {
   void save()
 }
 
+function savePads(pads: PadBinding[]) {
+  if (!settings.value) return
+  settings.value.pads = pads
+  void save()
+}
+
 function clearMidi(b: ControlBinding) {
   b.midi = null
   void save()
@@ -143,6 +150,7 @@ onUnmounted(() => {
       {{ status?.error ? t('desktop.control.midiError', { error: status.error }) : status?.ports.length ? t('desktop.control.ports', { ports: status.ports.join(', ') }) : t('desktop.control.noPorts') }}
       <button type="button" class="link" @click="rescan">{{ t('desktop.control.rescan') }}</button>
     </p>
+    <ControllerPads v-if="settings.midi && status?.controller" :settings="settings" :status="status" :label="actionLabel" @save="savePads" />
     <table>
       <thead>
         <tr>

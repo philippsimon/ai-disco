@@ -6,5 +6,5 @@
 - [x] 1.3 Port-aware MIDI events, pad and fixed actions, LED feedback (tests)
 
 ## 2. Desktop UI
-- [ ] 2.1 Mockups to Philipp, implement the chosen design (test)
-- [ ] 2.2 Texts in every locale; website feature `inpulse`; demo answers
+- [x] 2.1 Mockups to Philipp; he picked A (controller drawing with a pad menu): ControllerPads.vue (test)
+- [x] 2.2 Texts in every locale; website feature `inpulse`; demo answers
