@@ -968,6 +968,48 @@ mod tests {
     use crate::lights::{builtin_profiles, PatchedFixture};
 
     #[test]
+    fn unanalysed_songs_follow_live_beats() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg.clone(), None);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        // Not given to the show: no analysis, like a song still being analysed.
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("new-song".into(), pcm);
+        let mut buf = vec![0.0; 2 * 1_102];
+        for _ in 0..360 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!(st.listening && !st.line_in);
+        assert!(
+            (st.live_bpm.unwrap() - 120.0).abs() <= 2.0,
+            "{:?}",
+            st.live_bpm
+        );
+        assert_eq!(st.bpm, st.live_bpm);
+        assert!(show.frame(&mixer)[0].dimmer > 0.0);
+        // Switched off: no live tempo, the song waits for its analysis.
+        let mut off = cfg;
+        off.sound.fallback = false;
+        show.set_config(off);
+        show.frame(&mixer);
+        assert!(!show.status().listening && show.status().bpm.is_none());
+    }
+
+    #[test]
     fn shutdown_stops_the_loop_after_a_blackout() {
         let show = LightShow::new(LightConfig::default(), None);
         show.spawn_loop(Arc::new(Mutex::new(Mixer::new(44_100))));
@@ -1060,48 +1102,6 @@ mod tests {
         let l = show.frame(&mixer)[0];
         assert!(show.status().image.is_some());
         assert!(l.r > 0.9 && l.g < 0.4 && l.b < 0.4, "{l:?}");
-    }
-
-    #[test]
-    fn unanalysed_songs_follow_live_beats() {
-        let cfg = LightConfig {
-            patch: vec![PatchedFixture {
-                name: "par".into(),
-                profile: builtin_profiles()[1].clone(),
-                universe: 0,
-                address: 1,
-                ..Default::default()
-            }],
-            ..Default::default()
-        };
-        let show = LightShow::new(cfg.clone(), None);
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("t.wav");
-        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
-        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
-        // Not given to the show: no analysis, like a song still being analysed.
-        let mut mixer = Mixer::new(44_100);
-        mixer.play_now("new-song".into(), pcm);
-        let mut buf = vec![0.0; 2 * 1_102];
-        for _ in 0..360 {
-            mixer.render(&mut buf);
-            show.frame(&mixer);
-        }
-        let st = show.status();
-        assert!(st.listening && !st.line_in);
-        assert!(
-            (st.live_bpm.unwrap() - 120.0).abs() <= 2.0,
-            "{:?}",
-            st.live_bpm
-        );
-        assert_eq!(st.bpm, st.live_bpm);
-        assert!(show.frame(&mixer)[0].dimmer > 0.0);
-        // Switched off: no live tempo, the song waits for its analysis.
-        let mut off = cfg;
-        off.sound.fallback = false;
-        show.set_config(off);
-        show.frame(&mixer);
-        assert!(!show.status().listening && show.status().bpm.is_none());
     }
 
     #[test]
