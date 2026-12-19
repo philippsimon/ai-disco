@@ -11,6 +11,7 @@ pub mod looks;
 pub mod ofl;
 pub mod safety;
 pub mod show;
+pub mod sound;
 pub mod targets;
 
 pub use dmx::OutputConfig;
@@ -39,6 +40,8 @@ pub struct LightConfig {
     pub hue: hue::HueSettings,
     /// Fog and haze machines.
     pub fog: FogSettings,
+    /// Sound-to-light for unanalysed songs and line-in.
+    pub sound: sound::SoundSettings,
 }
 
 /// Where song colour palettes come from (see `crate::palette`).

@@ -210,6 +210,18 @@ export interface HueArea {
   channels: HueChannel[]
 }
 
+  /** Sound-to-light; missing in older settings. */
+  sound?: SoundSettings
+}
+
+/** Sound-to-light (crates/engine/src/lights/sound.rs). */
+export interface SoundSettings {
+  /** Unanalysed songs follow beats detected live. */
+  fallback: boolean
+  /** Audio input for "lights only" when nothing plays; '' = off, 'default' = system default. */
+  input: string
+}
+
 /** Fog and haze machines (crates/engine/src/lights/fog.rs). */
 export type RoomSize = 'small' | 'medium' | 'large'
 export const ROOM_SIZES: RoomSize[] = ['small', 'medium', 'large']
@@ -287,6 +299,12 @@ export interface LightStatus {
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
+  /** The show follows beats detected live (unanalysed song or line-in). */
+  listening?: boolean
+  liveBpm?: number | null
+  /** The audio input for "lights only" runs now. */
+  lineIn?: boolean
+  lineInError?: string | null
 }
 
 export interface ActiveFigure {
@@ -653,6 +671,28 @@ export interface MoodSettings {
   enabled: boolean
   lights: boolean
   steer: boolean
+  rescue: FloorRescue
+}
+
+// Dance-floor reading (crates/engine/src/floor.rs)
+export type FloorRescue = 'off' | 'next' | 'now'
+export type FloorVerdict = 'filled' | 'held' | 'emptied'
+
+export interface FloorReaction {
+  trackId: string
+  title: string
+  artist: string | null
+  before: number
+  after: number
+  verdict: FloorVerdict
+}
+
+export interface FloorView {
+  fill: number | null
+  reactions: FloorReaction[]
+  fillers: number
+  rescue: string | null
+  rescueSecsAgo: number | null
 }
 
 // Do-not-play list and content filters (crates/engine/src/rules.rs)

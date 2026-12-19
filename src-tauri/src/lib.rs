@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use ai_disco_engine::floor::FloorView;
 use ai_disco_engine::history::{EventSummary, HistorySettings, PlayRecord};
 use ai_disco_engine::images::{EventImage, ImageSettings, ImageUpdate};
 use ai_disco_engine::lights::{builtin_profiles, LightConfig, Profile};
@@ -290,6 +291,11 @@ fn lights_import_ofl(path: PathBuf) -> Result<Vec<Profile>, String> {
 #[tauri::command]
 fn lights_serial_ports() -> Vec<String> {
     ai_disco_engine::lights::dmx::serial_ports()
+}
+
+#[tauri::command]
+fn lights_audio_inputs() -> Vec<String> {
+    ai_disco_engine::linein::devices()
 }
 
 #[tauri::command]
@@ -583,6 +589,16 @@ fn video_loops(engine: Eng) -> Vec<ai_disco_engine::vj::LoopClip> {
 }
 
 #[tauri::command]
+fn karaoke_vocals_off(engine: Eng) -> bool {
+    engine.vocals_off()
+}
+
+#[tauri::command]
+fn karaoke_set_vocals_off(engine: Eng, off: bool) {
+    engine.set_vocals_off(off)
+}
+
+#[tauri::command]
 fn wishes_dedication(engine: Eng, id: u64, show: bool) -> Result<(), String> {
     engine.decide_dedication(id, show)
 }
@@ -831,6 +847,16 @@ fn mood_report(engine: Eng, sample: MoodSample) -> Option<Mood> {
 }
 
 #[tauri::command]
+fn floor_view(engine: Eng) -> FloorView {
+    engine.floor_view()
+}
+
+#[tauri::command]
+fn floor_reset(engine: Eng) {
+    engine.reset_floor();
+}
+
+#[tauri::command]
 async fn mood_steer(engine: Eng<'_>) -> Result<String, String> {
     let engine = engine.inner().clone();
     engine.steer_to_mood().await.map_err(|e| e.to_string())
@@ -976,6 +1002,7 @@ pub fn run() {
             lights_live,
             lights_profiles,
             lights_serial_ports,
+            lights_audio_inputs,
             lights_import_ofl,
             scene_info,
             scene_preview,
@@ -1031,6 +1058,8 @@ pub fn run() {
             wishes_approve,
             wishes_reject,
             wishes_dedication,
+            karaoke_vocals_off,
+            karaoke_set_vocals_off,
             video_loops,
             guests_settings,
             guests_set_settings,
@@ -1061,6 +1090,8 @@ pub fn run() {
             mood_set_settings,
             mood_report,
             mood_steer,
+            floor_view,
+            floor_reset,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Disco")

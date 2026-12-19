@@ -37,6 +37,7 @@ import type {
   LiveFx,
   LightStatus,
   LoopClip,
+  FloorView,
   Mood,
   MoodSettings,
   PlayerState,
@@ -118,6 +119,7 @@ export const lightsConfig = () => invoke<LightConfig>('lights_config')
 export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set_config', { config })
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
+export const audioInputs = () => invoke<string[]>('lights_audio_inputs')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
 export const hueDiscover = () => invoke<string[]>('hue_discover')
 export const huePair = (bridge: string) => invoke<void>('hue_pair', { bridge })
@@ -226,6 +228,8 @@ export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rul
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
 export const rejectWish = (id: number) => invoke<void>('wishes_reject', { id })
+export const vocalsOff = () => invoke<boolean>('karaoke_vocals_off')
+export const setVocalsOff = (off: boolean) => invoke<void>('karaoke_set_vocals_off', { off })
 export const decideDedication = (id: number, show: boolean) => invoke<void>('wishes_dedication', { id, show })
 export const guestSettings = () => invoke<GuestSettings>('guests_settings')
 export const setGuestSettings = (settings: GuestSettings) => invoke<void>('guests_set_settings', { settings })
@@ -292,5 +296,7 @@ export async function pickVideoFolder(): Promise<string | null> {
 export const moodSettings = () => invoke<MoodSettings>('mood_settings')
 export const setMoodSettings = (settings: MoodSettings) => invoke<void>('mood_set_settings', { settings })
 export const moodReport = (sample: { movement: number; spread: number }) => invoke<Mood | null>('mood_report', { sample })
+export const floorView = () => invoke<FloorView>('floor_view')
+export const floorReset = () => invoke<void>('floor_reset')
 export const moodSteer = () => invoke<string>('mood_steer')
 export const onMoodSteered = (cb: (reason: string) => void) => listen<string>('mood-steered', (e) => cb(e.payload))

@@ -19,7 +19,9 @@ use crate::lights::dmx::{self, DmxSink};
 use crate::lights::figures::{self, LightPlan, Selection};
 use crate::lights::hue::{self, HueStream};
 use crate::lights::show::{self, DeckInput, Flash};
+use crate::lights::sound::{self, Detector};
 use crate::lights::{LightConfig, Look};
+use crate::linein::LineIn;
 use crate::lyrics::{self, Lyrics, LyricsCache};
 use crate::mixer::Mixer;
 use crate::palette::{self, Palette, PaletteCache, PaletteSource};
@@ -61,6 +63,13 @@ pub struct LightStatus {
     /// Fog output now (0..1) and whether the rig has a fog or haze machine.
     pub fog: f32,
     pub has_fog: bool,
+    /// The show follows beats detected live (unanalysed song or line-in).
+    pub listening: bool,
+    /// Tempo detected live, if any.
+    pub live_bpm: Option<f64>,
+    /// The audio input for "lights only" runs now.
+    pub line_in: bool,
+    pub line_in_error: Option<String>,
 }
 
 /// A named range that a fixture shows now.
@@ -143,7 +152,14 @@ pub struct LightShow {
     fog: Mutex<(crate::lights::fog::DutyLimiter, Option<Instant>)>,
     /// Rig test: only this fixture is lit until the instant.
     identify: Mutex<Option<(usize, Instant)>>,
+    /// Live beat detectors per unanalysed song (with the last fed frame),
+    /// and for the line-in.
+    detectors: Mutex<HashMap<String, (Detector, usize)>>,
+    line_in: Mutex<Option<LineIn>>,
 }
+
+/// Track id the line-in plays under in the show.
+pub const LINE_IN: &str = "line-in";
 
 /// How long a lyric keyword flash lasts.
 const LYRIC_FLASH_SECS: f64 = 1.5;
@@ -171,6 +187,8 @@ impl LightShow {
             started: Instant::now(),
             fog: Mutex::new(Default::default()),
             identify: Mutex::new(None),
+            detectors: Mutex::new(HashMap::new()),
+            line_in: Mutex::new(None),
             lyrics: Mutex::new(HashMap::new()),
             lyrics_cache,
             last_lead: Mutex::new(None),
@@ -529,9 +547,10 @@ impl LightShow {
     /// Computes the current looks for the given mixer state.
     pub fn frame(&self, mixer: &Mixer) -> Vec<Look> {
         let cfg = lock(&self.config).clone();
-        let audible = mixer.audible();
-        let analyses = lock(&self.analyses).clone();
+        let mut audible = mixer.audible();
+        let mut analyses = lock(&self.analyses).clone();
         let paused = mixer.paused;
+        let listen = self.listen(&cfg, mixer, &mut audible, &mut analyses);
         let (image_list, image_settings) = lock(&self.images).clone();
         let genres = lock(&self.genres).clone();
         // Image per deck: chosen per song section, so it changes with the music.
@@ -735,6 +754,10 @@ impl LightShow {
         st.live = live_now;
         st.fog = fog;
         st.has_fog = has_fog;
+        st.listening = listen.0.is_some();
+        st.live_bpm = listen.0;
+        st.line_in = listen.1;
+        st.line_in_error = listen.2;
         drop(st);
         *lock(&self.selection) = sel;
         // Tempo and beat phase of the lead song, for snapping live hits.
@@ -743,6 +766,80 @@ impl LightShow {
             _ => (None, 0.0),
         };
         looks
+    }
+
+    /// Sound-to-light: songs without an analysis follow beats detected in
+    /// their audio, and with nothing playing the line-in drives the show.
+    /// Swaps in rolling analyses (with the time at [`sound::NOW`]). Returns
+    /// the live tempo, whether the line-in runs and its error.
+    fn listen(
+        &self,
+        cfg: &LightConfig,
+        mixer: &Mixer,
+        audible: &mut Vec<(String, f64, f32)>,
+        analyses: &mut HashMap<String, Arc<Analysis>>,
+    ) -> (Option<f64>, bool, Option<String>) {
+        let mut det = lock(&self.detectors);
+        let mut bpm = None;
+        if cfg.sound.fallback {
+            for (id, t, _) in audible.iter_mut() {
+                if analyses.contains_key(id.as_str()) {
+                    continue;
+                }
+                let Some((pcm, pos)) = mixer.deck_audio(id) else {
+                    continue;
+                };
+                let (d, last) = det
+                    .entry(id.clone())
+                    .or_insert_with(|| (Detector::new(pcm.rate), pos));
+                // Jumps (seek, new start): only the last half second counts.
+                if pos < *last || pos - *last > pcm.rate as usize * 2 {
+                    *last = pos.saturating_sub(pcm.rate as usize / 2);
+                }
+                let mono: Vec<f32> = pcm
+                    .samples
+                    .get(*last * 2..pos * 2)
+                    .unwrap_or_default()
+                    .chunks(2)
+                    .map(|f| f.iter().sum::<f32>() / 2.0)
+                    .collect();
+                d.push(&mono);
+                *last = pos;
+                if let Some(a) = d.analysis() {
+                    bpm = bpm.or(d.bpm());
+                    analyses.insert(id.clone(), Arc::new(a));
+                    *t = sound::NOW;
+                }
+            }
+        }
+        let mut line = lock(&self.line_in);
+        let wanted = cfg.sound.input.trim();
+        if wanted.is_empty() || !audible.is_empty() {
+            *line = None;
+            det.remove(LINE_IN);
+        } else if line.as_ref().is_none_or(|l| l.device != wanted) {
+            *line = Some(LineIn::start(wanted));
+            det.remove(LINE_IN);
+        }
+        let mut error = None;
+        if let Some(l) = line.as_ref() {
+            error = l.error();
+            let rate = l.rate();
+            if rate > 0 {
+                let (d, _) = det
+                    .entry(LINE_IN.to_string())
+                    .or_insert_with(|| (Detector::new(rate), 0));
+                d.push(&l.take());
+                if let Some(a) = d.analysis() {
+                    bpm = bpm.or(d.bpm());
+                    analyses.insert(LINE_IN.to_string(), Arc::new(a));
+                    audible.push((LINE_IN.to_string(), sound::NOW, 1.0));
+                }
+            }
+        }
+        // Forget detectors of songs that stopped playing.
+        det.retain(|id, _| id == LINE_IN || audible.iter().any(|(a, _, _)| a == id));
+        (bpm, line.is_some(), error)
     }
 
     /// Flashes when a newly started lyric line of the lead song contains a
@@ -1053,6 +1150,47 @@ mod tests {
         let (par, room) = (looks[0], st.hue_looks[1]);
         assert_eq!((par.r, par.g, par.b), (room.r, room.g, room.b));
         assert!(!st.hue_streaming);
+    }
+
+    fn unanalysed_songs_follow_live_beats() {
+        let cfg = LightConfig {
+            patch: vec![PatchedFixture {
+                name: "par".into(),
+                profile: builtin_profiles()[1].clone(),
+                universe: 0,
+                address: 1,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let show = LightShow::new(cfg.clone(), None);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.wav");
+        crate::testutil::write_wav(&path, 44_100, 12.0, 120.0);
+        let pcm = Arc::new(crate::decode::decode_file(&path, 44_100).unwrap());
+        // Not given to the show: no analysis, like a song still being analysed.
+        let mut mixer = Mixer::new(44_100);
+        mixer.play_now("new-song".into(), pcm);
+        let mut buf = vec![0.0; 2 * 1_102];
+        for _ in 0..360 {
+            mixer.render(&mut buf);
+            show.frame(&mixer);
+        }
+        let st = show.status();
+        assert!(st.listening && !st.line_in);
+        assert!(
+            (st.live_bpm.unwrap() - 120.0).abs() <= 2.0,
+            "{:?}",
+            st.live_bpm
+        );
+        assert_eq!(st.bpm, st.live_bpm);
+        assert!(show.frame(&mixer)[0].dimmer > 0.0);
+        // Switched off: no live tempo, the song waits for its analysis.
+        let mut off = cfg;
+        off.sound.fallback = false;
+        show.set_config(off);
+        show.frame(&mixer);
+        assert!(!show.status().listening && show.status().bpm.is_none());
     }
 
     #[test]
