@@ -36,6 +36,7 @@ pub mod songdb;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod transition;
+pub mod updates;
 pub mod video;
 pub mod vj;
 pub mod volume;
