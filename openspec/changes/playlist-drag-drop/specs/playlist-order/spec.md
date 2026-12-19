@@ -24,3 +24,14 @@ The app pages (desktop, phone remote, guest page, screen page) SHALL NOT be sele
 #### Scenario: Select all
 - **WHEN** the DJ presses Ctrl+A or drags across the window outside a text field
 - **THEN** nothing is highlighted
+
+### Requirement: Drag library songs into the playlist
+The DJ SHALL be able to drag a song from the library (mouse or pen) onto the playlist; it SHALL be inserted where it is dropped, with the same drop line as when reordering. Songs already in the playlist SHALL NOT be draggable from the library, and dropping outside the playlist SHALL change nothing.
+
+#### Scenario: Drop between two songs
+- **WHEN** the DJ drags a library song between the first and second song of the playlist and lets go
+- **THEN** the song is the second song of the playlist
+
+#### Scenario: Dropped elsewhere
+- **WHEN** the DJ lets go of a dragged library song outside the playlist
+- **THEN** the playlist does not change

@@ -5,6 +5,7 @@ import { formatTime, trackLabel } from '../../shared/format'
 import { t, tn } from '../../shared/i18n'
 import { cuePlay, playlistKeys, playlistTempos } from '../engine'
 import CueBar from './CueBar.vue'
+import { registerDropTarget } from '../songDrag'
 import { camelotCompatible } from '../../shared/camelot'
 
 const props = defineProps<{ state: PlayerState }>()
@@ -13,6 +14,7 @@ const emit = defineEmits<{
   playNow: [index: number]
   remove: [index: number]
   move: [from: number, to: number]
+  insert: [trackId: string, index: number]
   hold: [trackId: string, hold: Hold | null]
 }>()
 
@@ -91,7 +93,12 @@ const dropIndex = computed(() => {
   return d.slot > d.from ? d.slot - 1 : d.slot
 })
 /** Row index that shows the drop line before it, or `length` for after the last row. */
-const dropLine = computed(() => (drag.value && dropIndex.value !== drag.value.from ? drag.value.slot : null))
+const dropLine = computed(() =>
+  drag.value ? (dropIndex.value !== drag.value.from ? drag.value.slot : null) : incomingSlot.value,
+)
+/** Gap a library song dragged over the playlist would land in. */
+const incomingSlot = ref<number | null>(null)
+const panelEl = ref<HTMLElement>()
 
 function rows(): HTMLElement[] {
   return listEl.value ? Array.from(listEl.value.querySelectorAll<HTMLElement>(':scope > li')) : []
@@ -133,12 +140,13 @@ function onPointerMove(e: PointerEvent) {
 /** Scrolls the list while the pointer is near its top or bottom edge. */
 function edgeScroll() {
   const el = listEl.value
-  if (!el || !drag.value) return
+  if (!el || (!drag.value && incomingSlot.value === null)) return
   const r = el.getBoundingClientRect()
   const step = lastY < r.top + EDGE ? -(r.top + EDGE - lastY) / 3 : lastY > r.bottom - EDGE ? (lastY - (r.bottom - EDGE)) / 3 : 0
   if (step === 0) return
   el.scrollTop += Math.max(-12, Math.min(12, step))
-  drag.value.slot = slotAt(lastY)
+  if (drag.value) drag.value.slot = slotAt(lastY)
+  else incomingSlot.value = slotAt(lastY)
 }
 
 function onPointerUp(e: PointerEvent) {
@@ -158,6 +166,39 @@ function cancelDrag() {
   window.removeEventListener('pointercancel', cancelDrag)
 }
 onUnmounted(cancelDrag)
+
+// Library songs dragged onto the playlist.
+function inPanel(x: number, y: number) {
+  const r = panelEl.value?.getBoundingClientRect()
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+}
+function leaveIncoming() {
+  if (incomingSlot.value === null) return
+  incomingSlot.value = null
+  if (!drag.value) clearInterval(scrollTimer)
+}
+const unregister = registerDropTarget({
+  over(x, y) {
+    if (!inPanel(x, y)) {
+      leaveIncoming()
+      return false
+    }
+    lastY = y
+    if (incomingSlot.value === null) scrollTimer = setInterval(edgeScroll, 16)
+    incomingSlot.value = slotAt(y)
+    return true
+  },
+  leave: leaveIncoming,
+  drop(x, y, trackId) {
+    if (!inPanel(x, y)) return false
+    emit('insert', trackId, slotAt(y))
+    return true
+  },
+})
+onUnmounted(() => {
+  unregister()
+  leaveIncoming()
+})
 
 // Keyboard: arrow keys on the handle move the song; focus follows it.
 let refocus: string | null = null
@@ -183,7 +224,7 @@ watch(
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="playlist-heading">
+  <section ref="panelEl" class="panel" :class="{ incoming: incomingSlot !== null }" aria-labelledby="playlist-heading">
     <div class="head">
       <h2 id="playlist-heading">{{ t('desktop.playlist.title') }}</h2>
       <span class="sum">{{ tn('desktop.ai.songs', state.playlist.length) }} · {{ formatTime(totalSecs) }}</span>
@@ -298,6 +339,7 @@ watch(
 </template>
 
 <style scoped>
+.panel.incoming { border-color: var(--accent); }
 .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
 h2 { margin: 0; font-size: 1.05rem; }

@@ -94,7 +94,7 @@ const current = computed(() => props.section)
 </template>
 
 <style scoped>
-.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1rem; }
+.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1rem; }
 .sections { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); align-self: start; }
 .sections button { display: flex; align-items: center; gap: 0.65rem; text-align: start; background: transparent; border-color: transparent; padding: 0.55rem 0.7rem; color: var(--muted); }
 .sections button:hover { color: var(--text); }
@@ -107,7 +107,7 @@ h2 { margin: 0; font-size: 1.15rem; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; color: var(--muted); font-size: 0.85rem; align-items: flex-start; }
 .muted { color: var(--muted); margin: 0; font-size: 0.85rem; }
 @media (max-width: 819px) {
-  .settings { grid-template-columns: minmax(0, 1fr); }
+  .settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sections { flex-direction: row; flex-wrap: wrap; }
   .sections button { padding: 0.45rem 0.6rem; }
 }

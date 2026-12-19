@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { PlayerState, Track } from '../shared/types'
-import { moveItem } from '../shared/format'
+import { insertItem, moveItem } from '../shared/format'
 import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
@@ -123,6 +123,7 @@ const ids = () => state.value.playlist.map((t) => t.id)
 const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds.filter((id) => !inPlaylist.value.has(id))])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
 const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
+const insert = (id: string, index: number) => updatePlaylist(insertItem(ids(), id, index))
 const useAi = (newIds: string[], mode: 'replace' | 'append') => {
   const current = state.value.current !== null ? state.value.playlist[state.value.current]?.id : undefined
   // Keep the playing song first when replacing, so music does not stop.
@@ -195,6 +196,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"
         @move="move"
+        @insert="insert"
         @hold="engine.setHold"
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
