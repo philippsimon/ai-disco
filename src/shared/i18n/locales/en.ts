@@ -155,6 +155,16 @@ const en = {
       finish: "Done",
       again: "Run the setup again",
     },
+    updates: {
+      title: "Updates",
+      check: "Tell me when a new version is out",
+      testChannel: "Include test builds (for testers)",
+      hint: "Asks GitHub Releases at start and once a day. Nothing is downloaded or installed by itself.",
+      available: "AI Disco {version} is available.",
+      availableTest: "Test build {version} is available.",
+      download: "Download",
+      dismiss: "Hide this notice",
+    },
     images: {
       title: "Event images",
       add: "Add logos or photos",
@@ -652,6 +662,16 @@ const en = {
     nowPlaying: "Now playing",
     wishSong: "Wish a song",
     waiting: 'Waiting for AI Disco…',
+  },
+  live: {
+    title: 'Live',
+    blinder: 'Blinder',
+    strobe: 'Strobe',
+    strobeOff: 'Strobe effects are off in the light settings',
+    colourHit: 'Colour hit',
+    blackout: 'Blackout',
+    colour: 'Colour',
+    override: 'Colour override',
   },
   remote: {
     title: 'AI Disco · DJ',
