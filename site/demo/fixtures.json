@@ -253,6 +253,11 @@
     "timeline_use": null,
     "timeline_start_phase": null,
     "timeline_tick": null,
+    "demo_start": {
+      "tracks": [],
+      "rigAdded": true,
+      "folder": "~/.local/share/ai-disco/demo-songs"
+    },
     "prepare_event": true,
     "lights_identify": null,
     "prepare_report": {
