@@ -733,6 +733,7 @@
       "minutes": 23.8
     },
     "lights_config": {
+      "hue": {"enabled": true, "bridge": "192.168.1.20", "area": "ai-disco", "channels": [{"id": 0, "name": "Sofa left", "x": -1, "y": 0, "group": "", "lamp": "l1"}, {"id": 1, "name": "TV strip 1", "x": -0.4, "y": 0, "group": "", "lamp": "l2"}, {"id": 2, "name": "TV strip 2", "x": 0.2, "y": 0, "group": "", "lamp": "l2"}, {"id": 3, "name": "Floor lamp", "x": 1, "y": 0, "group": "", "lamp": "l3"}], "lamps": [{"id": "l1", "name": "Sofa left", "kind": "color", "mirek": [153, 500], "entertainment": "e1", "room": "Living room", "group": "", "maxLevel": 0.7}, {"id": "l2", "name": "TV strip", "kind": "color", "mirek": [153, 500], "entertainment": "e2", "room": "Living room", "group": ""}, {"id": "l3", "name": "Floor lamp", "kind": "color", "mirek": [153, 500], "entertainment": "e3", "room": "Living room", "group": "", "maxLevel": 0.5}, {"id": "l5", "name": "Kitchen spots", "kind": "ambiance", "mirek": [153, 454], "entertainment": "", "room": "Kitchen", "group": "", "maxLevel": 0.4}, {"id": "l6", "name": "Hall", "kind": "white", "mirek": [153, 454], "entertainment": "", "room": "Hall", "group": "", "maxLevel": 0.3}], "rooms": ["r2", "r3"]},
       "output": {
         "kind": "artNet",
         "target": "2.255.255.255"
@@ -1364,7 +1365,7 @@
     "lights_rdm_identify": null,
     "lights_rdm_apply": null,
     "hue_discover": [],
-    "hue_paired": false,
+    "hue_paired": true,
     "hue_areas": [],
     "hue_inventory": {"lamps": [{"id": "l1", "name": "Sofa left", "kind": "color", "mirek": [153, 500], "entertainment": "e1", "room": "Living room", "group": ""}, {"id": "l2", "name": "TV strip", "kind": "color", "mirek": [153, 500], "entertainment": "e2", "room": "Living room", "group": ""}, {"id": "l3", "name": "Floor lamp", "kind": "color", "mirek": [153, 500], "entertainment": "e3", "room": "Living room", "group": ""}, {"id": "l4", "name": "Ceiling", "kind": "white", "mirek": [153, 454], "entertainment": "", "room": "Living room", "group": ""}, {"id": "l5", "name": "Kitchen spots", "kind": "ambiance", "mirek": [153, 454], "entertainment": "", "room": "Kitchen", "group": ""}, {"id": "l6", "name": "Hall", "kind": "white", "mirek": [153, 454], "entertainment": "", "room": "Hall", "group": ""}], "rooms": [{"id": "r1", "name": "Living room", "zone": false, "lamps": ["l1", "l2", "l3", "l4"]}, {"id": "r2", "name": "Kitchen", "zone": false, "lamps": ["l5"]}, {"id": "r3", "name": "Hall", "zone": false, "lamps": ["l6"]}, {"id": "z1", "name": "Party", "zone": true, "lamps": ["l1", "l3", "l5"]}]},
     "hue_apply": ["ai-disco", [{"id": 0, "name": "Sofa left", "x": -1, "y": 0, "group": "", "lamp": "l1"}]],

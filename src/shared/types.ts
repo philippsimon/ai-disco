@@ -135,6 +135,8 @@ export interface PatchedFixture {
   positions?: AimPosition[]
   /** Where a laser or moving head may point; missing = anywhere. */
   zone?: Zone
+  /** Most brightness 0..1 (show, presets, live effects); missing = full. */
+  maxLevel?: number
 }
 
 /** Where a moving head points to hit a target (crates/engine/src/lights/targets.rs). */
@@ -294,6 +296,8 @@ export interface HueLamp {
   entertainment: string
   room: string
   group: string
+  /** Most brightness 0..1; missing = full. */
+  maxLevel?: number
 }
 export interface HueRoom {
   id: string

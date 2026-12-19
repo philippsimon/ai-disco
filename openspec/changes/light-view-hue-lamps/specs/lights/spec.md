@@ -40,3 +40,10 @@ Every DMX fixture and Hue lamp SHALL have a maximum brightness that nothing in t
 #### Scenario: Preset under a limit
 - **WHEN** a lamp is limited to 40 % and the DJ picks the White preset
 - **THEN** the lamp shines at no more than 40 %
+
+### Requirement: One overview of lamps and effect devices
+Settings › Lights SHALL list DMX fixtures and Hue lamps in one table with type, connection, group and maximum brightness, filterable by DMX, Hue and effects.
+
+#### Scenario: Limit a Hue lamp in the overview
+- **WHEN** the DJ moves the brightness slider of a Hue lamp in the table to 30 %
+- **THEN** the lamp is limited to 30 % and keeps the limit when the picked lamps change

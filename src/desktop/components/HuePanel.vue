@@ -97,13 +97,19 @@ let applying: Promise<void> = Promise.resolve()
 async function setPicked(ids: string[], on: boolean) {
   const inv = inventory.value
   if (!inv) return
-  const groupOf = (id: string) => picked.value.find((l) => l.id === id)?.group ?? ''
+  // Group and brightness limit stay when the lamp list changes.
+  const before = (id: string) => picked.value.find((l) => l.id === id)
   const keep = new Set(picked.value.map((l) => l.id))
   for (const id of ids) {
     if (on) keep.add(id)
     else keep.delete(id)
   }
-  const lamps = inv.lamps.filter((l) => keep.has(l.id)).map((l) => ({ ...l, group: groupOf(l.id) }))
+  const lamps = inv.lamps
+    .filter((l) => keep.has(l.id))
+    .map((l) => {
+      const b = before(l.id)
+      return b?.maxLevel === undefined ? { ...l, group: b?.group ?? '' } : { ...l, group: b.group, maxLevel: b.maxLevel }
+    })
   hue.value.lamps = lamps
   emit('save')
   applying = applying.then(() =>
@@ -230,7 +236,7 @@ const allIds = computed(() => inventory.value?.lamps.map((l) => l.id) ?? [])
 </template>
 
 <style scoped>
-.hue { border: 1px solid #3a3352; border-radius: 10px; display: flex; flex-direction: column; gap: 0.5rem; }
+.hue { border: 1px solid #3a3352; border-radius: 10px; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; }
 .muted { color: var(--muted); margin: 0; }
 .small { font-size: 0.8rem; }
 .row { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
