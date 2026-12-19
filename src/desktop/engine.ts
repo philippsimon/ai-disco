@@ -7,6 +7,7 @@ import type {
   DemoInfo,
   EventImage,
   HueArea,
+  ContentRules,
   AiProvider,
   AiSettings,
   AiStatus,
@@ -77,6 +78,8 @@ export interface RemoteInfo {
   error: string | null
   guestUrl: string | null
   guestQrSvg: string | null
+  /** mDNS address (`http://ai-disco.local:port/`), when it is announced. */
+  localUrl: string | null
 }
 
 export const remoteInfo = () => invoke<RemoteInfo>('remote_info')
@@ -120,6 +123,9 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const rules = () => invoke<ContentRules>('rules_get')
+export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
 
 export const wishes = () => invoke<Wish[]>('wishes_list')
 export const approveWish = (id: number) => invoke<void>('wishes_approve', { id })
