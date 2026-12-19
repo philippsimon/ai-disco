@@ -29,6 +29,14 @@
       "screenshot": "desktop-playlist"
     },
     {
+      "id": "sound",
+      "icon": "🔊",
+      "title": "Even loudness, safe peaks",
+      "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose.",
+      "status": "in-progress",
+      "screenshot": "desktop-sound"
+    },
+    {
       "id": "desktop",
       "icon": "🎛️",
       "title": "Everything at a glance",
@@ -81,6 +89,20 @@
       "icon": "🎹",
       "title": "Live buttons for accents",
       "text": "Add your own accents to the automatic show from the desktop or your phone: a blinder hit on the drop, a strobe burst, a colour hit, blackout while you hold the button, and a colour fader. Hits land on the next beat.",
+      "status": "available"
+    },
+    {
+      "id": "safety",
+      "icon": "🛡️",
+      "title": "Safe by default",
+      "text": "When the app closes or crashes, every DMX channel goes dark, so no laser or strobe stays on. Photosensitivity protection keeps flashes to three per second, and zones keep lasers and moving heads away from the audience, whatever the AI plans.",
+      "status": "available"
+    },
+    {
+      "id": "fog",
+      "icon": "🌫️",
+      "title": "Fog timed for lasers",
+      "text": "Fog and haze machines join the show: the haze starts a few seconds before laser and beam moments so the beams are visible in the air, stays light while they play, bursts on the drop and clears in calm parts. Room size, a duty limit and a fog-off switch keep it under control.",
       "status": "available"
     },
     {
@@ -146,6 +168,13 @@
       "screenshot": "desktop-setup"
     },
     {
+      "id": "joining",
+      "icon": "📶",
+      "title": "Made for party Wi-Fi",
+      "text": "Phones reconnect by themselves and catch up when the Wi-Fi drops, and keep showing the last playlist meanwhile. Guests scan a big QR code on the video screens, and the app is also reachable as ai-disco.local.",
+      "status": "in-progress"
+    },
+    {
       "id": "platforms",
       "icon": "💻",
       "title": "Windows, macOS and Linux",
@@ -158,6 +187,14 @@
       "title": "Speaks your language",
       "text": "App, phone remote and website in English, German, French, Spanish, Brazilian Portuguese, Italian and Arabic. Picks your language automatically; switch any time.",
       "status": "available"
+    },
+    {
+      "id": "rules",
+      "icon": "🚫",
+      "title": "Do-not-play list",
+      "text": "\"No Schlager\" or a kids' party? Block songs, artists and genres and switch off explicit lyrics. The AI playlist and guest wishes keep to it, and guests get a friendly answer.",
+      "status": "in-progress",
+      "screenshot": "desktop-rules"
     }
   ],
   "useCases": [

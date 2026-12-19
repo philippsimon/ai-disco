@@ -36,6 +36,10 @@ async function save() {
         <figcaption>
           {{ t('desktop.remote.openOnPhone') }}
           <span class="url" data-testid="remote-url">{{ info.url }}</span>
+          <template v-if="info.localUrl">
+            {{ t('desktop.remote.orName') }}
+            <span class="url" data-testid="remote-local-url">{{ info.localUrl }}</span>
+          </template>
         </figcaption>
       </figure>
       <form @submit.prevent="save">

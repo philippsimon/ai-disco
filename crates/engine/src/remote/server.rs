@@ -33,7 +33,17 @@ struct AppState {
 /// Running server; dropping it stops the server.
 pub struct RemoteHandle {
     pub addr: SocketAddr,
+    /// Announces `ai-disco.local` while the server runs.
+    pub mdns: Option<mdns_sd::ServiceDaemon>,
     _stop: oneshot::Sender<()>,
+}
+
+impl Drop for RemoteHandle {
+    fn drop(&mut self) {
+        if let Some(d) = self.mdns.take() {
+            let _ = d.shutdown();
+        }
+    }
 }
 
 /// Starts the server on `0.0.0.0:port` in its own runtime thread.
@@ -80,6 +90,11 @@ pub fn start(
         .recv()
         .map_err(|e| std::io::Error::other(e.to_string()))??;
     Ok(RemoteHandle {
+        mdns: if cfg!(test) {
+            None
+        } else {
+            super::announce(addr.port())
+        },
         addr,
         _stop: stop_tx,
     })

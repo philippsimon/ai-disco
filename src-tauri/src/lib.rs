@@ -12,7 +12,8 @@ use ai_disco_engine::llm::Provider;
 use ai_disco_engine::mood::{Mood, MoodSample};
 use ai_disco_engine::remote::{self, server::mime_for, AssetResolver, RemoteHandle};
 use ai_disco_engine::requests::Wish;
-use ai_disco_engine::settings::{AiSettings, GuestSettings, MoodSettings};
+use ai_disco_engine::rules::ContentRules;
+use ai_disco_engine::settings::{AiSettings, AudioSettings, GuestSettings, MoodSettings};
 use ai_disco_engine::video::VideoSettings;
 use ai_disco_engine::{Engine, EngineInfo, PlayerState, Track, Transition};
 use serde::Serialize;
@@ -256,6 +257,16 @@ async fn ai_ollama_models(url: String) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+fn rules_get(engine: Eng) -> ContentRules {
+    engine.rules()
+}
+
+#[tauri::command]
+fn rules_set(engine: Eng, rules: ContentRules) {
+    engine.set_rules(rules);
+}
+
+#[tauri::command]
 async fn ai_plan_playlist(
     engine: Eng<'_>,
     request: ai_disco_engine::ai::PlaylistRequest,
@@ -277,6 +288,8 @@ struct RemoteInfo {
     /// Guest wishes page.
     guest_url: Option<String>,
     guest_qr_svg: Option<String>,
+    /// mDNS address, e.g. `http://ai-disco.local:8787/`.
+    local_url: Option<String>,
 }
 
 #[tauri::command]
@@ -293,6 +306,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
                 error: None,
                 guest_qr_svg: Some(remote::qr_svg(&guest_url)),
                 guest_url: Some(guest_url),
+                local_url: h.mdns.as_ref().map(|_| remote::mdns_url(h.addr.port())),
             }
         }
         Err(e) => RemoteInfo {
@@ -302,6 +316,7 @@ fn remote_info(engine: Eng, remote: State<Remote>) -> RemoteInfo {
             error: Some(e.clone()),
             guest_url: None,
             guest_qr_svg: None,
+            local_url: None,
         },
     }
 }
@@ -399,6 +414,16 @@ fn images_settings(engine: Eng) -> ImageSettings {
 #[tauri::command]
 fn images_set_settings(engine: Eng, settings: ImageSettings) {
     engine.set_image_settings(settings)
+}
+
+#[tauri::command]
+fn audio_settings(engine: Eng) -> AudioSettings {
+    engine.audio_settings()
+}
+
+#[tauri::command]
+fn audio_set_settings(engine: Eng, settings: AudioSettings) {
+    engine.set_audio_settings(settings)
 }
 
 #[tauri::command]
@@ -689,6 +714,8 @@ pub fn run() {
             ai_set_settings,
             ai_ollama_models,
             ai_plan_playlist,
+            rules_get,
+            rules_set,
             wishes_list,
             wishes_approve,
             wishes_reject,
@@ -703,6 +730,8 @@ pub fn run() {
             images_file,
             images_settings,
             images_set_settings,
+            audio_settings,
+            audio_set_settings,
             video_settings,
             video_set_settings,
             video_new_key,
@@ -720,6 +749,14 @@ pub fn run() {
             mood_report,
             mood_steer,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running AI Disco");
+        .build(tauri::generate_context!())
+        .expect("error while building AI Disco")
+        .run(|app, event| {
+            // Leave the rig dark when the app closes (lasers, strobes, fog).
+            if let tauri::RunEvent::Exit = event {
+                if let Some(engine) = app.try_state::<Arc<Engine>>() {
+                    engine.lights.shutdown();
+                }
+            }
+        });
 }
