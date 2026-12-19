@@ -1061,6 +1061,65 @@ mod tests {
     }
 
     #[test]
+    fn youtube_analysis_follows_tempo_changes() {
+        let engine = Engine::headless(None);
+        let mut c = engine.lights.config();
+        c.lyrics.enabled = false;
+        engine.lights.set_config(c);
+        let (secs, rate) = (40.0, 48_000.0);
+        // 120 BPM, then 100 BPM from 20 s on.
+        let mut beats = Vec::new();
+        let mut t = 0.1;
+        while t < secs {
+            beats.push(t);
+            t += if t < 20.0 { 0.5 } else { 0.6 };
+        }
+        let len = (rate / 50.0) as usize;
+        let mut samples = vec![0i16; (secs * rate) as usize];
+        for b in &beats {
+            let s0 = (b * rate) as usize;
+            for k in 0..len.min(samples.len() - s0) {
+                let env = 1.0 - k as f64 / len as f64;
+                samples[s0 + k] = (env
+                    * ((s0 + k) as f64 * 2.0 * std::f64::consts::PI * 880.0 / rate).sin()
+                    * 0.8
+                    * i16::MAX as f64) as i16;
+            }
+        }
+        engine.youtube_report(TapReport {
+            video_id: "ggggggggggg".into(),
+            mode: Some(TapMode::Prefetch),
+            state: "playing".into(),
+            duration: Some(secs),
+            ..Default::default()
+        });
+        let per = (0.25 * rate) as usize;
+        for (n, c) in samples.chunks(per).enumerate() {
+            let raw: Vec<u8> = c.iter().flat_map(|v| v.to_le_bytes()).collect();
+            engine.youtube_chunk(TapChunk {
+                video_id: "ggggggggggg".into(),
+                mode: TapMode::Prefetch,
+                t: n as f64 * 0.25,
+                rate,
+                speed: 2.0,
+                pcm: base64::engine::general_purpose::STANDARD.encode(raw),
+            });
+        }
+        let t = track("ggggggggggg", None, None, secs);
+        let a = engine.lights.cached_analysis(&t).expect("analysed");
+        assert!(
+            (a.tempo_at(10.0) - 120.0).abs() < 3.0,
+            "{}",
+            a.tempo_at(10.0)
+        );
+        assert!(
+            (a.tempo_at(30.0) - 100.0).abs() < 3.0,
+            "{}",
+            a.tempo_at(30.0)
+        );
+    }
+
+    #[test]
     fn stuck_prefetch_is_given_up_and_retried_on_a_fresh_page() {
         let engine = Engine::headless(None);
         let a = track("aaaaaaaaaaa", None, None, 0.0);

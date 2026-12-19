@@ -75,6 +75,24 @@ export function visibleBeats(d: WaveData, center: number, windowSecs: number) {
     .map((b) => ({ x: (b - start) / windowSecs, down: down.has(b.toFixed(4)) }))
 }
 
+/**
+ * Tempo where the song is now, from the beats around `t` (median of the
+ * `span` beat intervals on each side), so the shown BPM follows a song that
+ * speeds up or slows down instead of its average. `null` without beats.
+ */
+export function tempoAt(beats: number[], t: number, span = 4): number | null {
+  if (beats.length < 2) return null
+  let i = beats.findIndex((b) => b >= t)
+  if (i < 0) i = beats.length - 1
+  const from = Math.max(0, i - span)
+  const to = Math.min(beats.length - 1, i + span)
+  const gaps: number[] = []
+  for (let k = from; k < to; k++) gaps.push(beats[k + 1]! - beats[k]!)
+  const sorted = gaps.filter((g) => g > 0).sort((a, b) => a - b)
+  if (!sorted.length) return null
+  return 60 / sorted[Math.floor(sorted.length / 2)]!
+}
+
 // Band colours: bass purple, mids cyan, highs white (like the app theme).
 const LOW: [number, number, number] = [200, 107, 255]
 const MID: [number, number, number] = [63, 208, 255]

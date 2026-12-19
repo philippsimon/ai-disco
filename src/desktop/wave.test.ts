@@ -1,4 +1,4 @@
-import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, mergeWave, needsMore, visibleBeats, zoom } from './wave'
+import { assignDecks, bandColor, faderPosition, hexBytes, laneState, livePosition, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -91,5 +91,16 @@ describe('decks A and B (#198)', () => {
     expect(faderPosition(0, 1)).toBe(1)
     expect(faderPosition(0.5, 0.5)).toBe(0.5)
     expect(faderPosition(0, 0)).toBe(0)
+  })
+})
+
+describe('tempoAt', () => {
+  it('follows a song that slows down instead of its average', () => {
+    const beats: number[] = []
+    for (let t = 0; t < 40; t += t < 20 ? 0.5 : 0.6) beats.push(t)
+    expect(tempoAt(beats, 10)).toBeCloseTo(120, 0)
+    expect(tempoAt(beats, 30)).toBeCloseTo(100, 0)
+    expect(tempoAt(beats, 99)).toBeCloseTo(100, 0)
+    expect(tempoAt([], 5)).toBeNull()
   })
 })
