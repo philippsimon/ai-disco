@@ -6,6 +6,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  Focus,
   ContentRules,
   AiProvider,
   AiSettings,
@@ -104,6 +105,8 @@ export const setLightsConfig = (config: LightConfig) => invoke<void>('lights_set
 export const lightsProfiles = () => invoke<Profile[]>('lights_profiles')
 export const serialPorts = () => invoke<string[]>('lights_serial_ports')
 export const lightsStatus = () => invoke<LightStatus>('lights_status')
+/** Aims a moving head by hand while calibrating a target; null ends it. */
+export const lightsFocus = (focus: Focus | null) => invoke<void>('lights_focus', { focus })
 /** Triggers a live light effect (snapped to the beat). */
 export const lightsLive = (fx: LiveFx) => invoke<void>('lights_live', { fx })
 
