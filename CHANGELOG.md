@@ -4,6 +4,9 @@
 
 ### Features
 
+* do-not-play list and content filters for the event ([#139](https://github.com/philippsimon/ai-disco/pull/139))
+* phone pages survive party Wi-Fi and the app answers as ai-disco.local ([#136](https://github.com/philippsimon/ai-disco/pull/136))
+* **lights:** time fog and haze machines for lasers and beams ([#127](https://github.com/philippsimon/ai-disco/pull/127))
 * first-run setup guide and demo mode ([#148](https://github.com/philippsimon/ai-disco/pull/148))
 * **lights:** library of proven light looks for party rigs ([#135](https://github.com/philippsimon/ai-disco/pull/135))
 * pre-event check prepares the playlist and tests the rig ([#131](https://github.com/philippsimon/ai-disco/pull/131))
@@ -20,6 +23,7 @@
 
 ### Documentation
 
+* plan app, library and remote ideas for 0.3.0 ([#152](https://github.com/philippsimon/ai-disco/pull/152))
 * ADR-0009 streaming sources besides Amazon Music ([#144](https://github.com/philippsimon/ai-disco/pull/144))
 * put the release check fix into the v0.3.0 roadmap ([#146](https://github.com/philippsimon/ai-disco/pull/146))
 * plan the accepted ideas into v0.3.0 and v0.4.0 ([#126](https://github.com/philippsimon/ai-disco/pull/126))
