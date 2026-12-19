@@ -971,7 +971,7 @@ impl LightShow {
         } else {
             cues.into_iter().next().flatten()
         };
-        st.bpm = lead.and_then(|(id, _, _)| analyses.get(id)).map(|a| a.bpm);
+        st.bpm = lead.and_then(|(id, t, _)| Some(analyses.get(id)?.tempo_at(*t)));
         st.section = lead
             .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))
             .map(|s| s.kind);
@@ -996,7 +996,7 @@ impl LightShow {
         *lock(&self.selection) = sel;
         // Tempo and beat phase of the lead song, for snapping live hits.
         *lock(&self.beat) = match lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t))) {
-            Some((a, t)) if !paused => (Some(a.bpm), a.beat_at(t).map_or(0.0, |b| b.1)),
+            Some((a, t)) if !paused => (Some(a.tempo_at(t)), a.beat_at(t).map_or(0.0, |b| b.1)),
             _ => (None, 0.0),
         };
         looks
