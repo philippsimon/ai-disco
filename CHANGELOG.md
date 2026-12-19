@@ -4,6 +4,7 @@
 
 ### Features
 
+* pre-event check prepares the playlist and tests the rig ([#131](https://github.com/philippsimon/ai-disco/pull/131))
 * projection mapping by dragging screen corners ([#149](https://github.com/philippsimon/ai-disco/pull/149))
 * live camera on the screens with beat-synced effects ([#143](https://github.com/philippsimon/ai-disco/pull/143))
 * AI VJ mixes loops from a visuals folder on the beat ([#140](https://github.com/philippsimon/ai-disco/pull/140))
@@ -17,6 +18,7 @@
 
 ### Documentation
 
+* put the release check fix into the v0.3.0 roadmap ([#146](https://github.com/philippsimon/ai-disco/pull/146))
 * plan the accepted ideas into v0.3.0 and v0.4.0 ([#126](https://github.com/philippsimon/ai-disco/pull/126))
 
 ## [0.2.0](https://github.com/philippsimon/ai-disco/compare/v0.1.0...v0.2.0) (2026-12-18)
