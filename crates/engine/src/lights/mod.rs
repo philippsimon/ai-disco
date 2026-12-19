@@ -11,6 +11,7 @@ pub mod looks;
 pub mod ofl;
 pub mod pixels;
 pub mod presets;
+pub mod rdm;
 pub mod safety;
 pub mod show;
 pub mod sound;
