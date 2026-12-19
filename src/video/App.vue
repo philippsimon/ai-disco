@@ -11,6 +11,8 @@ import KaraokeLayer from './KaraokeLayer.vue'
 import OverlayLayer from './OverlayLayer.vue'
 import VjLayer from './VjLayer.vue'
 import CameraLayer from './CameraLayer.vue'
+import MappingEditor from './MappingEditor.vue'
+import { isFull, quadMatrix, toPixels, type Corners } from './mapping'
 import { paletteFromPixels } from './palette'
 
 const params = new URLSearchParams(location.search)
@@ -44,6 +46,27 @@ const sampler = document.createElement('canvas')
 sampler.width = 48
 sampler.height = 27
 const SAMPLES = 8
+
+// Projection mapping: corners from the settings, or while dragging.
+const mapping = ref(false)
+const dragCorners = ref<Corners | null>(null)
+const viewport = ref({ w: innerWidth, h: innerHeight })
+const corners = computed(() => dragCorners.value ?? (screen.value?.corners as Corners | null | undefined) ?? null)
+const stageStyle = computed(() => {
+  const c = corners.value
+  if (!c || isFull(c)) return {}
+  const { w, h } = viewport.value
+  return { transform: quadMatrix(w, h, toPixels(c, w, h)), transformOrigin: '0 0' }
+})
+function saveCorners(c: Corners | null) {
+  dragCorners.value = null
+  if (screen.value) screen.value = { ...screen.value, corners: c }
+  ws?.send(JSON.stringify({ setCorners: { corners: c } }))
+}
+function onKey(e: KeyboardEvent) {
+  if (!mapping.value && (e.key === 'm' || e.key === 'M') && screenId) mapping.value = true
+}
+const onResize = () => (viewport.value = { w: innerWidth, h: innerHeight })
 
 const crop = computed(() => screen.value?.crop ?? { x: 0, y: 0, w: 1, h: 1 })
 const box = computed(() => canvasBox(crop.value))
@@ -173,12 +196,16 @@ function loop() {
 }
 
 onMounted(() => {
+  addEventListener('keydown', onKey)
+  addEventListener('resize', onResize)
   if (!key) return
   connect()
   pingTimer = setInterval(ping, 3000)
   raf = requestAnimationFrame(loop)
 })
 onUnmounted(() => {
+  removeEventListener('keydown', onKey)
+  removeEventListener('resize', onResize)
   stopped = true
   clearTimeout(retry)
   clearInterval(pingTimer)
@@ -189,6 +216,7 @@ onUnmounted(() => {
 
 <template>
   <div class="screen">
+    <div class="stage" :style="stageStyle">
     <div class="canvas" :style="box">
       <canvas ref="canvas" />
       <VjLayer
@@ -248,6 +276,14 @@ onUnmounted(() => {
       :pulse="pulse"
       :display="lyricsDisplay"
     />
+    </div>
+    <MappingEditor
+      v-if="mapping"
+      :corners="corners"
+      @preview="(c) => (dragCorners = c)"
+      @save="saveCorners"
+      @close="mapping = false"
+    />
     <p v-if="!key" class="note">{{ t('video.keyMissing') }}</p>
     <p v-else-if="!connected" class="note">{{ t('video.waiting') }}</p>
   </div>
@@ -256,6 +292,7 @@ onUnmounted(() => {
 <style scoped>
 .screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
 .canvas { position: absolute; }
+.stage { position: absolute; inset: 0; overflow: hidden; }
 canvas, video, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
 video { object-fit: cover; transition: opacity 120ms linear; }
 .flash { mix-blend-mode: screen; pointer-events: none; }

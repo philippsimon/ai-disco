@@ -409,6 +409,8 @@ export interface Screen {
   crop: Crop
   content: ScreenContent
   lyrics: LyricsDisplay
+  /** Projection mapping: picture corners TL, TR, BR, BL as screen fractions. */
+  corners?: [number, number][] | null
 }
 
 export interface VideoSettings {
@@ -517,6 +519,36 @@ export interface MoodSettings {
   lights: boolean
   steer: boolean
 }
+
+/** State of one preparation step of a song (crates/engine/src/prepare.rs). */
+export type PrepareStep = 'ready' | 'working' | 'missing' | 'off'
+export type SceneCheck = 'approved' | 'draft' | 'planning' | 'failed' | 'auto'
+
+export interface SongCheck {
+  id: string
+  title: string
+  artist: string | null
+  analysis: PrepareStep
+  lyrics: PrepareStep
+  scene: SceneCheck
+  video: boolean
+}
+
+export interface SetupCheck {
+  key: 'audio' | 'dmx' | 'ai' | 'remote' | 'screens'
+  ok: boolean
+  detail: string | null
+}
+
+/** What the pre-event check found. */
+export interface PrepareReport {
+  running: boolean
+  done: number
+  songs: SongCheck[]
+  checks: SetupCheck[]
+  identifying: number | null
+}
+
 
 /** What starting the demo did (crates/engine/src/demo.rs). */
 export interface DemoInfo {
