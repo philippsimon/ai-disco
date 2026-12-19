@@ -4,6 +4,7 @@
 
 ### Features
 
+* **lights:** rig templates for typical mobile-DJ setups ([#159](https://github.com/philippsimon/ai-disco/pull/159))
 * pre-listen on headphones through a second output ([#168](https://github.com/philippsimon/ai-disco/pull/168))
 * named light presets instead of blackout, lights stay on in music pauses ([#69](https://github.com/philippsimon/ai-disco/pull/69))
 * **lights:** play the show on Philips Hue lamps ([#155](https://github.com/philippsimon/ai-disco/pull/155))
