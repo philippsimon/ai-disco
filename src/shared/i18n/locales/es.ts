@@ -52,7 +52,7 @@ const es: Messages = {
       pick: 'Elegir…',
       note: 'Nota',
       cc: 'CC',
-      actions: { next: 'Fundido a la siguiente canción', cut: 'Corte a la siguiente canción', playPause: 'Reproducir / pausa', blackout: 'Blackout sí/no', fogOff: 'Niebla apagada/encendida', master: 'Máster de luces (perilla/fader)', blinder: 'Blinder', strobeBurst: 'Ráfaga de estrobo', colourHit: 'Golpe de color: {colour}', look: 'Look: {look}' },
+      actions: { next: 'Fundido a la siguiente canción', cut: 'Corte a la siguiente canción', playPause: 'Reproducir / pausa', blackout: 'Blackout sí/no', fogOff: 'Niebla apagada/encendida', master: 'Máster de luces (perilla/fader)', blinder: 'Blinder', strobeBurst: 'Ráfaga de estrobo', colourHit: 'Golpe de color: {colour}', look: 'Look: {look}', preset: 'Preset de luces {n}' },
       colours: { red: 'rojo', green: 'verde', blue: 'azul', purple: 'morado' },
     },
     settings: {

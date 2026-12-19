@@ -52,7 +52,7 @@ const ptBR: Messages = {
       pick: 'Escolher…',
       note: 'Nota',
       cc: 'CC',
-      actions: { next: 'Fade para a próxima música', cut: 'Corte para a próxima música', playPause: 'Tocar / pausar', blackout: 'Blackout liga/desliga', fogOff: 'Fumaça desliga/liga', master: 'Master de luz (knob/fader)', blinder: 'Blinder', strobeBurst: 'Rajada de strobo', colourHit: 'Golpe de cor: {colour}', look: 'Look: {look}' },
+      actions: { next: 'Fade para a próxima música', cut: 'Corte para a próxima música', playPause: 'Tocar / pausar', blackout: 'Blackout liga/desliga', fogOff: 'Fumaça desliga/liga', master: 'Master de luz (knob/fader)', blinder: 'Blinder', strobeBurst: 'Rajada de strobo', colourHit: 'Golpe de cor: {colour}', look: 'Look: {look}', preset: 'Preset de luz {n}' },
       colours: { red: 'vermelho', green: 'verde', blue: 'azul', purple: 'roxo' },
     },
     settings: {

@@ -52,7 +52,7 @@ const fr: Messages = {
       pick: 'Choisir…',
       note: 'Note',
       cc: 'CC',
-      actions: { next: 'Fondu vers le morceau suivant', cut: 'Coupe vers le morceau suivant', playPause: 'Lecture / pause', blackout: 'Blackout on/off', fogOff: 'Brouillard off/on', master: 'Master lumière (potard/fader)', blinder: 'Blinder', strobeBurst: 'Rafale stroboscope', colourHit: 'Flash couleur : {colour}', look: 'Look : {look}' },
+      actions: { next: 'Fondu vers le morceau suivant', cut: 'Coupe vers le morceau suivant', playPause: 'Lecture / pause', blackout: 'Blackout on/off', fogOff: 'Brouillard off/on', master: 'Master lumière (potard/fader)', blinder: 'Blinder', strobeBurst: 'Rafale stroboscope', colourHit: 'Flash couleur : {colour}', look: 'Look : {look}', preset: 'Préréglage lumière {n}' },
       colours: { red: 'rouge', green: 'vert', blue: 'bleu', purple: 'violet' },
     },
     settings: {

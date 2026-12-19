@@ -865,6 +865,7 @@ export type ControlAction =
   | { type: 'fogOff' }
   | { type: 'master' }
   | { type: 'look'; look: string }
+  | { type: 'preset'; index: number }
   | { type: 'blinder' }
   | { type: 'strobeBurst' }
   | { type: 'colourHit'; hue: number }

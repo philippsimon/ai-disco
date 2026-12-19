@@ -18,7 +18,6 @@ import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
 import { controlSettings, installShortcuts } from './shortcuts'
-import { t } from '../shared/i18n'
 import { locale, t } from '../shared/i18n'
 import { announce } from './mc'
 

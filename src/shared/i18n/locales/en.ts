@@ -61,7 +61,7 @@ const en = {
       pick: 'Choose…',
       note: 'Note',
       cc: 'CC',
-      actions: { next: 'Fade to next song', cut: 'Cut to next song', playPause: 'Play / pause', blackout: 'Blackout on/off', fogOff: 'Fog off/on', master: 'Light master (knob/fader)', blinder: 'Blinder', strobeBurst: 'Strobe burst', colourHit: 'Colour hit: {colour}', look: 'Look: {look}' },
+      actions: { next: 'Fade to next song', cut: 'Cut to next song', playPause: 'Play / pause', blackout: 'Blackout on/off', fogOff: 'Fog off/on', master: 'Light master (knob/fader)', blinder: 'Blinder', strobeBurst: 'Strobe burst', colourHit: 'Colour hit: {colour}', look: 'Look: {look}', preset: 'Light preset {n}' },
       colours: { red: 'red', green: 'green', blue: 'blue', purple: 'purple' },
     },
     settings: {

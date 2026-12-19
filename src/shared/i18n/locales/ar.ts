@@ -52,7 +52,7 @@ const ar: Messages = {
       pick: 'اختر…',
       note: 'نغمة',
       cc: 'CC',
-      actions: { next: 'تلاشٍ إلى الأغنية التالية', cut: 'قطع إلى الأغنية التالية', playPause: 'تشغيل / إيقاف مؤقت', blackout: 'إظلام تشغيل/إيقاف', fogOff: 'الضباب إيقاف/تشغيل', master: 'شدة الإضاءة العامة (مقبض/فيدر)', blinder: 'ومضة بيضاء', strobeBurst: 'دفعة ستروب', colourHit: 'ومضة لون: {colour}', look: 'مظهر: {look}' },
+      actions: { next: 'تلاشٍ إلى الأغنية التالية', cut: 'قطع إلى الأغنية التالية', playPause: 'تشغيل / إيقاف مؤقت', blackout: 'إظلام تشغيل/إيقاف', fogOff: 'الضباب إيقاف/تشغيل', master: 'شدة الإضاءة العامة (مقبض/فيدر)', blinder: 'ومضة بيضاء', strobeBurst: 'دفعة ستروب', colourHit: 'ومضة لون: {colour}', look: 'مظهر: {look}', preset: 'إعداد الإضاءة {n}' },
       colours: { red: 'أحمر', green: 'أخضر', blue: 'أزرق', purple: 'بنفسجي' },
     },
     settings: {

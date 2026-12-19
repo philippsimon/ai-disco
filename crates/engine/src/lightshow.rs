@@ -762,7 +762,7 @@ impl LightShow {
             .filter(|(_, _, g)| *g > 0.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
             .or(audible.first());
-        let mut sel = match lead {
+        let sel = match lead {
             Some((id, t, _)) => {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
                 figures::select(
@@ -776,93 +776,6 @@ impl LightShow {
             }
             None => Selection::default(),
         };
-        // Pixel bars and matrices: one look per pixel.
-        if cfg.patch.iter().any(|f| f.profile.cells() > 0) {
-            let a = lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t)));
-            let moment = crate::lights::pixels::Moment {
-                time: self.started.elapsed().as_secs_f64(),
-                beat: a.and_then(|(a, t)| a.beat_at(t)),
-                energy: a.map_or(0.0, |(a, t)| a.energy_at(t)),
-                section: a.and_then(|(a, t)| a.section_at(t)).map(|s| s.kind),
-            };
-            sel.pixels = crate::lights::pixels::render(&cfg.patch, &looks, &cfg.pixels, &moment);
-        }
-        let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
-        let fog = {
-            let wanted = match lead {
-                Some((id, t, _)) if has_fog && !paused && preset.is_none() => {
-                    let beams = cfg.patch.iter().any(crate::lights::fog::is_beam);
-                    crate::lights::fog::level(
-                        analyses.get(id).map(|a| a.as_ref()),
-                        *t,
-                        &cfg.fog,
-                        beams,
-                    )
-                }
-                _ => 0.0,
-            };
-            let mut f = lock(&self.fog);
-            let now = Instant::now();
-            let dt =
-                f.1.map_or(0.0, |at| now.duration_since(at).as_secs_f32().min(1.0));
-            f.1 = Some(now);
-            f.0.apply(wanted, dt, cfg.fog.max_duty)
-        };
-        for (l, f) in looks.iter_mut().zip(&cfg.patch) {
-            if crate::lights::fog::is_fog(f) {
-                *l = Look {
-                    fog,
-                    ..Default::default()
-                };
-            }
-        }
-        let active = active_figures(&cfg.patch, &sel);
-        let plan_state = match lead {
-            Some((id, _, _)) if cfg.show.ai_plans => lock(&self.plan_state)
-                .get(id)
-                .cloned()
-                .filter(|s| *s != AiPlanState::Planned || self.plan(id, rig).is_some())
-                .unwrap_or_default(),
-            _ => AiPlanState::Auto,
-        };
-        let mut st = lock(&self.status);
-        st.looks = looks.clone();
-        st.image = if paused {
-            None
-        } else {
-            cues.into_iter().next().flatten()
-        };
-        st.bpm = lead.and_then(|(id, _, _)| analyses.get(id)).map(|a| a.bpm);
-        st.section = lead
-            .and_then(|(id, t, _)| analyses.get(id).and_then(|a| a.section_at(*t)))
-            .map(|s| s.kind);
-        st.figures = active;
-        st.idea = sel.idea.clone();
-        st.dark = sel.dark.iter().copied().collect();
-        st.ai_plan = plan_state;
-        st.lyric = lyric;
-        st.color = color;
-        st.preset = preset.map(|p| p.name.clone());
-        st.held = held;
-        st.hue_looks = hue_looks;
-        st.live = live_now;
-        st.fog = fog;
-        st.has_fog = has_fog;
-        st.pixels = sel.pixels.clone();
-        st.listening = listen.0.is_some();
-        st.live_bpm = listen.0;
-        st.line_in = listen.1;
-        st.line_in_error = listen.2;
-        drop(st);
-        *lock(&self.selection) = sel;
-        // Tempo and beat phase of the lead song, for snapping live hits.
-        *lock(&self.beat) = match lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t))) {
-            Some((a, t)) if !paused => (Some(a.bpm), a.beat_at(t).map_or(0.0, |b| b.1)),
-            _ => (None, 0.0),
-        };
-        looks
-    }
-
         // A picked preset, or the pause preset, replaces the show. Without a
         // pause preset the lights hold their last look while the music pauses.
         // Sound heard on the line-in counts as music, also while the app pauses.
@@ -910,6 +823,18 @@ impl LightShow {
         if cfg.show.photosensitive {
             let now = self.started.elapsed().as_secs_f64();
             lock(&self.flash_limit).apply(&mut looks, now);
+        }
+        // Pixel bars and matrices: one look per pixel.
+        let mut sel = sel;
+        if cfg.patch.iter().any(|f| f.profile.cells() > 0) {
+            let a = lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t)));
+            let moment = crate::lights::pixels::Moment {
+                time: self.started.elapsed().as_secs_f64(),
+                beat: a.and_then(|(a, t)| a.beat_at(t)),
+                energy: a.map_or(0.0, |(a, t)| a.energy_at(t)),
+                section: a.and_then(|(a, t)| a.section_at(t)).map(|s| s.kind),
+            };
+            sel.pixels = crate::lights::pixels::render(&cfg.patch, &looks, &cfg.pixels, &moment);
         }
         let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
         let fog = {
@@ -1364,6 +1289,7 @@ mod tests {
         assert!(u.is_empty() && show.identifying().is_none());
     }
 
+    #[test]
     fn hue_lamps_take_the_picked_preset() {
         use crate::lights::hue::{HueChannel, HueSettings};
         let mut cfg = LightConfig {

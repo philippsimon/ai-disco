@@ -28,11 +28,13 @@ const LOOK_IDS = Object.values(LOOKS).flat()
 const choices = computed(() => [
   ...SIMPLE.map((type) => ({ value: JSON.stringify({ type }), label: actionLabel({ type } as ControlAction) })),
   ...HITS.map(([, hue]) => ({ value: JSON.stringify({ type: 'colourHit', hue }), label: actionLabel({ type: 'colourHit', hue }) })),
+  ...[0, 1, 2, 3].map((index) => ({ value: JSON.stringify({ type: 'preset', index }), label: actionLabel({ type: 'preset', index }) })),
   ...LOOK_IDS.map((look) => ({ value: JSON.stringify({ type: 'look', look }), label: actionLabel({ type: 'look', look }) })),
 ])
 
 function actionLabel(a: ControlAction): string {
   if (a.type === 'look') return t('desktop.control.actions.look', { look: t(`desktop.lights.looks.names.${a.look}` as never) })
+  if (a.type === 'preset') return t('desktop.control.actions.preset', { n: a.index + 1 })
   if (a.type === 'colourHit') {
     const c = HITS.find(([, h]) => Math.abs(h - a.hue) < 0.01)?.[0] ?? 'red'
     return t('desktop.control.actions.colourHit', { colour: t(`desktop.control.colours.${c}` as never) })

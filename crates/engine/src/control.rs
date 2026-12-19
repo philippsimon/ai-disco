@@ -29,6 +29,10 @@ pub enum Action {
     Look {
         look: String,
     },
+    /// A light preset (see `lights::presets`), again = back to the show.
+    Preset {
+        index: usize,
+    },
     /// Live hits on the beat (see `lights::live`).
     Blinder,
     StrobeBurst,
@@ -249,9 +253,25 @@ impl crate::engine::Engine {
                 self.player.set_paused(!paused);
             }
             Action::Blackout => {
+                // The (first) dark preset, on and off again.
                 let mut c = lights();
-                c.show.blackout = !c.show.blackout;
+                let dark = c.show.presets.iter().position(|p| p.dimmer <= 0.0);
+                c.show.active_preset = match (c.show.active_preset, dark) {
+                    (Some(a), Some(d)) if a == d => None,
+                    (_, d) => d,
+                };
                 self.set_light_config(c);
+            }
+            Action::Preset { index } => {
+                let mut c = lights();
+                if *index < c.show.presets.len() {
+                    c.show.active_preset = if c.show.active_preset == Some(*index) {
+                        None
+                    } else {
+                        Some(*index)
+                    };
+                    self.set_light_config(c);
+                }
             }
             Action::FogOff => {
                 let mut c = lights();
@@ -472,10 +492,15 @@ mod tests {
     #[test]
     fn engine_runs_light_actions() {
         let e = crate::engine::Engine::headless(None);
+        // Default presets: Blackout, White.
         e.control(&Action::Blackout, 1.0);
-        assert!(e.lights.config().show.blackout);
+        assert_eq!(e.lights.config().show.active_preset, Some(0));
         e.control(&Action::Blackout, 1.0);
-        assert!(!e.lights.config().show.blackout);
+        assert_eq!(e.lights.config().show.active_preset, None);
+        e.control(&Action::Preset { index: 1 }, 1.0);
+        assert_eq!(e.lights.config().show.active_preset, Some(1));
+        e.control(&Action::Preset { index: 9 }, 1.0);
+        assert_eq!(e.lights.config().show.active_preset, Some(1));
         e.control(&Action::FogOff, 1.0);
         assert!(e.lights.config().fog.off);
         let look = Action::Look {
