@@ -6,6 +6,9 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type {
   DemoInfo,
   EventImage,
+  ReplanProposal,
+  ReplanSettings,
+  ReplanView,
   Focus,
   ContentRules,
   AiProvider,
@@ -136,6 +139,14 @@ export const aiStatus = () => invoke<AiStatus>('ai_status')
 export const aiSetSettings = (settings: AiSettings) => invoke<void>('ai_set_settings', { settings })
 export const aiOllamaModels = (url: string) => invoke<string[]>('ai_ollama_models', { url })
 export const aiPlanPlaylist = (request: PlaylistRequest) => invoke<GeneratedPlaylist>('ai_plan_playlist', { request })
+
+export const replanView = () => invoke<ReplanView>('replan_view')
+export const setReplanSettings = (settings: ReplanSettings) => invoke<void>('replan_set_settings', { settings })
+export const replanLock = (trackId: string, locked: boolean) => invoke<void>('replan_lock', { trackId, locked })
+export const replanNow = () => invoke<ReplanProposal>('replan_now')
+export const replanApply = () => invoke<void>('replan_apply')
+export const replanDismiss = () => invoke<void>('replan_dismiss')
+export const onReplanProposed = (cb: (p: ReplanProposal) => void) => listen<ReplanProposal>('replan-proposed', (e) => cb(e.payload))
 
 export const rules = () => invoke<ContentRules>('rules_get')
 export const setRules = (rules: ContentRules) => invoke<void>('rules_set', { rules })
