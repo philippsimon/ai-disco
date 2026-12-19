@@ -780,6 +780,13 @@ const es: Messages = {
           'effects-add-ons': 'Un pin spot para la bola de espejos, un láser sobre la cabina y máquinas de niebla o haze.',
         },
       },
+      pixels: {
+        title: 'Barras LED y píxeles',
+        help: '{count} píxeles: persecuciones, olas, vúmetros o destellos al ritmo, en los colores del show.',
+        none: 'Añade una barra LED, tira de píxeles o matriz LED (tipos con píxeles o importados de Open Fixture Library) para efectos de píxeles.',
+        effect: 'Efecto de píxeles',
+        effects: { auto: 'Automático (según la parte)', solid: 'Color fijo', chase: 'Persecución', wave: 'Ola', meter: 'Vúmetro', sparkle: 'Destellos' },
+      },
       groups: {
         title: 'Grupos',
         help: 'Las luces de un grupo hacen sus efectos sincronizadas; grupos distintos hacen efectos distintos a la vez. Las cabezas móviles de un grupo giran juntas, en espejo o según el ambiente de la canción, y cada grupo colorea la canción a su manera, para contrastar o combinar.',

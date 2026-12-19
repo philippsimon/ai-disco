@@ -63,6 +63,8 @@ pub struct LightStatus {
     /// Fog output now (0..1) and whether the rig has a fog or haze machine.
     pub fog: f32,
     pub has_fog: bool,
+    /// Looks per pixel of LED bars and matrices, by fixture index.
+    pub pixels: std::collections::BTreeMap<usize, Vec<Look>>,
     /// The show follows beats detected live (unanalysed song or line-in).
     pub listening: bool,
     /// Tempo detected live, if any.
@@ -681,7 +683,7 @@ impl LightShow {
             .filter(|(_, _, g)| *g > 0.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
             .or(audible.first());
-        let sel = match lead {
+        let mut sel = match lead {
             Some((id, t, _)) => {
                 let plan = cfg.show.ai_plans.then(|| self.plan(id, rig)).flatten();
                 figures::select(
@@ -695,6 +697,17 @@ impl LightShow {
             }
             None => Selection::default(),
         };
+        // Pixel bars and matrices: one look per pixel.
+        if cfg.patch.iter().any(|f| f.profile.cells() > 0) {
+            let a = lead.and_then(|(id, t, _)| Some((analyses.get(id)?, *t)));
+            let moment = crate::lights::pixels::Moment {
+                time: self.started.elapsed().as_secs_f64(),
+                beat: a.and_then(|(a, t)| a.beat_at(t)),
+                energy: a.map_or(0.0, |(a, t)| a.energy_at(t)),
+                section: a.and_then(|(a, t)| a.section_at(t)).map(|s| s.kind),
+            };
+            sel.pixels = crate::lights::pixels::render(&cfg.patch, &looks, &cfg.pixels, &moment);
+        }
         let has_fog = cfg.patch.iter().any(crate::lights::fog::is_fog);
         let fog = {
             let wanted = match lead {
@@ -754,6 +767,7 @@ impl LightShow {
         st.live = live_now;
         st.fog = fog;
         st.has_fog = has_fog;
+        st.pixels = sel.pixels.clone();
         st.listening = listen.0.is_some();
         st.live_bpm = listen.0;
         st.line_in = listen.1;

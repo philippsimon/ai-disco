@@ -780,6 +780,13 @@ const fr: Messages = {
           'effects-add-ons': 'Un pinspot pour la boule à facettes, un laser au-dessus de la cabine et des machines à brouillard ou à brume.',
         },
       },
+      pixels: {
+        title: 'Barres LED et pixels',
+        help: '{count} pixels : chenillards, vagues, VU-mètres ou scintillements sur le temps, aux couleurs du show.',
+        none: 'Ajoutez une barre LED, un ruban de pixels ou une matrice LED (types avec pixels, ou importés de l’Open Fixture Library) pour les effets pixels.',
+        effect: 'Effet pixels',
+        effects: { auto: 'Automatique (selon la partie)', solid: 'Couleur unie', chase: 'Chenillard', wave: 'Vague', meter: 'VU-mètre', sparkle: 'Scintillement' },
+      },
       groups: {
         title: 'Groupes',
         help: 'Les projecteurs d’un groupe jouent leurs effets en synchronisation ; des groupes différents jouent des effets différents en même temps. Les lyres d’un groupe tournent ensemble, en miroir ou selon l’ambiance du morceau, et chaque groupe colore la chanson à sa façon, pour contraster ou s’accorder.',

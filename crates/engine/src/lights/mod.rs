@@ -9,6 +9,7 @@ pub mod hue;
 pub mod live;
 pub mod looks;
 pub mod ofl;
+pub mod pixels;
 pub mod safety;
 pub mod show;
 pub mod sound;
@@ -41,6 +42,8 @@ pub struct LightConfig {
     pub hue: hue::HueSettings,
     /// Fog and haze machines.
     pub fog: FogSettings,
+    /// LED bars, strips and matrices.
+    pub pixels: pixels::PixelSettings,
     /// Sound-to-light for unanalysed songs and line-in.
     pub sound: sound::SoundSettings,
 }

@@ -56,12 +56,16 @@ export type ChannelSpec = Channel & {
   description?: string
   default?: number
   ranges?: ValueRange[]
+  /** Pixel (from 1) of an LED bar, strip or matrix; missing = whole fixture. */
+  cell?: number
 }
 
 export interface Profile {
   name: string
   description?: string
   channels: ChannelSpec[]
+  /** Pixels per row of an LED matrix; missing = one line. */
+  columns?: number
 }
 
 export interface PatchedFixture {
@@ -189,6 +193,8 @@ export interface LightConfig {
   palette: PaletteSettings
   /** Fog and haze machines; missing in older settings. */
   fog?: FogSettings
+  /** LED bars, strips and matrices; missing in older settings. */
+  pixels?: PixelSettings
   /** Sound-to-light; missing in older settings. */
   sound?: SoundSettings
   /** Philips Hue lamps; missing in older settings. */
@@ -300,6 +306,8 @@ export interface LightStatus {
   /** Fog output now and whether the rig has a fog or haze machine. */
   fog?: number
   hasFog?: boolean
+  /** Looks per pixel of LED bars and matrices, by fixture index. */
+  pixels?: Record<string, Look[]>
   /** The show follows beats detected live (unanalysed song or line-in). */
   listening?: boolean
   liveBpm?: number | null
@@ -808,6 +816,13 @@ export interface MidiStatus {
   learning: number | null
   last: MidiTrigger | null
   error: string | null
+}
+
+/** Pixel effects (crates/engine/src/lights/pixels.rs). */
+export const PIXEL_EFFECTS = ['auto', 'solid', 'chase', 'wave', 'meter', 'sparkle'] as const
+export type PixelEffect = (typeof PIXEL_EFFECTS)[number]
+export interface PixelSettings {
+  effect: PixelEffect
 }
 
 // Live replanning (crates/engine/src/replan.rs)

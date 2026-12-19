@@ -780,6 +780,13 @@ const de: Messages = {
           'effects-add-ons': 'Ein Pinspot für die Spiegelkugel, ein Laser über dem Pult und Nebel- oder Hazer-Maschinen.',
         },
       },
+      pixels: {
+        title: 'LED-Bars und Pixel',
+        help: '{count} Pixel: Sie spielen Lauflichter, Wellen, Pegelanzeigen oder Funkeln im Takt, in den Farben der Show.',
+        none: 'Füge eine LED-Bar, einen Pixel-Strip oder eine LED-Matrix hinzu (Gerätetypen mit Pixeln oder Import aus der Open Fixture Library), um Pixel-Effekte zu nutzen.',
+        effect: 'Pixel-Effekt',
+        effects: { auto: 'Automatisch (nach Songteil)', solid: 'Einfarbig', chase: 'Lauflicht', wave: 'Welle', meter: 'Pegelanzeige', sparkle: 'Funkeln' },
+      },
       groups: {
         title: 'Gruppen',
         help: 'Lampen einer Gruppe spielen ihre Effekte synchron; verschiedene Gruppen spielen gleichzeitig verschiedene Effekte. Moving Heads einer Gruppe drehen gleichläufig, gegenläufig oder nach Stimmung im Lied, und jede Gruppe färbt den Song auf ihre Art, so können Gruppen kontrastieren oder zusammenpassen.',

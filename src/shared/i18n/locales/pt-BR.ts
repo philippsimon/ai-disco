@@ -780,6 +780,13 @@ const ptBR: Messages = {
           'effects-add-ons': 'Um pin spot para o globo espelhado, um laser sobre a cabine e máquinas de fumaça ou haze.',
         },
       },
+      pixels: {
+        title: 'Barras de LED e pixels',
+        help: '{count} pixels: perseguições, ondas, VU meters ou brilhos no ritmo, nas cores do show.',
+        none: 'Adicione uma barra de LED, fita de pixels ou matriz de LED (tipos com pixels ou importados da Open Fixture Library) para efeitos de pixel.',
+        effect: 'Efeito de pixel',
+        effects: { auto: 'Automático (pela parte da música)', solid: 'Cor sólida', chase: 'Perseguição', wave: 'Onda', meter: 'VU meter', sparkle: 'Brilho' },
+      },
       groups: {
         title: 'Grupos',
         help: 'As luzes de um grupo fazem seus efeitos sincronizadas; grupos diferentes fazem efeitos diferentes ao mesmo tempo. Os moving heads de um grupo giram juntos, espelhados ou conforme o clima da música, e cada grupo colore a música do seu jeito, para contrastar ou combinar.',

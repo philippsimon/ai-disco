@@ -4,7 +4,7 @@
 // current figure on the back wall. Works without DMX hardware.
 import { computed } from 'vue'
 import type { ActiveFigure, Look, PatchedFixture } from '../../shared/types'
-import { aim, drawsFigures, figureShape, lookColor, movesHead, type FigureShape } from '../../shared/lights'
+import { aim, drawsFigures, figureShape, lookColor, movesHead, pixelCount, type FigureShape } from '../../shared/lights'
 import { t } from '../../shared/i18n'
 
 const props = defineProps<{
@@ -17,6 +17,8 @@ const props = defineProps<{
   label: string
   /** Haze in the air 0..1 (fog machines): beams show more. */
   haze?: number
+  /** Looks per pixel of LED bars and matrices, by fixture index. */
+  pixels?: Record<string, Look[]>
 }>()
 
 const W = 800
@@ -30,6 +32,14 @@ interface Lamp {
   name: string
   /** Moving head: where the beam hits, and the pointer on the head. */
   head: { hx: number; hy: number; px: number; py: number } | null
+}
+/** LED bar or matrix: a grid of pixels hanging below the truss. */
+interface Bar {
+  x: number
+  cols: number
+  rows: number
+  cells: { color: string; on: number }[]
+  name: string
 }
 interface Laser {
   x: number
@@ -47,12 +57,29 @@ const parts = computed(() => {
   const n = Math.max(props.patch.length, 1)
   const lamps: Lamp[] = []
   const lasers: Laser[] = []
+  const bars: Bar[] = []
   const lasersTotal = props.patch.filter(drawsFigures).length
   let laserNo = 0
   props.patch.forEach((f, i) => {
     const x = ((i + 0.5) / n) * W
     const l = props.looks[i]
     const dark = props.dark.includes(i)
+    const cells = pixelCount(f)
+    if (cells > 0) {
+      const looks = props.pixels?.[String(i)] ?? []
+      const cols = f.profile.columns || cells
+      bars.push({
+        x,
+        cols,
+        rows: Math.ceil(cells / cols),
+        name: f.name,
+        cells: Array.from({ length: cells }, (_, c) => {
+          const p = looks[c] ?? l
+          return { color: p ? lookColor({ ...p, dimmer: 1 }) : '#000', on: dark || !p ? 0 : p.dimmer }
+        }),
+      })
+      return
+    }
     if (drawsFigures(f)) {
       const fig = props.figures.find((g) => g.index === i)
       const range = f.profile.channels
@@ -92,7 +119,7 @@ const parts = computed(() => {
       })
     }
   })
-  return { lamps, lasers }
+  return { lamps, lasers, bars }
 })
 
 /** SVG path of a figure around (0,0) with radius r. */
@@ -171,6 +198,19 @@ function shapePath(s: FigureShape, r: number): string {
       <circle :cx="l.x" :cy="TRUSS + 14" r="11" :fill="l.color" :opacity="0.25 + 0.75 * l.on" stroke="#3a3352" stroke-width="2" />
       <line v-if="l.head" class="pointer" :x1="l.x" :y1="TRUSS + 14" :x2="l.head.px" :y2="l.head.py" />
       <title>{{ l.name }}</title>
+    </g>
+    <g v-for="(b, i) in parts.bars" :key="`px${i}`" data-testid="pixel-bar">
+      <rect
+        v-for="(c, j) in b.cells"
+        :key="j"
+        :x="b.x - Math.min(70, (W / Math.max(patch.length, 1)) * 0.4) + (j % b.cols) * ((2 * Math.min(70, (W / Math.max(patch.length, 1)) * 0.4)) / b.cols)"
+        :y="TRUSS + 6 + Math.floor(j / b.cols) * (b.rows > 1 ? 8 : 10)"
+        :width="Math.max(2, (2 * Math.min(70, (W / Math.max(patch.length, 1)) * 0.4)) / b.cols - 1)"
+        :height="b.rows > 1 ? 7 : 10"
+        :fill="c.color"
+        :opacity="0.15 + 0.85 * c.on"
+      />
+      <title>{{ b.name }}</title>
     </g>
     <g v-for="(z, i) in parts.lasers" :key="`zb${i}`">
       <rect :x="z.x - 12" :y="TRUSS + 4" width="24" height="18" rx="3" :fill="z.on ? z.color : '#222'" stroke="#3a3352" stroke-width="2" />
