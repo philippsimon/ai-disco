@@ -47,6 +47,10 @@ pub struct PlayerState {
     /// Cue points of the playing song (see `TrackHints`).
     pub cue_in_secs: f64,
     pub cue_out_secs: Option<f64>,
+    /// Held moments by track id.
+    pub holds: HashMap<String, Hold>,
+    /// The playing song loops and waits for "continue".
+    pub looping: bool,
 }
 
 const CACHE_SIZE: usize = 4;
@@ -83,6 +87,70 @@ impl Default for TrackHints {
 /// ticks every 100 ms; the mixer then starts it on the exact frame).
 const SCHEDULE_AHEAD_SECS: f64 = 0.3;
 
+/// A song that waits for the moment (#108): loop a part until the DJ
+/// continues, start at the chorus, or play only a while.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Hold {
+    /// Loop a musical part until "continue".
+    pub loop_until_continue: bool,
+    /// Start at the first chorus.
+    pub from_chorus: bool,
+    /// Mix out after this many seconds.
+    pub play_secs: Option<f64>,
+}
+
+/// The part of a song to loop: the strongest chorus that ends before
+/// `end`, snapped to whole 4-bar groups, else the last 8 bars before
+/// `end`; without a beat grid the last 16 s.
+pub fn loop_range(
+    a: Option<&crate::analysis::Analysis>,
+    start: f64,
+    end: f64,
+) -> Option<(f64, f64)> {
+    let Some(a) = a.filter(|a| a.downbeats.len() >= 5) else {
+        return (end - start > 17.0).then_some((end - 16.0, end));
+    };
+    let snap = |t: f64| {
+        a.downbeats
+            .iter()
+            .copied()
+            .min_by(|x, y| (x - t).abs().total_cmp(&(y - t).abs()))
+            .unwrap_or(t)
+    };
+    let bars = |from: f64, to: f64| {
+        a.downbeats
+            .iter()
+            .filter(|d| **d >= from - 1e-6 && **d < to - 1e-6)
+            .count()
+    };
+    let chorus = a
+        .sections
+        .iter()
+        .filter(|s| {
+            s.kind == crate::analysis::SectionKind::Chorus && s.start >= start && s.end <= end
+        })
+        .max_by(|x, y| x.energy.total_cmp(&y.energy));
+    let from = chorus.map(|c| snap(c.start));
+    let range = from.and_then(|from| {
+        let n = bars(from, chorus.map(|c| c.end).unwrap_or(end)) / 4 * 4;
+        let i = a.downbeats.iter().position(|d| (d - from).abs() < 1e-6)?;
+        let to = *a.downbeats.get(i + n)?;
+        (n >= 4 && to <= end + 1e-6).then_some((from, to))
+    });
+    range.or_else(|| {
+        let ends: Vec<f64> = a
+            .downbeats
+            .iter()
+            .copied()
+            .filter(|d| *d <= end && *d > start)
+            .collect();
+        let to = *ends.last()?;
+        let from = *ends.get(ends.len().checked_sub(9)?)?;
+        Some((from, to))
+    })
+}
+
 /// Hints for a track id.
 pub type HintSource = Arc<dyn Fn(&str) -> TrackHints + Send + Sync>;
 
@@ -93,6 +161,8 @@ struct Inner {
     crossfade_secs: f64,
     /// Largest tempo change for beat-matched transitions; None = off.
     beat_mix: Option<f64>,
+    /// Fixed transition style; `None` lets the planner choose (#105).
+    transition_style: Option<crate::mixer::TransitionStyle>,
     loading: Option<usize>,
     /// Bumped by every user switch, so stale background decodes are ignored.
     generation: u64,
@@ -102,6 +172,10 @@ struct Inner {
     error: Option<String>,
     /// Songs that could not be decoded; the automix skips them.
     broken: std::collections::HashSet<String>,
+    /// Held moments by track id.
+    holds: HashMap<String, Hold>,
+    /// The playing song whose loop the DJ released, with its new mix-out point.
+    released: Option<(String, f64)>,
 }
 
 /// Thread-safe player handle; clone freely.
@@ -131,6 +205,7 @@ impl Player {
                 current: None,
                 crossfade_secs: 8.0,
                 beat_mix: Some(0.08),
+                transition_style: None,
                 loading: None,
                 generation: 0,
                 cache: HashMap::new(),
@@ -138,6 +213,8 @@ impl Player {
                 preloading: None,
                 error: None,
                 broken: Default::default(),
+                holds: HashMap::new(),
+                released: None,
             })),
             decoder: Arc::new(decoder),
             on_loaded: Arc::new(Mutex::new(None)),
@@ -152,7 +229,75 @@ impl Player {
 
     fn hints_for(&self, track_id: &str) -> TrackHints {
         let source = self.hints.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        source.map(|f| f(track_id)).unwrap_or_default()
+        let mut h: TrackHints = source.map(|f| f(track_id)).unwrap_or_default();
+        let (hold, released) = {
+            let inner = self.inner();
+            (
+                inner.holds.get(track_id).copied(),
+                inner
+                    .released
+                    .as_ref()
+                    .filter(|(id, _)| id == track_id)
+                    .map(|(_, t)| *t),
+            )
+        };
+        if let Some(hold) = hold {
+            if hold.from_chorus {
+                if let Some(c) = h.analysis.as_ref().and_then(|a| {
+                    a.sections
+                        .iter()
+                        .find(|s| s.kind == crate::analysis::SectionKind::Chorus)
+                        .map(|s| s.start)
+                }) {
+                    h.cue_in = c;
+                }
+            }
+            if let Some(secs) = hold.play_secs {
+                let out = h.cue_in + secs.max(1.0);
+                h.cue_out = Some(h.cue_out.map_or(out, |o| o.min(out)));
+            }
+        }
+        if let Some(out) = released {
+            h.cue_out = Some(h.cue_out.map_or(out, |o| o.min(out)));
+        }
+        h
+    }
+
+    /// Sets or clears (None) how a song waits for its moment.
+    pub fn set_hold(&self, track_id: &str, hold: Option<Hold>) {
+        let mut inner = self.inner();
+        match hold.filter(|h| *h != Hold::default()) {
+            Some(h) => {
+                inner.holds.insert(track_id.to_string(), h);
+            }
+            None => {
+                inner.holds.remove(track_id);
+                drop(inner);
+                let mut mix = self.mix();
+                if mix.active_deck().track_id.as_deref() == Some(track_id) {
+                    mix.set_loop(None);
+                }
+            }
+        }
+    }
+
+    /// The moment has come: end the loop and mix into the next song from
+    /// the next downbeat.
+    pub fn continue_hold(&self) {
+        let (id, position) = {
+            let mut mix = self.mix();
+            mix.set_loop(None);
+            (mix.active_deck().track_id.clone(), mix.position_secs())
+        };
+        let Some(id) = id else { return };
+        let h = self.hints_for(&id);
+        let xf = self.inner().crossfade_secs;
+        let downbeat = h
+            .analysis
+            .as_ref()
+            .and_then(|a| a.downbeats.iter().copied().find(|d| *d >= position + 0.5))
+            .unwrap_or(position + 0.5);
+        self.inner().released = Some((id, downbeat + xf));
     }
 
     fn gain_for(&self, track_id: &str) -> f32 {
@@ -248,6 +393,10 @@ impl Player {
 
     /// Beat-matched transitions with at most `max_tempo_change` (0.08 =
     /// 8 %) speed change; None = plain crossfades.
+    pub fn set_transition_style(&self, style: Option<crate::mixer::TransitionStyle>) {
+        self.inner().transition_style = style;
+    }
+
     pub fn set_beat_mix(&self, max_tempo_change: Option<f64>) {
         self.inner().beat_mix = max_tempo_change.map(|v| v.clamp(0.0, 0.16));
     }
@@ -268,6 +417,7 @@ impl Player {
                 .ok_or(Error::NoTrack(index))?;
             inner.generation += 1;
             inner.loading = Some(index);
+            inner.released = None;
             (track, inner.generation)
         };
         let me = self.clone();
@@ -361,6 +511,33 @@ impl Player {
             remaining = remaining.min((out - position).max(0.0));
             finished |= remaining <= 0.0;
         }
+        // A held song loops until the DJ continues.
+        if let Some(id) = playing_id.as_deref() {
+            let (hold, released) = {
+                let inner = self.inner();
+                (
+                    inner.holds.get(id).copied(),
+                    inner.released.as_ref().is_some_and(|(r, _)| r == id),
+                )
+            };
+            if hold.is_some_and(|h| h.loop_until_continue) && !released && !fading {
+                let mut mix = self.mix();
+                if !mix.is_looping() {
+                    let end = out_hints.cue_out.unwrap_or(position + remaining);
+                    let xf = self.inner().crossfade_secs;
+                    let range = loop_range(
+                        out_hints.analysis.as_deref(),
+                        out_hints.cue_in,
+                        end - xf - 1.0,
+                    )
+                    .filter(|(_, to)| *to > position);
+                    mix.set_loop(range);
+                }
+                if mix.is_looping() {
+                    return;
+                }
+            }
+        }
         let mut inner = self.inner();
         let Some(cur) = inner.current else { return };
         if inner.loading.is_some() || fading || playing_id.is_none() {
@@ -394,6 +571,9 @@ impl Player {
             Some(pcm) => {
                 let secs = inner.crossfade_secs;
                 let beat_mix = inner.beat_mix;
+                let style = inner.transition_style;
+                // `hints_for` locks the player state itself.
+                drop(inner);
                 let hints = self.hints_for(&next.id);
                 let out_end = position + remaining;
                 let plan = crate::transition::plan(
@@ -404,8 +584,19 @@ impl Player {
                     secs,
                     beat_mix,
                 );
+                let plan = crate::transition::choose_style(
+                    plan,
+                    out_hints.analysis.as_deref(),
+                    hints.analysis.as_deref(),
+                    style,
+                );
                 if finished || plan.at - position <= SCHEDULE_AHEAD_SECS {
+                    let mut inner = self.inner();
+                    if inner.current != Some(cur) || inner.loading.is_some() {
+                        return;
+                    }
                     inner.current = Some(next_index);
+                    inner.released = None;
                     inner.generation += 1;
                     drop(inner);
                     let mut mix = self.mix();
@@ -420,6 +611,8 @@ impl Player {
                             plan.start,
                             plan.at,
                             plan.speed,
+                            plan.style,
+                            plan.beat,
                         );
                     }
                     mix.set_track_gain(&next.id, hints.gain, false);
@@ -429,11 +622,17 @@ impl Player {
     }
 
     pub fn state(&self) -> PlayerState {
-        let (position, duration, paused, fading) = {
+        let (position, duration, paused, fading, looping) = {
             let m = self.mix();
             let d = m.active_deck();
             let duration = d.pcm.as_ref().map(|p| p.duration_secs()).unwrap_or(0.0);
-            (m.position_secs(), duration, m.paused, m.is_fading())
+            (
+                m.position_secs(),
+                duration,
+                m.paused,
+                m.is_fading(),
+                m.is_looping(),
+            )
         };
         let (current, playlist, xf) = {
             let inner = self.inner();
@@ -474,6 +673,8 @@ impl Player {
             error: inner.error.clone(),
             cue_in_secs: cur_hints.cue_in,
             cue_out_secs: cur_hints.cue_out,
+            holds: inner.holds.clone(),
+            looping,
         }
     }
 }
@@ -643,6 +844,113 @@ mod tests {
         render_secs(&p, 18.0);
         p.tick();
         assert_eq!(p.state().current, Some(2));
+    }
+
+    fn grid(bpm: f64, secs: f64) -> crate::analysis::Analysis {
+        use crate::analysis::{Section, SectionKind};
+        let beat = 60.0 / bpm;
+        let beats: Vec<f64> = (0..)
+            .map(|i| i as f64 * beat)
+            .take_while(|t| *t < secs)
+            .collect();
+        crate::analysis::Analysis {
+            bpm,
+            downbeats: beats.iter().step_by(4).copied().collect(),
+            beats,
+            sections: vec![
+                Section {
+                    start: 0.0,
+                    end: 32.0,
+                    kind: SectionKind::Verse,
+                    energy: 0.5,
+                },
+                Section {
+                    start: 32.0,
+                    end: 64.0,
+                    kind: SectionKind::Chorus,
+                    energy: 0.9,
+                },
+                Section {
+                    start: 64.0,
+                    end: secs,
+                    kind: SectionKind::Verse,
+                    energy: 0.5,
+                },
+            ],
+            duration: secs,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn loop_range_takes_the_chorus_in_whole_bars() {
+        let a = grid(120.0, 120.0);
+        assert_eq!(loop_range(Some(&a), 0.0, 100.0), Some((32.0, 64.0)));
+        // Chorus after the end: the last 8 bars instead.
+        assert_eq!(loop_range(Some(&a), 0.0, 50.0), Some((34.0, 50.0)));
+        assert_eq!(loop_range(None, 0.0, 50.0), Some((34.0, 50.0)));
+    }
+
+    #[test]
+    fn held_song_loops_until_continue_then_mixes_on_a_downbeat() {
+        let p = player();
+        let a = Arc::new(grid(120.0, 120.0));
+        p.set_hint_source(Arc::new(move |id| TrackHints {
+            analysis: (id == "a").then(|| a.clone()),
+            ..Default::default()
+        }));
+        p.set_crossfade(4.0);
+        p.set_playlist(vec![track("a", 120.0), track("b", 60.0)]);
+        p.set_hold(
+            "a",
+            Some(Hold {
+                loop_until_continue: true,
+                ..Default::default()
+            }),
+        );
+        p.switch_to(0, Transition::Cut).unwrap();
+        wait_until(&p, |s| s.current == Some(0));
+        p.tick();
+        assert!(p.state().looping);
+        render_secs(&p, 70.0);
+        p.tick();
+        let s = p.state();
+        assert!(s.looping && s.current == Some(0));
+        assert!(
+            s.position_secs < 64.0,
+            "still in the chorus loop: {}",
+            s.position_secs
+        );
+        p.continue_hold();
+        let s = p.state();
+        assert!(!s.looping);
+        // Mixes out at the next downbeat (+ crossfade) instead of the end.
+        let out = s.cue_out_secs.unwrap();
+        assert!(out < 50.0, "{out}");
+    }
+
+    #[test]
+    fn from_chorus_and_play_for_move_the_cue_points() {
+        let p = player();
+        let a = Arc::new(grid(120.0, 120.0));
+        p.set_hint_source(Arc::new(move |_| TrackHints {
+            analysis: Some(a.clone()),
+            ..Default::default()
+        }));
+        p.set_playlist(vec![track("a", 120.0)]);
+        p.set_hold(
+            "a",
+            Some(Hold {
+                from_chorus: true,
+                play_secs: Some(150.0),
+                ..Default::default()
+            }),
+        );
+        let h = p.hints_for("a");
+        assert_eq!(h.cue_in, 32.0);
+        assert_eq!(h.cue_out, Some(182.0));
+        p.set_hold("a", None);
+        assert_eq!(p.hints_for("a").cue_in, 0.0);
     }
 
     #[test]

@@ -39,6 +39,11 @@ describe('OverlayLayer', () => {
     expect(mount(OverlayLayer, { props: props({ nowPlaying: true }, 30) }).find('[data-testid=now-playing]').exists()).toBe(false)
   })
 
+  it('shows the text of a running announcement', () => {
+    const w = mount(OverlayLayer, { props: { ...props({}), announcement: 'Dinner is served!' } })
+    expect(w.get('[data-testid=announcement]').text()).toBe('Dinner is served!')
+  })
+
   it('shows an approved dedication with the guest name', () => {
     const w = mount(OverlayLayer, { props: { ...props({}), dedication: { text: 'For Anna, happy birthday!', name: 'Max' } } })
     expect(w.get('[data-testid=dedication]').text()).toContain('For Anna, happy birthday!')

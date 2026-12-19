@@ -3,7 +3,8 @@
 //! start the incoming song on a downbeat, and match its tempo during the
 //! overlap when the tempos are close.
 
-use crate::analysis::Analysis;
+use crate::analysis::{Analysis, SectionKind};
+pub use crate::mixer::TransitionStyle;
 
 /// Bars per phrase; most pop and dance music is built from 8-bar phrases.
 const PHRASE_BARS: usize = 8;
@@ -25,6 +26,81 @@ pub struct MixPlan {
     pub speed: f64,
     /// True when the fade starts on a downbeat of the outgoing song.
     pub on_beat: bool,
+    /// How the two songs are mixed.
+    pub style: TransitionStyle,
+    /// Beat length of the outgoing song (s), for echoes on the beat.
+    pub beat: f64,
+}
+
+/// Length of a hard cut (s): short enough to sound like a cut, long
+/// enough not to click.
+pub const CUT_SECS: f64 = 0.03;
+
+/// Picks the transition style. `fixed` is the DJ's choice; `None` lets
+/// the planner choose from tempo and energy of both songs. Deterministic:
+/// the same songs always get the same style.
+pub fn choose_style(
+    p: MixPlan,
+    out: Option<&Analysis>,
+    inc: Option<&Analysis>,
+    fixed: Option<TransitionStyle>,
+) -> MixPlan {
+    let mut p = p;
+    if let Some(a) = out.filter(|a| a.bpm > 0.0) {
+        p.beat = 60.0 / a.bpm;
+    }
+    let style = match (fixed, out, inc) {
+        (Some(s), _, _) => s,
+        (None, Some(a), Some(b)) if a.bpm > 0.0 && b.bpm > 0.0 => {
+            let e_out = a.energy_at(p.at);
+            let e_in = b.energy_at(p.start + 1.0);
+            let matched = p.speed != 1.0 || tempo_ratio(a.bpm, b.bpm) <= 1.0001;
+            let starts_big = b
+                .section_at(p.start + 0.05)
+                .is_some_and(|s| s.kind == SectionKind::Chorus && s.energy >= 0.6);
+            if !matched {
+                // Tempos too far apart to blend the beats.
+                if b.bpm < a.bpm * 0.8 && e_in + 0.2 < e_out {
+                    TransitionStyle::Brake
+                } else {
+                    TransitionStyle::EchoOut
+                }
+            } else if p.on_beat && starts_big {
+                TransitionStyle::Cut
+            } else if e_in + 0.2 < e_out {
+                TransitionStyle::FilterSweep
+            } else {
+                TransitionStyle::BassSwap
+            }
+        }
+        _ => TransitionStyle::Blend,
+    };
+    p.style = style;
+    match style {
+        TransitionStyle::Cut => p.fade = p.fade.min(CUT_SECS),
+        // The echo and the brake need a few beats, not a long blend.
+        TransitionStyle::EchoOut | TransitionStyle::Brake => {
+            p.fade = p.fade.min(8.0 * p.beat).max(2.0)
+        }
+        _ => {}
+    }
+    p
+}
+
+/// Distance of two tempos from each other, allowing half and double time
+/// (1.0 = same tempo).
+fn tempo_ratio(a: f64, b: f64) -> f64 {
+    [1.0, 2.0, 0.5]
+        .iter()
+        .map(|m| {
+            let r = a / (b * m);
+            if r >= 1.0 {
+                r
+            } else {
+                1.0 / r
+            }
+        })
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Plans the transition. `out_end` is where the outgoing song is over
@@ -46,6 +122,8 @@ pub fn plan(
         start: in_start,
         speed: 1.0,
         on_beat: false,
+        style: TransitionStyle::Blend,
+        beat: 0.5,
     };
     let Some(max_change) = max_tempo_change else {
         return p;
@@ -160,8 +238,76 @@ mod tests {
             start: 1.0,
             speed: 1.0,
             on_beat: false,
+            style: TransitionStyle::Blend,
+            beat: 0.5,
         };
         assert_eq!(plan(Some(&a), 199.0, Some(&a), 1.0, 8.0, None), plain);
         assert_eq!(plan(None, 199.0, None, 1.0, 8.0, Some(0.08)), plain);
+    }
+
+    fn with_energy(mut a: Analysis, level: f32) -> Analysis {
+        a.energy = vec![level; (a.duration / crate::analysis::ENERGY_STEP) as usize + 1];
+        a
+    }
+
+    fn styled(a: &Analysis, b: &Analysis, fixed: Option<TransitionStyle>) -> MixPlan {
+        let p = plan(Some(a), 190.0, Some(b), 0.0, 8.0, Some(0.08));
+        choose_style(p, Some(a), Some(b), fixed)
+    }
+
+    #[test]
+    fn matched_tempos_swap_the_bass() {
+        let a = with_energy(grid(124.0, 200.0), 0.7);
+        let b = with_energy(grid(126.0, 200.0), 0.7);
+        let p = styled(&a, &b, None);
+        assert_eq!(p.style, TransitionStyle::BassSwap);
+        assert!((p.beat - 60.0 / 124.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn energy_drop_sweeps_the_filter() {
+        let a = with_energy(grid(124.0, 200.0), 0.9);
+        let b = with_energy(grid(124.0, 200.0), 0.4);
+        assert_eq!(styled(&a, &b, None).style, TransitionStyle::FilterSweep);
+    }
+
+    #[test]
+    fn a_big_chorus_start_is_a_cut() {
+        let a = with_energy(grid(124.0, 200.0), 0.6);
+        let mut b = with_energy(grid(124.0, 200.0), 0.9);
+        b.sections = vec![crate::analysis::Section {
+            start: 0.0,
+            end: 30.0,
+            kind: SectionKind::Chorus,
+            energy: 0.9,
+        }];
+        let p = styled(&a, &b, None);
+        assert_eq!(p.style, TransitionStyle::Cut);
+        assert_eq!(p.fade, CUT_SECS);
+    }
+
+    #[test]
+    fn far_tempos_echo_out_or_brake() {
+        let a = with_energy(grid(128.0, 200.0), 0.6);
+        let b = with_energy(grid(100.0, 200.0), 0.6);
+        let p = styled(&a, &b, None);
+        assert_eq!(p.style, TransitionStyle::EchoOut);
+        assert!(p.fade <= 8.0 * 60.0 / 128.0 + 1e-9);
+        let slow = with_energy(grid(90.0, 200.0), 0.2);
+        assert_eq!(styled(&a, &slow, None).style, TransitionStyle::Brake);
+    }
+
+    #[test]
+    fn fixed_style_and_missing_analysis() {
+        let a = grid(124.0, 200.0);
+        assert_eq!(
+            styled(&a, &a, Some(TransitionStyle::EchoOut)).style,
+            TransitionStyle::EchoOut
+        );
+        let p = plan(None, 199.0, None, 1.0, 8.0, Some(0.08));
+        assert_eq!(
+            choose_style(p, None, None, None).style,
+            TransitionStyle::Blend
+        );
     }
 }

@@ -134,6 +134,10 @@ pub struct LightShow {
     last_lead: Mutex<Option<(String, f64)>>,
     /// Crowd energy from the webcam and when it was measured.
     crowd: Mutex<Option<(f32, Instant)>>,
+    /// Light level while the MC speaks or the microphone is on.
+    calm: Mutex<Option<f32>>,
+    /// Mixer transition count last seen, to flash on a hard cut (#105).
+    seen_transitions: Mutex<u64>,
     /// Palettes from videos or lyrics (songs without one use their seed).
     palettes: Mutex<HashMap<String, Arc<Palette>>>,
     palette_cache: Option<PaletteCache>,
@@ -172,6 +176,8 @@ pub const LINE_IN: &str = "line-in";
 
 /// How long a lyric keyword flash lasts.
 const LYRIC_FLASH_SECS: f64 = 1.5;
+/// A hard-cut transition flashes the lights this long.
+const CUT_FLASH_SECS: f64 = 0.6;
 
 impl LightShow {
     /// `cache_dir` holds analyses; lyrics go into its sibling `lyrics`.
@@ -202,6 +208,8 @@ impl LightShow {
             lyrics_cache,
             last_lead: Mutex::new(None),
             crowd: Mutex::new(None),
+            calm: Mutex::new(None),
+            seen_transitions: Mutex::new(0),
             analyses: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
@@ -316,6 +324,11 @@ impl LightShow {
         let (bpm, phase) = *lock(&self.beat);
         let now = self.clock.elapsed().as_secs_f64();
         lock(&self.live).trigger(fx, now, bpm, phase);
+    }
+
+    /// Dims the show to `level` (e.g. during an announcement); None = full.
+    pub fn set_calm(&self, level: Option<f32>) {
+        *lock(&self.calm) = level.map(|l| l.clamp(0.0, 1.0));
     }
 
     /// Crowd energy 0..1 from the webcam; `None` switches the effect off.
@@ -620,6 +633,16 @@ impl LightShow {
             })
             .collect();
         let lyric = self.lyric_cue(&cfg, audible.first().map(|(id, t, _)| (id.as_str(), *t)));
+        {
+            let mut seen = lock(&self.seen_transitions);
+            if *seen != mixer.transitions {
+                *seen = mixer.transitions;
+                if mixer.last_style == crate::mixer::TransitionStyle::Cut {
+                    // A hard cut hits with a white-ish flash.
+                    self.flash(0.0, CUT_FLASH_SECS);
+                }
+            }
+        }
         let flash = {
             let mut f = lock(&self.flash);
             match *f {
@@ -653,6 +676,21 @@ impl LightShow {
             let k = crate::mood::light_scale(e);
             for l in looks.iter_mut().chain(hue_looks.iter_mut()) {
                 l.dimmer *= k;
+            }
+        }
+        if let Some((crate::mixer::TransitionStyle::Brake, t)) = mixer.fade_state() {
+            // The lights wind down with the turntable brake.
+            let k = (t / 0.3).clamp(0.0, 1.0);
+            let k = 1.0 - 0.8 * k * (1.0 - ((t - 0.3) / 0.1).clamp(0.0, 1.0));
+            for l in &mut looks {
+                l.dimmer *= k;
+                l.strobe = 0.0;
+            }
+        }
+        if let Some(k) = *lock(&self.calm) {
+            for l in &mut looks {
+                l.dimmer *= k;
+                l.strobe = 0.0;
             }
         }
         // Targets: the DJ's, else the one the lead song's plan names.
@@ -1565,6 +1603,35 @@ mod tests {
         let mut off = cfg.clone();
         off.lyrics.enabled = false;
         assert_eq!(show.lyric_cue(&off, Some(("t", 5.1))), None);
+    }
+
+    #[test]
+    fn a_hard_cut_flashes_the_lights() {
+        let show = LightShow::new(LightConfig::default(), None);
+        let pcm = |l: f32| {
+            Arc::new(crate::decode::Pcm {
+                rate: 1000,
+                samples: vec![l; 20_000],
+            })
+        };
+        let mut mixer = Mixer::new(1000);
+        mixer.play_now("a".into(), pcm(1.0));
+        show.frame(&mixer);
+        assert!(lock(&show.flash).is_none());
+        mixer.crossfade_at(
+            "b".into(),
+            pcm(1.0),
+            0.03,
+            0.0,
+            0.0,
+            1.0,
+            crate::mixer::TransitionStyle::Cut,
+            0.5,
+        );
+        let mut out = vec![0.0; 2 * 10];
+        mixer.render(&mut out);
+        show.frame(&mixer);
+        assert!(lock(&show.flash).is_some());
     }
 
     #[test]

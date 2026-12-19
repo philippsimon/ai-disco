@@ -39,6 +39,10 @@ pub struct Settings {
     /// Do-not-play list and content filters.
     pub rules: crate::rules::ContentRules,
     pub audio: AudioSettings,
+    pub mc: crate::announce::McSettings,
+    pub mic: crate::mic::MicSettings,
+    /// Headphone cue output.
+    pub cue: crate::cue::CueSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -61,6 +65,8 @@ pub struct AudioSettings {
     pub beat_match: bool,
     /// Largest tempo change for matching, in percent.
     pub max_tempo_change_pct: f64,
+    /// Transition style for every mix; `None` = chosen per transition.
+    pub transition_style: Option<crate::mixer::TransitionStyle>,
     /// Add library songs when the playlist runs out.
     pub keep_playing: bool,
 }
@@ -76,6 +82,7 @@ impl Default for AudioSettings {
             rules: Vec::new(),
             beat_match: true,
             max_tempo_change_pct: 8.0,
+            transition_style: None,
             keep_playing: true,
         }
     }
@@ -183,6 +190,9 @@ impl Default for Settings {
             replan: crate::replan::ReplanSettings::default(),
             updates: crate::updates::UpdateSettings::default(),
             audio: AudioSettings::default(),
+            mc: crate::announce::McSettings::default(),
+            mic: crate::mic::MicSettings::default(),
+            cue: crate::cue::CueSettings::default(),
             rules: crate::rules::ContentRules::default(),
         }
     }

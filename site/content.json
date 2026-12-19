@@ -8,7 +8,7 @@
       "id": "playlist",
       "icon": "✨",
       "title": "A playlist for the occasion",
-      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library.",
+      "text": "Describe the event in your own words, like \"40th birthday, 80s and 90s, slow songs at the end\", and the AI picks and orders the songs from your library. No idea yet? Leave it empty and get the best mix of your library. Every song's key is detected and shown in Camelot notation; the AI orders songs so keys mix, and the playlist marks a key clash.",
       "status": "available",
       "screenshot": "desktop-ai-plan"
     },
@@ -24,7 +24,7 @@
       "id": "mixing",
       "icon": "🎚️",
       "title": "Mixes like a DJ",
-      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play.",
+      "text": "Two decks with smooth crossfades. Fade into any song or cut right away, and see when each upcoming song starts. Fades start on the beat at the start of a phrase, and the next song is matched to the tempo while both play. Each transition gets a style that fits: bass swap, filter sweep, echo out, brake or a hard cut on the beat. Pre-listen to any song on headphones through a second output while the party plays on.",
       "status": "available",
       "screenshot": "desktop-playlist"
     },
@@ -35,6 +35,14 @@
       "text": "Every song is measured (EBU R128) and played at the same loudness, so no song is suddenly too loud or too quiet. A limiter keeps the master below a peak you choose. Quiet hours and a dinner level turn the music down at set times, with a warning when the level limit is reached. Never silent: a lost audio device is restarted, unreadable songs are skipped, the library fills in when the playlist runs out, and you can record the whole set.",
       "status": "in-progress",
       "screenshot": "desktop-sound"
+    },
+    {
+      "id": "mc",
+      "icon": "🎤",
+      "title": "Your MC for the big moments",
+      "text": "Welcome, dinner, first dance, last call: write announcements yourself or let the AI write them for your occasion. At the planned time or by button the app speaks them, turns the music down, calms the lights and shows the text on the screens. A talk button on the desktop and the phone (or voice detection on the microphone input) ducks the music for your own speeches. Entrances and speeches rarely last one song: mark a song to loop its chorus until you press continue, start it at the chorus or play it for a set time.",
+      "status": "in-progress",
+      "screenshot": "desktop-mc"
     },
     {
       "id": "desktop",

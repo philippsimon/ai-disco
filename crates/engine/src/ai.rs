@@ -66,22 +66,28 @@ pub struct GeneratedPlaylist {
     pub planned_by: String,
 }
 
-/// One catalogue line per song: `number|artist|title|genre|year|m:ss|bpm`.
+/// One catalogue line per song: `number|artist|title|genre|year|m:ss|bpm|key`
+/// (key in Camelot notation).
 pub fn catalogue(
     library: &[Track],
     analyses: &HashMap<String, std::sync::Arc<Analysis>>,
 ) -> String {
-    let mut out = String::from("number|artist|title|genre|year|length|bpm\n");
+    let mut out = String::from("number|artist|title|genre|year|length|bpm|key\n");
     for (i, t) in library.iter().enumerate() {
         let secs = t.duration_secs.round() as u64;
         let bpm = analyses
             .get(&t.id)
             .map(|a| format!("{:.0}", a.bpm))
             .unwrap_or_default();
+        let key = analyses
+            .get(&t.id)
+            .and_then(|a| a.key)
+            .map(|k| k.camelot())
+            .unwrap_or_default();
         let clean = |s: &str| s.replace(['|', '\n'], " ");
         let _ = writeln!(
             out,
-            "{}|{}|{}|{}|{}|{}:{:02}|{}",
+            "{}|{}|{}|{}|{}|{}:{:02}|{}|{}",
             i + 1,
             clean(t.artist.as_deref().unwrap_or("")),
             clean(&t.title),
@@ -89,7 +95,8 @@ pub fn catalogue(
             t.year.map(|y| y.to_string()).unwrap_or_default(),
             secs / 60,
             secs % 60,
-            bpm
+            bpm,
+            key
         );
     }
     out
@@ -128,8 +135,10 @@ pub(crate) const SYSTEM: &str =
 music catalogue you are given and refer to songs by their catalogue number. Shape the \
 energy of the set: warm up, build to peaks, give the crowd short breathers, and land the \
 ending the occasion needs. Respect what the host asks for (eras, genres, languages, songs \
-to avoid). Prefer smooth transitions: neighbouring songs should have compatible tempo and \
-mood unless a deliberate change helps the night. Never invent songs.";
+to avoid). Prefer smooth transitions: neighbouring songs should have compatible tempo, key and \
+mood unless a deliberate change helps the night. Keys are in Camelot notation: the same \
+code, one number up or down with the same letter, or the same number with the other \
+letter mix without a clash; stepping up one number lifts the energy. Never invent songs.";
 
 /// Errors from the AI features, shown to the DJ.
 #[derive(Debug, thiserror::Error)]
@@ -492,13 +501,17 @@ mod tests {
                 energy: vec![],
                 sections: vec![],
                 duration: 200.0,
+                key: Some(crate::key::Key {
+                    tonic: 9,
+                    minor: true,
+                }),
                 ..Default::default()
             }),
         );
         let c = catalogue(&lib, &a);
         let lines: Vec<&str> = c.lines().collect();
-        assert_eq!(lines[1], "1|Band X|One|Pop|1985|3:20|");
-        assert_eq!(lines[2], "2|Band X|Two lines|Pop|1985|3:20|124");
+        assert_eq!(lines[1], "1|Band X|One|Pop|1985|3:20||");
+        assert_eq!(lines[2], "2|Band X|Two lines|Pop|1985|3:20|124|8A");
     }
 
     #[test]

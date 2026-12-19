@@ -17,7 +17,8 @@ import SettingsView from './components/SettingsView.vue'
 import UpdateNotice from './components/UpdateNotice.vue'
 import SetupWizard from './components/SetupWizard.vue'
 import type { SettingsSection } from './settings'
-import { t } from '../shared/i18n'
+import { locale, t } from '../shared/i18n'
+import { announce } from './mc'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -55,6 +56,16 @@ const inPlaylist = computed(() => new Set(state.value.playlist.map((t) => t.id))
 let unlisten: (() => void) | undefined
 let unlistenLibrary: (() => void) | undefined
 let wishTimer: ReturnType<typeof setInterval> | undefined
+let mcTimer: ReturnType<typeof setInterval> | undefined
+
+/** Speaks a scheduled announcement when its time has come (#104). */
+async function checkAnnouncements() {
+  const s = await engine.mcStatus()
+  if (s.due) {
+    const mc = await engine.mcSettings()
+    await announce(s.due.text, s.due.id, locale.value, mc.voice)
+  }
+}
 let phaseTimer: ReturnType<typeof setInterval> | undefined
 
 async function countWishes() {
@@ -72,6 +83,7 @@ onMounted(async () => {
   unlistenLibrary = await engine.onLibraryChanged(async () => (library.value = await engine.getLibrary()))
   // Show waiting guest wishes on the music tab while the settings are open.
   wishTimer = setInterval(countWishes, 5000)
+  mcTimer = setInterval(() => void checkAnnouncements(), 5000)
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
 })
@@ -79,6 +91,7 @@ onUnmounted(() => {
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)
+  clearInterval(mcTimer)
   clearInterval(phaseTimer)
 })
 
@@ -173,6 +186,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"
         @move="move"
+        @hold="engine.setHold"
       />
       <WishesPanel v-if="info" class="wishes" @waiting="(n) => (waitingWishes = n)" @open-settings="openSettings('guests')" />
     </main>

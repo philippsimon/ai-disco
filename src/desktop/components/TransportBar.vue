@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import type { PlayerState } from '../../shared/types'
 import { formatTime, trackLabel } from '../../shared/format'
 import { t } from '../../shared/i18n'
+import TalkButton from '../../shared/TalkButton.vue'
+import { continueHold, micTalk } from '../engine'
 import KaraokeToggle from './KaraokeToggle.vue'
 
 const props = defineProps<{ state: PlayerState }>()
@@ -86,6 +88,10 @@ const playing = computed(() => !!current.value && !props.state.paused)
       <button type="button" class="next-btn" :disabled="state.playlist.length === 0" @click="emit('next')">
         {{ t('common.fadeToNext') }}
       </button>
+      <button v-if="state.looping" type="button" class="primary" data-testid="continue" @click="continueHold()">
+        {{ t('common.continueHold') }}
+      </button>
+      <TalkButton :send="micTalk" />
       <KaraokeToggle />
       <label class="xfade">
         {{ t('desktop.transport.crossfade', { secs: state.crossfadeSecs.toFixed(0) }) }}
