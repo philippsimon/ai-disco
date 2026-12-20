@@ -21,6 +21,7 @@ pub mod error;
 pub mod findsong;
 pub mod floor;
 pub mod history;
+pub mod hotcues;
 pub mod images;
 pub mod key;
 pub mod library;

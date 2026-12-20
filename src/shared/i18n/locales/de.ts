@@ -677,7 +677,13 @@ const de: Messages = {
       mixOutTip: "Den laufenden Song an dieser Stelle ausblenden",
       autoCuesTip: "Die App wählt, wo der Song ein- und ausgeblendet wird",
     },
+    overview: {
+      parts: "Songteile",
+      cueAt: "Hot Cue {n} bei {time}",
+    },
     view: {
+      overview: "Übersicht",
+      overviewTip: "Übersicht des ganzen Songs mit Songteilen und Hot Cues ein- oder ausblenden",
       label: "Anzeigen",
       waves: "Live-Wellen",
       wavesTip: "Live-Wellen beider Decks ein- oder ausblenden",

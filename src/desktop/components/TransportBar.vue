@@ -45,7 +45,7 @@ const emit = defineEmits<{
 
 <style scoped>
 /* One line in the top bar; wraps on narrow windows. */
-.transport { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; min-width: 0; }
+.transport { display: flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; min-width: 0; }
 .transport :deep(button) { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
 .badge { color: var(--accent-2); font-size: 0.75rem; }
 .xfade { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }

@@ -198,6 +198,10 @@ pub struct WaveView {
     /// The beats come from the analysis of the whole song; false while
     /// they are those of the part analysed so far (or none yet, #229).
     pub analysed: bool,
+    /// Song parts (intro, verse, chorus, ...) for the overview (#243).
+    pub sections: Vec<crate::analysis::Section>,
+    /// Hot cues 1-4 in seconds (#243); empty until the song is analysed.
+    pub hot_cues: Vec<f64>,
 }
 
 impl Engine {
@@ -350,7 +354,20 @@ impl Engine {
                 .as_ref()
                 .map(|a| a.beats.clone())
                 .unwrap_or_default(),
-            downbeats: analysis.map(|a| a.downbeats.clone()).unwrap_or_default(),
+            downbeats: analysis
+                .as_ref()
+                .map(|a| a.downbeats.clone())
+                .unwrap_or_default(),
+            sections: analysis
+                .as_ref()
+                .filter(|_| analysed)
+                .map(|a| a.sections.clone())
+                .unwrap_or_default(),
+            hot_cues: analysis
+                .as_ref()
+                .filter(|_| analysed)
+                .map(|a| crate::hotcues::hot_cues(a))
+                .unwrap_or_default(),
             analysed,
         })
     }

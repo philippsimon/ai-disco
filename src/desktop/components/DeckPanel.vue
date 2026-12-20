@@ -9,6 +9,7 @@ import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import { adjustedBpm, formatTempo, type Lane } from '../wave'
 import { deckError, SHOW_CUE_POINT, STEMS_READY } from '../deckView'
+import SongOverview from './SongOverview.vue'
 
 const props = defineProps<{
   lane: Lane
@@ -22,6 +23,8 @@ const props = defineProps<{
   cueOutSecs?: number | null
   /** Compact layout next to the waves: only the tempo fader with SYNC and PLAY under it. */
   compact?: boolean
+  /** Overview of the whole song with parts and hot cues (#243). */
+  overview?: boolean
 }>()
 const emit = defineEmits<{
   /** PLAY on an empty deck while nothing plays: start the playlist. */
@@ -113,8 +116,9 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
         </template>
         <span v-else class="empty">{{ t('desktop.waves.empty') }}</span>
       </header>
+      <SongOverview v-if="overview" :deck="deck" />
       <div class="progress">
-        <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
+        <div v-if="!overview" class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
           <div :style="{ inlineSize: `${progress}%` }" />
           <span
             v-if="cueOut !== null"
@@ -231,6 +235,7 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 .bar { position: relative; flex: 1; block-size: 5px; background: var(--surface-3); border-radius: 3px; }
 .bar div { block-size: 100%; border-radius: 3px; background: var(--gradient); }
 .cue-out { position: absolute; inset-block: -3px; inline-size: 2px; background: var(--accent-2); border-radius: 1px; }
+.progress > .small:first-child { margin-inline-start: auto; }
 .small { flex: none; font-size: 0.7rem; padding: 0.1rem 0.45rem; }
 .controls { display: flex; gap: 0.35rem; align-items: center; margin-block-start: auto; }
 .controls button { min-inline-size: 3.2rem; block-size: 2.3rem; padding: 0 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }

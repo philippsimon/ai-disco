@@ -59,6 +59,7 @@ const deckLanes = computed<Lane[]>(() =>
 /** One-click toggles of the deck area (#242). */
 const viewToggles = computed(() => [
   { id: 'waves' as const, label: t('desktop.view.waves'), tip: t('desktop.view.wavesTip') },
+  { id: 'overview' as const, label: t('desktop.view.overview'), tip: t('desktop.view.overviewTip') },
   { id: 'channels' as const, label: t('desktop.view.channels'), tip: t('desktop.view.channelsTip') },
 ])
 /** Space bar: small or large live waves, unless a shortcut uses it (#242). */
@@ -266,6 +267,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         class="deck-waves"
         :small="deckView.small"
         :info="!deckView.channels"
+        :overview="!deckView.channels && deckView.overview"
         @fader="(p) => (fader = p)"
         @lanes="(l, r) => ((lanes = l), (tempoRange = r))"
       />
@@ -280,6 +282,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           :can-start="state.current === null && state.playlist.length > 0"
           :cue-out-secs="state.cueOutSecs"
           :compact="!deckView.channels"
+          :overview="deckView.overview"
           @start="startPlaylist"
           @cues="setCues"
         />
@@ -376,9 +379,9 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .deck.compact { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .deck.compact .deck-row { grid-row: 1; grid-column: 1; grid-template-columns: auto auto auto; }
 .deck.compact .deck-waves { grid-row: 1; grid-column: 2; block-size: auto; }
-.live-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; }
+.live-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .view-toggles { display: flex; gap: 0.2rem; }
-.view-toggles button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--muted); }
+.view-toggles button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.8rem; color: var(--muted); }
 .view-toggles button i { inline-size: 0.4rem; block-size: 0.4rem; border-radius: 50%; background: var(--surface-3); }
 .view-toggles button[aria-pressed='true'] { color: var(--text); }
 .view-toggles button[aria-pressed='true'] i { background: var(--ok, #4ade9b); box-shadow: 0 0 5px var(--ok, #4ade9b); }
