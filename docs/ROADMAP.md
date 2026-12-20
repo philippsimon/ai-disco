@@ -45,7 +45,7 @@ The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and
 
 Both decks get tempo faders, gain, sync, headphone cue and a crossfader you move by hand: start the next song early, line it up on the headphones and mix it in yourself.
 
-- Issues: [#240](https://github.com/philippsimon/ai-disco/issues/240), [#242](https://github.com/philippsimon/ai-disco/issues/242), [#243](https://github.com/philippsimon/ai-disco/issues/243)
+- Issues: [#240](https://github.com/philippsimon/ai-disco/issues/240), [#242](https://github.com/philippsimon/ai-disco/issues/242), [#243](https://github.com/philippsimon/ai-disco/issues/243), [#251](https://github.com/philippsimon/ai-disco/issues/251)
 - Milestone: [v0.6.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.6.0)
 
 ## Later
