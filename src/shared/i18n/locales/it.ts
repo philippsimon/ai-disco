@@ -691,6 +691,9 @@ const it: Messages = {
         melody: "Melodia on/off",
         bass: "Basso on/off",
         drums: "Batteria on/off",
+        pending: "L’analisi degli stem di questo brano è ancora in corso",
+        running: "Analisi degli stem di questo brano in corso ({pct} %)",
+        off: "Gli stem sono disattivati nelle impostazioni",
       },
     },
     stems: {

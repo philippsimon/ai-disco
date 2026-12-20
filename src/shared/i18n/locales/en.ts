@@ -700,6 +700,9 @@ const en = {
         melody: "Melody on/off",
         bass: "Bass on/off",
         drums: "Drums on/off",
+        pending: "Stem analysis for this song is still running",
+        running: "Stem analysis for this song is running ({pct} %)",
+        off: "Stems are turned off in the settings",
       },
     },
     stems: {

@@ -691,6 +691,9 @@ const ptBR: Messages = {
         melody: "Melodia liga/desliga",
         bass: "Baixo liga/desliga",
         drums: "Bateria liga/desliga",
+        pending: "A análise de stems desta música ainda está em andamento",
+        running: "Analisando os stems desta música ({pct} %)",
+        off: "Os stems estão desativados nas configurações",
       },
     },
     stems: {

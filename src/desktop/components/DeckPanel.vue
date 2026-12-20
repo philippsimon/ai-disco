@@ -174,7 +174,7 @@ function loadNext() {
           </button>
         </template>
       </div>
-      <div class="controls" :class="{ 'with-stems': !!deck?.stems }">
+      <div class="controls" :class="{ 'with-stems': !!deck }">
         <button
           type="button"
           class="sync has-tip"
@@ -238,8 +238,8 @@ function loadNext() {
             {{ p.n }}
           </button>
         </div>
-        <!-- Stems (#244): shown once the deck has its song's stems. -->
-        <template v-if="deck?.stems">
+        <!-- Stems (#244): always there, greyed out until the stems are ready (#273). -->
+        <template v-if="deck">
           <span class="grow" />
           <StemButtons :deck="deck" :lane="lane.key" @error="fail" />
         </template>
