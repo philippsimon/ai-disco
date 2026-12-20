@@ -65,7 +65,7 @@ function draw() {
     c.height = Math.round(h * dpr)
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  drawOverview(ctx, w, h, wave.value, props.deck?.positionSecs ?? 0, duration.value)
+  drawOverview(ctx, w, h, wave.value, props.deck?.positionSecs ?? 0, duration.value, props.deck?.stems)
 }
 onMounted(() => (frame = requestAnimationFrame(draw)))
 onUnmounted(() => cancelAnimationFrame(frame))

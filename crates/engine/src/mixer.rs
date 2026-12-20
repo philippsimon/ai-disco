@@ -60,6 +60,12 @@ pub struct Deck {
     fader: f32,
     /// Level before the channel fader (#242).
     pub peak: Peak,
+    /// Separated stems of the song (#244), when they are ready.
+    pub stems: Option<Arc<crate::stems::StemPcm>>,
+    /// Which stems the DJ hears (vocals, melody, bass, drums).
+    pub stems_on: [bool; 4],
+    /// Stem gains applied right now (glide to `stems_on`).
+    stem_gain: [f32; 4],
 }
 
 impl Default for Deck {
@@ -84,6 +90,9 @@ impl Default for Deck {
             strip: ChannelStrip::new(44_100),
             fader: 1.0,
             peak: Peak::default(),
+            stems: None,
+            stems_on: [true; 4],
+            stem_gain: [1.0; 4],
         }
     }
 }
@@ -96,6 +105,36 @@ impl Deck {
             position,
             ..Self::default()
         }
+    }
+
+    /// The mix at sample `i` (frame start) with the muted stems taken out
+    /// (#244): melody is the mix less vocals, bass and drums, so with every
+    /// stem on the mix plays as it is. Gains glide over ~10 ms.
+    fn stems_mix(&mut self, i: usize, l: f32, r: f32, rate: u32) -> (f32, f32) {
+        let Some(st) = &self.stems else {
+            return (l, r);
+        };
+        let step = 100.0 / rate.max(1) as f32;
+        let mut all_on = true;
+        for (g, on) in self.stem_gain.iter_mut().zip(self.stems_on) {
+            let target = if on { 1.0 } else { 0.0 };
+            if *g != target {
+                *g += (target - *g).clamp(-step, step);
+            }
+            all_on &= *g == 1.0;
+        }
+        if all_on {
+            return (l, r);
+        }
+        let at = |v: &Vec<f32>, c: usize| v.get(i + c).copied().unwrap_or(0.0);
+        let [gv, gm, gb, gd] = self.stem_gain;
+        let mut out = [l, r];
+        for (c, x) in out.iter_mut().enumerate() {
+            let (v, b, d) = (at(&st.vocals, c), at(&st.bass, c), at(&st.drums, c));
+            let melody = *x - v - b - d;
+            *x = gv * v + gm * melody + gb * b + gd * d;
+        }
+        (out[0], out[1])
     }
 
     /// Frames the deck advances per output frame.
@@ -198,6 +237,8 @@ pub struct DeckControl {
     pub trim_db: f32,
     /// EQ, filter and channel fader (#242).
     pub strip: StripParams,
+    /// Stems the DJ hears: vocals, melody, bass, drums (#244).
+    pub stems: [bool; 4],
 }
 
 impl Default for DeckControl {
@@ -206,6 +247,7 @@ impl Default for DeckControl {
             tempo: 1.0,
             trim_db: 0.0,
             strip: StripParams::default(),
+            stems: [true; 4],
         }
     }
 }
@@ -489,8 +531,41 @@ impl Mixer {
                 d.tempo_target = c.tempo;
                 d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
                 d.strip.set(c.strip, self.three_band);
+                d.stems_on = c.stems;
             }
         }
+    }
+
+    /// Gives the decks of `track_id` its separated stems (#244); a deck
+    /// keeps the stems it has.
+    pub fn attach_stems(&mut self, track_id: &str, stems: &Arc<crate::stems::StemPcm>) {
+        let mut decks: Vec<&mut Deck> = self.decks.iter_mut().collect();
+        if let Some(p) = &mut self.pending {
+            decks.push(&mut p.deck);
+        }
+        for d in decks {
+            if d.track_id.as_deref() == Some(track_id) && d.stems.is_none() {
+                d.stems = Some(stems.clone());
+            }
+        }
+    }
+
+    /// Track ids of loaded decks that have no stems yet (#244).
+    pub fn decks_without_stems(&self) -> Vec<String> {
+        self.decks
+            .iter()
+            .chain(self.pending.as_ref().map(|p| &p.deck))
+            .filter(|d| d.stems.is_none())
+            .filter_map(|d| d.track_id.clone())
+            .collect()
+    }
+
+    /// True when the deck of `track_id` plays with stems (#244).
+    pub fn has_stems(&self, track_id: &str) -> bool {
+        self.decks
+            .iter()
+            .chain(self.pending.as_ref().map(|p| &p.deck))
+            .any(|d| d.track_id.as_deref() == Some(track_id) && d.stems.is_some())
     }
 
     /// Sets the phase bend of the deck playing `track_id`.
@@ -513,6 +588,8 @@ impl Mixer {
         d.strip = ChannelStrip::new(self.rate);
         d.strip.jump(c.strip, self.three_band);
         d.fader = c.strip.fader_gain();
+        d.stems_on = c.stems;
+        d.stem_gain = c.stems.map(|on| if on { 1.0 } else { 0.0 });
         d
     }
 
@@ -1123,6 +1200,7 @@ impl Mixer {
                                 pcm.samples[i + 1] * (1.0 - t) + pcm.samples[i + 3] * t,
                             )
                         };
+                        let (l, r) = d.stems_mix(i, l, r, rate as u32);
                         let mut lr = d.strip.process([l, r]);
                         deck_peak[deck] =
                             deck_peak[deck].max(lr[0].abs().max(lr[1].abs()) * d.applied_gain);
@@ -1656,6 +1734,38 @@ mod tests {
         // Gliding, never a jump.
         assert!(out[0] > 0.97 && out[2] < out[0]);
         assert!((out[2 * 99] - 0.501).abs() < 0.01, "{}", out[2 * 99]);
+    }
+
+    #[test]
+    fn muted_stems_leave_the_mix() {
+        // Mix = vocals 0.4 + drums 0.2 + bass 0.1 + melody 0.05.
+        let mut m = Mixer::new(1000);
+        m.play_now("a".into(), constant(0.75, 10_000));
+        let stems = Arc::new(crate::stems::StemPcm {
+            vocals: vec![0.4; 20_000],
+            drums: vec![0.2; 20_000],
+            bass: vec![0.1; 20_000],
+        });
+        assert!(!m.has_stems("a"));
+        assert_eq!(m.decks_without_stems(), vec!["a".to_string()]);
+        m.attach_stems("a", &stems);
+        assert!(m.has_stems("a"));
+        let out = render_frames(&mut m, 10);
+        assert!((out[18] - 0.75).abs() < 1e-6, "all stems on: the mix");
+        let mut c = m.controls("a");
+        c.stems = [false, true, true, true];
+        m.set_controls("a", c);
+        // Glides over ~10 ms (10 frames at 1 kHz), then without vocals.
+        let out = render_frames(&mut m, 30);
+        assert!(out[2] > 0.36, "no jump: {}", out[2]);
+        assert!((out[58] - 0.35).abs() < 1e-5, "{}", out[58]);
+        c.stems = [true, false, false, true];
+        m.set_controls("a", c);
+        let out = render_frames(&mut m, 30);
+        // Vocals and drums only.
+        assert!((out[58] - 0.6).abs() < 1e-5, "{}", out[58]);
+        // The controls stay with the song for its next deck.
+        assert_eq!(m.controls("a").stems, [true, false, false, true]);
     }
 
     #[test]

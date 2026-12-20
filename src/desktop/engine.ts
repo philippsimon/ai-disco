@@ -6,6 +6,9 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   DeckSettings,
   MixerStatus,
+  Stem,
+  StemSettings,
+  StemStatus,
   StripParams,
   UpdateProgress,
   YouTubeSettings,
@@ -386,6 +389,12 @@ export const deckStrip = (trackId: string, strip: StripParams) => invoke<void>('
 export const deckCuePoint = (trackId: string) => invoke<void>('deck_cue_point', { trackId })
 export const deckHotCue = (trackId: string, n: number) =>
   invoke<void>('deck_hot_cue', { trackId, n })
+/** Mutes or unmutes a stem of a deck (#244). */
+export const deckStem = (trackId: string, stem: Stem, on: boolean) =>
+  invoke<void>('deck_stem', { trackId, stem, on })
+export const stemSettings = () => invoke<StemSettings>('stem_settings')
+export const setStemSettings = (settings: StemSettings) => invoke<void>('stem_set_settings', { settings })
+export const stemStatus = () => invoke<StemStatus>('stem_status')
 export const mixerStatus = () => invoke<MixerStatus>('mixer_status')
 export const mixerMainVolume = (db: number) => invoke<void>('mixer_main_volume', { db })
 export const mixerPhonesVolume = (db: number) => invoke<void>('mixer_phones_volume', { db })

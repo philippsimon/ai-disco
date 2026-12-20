@@ -84,8 +84,6 @@ export function knobValue(pos: number, min: number, max: number): number {
   return p >= 0.5 ? ((p - 0.5) / 0.5) * max : ((0.5 - p) / 0.5) * min
 }
 
-/** Stem buttons are planned (#244) but stay hidden until a stem model is chosen (ADR-0012). */
-export const STEMS_READY = false
 
 /** The deck's CUE (back to the start point) is hidden for now (Philipp 2026-12-20). */
 export const SHOW_CUE_POINT = false
@@ -118,6 +116,10 @@ export function deckError(e: unknown): string {
       return t('desktop.decks.errors.fading')
     case 'noNext':
       return t('desktop.decks.errors.noNext')
+    case 'noStems':
+      return t('desktop.decks.errors.noStems')
+    case 'youtubeStems':
+      return t('desktop.decks.errors.youtubeStems')
     default:
       return t('desktop.decks.errors.generic', { error: code })
   }
