@@ -184,6 +184,9 @@ pub struct LoadedDeck {
     pub speed: f64,
     /// Waits for a scheduled crossfade to start.
     pub waiting: bool,
+    /// The DJ's EQ, filter and channel fader (#242), for songs that play
+    /// outside the mixer (YouTube, #253).
+    pub strip: crate::strip::StripParams,
 }
 
 /// The DJ's controls of one song's deck (#240).
@@ -437,6 +440,11 @@ impl Mixer {
             let p = id.map(|id| self.controls(&id).strip).unwrap_or_default();
             self.decks[i].strip.set(p, on);
         }
+    }
+
+    /// The DJ's main volume as it is applied right now (0..1).
+    pub fn main_volume(&self) -> f32 {
+        self.main_volume
     }
 
     pub fn three_band(&self) -> bool {
@@ -746,6 +754,7 @@ impl Mixer {
                     gain: gain * d.trim,
                     speed: d.rate(),
                     waiting,
+                    strip: d.strip.params(),
                 });
             }
         };

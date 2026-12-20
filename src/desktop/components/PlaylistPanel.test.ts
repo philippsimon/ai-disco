@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PlaylistPanel from './PlaylistPanel.vue'
 import type { PlayerState, Track } from '../../shared/types'
 
@@ -29,6 +29,25 @@ describe('PlaylistPanel', () => {
     expect(items[0]!.attributes('aria-current')).toBe('true')
     expect(items[1]!.text()).toContain('in 2:22')
     expect(items[2]!.text()).toContain('in 5:34')
+  })
+
+  it('scrolls to the songs on the players when the song changes (#258)', async () => {
+    const many: PlayerState = { ...state, playlist: 'abcdefghij'.split('').map((c) => track(c, c.toUpperCase())), upcoming: [] }
+    const w = mount(PlaylistPanel, { props: { state: many }, attachTo: document.body })
+    const ol = w.get('ol').element as HTMLOListElement
+    Object.defineProperty(ol, 'clientHeight', { value: 200 })
+    const scrollTo = vi.fn((o: ScrollToOptions) => (ol.scrollTop = o.top ?? 0))
+    ol.scrollTo = scrollTo as unknown as typeof ol.scrollTo
+    ol.getBoundingClientRect = () => ({ top: -ol.scrollTop, bottom: 200 - ol.scrollTop }) as DOMRect
+    w.findAll('li').forEach((li, i) => {
+      li.element.getBoundingClientRect = () => ({ top: i * 40 - ol.scrollTop, bottom: i * 40 + 40 - ol.scrollTop }) as DOMRect
+    })
+    await flushPromises()
+    await w.setProps({ state: { ...many, current: 6 } })
+    await flushPromises()
+    // Rows 6..8 (previous, playing, next) come into view.
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 200, behavior: 'smooth' })
+    w.unmount()
   })
 
   it('emits fadeTo with the song index', async () => {
