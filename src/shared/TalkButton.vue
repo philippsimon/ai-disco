@@ -4,7 +4,7 @@
 import { ref } from 'vue'
 import { t } from './i18n'
 
-// `icon`: only a line microphone with the text as tooltip (desktop top bar, #284).
+// `icon`: only a line microphone with the text as tooltip (desktop mixer, #284).
 const props = defineProps<{ send: (on: boolean) => Promise<unknown>; icon?: boolean }>()
 const on = ref(false)
 let pressedAt = 0
@@ -37,7 +37,7 @@ function click() {
     class="talk"
     data-testid="talk"
     :aria-pressed="on"
-    :class="{ on, 'icon has-tip tip-below': icon }"
+    :class="{ on, 'icon has-tip': icon }"
     :aria-label="icon ? (on ? t('common.talking') : t('common.talk')) : undefined"
     :data-tip="icon ? (on ? t('common.talking') : t('common.talk')) : undefined"
     @pointerdown="down"

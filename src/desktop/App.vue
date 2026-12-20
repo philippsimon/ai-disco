@@ -197,13 +197,14 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'tabs-top': view === 'music' && !deckView.channels }">
     <header class="top">
       <!-- View switch (#284): icons, the name as tooltip, the active view underlined. -->
       <nav class="views" :aria-label="t('desktop.views')">
         <button
           type="button"
-          class="has-tip tip-below"
+          class="has-tip"
+          data-tip-below
           :aria-pressed="view === 'music'"
           :aria-label="t('desktop.musicView')"
           :data-tip="t('desktop.musicView')"
@@ -214,7 +215,8 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         </button>
         <button
           type="button"
-          class="has-tip tip-below"
+          class="has-tip"
+          data-tip-below
           :aria-pressed="view === 'lights'"
           :aria-label="t('desktop.lightsView')"
           :data-tip="t('desktop.lightsView')"
@@ -225,7 +227,8 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         </button>
         <button
           type="button"
-          class="has-tip tip-below"
+          class="has-tip"
+          data-tip-below
           :aria-pressed="view === 'settings'"
           :aria-label="t('desktop.settingsView')"
           :data-tip="t('desktop.settingsView')"
@@ -334,6 +337,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
             :aria-selected="source === tab.id"
             :aria-label="tab.label"
             :data-tip="tab.label"
+            data-tip-below
             :data-testid="`${tab.id}-tab`"
             @click="source = tab.id"
           >
@@ -380,7 +384,6 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 .views { display: flex; gap: 0.1rem; }
 .views button { position: relative; display: grid; place-items: center; border: none; border-radius: 0; background: transparent; padding: 0.4rem 0.55rem; color: var(--muted); }
 .views button:hover { color: var(--text); }
-.views button:first-child::after { inset-inline-start: 0; translate: none; }
 .views button[aria-pressed='true'] { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .views .badge { position: absolute; margin: 0; inset-block-start: 0; inset-inline-end: 0; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.3rem; font-size: 0.65rem; font-weight: 700; line-height: 1rem; }
 .status { margin-inline-start: auto; display: flex; align-items: center; gap: 0.5rem; }
@@ -403,6 +406,20 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .deck.compact { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .deck.compact .deck-row { grid-row: 1; grid-column: 1; grid-template-columns: auto auto auto; }
 .deck.compact .deck-waves { grid-row: 1; grid-column: 2; block-size: auto; }
+/* Compact layout (#286, draft A): the side tabs reach up to the top bar, the
+   deck and the playlist share the left column. main.music dissolves into the
+   app grid so its two columns become columns of the whole window. */
+.app.tabs-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+}
+.tabs-top > .top { grid-row: 1; grid-column: 1 / -1; }
+.tabs-top > .warn { grid-column: 1 / -1; }
+.tabs-top > .deck { grid-row: 4; grid-column: 1; }
+.tabs-top > .music { display: contents; }
+.tabs-top .playlist { grid-row: 5; grid-column: 1; min-height: 0; }
+.tabs-top .add { grid-row: 4 / 6; grid-column: 2; border-inline-start: 1px solid var(--border); }
 .live-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .view-toggles { display: flex; gap: 0.2rem; }
 .view-toggles button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.8rem; color: var(--muted); }
@@ -431,17 +448,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tabs .tab:hover { background: var(--surface-2); color: var(--text); }
 .tabs .tab[aria-selected='true'] { background: transparent; color: var(--text); box-shadow: inset 0 -3px var(--accent); }
 .tab-badge { position: absolute; inset-block-start: 0.2rem; inset-inline-start: calc(50% + 0.35rem); background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.35rem; font-size: 0.68rem; font-weight: 700; line-height: 1.15rem; }
-.tab[data-tip]::after {
-  content: attr(data-tip); position: absolute; z-index: 20; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 50%; translate: -50% 0;
-  padding: 0.25rem 0.6rem; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border); color: var(--text);
-  font-size: 0.8rem; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity 0.12s 0.15s;
-}
-.tab[data-tip]:dir(rtl)::after { translate: 50% 0; }
-.tab:first-child::after { inset-inline-start: 0.25rem; translate: none; }
-.tab:last-child::after { inset-inline-start: auto; inset-inline-end: 0.25rem; translate: none; }
-.tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
-  .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+  .music, .app.tabs-top { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
@@ -449,5 +457,10 @@ main { flex: 1; min-height: 0; min-width: 0; }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'playlist' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :not(.segmented) { min-height: 18rem; }
+  /* Too narrow for two columns: back to the stacked layout. */
+  .app.tabs-top { display: flex; }
+  .tabs-top > .music { display: grid; }
+  .tabs-top .playlist { grid-area: playlist; }
+  .tabs-top .add { grid-area: add; border-inline-start: 0; }
 }
 </style>

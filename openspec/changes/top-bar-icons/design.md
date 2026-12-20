@@ -2,9 +2,9 @@
 
 - `ViewIcon.vue` draws the music, lights and settings line icons
   (`currentColor`, same stroke as `SourceIcon.vue`) and the filled ⏭.
-- `aria-label` and `data-tip` carry the name. The shared `.has-tip` tooltip
-  opens above the control, which is outside the window in the top bar, so
-  the new modifier `.tip-below` opens it below. The first view tooltip is
-  anchored to the left edge.
+- `aria-label` and `data-tip` carry the name; the top bar controls set
+  `data-tip-below` so the floating tooltip (#279) opens under them.
+- The crossfade knob, ⏭ and the microphone live in `DeckMixer.vue`; the
+  `Knob` got a `step` prop so one arrow key turns the fade by one second.
 - `data-testid` values stay (`open-lights`, `open-settings`, `fade-next`;
   new `open-music`), so the tour scenes keep working.

@@ -698,7 +698,7 @@ const de: Messages = {
     },
     stems: {
       title: "Stems (Gesang, Melodie, Bass, Drums)",
-      help: "Die App trennt jedes Lied der Playlist vor dem Abspielen im Hintergrund in seine Spuren. Das Modell wird geladen, wenn es zum ersten Mal gebraucht wird.",
+      help: "Die App trennt jedes Lied der Playlist vor dem Abspielen im Hintergrund in seine Spuren, danach den Rest der Bibliothek, solange der Speicher unten Platz hat. Das Modell wird geladen, wenn es zum ersten Mal gebraucht wird.",
       enabled: "Lieder im Hintergrund in Stems trennen",
       models: {
         scnet: "Standard (SCNet)",

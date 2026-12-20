@@ -1,5 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import App from './App.vue'
+import { deckView } from './deckView'
 
 describe('desktop App', () => {
   it('shows that the engine is not connected outside Tauri', async () => {
@@ -45,6 +46,23 @@ describe('desktop App', () => {
     expect(w.get('[data-testid=wishes-tab]').attributes('data-tip')).toBe('Guest wishes')
     await w.get('[data-testid=wishes-tab]').trigger('click')
     expect(w.get('[data-testid=wishes-tab]').attributes('aria-selected')).toBe('true')
+    w.unmount()
+  })
+
+  it('lets the side tabs reach up to the top bar in the compact layout only (#286)', async () => {
+    const before = { ...deckView.value }
+    const w = mount(App, { attachTo: document.body })
+    await flushPromises()
+    deckView.value = { ...before, channels: true }
+    await flushPromises()
+    expect(w.get('.app').classes()).not.toContain('tabs-top')
+    deckView.value = { ...before, channels: false }
+    await flushPromises()
+    expect(w.get('.app').classes()).toContain('tabs-top')
+    // The tabs and the playlist stay in the music view, the deck stays above it.
+    expect(w.get('main.music').find('.add [role=tablist]').exists()).toBe(true)
+    expect(w.get('main.music').find('.playlist').exists()).toBe(true)
+    deckView.value = before
     w.unmount()
   })
 

@@ -102,7 +102,8 @@ onUnmounted(() => {
     <!-- Camera icon only (#284); the name and the crowd level are its tooltip. -->
     <button
       type="button"
-      class="chip has-tip tip-below"
+      class="chip has-tip"
+      data-tip-below
       :class="{ live: cameraOn }"
       :aria-expanded="open"
       :aria-label="chipName"
@@ -166,7 +167,6 @@ onUnmounted(() => {
 <style scoped>
 .crowd { position: relative; }
 .chip { position: relative; display: grid; place-items: center; inline-size: 1.9rem; block-size: 1.9rem; padding: 0; }
-.chip.has-tip::after { inset-inline-start: auto; inset-inline-end: 0; translate: none; }
 .chip svg { width: 1.05rem; height: 1.05rem; fill: currentColor; color: var(--muted); }
 .chip.live { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
 .rec { position: absolute; inset-block-start: -0.35rem; inset-inline-end: -0.1rem; font-size: 0.7rem; color: var(--danger); animation: pulse 1.6s ease-in-out infinite; }
