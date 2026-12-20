@@ -1,6 +1,6 @@
 # 0012. Stem separation (DJ stems and karaoke)
 
-- Status: Proposed
+- Status: Accepted (C: SCNet ahead of play plus optional high-quality model)
 - Date: 2026-12-20 (first written 2026-12-19, deferred, reopened for #244)
 - Deciders: Philipp (owner)
 
@@ -132,12 +132,19 @@ fp16 replaces it in B (needs the owner's OK because of its weight licence).
 
 ## Decision
 
-Pending: waiting for the owner. The decision of 2026-12-19 (deferred, no
-model-based separation) stands until the owner accepts an option.
+Accepted by the owner on 2026-12-20: **option C**. SCNet (download on
+first use) separates songs in the background ahead of play; a setting offers
+an optional high-quality model (BS-RoFormer 4-stem) for computers with a GPU.
+Centre cancellation (A) stays as the fallback until a song's stems are
+ready. The spike described under Recommendation comes first; swapping SCNet
+for HT-Demucs still needs the owner's OK. This replaces the deferral of
+2026-12-19.
 
 ## Consequences
 
-B adds ONNX Runtime (MIT) via `ort` as a dependency, a model download with
+C adds the second download and a setting to pick the model; stems are cached
+per model so switching does not discard the other model's stems. Otherwise
+like B: B adds ONNX Runtime (MIT) via `ort` as a dependency, a model download with
 its own licence notice, background CPU/GPU work, a stems cache with a size
 limit, and the stem buttons in the deck UI (#244) become visible once stems
 are ready. The same stems can later drive the lights (drums → strobes, vocals
