@@ -4,6 +4,7 @@
 
 ### Features
 
+* hot cue pads and AI hot cues ([#265](https://github.com/philippsimon/ai-disco/pull/265))
 * **playlist:** follow the decks when the song changes ([#259](https://github.com/philippsimon/ai-disco/pull/259))
 * **site:** tour video recorded live in the app ([#252](https://github.com/philippsimon/ai-disco/pull/252))
 
