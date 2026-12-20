@@ -287,9 +287,9 @@ impl Stft {
         let pad = (n / 2) as isize;
         for t in 0..frames {
             let pos = (t * hop) as isize - pad;
-            for i in 0..n {
+            for (i, c) in self.buf.iter_mut().enumerate().take(n) {
                 let j = reflect_index(pos + i as isize, x.len());
-                self.buf[i] = Complex32::new(x[j], 0.0);
+                *c = Complex32::new(x[j], 0.0);
             }
             self.fwd.process(&mut self.buf);
             for f in 0..bins {

@@ -458,7 +458,12 @@ impl Engine {
             }
         };
         let stereo = resample_stereo(&stereo, rate, MODEL_RATE);
-        let (l, r): (Vec<f32>, Vec<f32>) = stereo.chunks_exact(2).map(|f| (f[0], f[1])).unzip();
+        let (l, r): (Vec<f32>, Vec<f32>) = stereo
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|f| (f[0], f[1]))
+            .unzip();
         drop(stereo);
         let mut guard = lock(&stems.net);
         if guard.as_ref().is_none_or(|(m, _)| *m != model) {
