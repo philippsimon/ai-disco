@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { FloorRescue, FloorView, Mood, MoodLevel, MoodSettings } from '../../shared/types'
 import * as engine from '../engine'
 import { CrowdCamera } from '../mood'
@@ -35,6 +35,7 @@ async function resetFloor() {
 }
 
 const label = (level: MoodLevel) => t(`desktop.crowd.levels.${level}`)
+const chipName = computed(() => (mood.value ? t('desktop.crowd.crowdWith', { level: label(mood.value.level) }) : t('desktop.crowd.crowd')))
 
 const camera = new CrowdCamera(async (s) => {
   mood.value = await engine.moodReport(s)
@@ -98,10 +99,20 @@ onUnmounted(() => {
 
 <template>
   <div class="crowd">
-    <button type="button" class="chip" :class="{ live: cameraOn }" :aria-expanded="open" @click="open = !open" @keydown.esc="open = false">
+    <!-- Camera icon only (#284); the name and the crowd level are its tooltip. -->
+    <button
+      type="button"
+      class="chip has-tip tip-below"
+      :class="{ live: cameraOn }"
+      :aria-expanded="open"
+      :aria-label="chipName"
+      :data-tip="open ? undefined : chipName"
+      data-testid="crowd-chip"
+      @click="open = !open"
+      @keydown.esc="open = false"
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zm8 10a4 4 0 100-8 4 4 0 000 8z" /></svg>
       <span v-if="cameraOn" class="rec" :title="t('desktop.crowd.cameraOn')" :aria-label="t('desktop.crowd.cameraOn')">●</span>
-      {{ mood ? t('desktop.crowd.crowdWith', { level: label(mood.level) }) : t('desktop.crowd.crowd') }}
     </button>
     <div v-if="open && settings" class="pop" role="dialog" @keydown.esc="open = false" :aria-label="t('desktop.crowd.dialog')">
       <label class="check">
@@ -154,10 +165,11 @@ onUnmounted(() => {
 
 <style scoped>
 .crowd { position: relative; }
-.chip { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; padding: 0.4rem 0.9rem; }
+.chip { position: relative; display: grid; place-items: center; inline-size: 1.9rem; block-size: 1.9rem; padding: 0; }
+.chip.has-tip::after { inset-inline-start: auto; inset-inline-end: 0; translate: none; }
 .chip svg { width: 1.05rem; height: 1.05rem; fill: currentColor; color: var(--muted); }
 .chip.live { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
-.rec { color: var(--danger); animation: pulse 1.6s ease-in-out infinite; }
+.rec { position: absolute; inset-block-start: -0.35rem; inset-inline-end: -0.1rem; font-size: 0.7rem; color: var(--danger); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .rec { animation: none; } }
 .pop { position: absolute; inset-inline-end: 0; top: 2.9rem; z-index: 10; width: min(320px, 90vw); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem; display: grid; gap: 0.5rem; }

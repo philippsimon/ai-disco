@@ -20,7 +20,13 @@ const state: PlayerState = {
 describe('TransportBar', () => {
   it('fades to the next song and sets the crossfade length', async () => {
     const w = mount(TransportBar, { props: { state } })
-    await w.get('[data-testid=fade-next]').trigger('click')
+    const next = w.get('[data-testid=fade-next]')
+    // Skip-forward icon with its name as tooltip (#284).
+    expect(next.find('svg').exists()).toBe(true)
+    expect(next.text()).toBe('')
+    expect(next.attributes('data-tip')).toBe('Fade to next')
+    expect(next.attributes('aria-label')).toBe('Fade to next')
+    await next.trigger('click')
     expect(w.emitted('next')).toHaveLength(1)
     await w.get('input[type=range]').setValue('12')
     expect(w.emitted('crossfade')).toEqual([[12]])
