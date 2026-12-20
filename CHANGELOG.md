@@ -4,6 +4,7 @@
 
 ### Features
 
+* DJ mixer with EQ, filter, volumes, headphone mix and level meters (#242) ([#247](https://github.com/philippsimon/ai-disco/pull/247))
 * **desktop:** decks as full DJ players with tempo, gain, sync, CUE and crossfader ([#241](https://github.com/philippsimon/ai-disco/pull/241))
 * **playlists:** resume the playlist and playing position after a restart ([#239](https://github.com/philippsimon/ai-disco/pull/239))
 * **control:** support the Hercules DJControl Inpulse 200 MK2 ([#236](https://github.com/philippsimon/ai-disco/pull/236))
