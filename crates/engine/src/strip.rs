@@ -70,6 +70,78 @@ pub fn band_gain(db: f32) -> f32 {
     }
 }
 
+/// Cut-off of the filter knob at position `f`. Exponential sweeps:
+/// low-pass 20 kHz → 120 Hz, high-pass 20 Hz → 8 kHz.
+fn filter_hz(mode: FilterMode, f: f32) -> f32 {
+    let x = (f.abs() - FILTER_DEAD) / (1.0 - FILTER_DEAD);
+    match mode {
+        FilterMode::Low => 20_000.0 * (120.0f32 / 20_000.0).powf(x),
+        FilterMode::High => 20.0 * (8_000.0f32 / 20.0).powf(x),
+        FilterMode::Off => 1_000.0,
+    }
+}
+
+/// The strip's EQ and filter as Web Audio filters, for songs that play in a
+/// YouTube window instead of the mixer (#253): low shelf, mid peak (0 dB
+/// with two bands), high shelf and a low- or high-pass. The browser's
+/// filters sound a little different from the mixer's crossover EQ.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebTone {
+    pub low_hz: f32,
+    pub low_db: f32,
+    pub mid_hz: f32,
+    pub mid_db: f32,
+    pub high_hz: f32,
+    pub high_db: f32,
+    /// "off", "lowpass" or "highpass".
+    pub filter: &'static str,
+    pub filter_hz: f32,
+    pub filter_q: f32,
+}
+
+/// A killed band in the browser: as quiet as a shelf gets.
+const WEB_KILL_DB: f32 = -40.0;
+
+impl Default for WebTone {
+    fn default() -> Self {
+        web_tone(StripParams::default(), false)
+    }
+}
+
+pub fn web_tone(p: StripParams, three_band: bool) -> WebTone {
+    let p = p.clamped();
+    let db = |d: f32| if d <= EQ_KILL_DB { WEB_KILL_DB } else { d };
+    let (a, b) = if three_band {
+        SPLIT_3
+    } else {
+        (SPLIT_2, SPLIT_3.1)
+    };
+    let f = p.filter;
+    let mode = if f.abs() < FILTER_DEAD {
+        FilterMode::Off
+    } else if f < 0.0 {
+        FilterMode::Low
+    } else {
+        FilterMode::High
+    };
+    WebTone {
+        low_hz: a,
+        low_db: db(p.eq_db[0]),
+        mid_hz: (a * b).sqrt(),
+        mid_db: if three_band { db(p.eq_db[1]) } else { 0.0 },
+        high_hz: b,
+        high_db: db(p.eq_db[2]),
+        filter: match mode {
+            FilterMode::Off => "off",
+            FilterMode::Low => "lowpass",
+            FilterMode::High => "highpass",
+        },
+        filter_hz: filter_hz(mode, f),
+        filter_q: FILTER_Q,
+    }
+}
+
 /// Coefficients of a state-variable filter (Simper's trapezoidal form).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Svf {
@@ -238,13 +310,7 @@ impl ChannelStrip {
         } else {
             FilterMode::High
         };
-        // Exponential sweeps: low-pass 20 kHz → 120 Hz, high-pass 20 Hz → 8 kHz.
-        let x = (f.abs() - FILTER_DEAD) / (1.0 - FILTER_DEAD);
-        let hz = match self.mode {
-            FilterMode::Low => 20_000.0 * (120.0f32 / 20_000.0).powf(x),
-            FilterMode::High => 20.0 * (8_000.0f32 / 20.0).powf(x),
-            FilterMode::Off => 1_000.0,
-        };
+        let hz = filter_hz(self.mode, f);
         self.filter = Svf::new(hz, FILTER_Q, rate);
     }
 
@@ -435,5 +501,24 @@ mod tests {
         assert!((p.level - 10f32.powf(-24.0 / 20.0)).abs() < 1e-3);
         p.update(0.9, 480, RATE);
         assert_eq!(p.level, 0.9);
+    }
+
+    #[test]
+    fn web_tone_mirrors_the_knobs() {
+        let flat = web_tone(StripParams::default(), false);
+        assert_eq!((flat.low_db, flat.mid_db, flat.high_db), (0.0, 0.0, 0.0));
+        assert_eq!(flat.filter, "off");
+        let p = StripParams {
+            eq_db: [EQ_MIN_DB, 3.0, -6.0],
+            filter: -1.0,
+            ..Default::default()
+        };
+        let two = web_tone(p, false);
+        assert_eq!(two.low_db, WEB_KILL_DB);
+        assert_eq!(two.mid_db, 0.0);
+        assert_eq!(two.high_db, -6.0);
+        assert_eq!(two.filter, "lowpass");
+        assert!((two.filter_hz - 120.0).abs() < 0.5);
+        assert_eq!(web_tone(p, true).mid_db, 3.0);
     }
 }

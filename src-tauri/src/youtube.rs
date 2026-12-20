@@ -68,6 +68,7 @@ fn apply_script(t: &VideoTarget) -> String {
         "at": t.at,
         "volume": t.volume,
         "speed": t.speed,
+        "tone": t.tone,
     });
     format!("window.__aiDisco && window.__aiDisco.apply({target});")
 }
