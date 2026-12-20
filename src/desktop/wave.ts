@@ -70,10 +70,23 @@ export async function loadWave(get: (from: number) => Promise<WaveView | null>, 
   return v ? mergeWave(known, v) : null
 }
 
-/** The play position now, moving on from the last sample while playing. */
-export function livePosition(pos: number, playing: boolean, sampledAt: number, now: number, duration: number) {
-  const p = playing ? pos + Math.max(0, now - sampledAt) / 1000 : pos
+/**
+ * The play position now, moving on from the last sample while playing, by
+ * `rate` song seconds per second (the deck's tempo, #254).
+ */
+export function livePosition(pos: number, playing: boolean, sampledAt: number, now: number, duration: number, rate = 1) {
+  const p = playing ? pos + (Math.max(0, now - sampledAt) / 1000) * rate : pos
   return duration > 0 ? Math.min(p, duration) : p
+}
+
+/**
+ * Song seconds shown in a window of `windowSecs` seconds of playing time: a
+ * faster deck squeezes more of its song into the window, a slower one
+ * stretches it (#254), like the waveforms of DJ software.
+ */
+export function songWindow(windowSecs: number, rate: number | undefined): number {
+  const r = rate && Number.isFinite(rate) && rate > 0 ? rate : 1
+  return windowSecs * Math.min(4, Math.max(0.25, r))
 }
 
 /** Visible zoom steps for the window, in seconds. */

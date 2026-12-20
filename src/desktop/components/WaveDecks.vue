@@ -10,7 +10,7 @@ import { formatTime } from '../../shared/format'
 import * as engine from '../engine'
 import { waveStore } from '../waveStore'
 import SongOverview from './SongOverview.vue'
-import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane } from '../wave'
+import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, songWindow, zoom, type DeckSlots, type Lane } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -91,7 +91,7 @@ async function poll() {
 }
 
 function position(d: DeckWave, now: number) {
-  return livePosition(d.positionSecs, d.playing, sampledAt.value, now, d.durationSecs)
+  return livePosition(d.positionSecs, d.playing, sampledAt.value, now, d.durationSecs, d.rate ?? 1)
 }
 
 let frame = 0
@@ -112,7 +112,7 @@ function draw() {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const d = lane.deck
-    drawLane(ctx, w, h, d ? waves.value.get(d.trackId) : undefined, d ? position(d, now) : 0, win)
+    drawLane(ctx, w, h, d ? waves.value.get(d.trackId) : undefined, d ? position(d, now) : 0, d ? songWindow(win, d.rate) : win)
   })
 }
 

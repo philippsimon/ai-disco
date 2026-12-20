@@ -57,6 +57,24 @@ describe('DeckPanel', () => {
     expect(w.find('[data-testid=cuepoint-b]').exists()).toBe(false)
   })
 
+  it('keeps the dragged tempo and sends only the newest one while a request runs', async () => {
+    let finish: () => void = () => undefined
+    vi.mocked(engine.deckTempo).mockImplementationOnce(() => new Promise<void>((r) => (finish = r)))
+    const w = mountPanel(lane('a', deck('a'), 'playing'))
+    const tempo = w.get('[data-testid=tempo-a]')
+    await tempo.setValue('1')
+    await tempo.setValue('2')
+    await tempo.setValue('3')
+    // A poll with the old tempo does not pull the fader back (#254).
+    await w.setProps({ lane: lane('a', deck('a', { tempoPct: 0 }), 'playing') })
+    expect((tempo.element as HTMLInputElement).value).toBe('3')
+    expect(engine.deckTempo).toHaveBeenCalledTimes(1)
+    finish()
+    await flushPromises()
+    expect(engine.deckTempo).toHaveBeenCalledTimes(2)
+    expect(engine.deckTempo).toHaveBeenLastCalledWith('a', 3)
+  })
+
   it('starts the next song early and pauses the playing one', async () => {
     const next = mountPanel(lane('b', deck('b', { playing: false, gain: 0 }), 'next'))
     await next.get('[data-testid=play-b]').trigger('click')
