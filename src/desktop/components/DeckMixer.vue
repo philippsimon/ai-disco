@@ -350,8 +350,11 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .cap { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .num { font-size: 0.65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Channel strip grid: label, knob, fader, LEDs; deck B is the mirror image. */
-.strip .grid { display: grid; grid-template-columns: 3.2rem 1.9rem 1.4rem 0.5rem; column-gap: 0.3rem; }
-.strip.mirror .grid { grid-template-columns: 0.5rem 1.4rem 1.9rem 3.2rem; }
+/* Label column as wide as the widest value (−12,0 dB), no unused room at the outer edge (Philipp 2026-12-20). */
+.strip .grid { display: grid; grid-template-columns: minmax(2.75rem, max-content) 1.9rem 1.4rem 0.5rem; column-gap: 0.3rem; }
+.strip.mirror .grid { grid-template-columns: 0.5rem 1.4rem 1.9rem minmax(2.75rem, max-content); }
+.strip:not(.slim) { padding-inline-start: 0.3rem; }
+.strip.mirror:not(.slim) { padding-inline: 0.5rem 0.3rem; }
 .lbl { grid-column: 1; display: flex; flex-direction: column; justify-content: center; text-align: end; line-height: 1.1; }
 .kcell { grid-column: 2; align-self: center; }
 /* More room between channel fader and its LEDs (Philipp 2026-12-20): the fader sits on the knob side of its column. */
