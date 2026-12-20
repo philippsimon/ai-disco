@@ -4,6 +4,7 @@
 
 ### Features
 
+* stems per deck (vocals, melody, bass, drums) ([#268](https://github.com/philippsimon/ai-disco/pull/268))
 * **desktop:** load-next button in the compact deck layout ([#267](https://github.com/philippsimon/ai-disco/pull/267))
 * play decks and mixer from the Inpulse 200 MK2 ([#266](https://github.com/philippsimon/ai-disco/pull/266))
 * hot cue pads and AI hot cues ([#265](https://github.com/philippsimon/ai-disco/pull/265))
