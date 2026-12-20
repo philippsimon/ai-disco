@@ -4,12 +4,17 @@
 // the hot cues 1-4 as numbered markers.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { DeckWave, SectionKind } from '../../shared/types'
-import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { drawOverview } from '../wave'
 import { waveStore } from '../waveStore'
+import * as engine from '../engine'
+import { deckError } from '../deckView'
 
-const props = defineProps<{ deck: DeckWave | null }>()
+const props = defineProps<{
+  deck: DeckWave | null
+  /** Larger cue flags (compact layout, where they are the only hot cue buttons). */
+  big?: boolean
+}>()
 
 const wave = computed(() => (props.deck ? waveStore.value.get(props.deck.trackId) : undefined))
 const duration = computed(() => props.deck?.durationSecs ?? 0)
@@ -26,6 +31,21 @@ const sections = computed(() =>
   (wave.value?.sections ?? []).map((s) => ({ kind: s.kind, name: SECTION_NAMES[s.kind](), left: pct(s.start), width: pct(s.end) - pct(s.start) })),
 )
 const cues = computed(() => (wave.value?.hotCues ?? []).map((secs, i) => ({ n: i + 1, secs, left: pct(secs) })))
+
+/** Click on a cue flag: jump there (#243). */
+const error = ref('')
+let errorTimer: ReturnType<typeof setTimeout> | undefined
+function jump(i: number) {
+  if (!props.deck) return
+  engine.deckHotCue(props.deck.trackId, i).then(
+    () => (error.value = ''),
+    (e) => {
+      error.value = deckError(e)
+      clearTimeout(errorTimer)
+      errorTimer = setTimeout(() => (error.value = ''), 6000)
+    },
+  )
+}
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 let frame = 0
@@ -55,14 +75,18 @@ onUnmounted(() => cancelAnimationFrame(frame))
     </div>
     <div class="wave">
       <canvas ref="canvas" aria-hidden="true" />
-      <span
+      <button
         v-for="c in cues"
         :key="c.n"
+        type="button"
         class="cue"
+        :class="{ big: big }"
         :style="{ insetInlineStart: `${c.left}%` }"
-        :title="t('desktop.overview.cueAt', { n: c.n, time: formatTime(c.secs) })"
+        :title="t('desktop.deck.hotCueTip', { n: c.n })"
         :data-testid="`hot-cue-${c.n}`"
-      >{{ c.n }}</span>
+        @click="jump(c.n - 1)"
+      >{{ c.n }}</button>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
   </div>
 </template>
@@ -77,7 +101,10 @@ onUnmounted(() => cancelAnimationFrame(frame))
 .part.break { background: color-mix(in srgb, #ffd166 22%, var(--surface-3)); }
 .wave { position: relative; block-size: 1.9rem; border-radius: 4px; background: rgb(0 0 0 / 0.35); }
 canvas { display: block; inline-size: 100%; block-size: 100%; }
-.cue { position: absolute; inset-block-start: 0; translate: -1px 0; padding: 0 0.2rem; font-size: 0.6rem; font-weight: 800; line-height: 0.85rem; color: #10131a; background: #fff; border-radius: 0 3px 3px 0; border-inline-start: 2px solid #fff; }
+.cue { position: absolute; inset-block-start: 0; translate: -1px 0; padding: 0 0.2rem; min-inline-size: 0; block-size: auto; border: 0; cursor: pointer; font-size: 0.6rem; font-weight: 800; line-height: 0.85rem; color: #10131a; background: #fff; border-radius: 0 3px 3px 0; border-inline-start: 2px solid #fff; }
 .cue::after { content: ''; position: absolute; inset-inline-start: -2px; inset-block-start: 0; block-size: 1.9rem; inline-size: 1px; background: rgb(255 255 255 / 0.8); }
+.cue.big { font-size: 0.72rem; line-height: 1.05rem; padding: 0 0.35rem; }
+.cue:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
+.error { position: absolute; inset-inline: 0; inset-block-end: 0; margin: 0; padding: 0.1rem 0.4rem; font-size: 0.7rem; border-radius: 4px; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); z-index: 2; }
 .cue:dir(rtl) { translate: 1px 0; border-radius: 3px 0 0 3px; }
 </style>
