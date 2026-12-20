@@ -46,6 +46,7 @@ onMounted(async () => {
   <header class="nav">
     <a href="#top" class="logo"><img :src="'icon.png'" alt="" width="28" height="28" />{{ content.name }}</a>
     <nav :aria-label="t('sections')">
+      <a v-if="hasVideo" href="#video">{{ t('navVideo') }}</a>
       <a href="#features">{{ t('navFeatures') }}</a>
       <a href="#use-cases">{{ t('navUseCases') }}</a>
       <a href="#how-to">{{ t('navHowTo') }}</a>
@@ -64,6 +65,7 @@ onMounted(async () => {
         <p class="pitch">{{ content.pitch }}</p>
         <p class="cta">
           <a class="btn primary" :href="release">{{ t('download') }}</a>
+          <a v-if="hasVideo" class="btn" href="#video">▶ {{ t('watchVideo') }}</a>
           <a class="btn" href="#how-to">{{ t('howItWorks') }}</a>
         </p>
         <p class="small">{{ version === '0.0.0' ? t('earlyPreview') : t('version', { version }) }} · {{ t('license') }}</p>
@@ -73,7 +75,7 @@ onMounted(async () => {
       </figure>
     </section>
 
-    <section v-if="hasVideo" class="video" aria-labelledby="video-title">
+    <section v-if="hasVideo" id="video" class="video" aria-labelledby="video-title">
       <h2 id="video-title">{{ t('videoTitle') }}</h2>
       <video class="frame" :src="videoSrc" controls preload="metadata" :poster="shot('desktop-playlist')" />
     </section>

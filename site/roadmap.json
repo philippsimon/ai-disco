@@ -41,7 +41,7 @@
       "title": "Stems and hot cue pads",
       "summary": "Split each song into vocals, melody, bass and drums per deck, jump to hot cues with pads and control the new mixer from the Inpulse 200 MK2.",
       "features": [],
-      "issues": [243, 244, 245]
+      "issues": [243, 244, 245, 251]
     }
   ],
   "later": {

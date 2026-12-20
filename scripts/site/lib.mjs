@@ -23,10 +23,21 @@ const types = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.ico': 'image/x-icon',
 }
 
-/** Minimal static file server for a build folder. Resolves to { url, close }. */
-export function serve(dir) {
+/**
+ * Minimal static file server for a build folder. `mounts` serves other
+ * folders under a path prefix, e.g. { 'stage/': 'dist-site' }.
+ * Resolves to { url, close }.
+ */
+export function serve(base, mounts = {}) {
   const server = createServer((req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '')
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '')
+    let dir = base
+    for (const [prefix, d] of Object.entries(mounts)) {
+      if (path.startsWith(prefix)) {
+        dir = d
+        path = path.slice(prefix.length)
+      }
+    }
     let file = join(dir, path || 'index.html')
     if (!file.startsWith(dir) || !existsSync(file)) {
       res.writeHead(404).end('not found')
