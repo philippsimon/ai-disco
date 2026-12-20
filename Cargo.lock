@@ -95,6 +95,7 @@ dependencies = [
  "hex",
  "image",
  "keyring",
+ "libc",
  "local-ip-address",
  "lofty",
  "mdns-sd",
