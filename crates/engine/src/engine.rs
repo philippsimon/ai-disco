@@ -71,6 +71,8 @@ pub struct Engine {
     pub(crate) waves: Arc<crate::analyzer::Analyzer>,
     /// Hot cues 2-4 chosen by the AI (#243).
     pub(crate) ai_cues: Arc<crate::aicues::AiCues>,
+    /// Stem separation and the decks' stems (#244).
+    pub(crate) stems: Arc<crate::stems::Stems>,
     /// YouTube links as a source (`youtube.rs`, #183).
     pub(crate) youtube: crate::youtube::YouTube,
     audio_status: Mutex<AudioStatus>,
@@ -271,6 +273,7 @@ impl Engine {
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
             youtube: Default::default(),
+            stems: Arc::new(crate::stems::Stems::new(settings_dir.as_deref())),
             ai_cues: Arc::new(crate::aicues::AiCues::new(
                 settings_dir.as_ref().map(|d| d.join("hotcues")),
             )),
@@ -326,6 +329,7 @@ impl Engine {
         // Tests run analysis jobs themselves (`analyzer.rs`).
         if !cfg!(test) {
             crate::analyzer::spawn_worker(Arc::downgrade(&engine));
+            crate::stems::spawn_worker(Arc::downgrade(&engine));
         }
         engine.youtube_init();
         crate::history::start_recording(&engine);
@@ -1555,6 +1559,7 @@ fn spawn_control_loop(engine: Weak<Engine>) {
                 let Some(e) = engine.upgrade() else { break };
                 e.player.tick();
                 e.decks_tick();
+                e.attach_stems();
                 e.mic_tick();
                 if n.is_multiple_of(10) {
                     e.audio_tick();

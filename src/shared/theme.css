@@ -9,6 +9,11 @@
   --muted: #a49cc2;
   --accent: #c86bff;
   --accent-2: #3fd0ff;
+  /* Stem colours (#244): vocals, melody, bass, drums. */
+  --stem-vocals: #ff5fa2;
+  --stem-melody: #ffc24b;
+  --stem-bass: #7c8cff;
+  --stem-drums: #a6e85a;
   --danger: #ff6b86;
   --ok: #4ade9b;
   --gradient: linear-gradient(135deg, var(--accent), var(--accent-2));

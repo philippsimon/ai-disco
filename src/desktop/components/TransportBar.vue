@@ -7,7 +7,6 @@ import type { PlayerState } from '../../shared/types'
 import { t } from '../../shared/i18n'
 import TalkButton from '../../shared/TalkButton.vue'
 import { continueHold, micTalk } from '../engine'
-import KaraokeToggle from './KaraokeToggle.vue'
 
 defineProps<{ state: PlayerState }>()
 const emit = defineEmits<{
@@ -37,7 +36,6 @@ const emit = defineEmits<{
       {{ t('common.continueHold') }}
     </button>
     <TalkButton :send="micTalk" />
-    <KaraokeToggle />
     <!-- Extra live controls, e.g. light presets. -->
     <slot name="controls" />
   </div>

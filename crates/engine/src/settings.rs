@@ -51,6 +51,8 @@ pub struct Settings {
     pub youtube: crate::youtube::YouTubeSettings,
     /// Manual deck controls (#240).
     pub decks: crate::decks::DeckSettings,
+    /// Stem separation (#244).
+    pub stems: crate::stems::StemSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -204,6 +206,7 @@ impl Default for Settings {
             waves: crate::waveform::WaveSettings::default(),
             youtube: crate::youtube::YouTubeSettings::default(),
             decks: crate::decks::DeckSettings::default(),
+            stems: Default::default(),
             rules: crate::rules::ContentRules::default(),
             control: crate::control::ControlSettings::default(),
         }

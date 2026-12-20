@@ -11,7 +11,7 @@ import * as engine from '../engine'
 import { waveStore } from '../waveStore'
 import SongOverview from './SongOverview.vue'
 import { mixerStatus } from '../mixerStore'
-import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, songWindow, zoom, type DeckSlots, type Lane } from '../wave'
+import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, needsStems, songWindow, zoom, type DeckSlots, type Lane } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -64,12 +64,16 @@ const lanes = computed<Lane[]>(() => {
   })
 })
 
-async function fetchWave(id: string) {
+async function fetchWave(deck: DeckWave) {
+  const id = deck.trackId
   const known = waves.value.get(id)
   const now = performance.now()
-  if (!needsMore(known) || now - (fetchedAt.get(id) ?? -Infinity) < FETCH_MS) return
+  // The coloured stem lanes come once the deck has its stems (#244): the
+  // whole song again, from the start.
+  const stems = needsStems(known, deck)
+  if ((!needsMore(known) && !stems) || now - (fetchedAt.get(id) ?? -Infinity) < FETCH_MS) return
   fetchedAt.set(id, now)
-  const merged = await loadWave((from) => engine.waveform(id, from), known).catch(() => null)
+  const merged = await loadWave((from) => engine.waveform(id, from), stems ? undefined : known).catch(() => null)
   if (!merged) return
   const map = new Map(waves.value)
   map.set(id, merged)
@@ -89,7 +93,7 @@ async function poll() {
   const gain = (l: typeof a) => (l?.deck && (l.state === 'playing' || l.state === 'outgoing' || l.state === 'incoming') ? l.deck.gain : 0)
   emit('fader', faderPosition(gain(a), gain(b)))
   emit('lanes', lanes.value, decks.value.tempoRangePct)
-  for (const d of [decks.value.now, decks.value.next]) if (d) void fetchWave(d.trackId)
+  for (const d of [decks.value.now, decks.value.next]) if (d) void fetchWave(d)
 }
 
 function position(d: DeckWave, now: number) {
@@ -114,7 +118,7 @@ function draw() {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const d = lane.deck
-    drawLane(ctx, w, h, d ? waves.value.get(d.trackId) : undefined, d ? position(d, now) : 0, d ? songWindow(win, d.rate) : win)
+    drawLane(ctx, w, h, d ? waves.value.get(d.trackId) : undefined, d ? position(d, now) : 0, d ? songWindow(win, d.rate) : win, d?.stems)
   })
 }
 
