@@ -100,6 +100,8 @@ describe('DeckMixer', () => {
     await flushPromises()
     expect(w.find('[data-testid=gain-a]').exists()).toBe(false)
     expect(w.find('[data-testid=main-volume]').exists()).toBe(false)
+    expect(w.get('[data-testid=main-values]').text()).toContain('−2 dB')
+    expect(w.get('[data-testid=main-values]').text()).toContain('−6 dB')
     expect(w.findAll('[role=meter]')).toHaveLength(4)
     expect(w.find('[data-testid=deck-fader]').exists()).toBe(true)
     w.unmount()

@@ -5,10 +5,9 @@
 // the light show and the beat-matched mixes.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
-import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, tempoAt, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
+import { assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -110,16 +109,6 @@ function draw() {
   })
 }
 
-/** Tempo at the play position (beats follow tempo changes), else the song's average. */
-function bpmOf(d: DeckWave): number | null {
-  const w = waves.value.get(d.trackId)
-  return (w && tempoAt(w.beats, d.positionSecs)) ?? w?.bpm ?? d.bpm
-}
-
-/** BPM as heard: after the deck's tempo change (#240). */
-const heardBpm = (d: DeckWave) => adjustedBpm(bpmOf(d), d.tempoPct ?? 0)
-const fmtBpm = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 })
-
 function status(d: DeckWave): string {
   if (decks.value.analysing === d.trackId)
     return t('desktop.waves.analysing', { pct: Math.round((decks.value.progress ?? 0) * 100) })
@@ -159,30 +148,18 @@ defineExpose({ settings })
       :class="[`deck-${lane.key}`, lane.state, { live: lane.deck?.playing }]"
       :data-testid="`deck-${lane.key}`"
     >
+      <!-- Only the deck letter (Philipp 2026-12-20): title, BPM and state are in the deck panels below. -->
+      <span class="letter" :title="lane.label || undefined" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
       <div class="body">
-        <div class="info">
-          <span class="letter" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
-          <span v-if="lane.label" class="tag">{{ lane.label }}</span>
-          <template v-if="lane.deck">
-            <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
-            <span v-if="bpmOf(lane.deck)" class="bpm" data-testid="wave-bpm">
-              <template v-if="Math.abs(lane.deck.tempoPct ?? 0) >= 0.05">
-                {{ Math.round(bpmOf(lane.deck)!) }} → <em>{{ fmtBpm(heardBpm(lane.deck)!) }} BPM</em>
-              </template>
-              <template v-else>{{ Math.round(bpmOf(lane.deck)!) }} BPM</template>
-            </span>
-            <span class="time">−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</span>
-            <span v-if="status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
-          </template>
-          <span v-else class="state">{{ t('desktop.waves.empty') }}</span>
-          <div v-if="i === 0" class="tools">
-            <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
-            <span class="window">{{ t('desktop.waves.window', { secs: settings?.windowSecs ?? 12 }) }}</span>
-            <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
-            <span class="space-hint" :title="t('desktop.view.spaceHint')"><kbd>{{ t('desktop.view.space') }}</kbd> {{ small ? t('desktop.view.large') : t('desktop.view.small') }}</span>
-          </div>
-        </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
+        <span v-if="lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
+        <span v-else-if="!lane.deck" class="state">{{ t('desktop.waves.empty') }}</span>
+        <div v-if="i === 0" class="tools">
+          <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
+          <span class="window">{{ t('desktop.waves.window', { secs: settings?.windowSecs ?? 12 }) }}</span>
+          <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
+          <span class="space-hint" :title="t('desktop.view.spaceHint')"><kbd>{{ t('desktop.view.space') }}</kbd> {{ small ? t('desktop.view.large') : t('desktop.view.small') }}</span>
+        </div>
       </div>
     </div>
   </section>
@@ -190,26 +167,23 @@ defineExpose({ settings })
 
 <style scoped>
 .waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
-.lane { flex: 1; display: flex; gap: 0.4rem; min-width: 0; min-height: 0; }
-.body { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; min-height: 0; }
+.lane { flex: 1; display: flex; align-items: flex-start; gap: 0.4rem; min-width: 0; min-height: 0; }
+.body { position: relative; flex: 1; align-self: stretch; display: flex; min-width: 0; min-height: 0; }
 .letter { flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.35rem; background: var(--surface-3); color: var(--muted); }
 .lane.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
 .lane.live.deck-b .letter { background: var(--accent); color: #14061f; }
-.lane.playing .tag, .lane.incoming .tag { color: var(--ok, #4ade9b); }
-.lane.outgoing .tag, .lane.early .tag { color: #ffd166; }
-.bpm em { font-style: normal; color: var(--accent-2); }
-.info { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
-.tag { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; color: var(--muted); flex: none; }
-.title { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.bpm, .time { font-variant-numeric: tabular-nums; flex: none; }
-.state { color: var(--accent); flex: none; }
-.tools { margin-inline-start: auto; display: flex; align-items: center; gap: 0.3rem; flex: none; }
-.tools button { padding: 0.05rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
-.window { font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: center; }
-.wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
+/* Analysis state and the zoom tools sit on the waveform, so it gets the full height. */
+.state, .tools { position: absolute; inset-block-start: 0.2rem; font-size: 0.72rem; color: var(--muted); padding: 0.05rem 0.35rem; border-radius: 5px; background: rgb(0 0 0 / 0.55); }
+.state { inset-inline-start: 0.3rem; color: var(--accent); }
+.tools { inset-inline-end: 0.3rem; display: flex; align-items: center; gap: 0.3rem; }
+.tools button { padding: 0 0.45rem; font-size: 0.75rem; line-height: 1.3; }
+.window { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: center; }
+.wave { width: 100%; height: 100%; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
 /* Space bar: small live waves leave room for the playlist (#242). */
 .small .wave { min-height: 1.3rem; max-height: 1.3rem; }
+.small .tools { inset-block-start: -0.05rem; padding-block: 0; }
+.small .tools button { line-height: 1.1; }
 .small { gap: 0.15rem; padding-block: 0.25rem; }
 .space-hint { font-size: 0.7rem; white-space: nowrap; }
 kbd { font: inherit; font-size: 0.65rem; padding: 0 0.3rem; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--text); }

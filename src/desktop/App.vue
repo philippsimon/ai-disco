@@ -368,7 +368,7 @@ main { flex: 1; min-height: 0; min-width: 0; }
 /* Deck (#242): waves on top, deck A | mixer | deck B under them, 1px lines instead of gaps. */
 .deck { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
 .deck :deep(.deck-waves) { border: 0; border-radius: 0; box-shadow: none; }
-.deck-waves { block-size: 9.5rem; }
+.deck-waves { block-size: 10rem; }
 .deck-waves.small { block-size: auto; }
 .deck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1px; }
 .live-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; }

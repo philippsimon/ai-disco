@@ -182,6 +182,26 @@ function toggleMaster() {
 }
 const mainLeds = computed(() => (status.value?.mainLevel ?? [0, 0]).map((l) => meterLeds(l, LEDS)))
 
+// Crossfader width: from deck A's level LEDs to deck B's, measured after layout.
+const sectionsEl = ref<HTMLElement | null>(null)
+const span = ref<number | null>(null)
+function measure() {
+  const root = sectionsEl.value
+  const a = root?.querySelector('.deck-a .leds')?.getBoundingClientRect()
+  const b = root?.querySelector('.deck-b .leds')?.getBoundingClientRect()
+  if (!a || !b || !a.width) return
+  span.value = Math.round(Math.max(a.right, b.right) - Math.min(a.left, b.left))
+}
+const xfaderStyle = computed(() => (span.value ? { inlineSize: `${span.value}px` } : undefined))
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined' || !sectionsEl.value) return
+  observer = new ResizeObserver(measure)
+  observer.observe(sectionsEl.value)
+  measure()
+})
+onUnmounted(() => observer?.disconnect())
+
 // Crossfader.
 const faderDrag = ref<number | null>(null)
 const faderPos = computed(() => faderDrag.value ?? props.fader)
@@ -197,7 +217,7 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 
 <template>
   <section class="mixer" data-testid="deck-mixer" :aria-label="t('desktop.decks.label')">
-    <div class="sections">
+    <div ref="sectionsEl" class="sections">
       <div
         v-for="(s, si) in strips"
         :key="s.lane.key"
@@ -271,6 +291,7 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
         </button>
       </div>
       <div class="main" :class="{ slim: !main }" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
+        <span v-if="!main" class="letter lr">L R</span>
         <div class="grid" :style="{ gridTemplateRows: channels ? rowTemplate : undefined }">
           <template v-if="main">
             <div class="mk top">
@@ -306,10 +327,16 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
           MASTER
         </button>
-        <span v-else class="cap">L R</span>
+        <!-- Main and headphone volume stay readable when the section is hidden. -->
+        <dl v-else class="vols" data-testid="main-values">
+          <dt class="cap">{{ t('desktop.mixer.main') }}</dt>
+          <dd class="num">{{ fmtDb(mainDb, locale, 0) }}</dd>
+          <dt class="cap">{{ t('desktop.mixer.phones') }}</dt>
+          <dd class="num">{{ fmtDb(phonesDb, locale, 0) }}</dd>
+        </dl>
       </div>
     </div>
-    <div class="xfader has-tip" :data-tip="t('desktop.decks.crossfaderHint')">
+    <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
       <span aria-hidden="true">A</span>
       <input
         type="range"
@@ -333,7 +360,10 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .mixer { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--surface); min-width: 0; position: relative; }
 .sections { display: flex; gap: 0.4rem; align-items: stretch; justify-content: center; }
 .strip, .main { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; background: var(--surface-2); border-radius: 9px; }
-.strip.slim, .main.slim { align-items: center; justify-content: flex-end; }
+.strip.slim, .main.slim { align-items: center; justify-content: flex-start; }
+/* Slim: letters on one line, LEDs start and end on the same line (Philipp 2026-12-20). */
+.slim .letter { block-size: 1.1rem; line-height: 1.1rem; }
+.letter.lr { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.08em; }
 .cap { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .num { font-size: 0.65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Channel strip grid: label, knob, fader, LEDs; deck B is the mirror image. */
@@ -368,13 +398,20 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
 .mk.bottom { grid-row: 4 / -1; align-self: end; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
+.main.slim .lr0, .main.slim .lr1 { padding-block: 0; }
 .main:not(.slim) .lr0 { grid-column: 2; }
 .main:not(.slim) .lr1 { grid-column: 3; }
+.vols { margin: 0; display: grid; justify-items: center; line-height: 1.15; }
+.vols dd { margin: 0 0 0.15rem; }
 .pfl { margin-block-start: auto; display: flex; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; border-radius: 6px; }
 .pfl svg { inline-size: 0.9rem; block-size: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2; }
 .pfl.on { background: color-mix(in srgb, #ffd166 22%, var(--surface-2)); border-color: #ffd166; color: #ffd166; box-shadow: 0 0 10px -2px color-mix(in srgb, #ffd166 60%, transparent); }
 /* Crossfader: the same width whatever is shown (Philipp 2026-12-20). */
-.xfader { display: flex; align-items: center; gap: 0.4rem; inline-size: 17rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+/* Crossfader: the slider spans from the level LEDs of deck A to those of deck B (Philipp 2026-12-20); A and B stand outside. */
+.xfader { position: relative; display: flex; align-items: center; inline-size: 9rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+.xfader > span { position: absolute; }
+.xfader > span:first-child { inset-inline-end: calc(100% + 0.4rem); }
+.xfader > span:last-child { inset-inline-start: calc(100% + 0.4rem); }
 .xfader input { flex: 1; margin: 0; block-size: 1.1rem; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
 .xfader input::-webkit-slider-runnable-track { block-size: 4px; border-radius: 2px; background: var(--surface-3); }
 .xfader input::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 10px; block-size: 16px; margin-block-start: -6px; border-radius: 3px; background: var(--text); }
