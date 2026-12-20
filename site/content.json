@@ -148,7 +148,7 @@
       "id": "inpulse",
       "icon": "🎚️",
       "title": "Hercules Inpulse 200 MK2 ready to go",
-      "text": "Plug in a Hercules DJControl Inpulse 200 MK2 and it just works: PLAY pauses, LOAD fades to the next song, SHIFT + PLAY cuts. Put looks, light presets and live hits on the FX and Sampler pads, and the pads light up while their light set runs.",
+      "text": "Plug in a Hercules DJControl Inpulse 200 MK2 and it just works; SHIFT + PLAY cuts to the next song. Put looks, light presets and live hits on the FX and Sampler pads, and the pads light up while their light set runs.",
       "status": "available",
       "screenshot": "desktop-controller"
     },
@@ -181,6 +181,14 @@
       "icon": "🎯",
       "title": "Jump to hot cues",
       "text": "Pads 1 to 4 next to PLAY jump to the song's hot cues; a click on a cue flag in the song overview does the same. A deck that has not started waits at the cue for PLAY. With an AI set up, it picks cues 2 to 4.",
+      "status": "in-progress",
+      "screenshot": "desktop-decks"
+    },
+    {
+      "id": "inpulsedecks",
+      "icon": "🎛️",
+      "title": "Play the decks from the Inpulse 200 MK2",
+      "text": "PLAY, SYNC, LOAD (loads the next song onto that deck), the headphone buttons, hot cue pads 1 to 4, volume faders, gain, EQ, filter, pitch faders and the crossfader of the Inpulse 200 MK2 drive decks A and B. A value set on screen stays until the knob moves, and the buttons light up with the deck's state.",
       "status": "in-progress",
       "screenshot": "desktop-decks"
     },

@@ -415,6 +415,9 @@ fn run_midi(
     // Pads held down now, and LEDs lit on the controller.
     let mut held: HashSet<PadSlot> = HashSet::new();
     let mut lit: HashSet<PadSlot> = HashSet::new();
+    // Decks A and B from the controller (#245).
+    let mut decks = crate::deckmidi::DeckMidi::default();
+    let model = models.iter().copied().flatten().next();
     loop {
         let first = match events.recv_timeout(std::time::Duration::from_millis(250)) {
             Ok(ev) => Some(ev),
@@ -475,9 +478,17 @@ fn run_midi(
                         engine.control(&a, value);
                     }
                 }
+                if let Some((deck, input)) = crate::controller::deck_input(model, t) {
+                    engine.controller_deck(&mut decks, deck, input, v);
+                }
             }
         }
         update_leds(&engine, &held, &mut lit);
+        if let Some(model) = model {
+            if let Some(conn) = crate::engine::lock(&engine.midi.leds).as_mut() {
+                engine.update_deck_leds(&mut decks, model, conn);
+            }
+        }
         // Save a moved master now and then.
         if last_save.elapsed() > std::time::Duration::from_secs(2) {
             last_save = std::time::Instant::now();

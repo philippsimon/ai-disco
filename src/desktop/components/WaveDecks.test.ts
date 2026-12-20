@@ -52,6 +52,22 @@ describe('WaveDecks', () => {
     w.unmount()
   })
 
+  it('puts the songs on the decks the engine reports (#245)', async () => {
+    vi.mocked(engine.waveDecks).mockResolvedValueOnce({
+      now: deck('a', 'Neon Skyline', true),
+      next: deck('b', 'Golden Hour Groove', false),
+      analysing: null,
+      progress: null,
+      tempoRangePct: 8,
+      lanes: ['b', 'a'],
+    })
+    const w = mount(WaveDecks)
+    await flushPromises()
+    const lanes = w.emitted('lanes')!.at(-1)![0] as { deck: { trackId: string } | null }[]
+    expect(lanes.map((l) => l.deck?.trackId)).toEqual(['b', 'a'])
+    w.unmount()
+  })
+
   it('zooms and cannot be hidden', async () => {
     const w = mount(WaveDecks)
     await flushPromises()

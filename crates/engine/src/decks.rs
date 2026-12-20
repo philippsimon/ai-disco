@@ -99,6 +99,35 @@ pub struct DjState {
     synced: HashSet<String>,
     /// Song whose deck the headphones play in time.
     cue: Option<String>,
+    /// Songs on the fixed decks A and B as the screen and the controller
+    /// show them (#245).
+    lanes: [Option<String>; 2],
+}
+
+/// Puts the songs to show (`now` = playing or outgoing, `next` = incoming
+/// or next) onto the fixed decks A and B: a song already on a deck keeps
+/// it, a new one takes the free deck, the playing song starts on A.
+pub fn assign_lanes(
+    prev: &[Option<String>; 2],
+    now: Option<&str>,
+    next: Option<&str>,
+) -> [Option<String>; 2] {
+    let want: Vec<&str> = [now, next].into_iter().flatten().collect();
+    let mut lanes = prev.clone();
+    for l in &mut lanes {
+        if l.as_deref().is_some_and(|id| !want.contains(&id)) {
+            *l = None;
+        }
+    }
+    for id in want {
+        if lanes.iter().any(|l| l.as_deref() == Some(id)) {
+            continue;
+        }
+        if let Some(free) = lanes.iter_mut().find(|l| l.is_none()) {
+            *free = Some(id.to_string());
+        }
+    }
+    lanes
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -450,6 +479,13 @@ impl Engine {
         }
     }
 
+    /// Songs on decks A and B, updated from what plays now and next.
+    pub fn update_lanes(&self, now: Option<&str>, next: Option<&str>) -> [Option<String>; 2] {
+        let mut dj = lock(&self.dj);
+        dj.lanes = assign_lanes(&dj.lanes, now, next);
+        dj.lanes.clone()
+    }
+
     /// Hot cues 1-4 of a song (seconds), empty until it is analysed.
     pub fn hot_cue_times(
         &self,
@@ -665,7 +701,7 @@ impl Engine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn grid(bpm: f64, offset: f64, secs: f64) -> Analysis {
@@ -680,6 +716,17 @@ mod tests {
             duration: secs,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn songs_keep_their_deck() {
+        let none = [None, None];
+        let ab = assign_lanes(&none, Some("a"), Some("b"));
+        assert_eq!(ab, [Some("a".into()), Some("b".into())]);
+        // b plays now, c comes next: b stays on deck B, c takes deck A.
+        let cb = assign_lanes(&ab, Some("b"), Some("c"));
+        assert_eq!(cb, [Some("c".into()), Some("b".into())]);
+        assert_eq!(assign_lanes(&cb, None, None), none);
     }
 
     #[test]
@@ -726,7 +773,7 @@ mod tests {
         assert_eq!(DeckSettings::default().tempo_range_pct, 8.0);
     }
 
-    fn tone(dir: &std::path::Path, id: &str, secs: f64) -> crate::library::Track {
+    pub(crate) fn tone(dir: &std::path::Path, id: &str, secs: f64) -> crate::library::Track {
         let path = dir.join(format!("{id}.wav"));
         let rate = 8_000u32;
         let frames = (secs * rate as f64) as u32;
@@ -761,7 +808,7 @@ mod tests {
         }
     }
 
-    fn wait_for(cond: impl Fn() -> bool) {
+    pub(crate) fn wait_for(cond: impl Fn() -> bool) {
         let start = std::time::Instant::now();
         while !cond() {
             assert!(start.elapsed().as_secs() < 10, "timeout");
@@ -769,7 +816,7 @@ mod tests {
         }
     }
 
-    fn render(e: &Engine, secs: f64) {
+    pub(crate) fn render(e: &Engine, secs: f64) {
         let mut mix = lock(e.player.mixer());
         let mut buf = vec![0.0; 2 * (mix.rate as f64 * secs) as usize];
         mix.render(&mut buf);
