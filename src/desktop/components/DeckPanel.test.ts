@@ -9,6 +9,7 @@ vi.mock('../engine', () => ({
   deckSync: vi.fn(async () => undefined),
   deckPlay: vi.fn(async () => undefined),
   deckCuePoint: vi.fn(async () => undefined),
+  deckLoadNext: vi.fn(async () => undefined),
 }))
 
 const deck = (trackId: string, extra: Partial<DeckWave> = {}): DeckWave => ({
@@ -55,6 +56,14 @@ describe('DeckPanel', () => {
     await w.get('[data-testid=sync-b]').trigger('click')
     expect(engine.deckSync).toHaveBeenCalledWith('b', true)
     expect(w.find('[data-testid=cuepoint-b]').exists()).toBe(false)
+  })
+
+  it('loads the next song only on the deck that is not on the speakers (#261)', async () => {
+    const on = mountPanel(lane('a', deck('a'), 'playing'))
+    expect(on.get('[data-testid=load-next-a]').attributes('disabled')).toBeDefined()
+    const off = mountPanel(lane('b', deck('b', { early: true }), 'early'))
+    await off.get('[data-testid=load-next-b]').trigger('click')
+    expect(engine.deckLoadNext).toHaveBeenCalled()
   })
 
   it('keeps the dragged tempo and sends only the newest one while a request runs', async () => {

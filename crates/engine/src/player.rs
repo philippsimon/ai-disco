@@ -502,7 +502,18 @@ impl Player {
 
     /// Starts `track` early on the idle deck, silent on the master until a
     /// fade brings it in (#240). Decoding runs in the background.
+    /// Length of the automatic crossfade in seconds.
+    pub fn crossfade_secs(&self) -> f64 {
+        self.inner().crossfade_secs
+    }
+
     pub fn start_early(&self, track: Track) {
+        self.start_early_held(track, false);
+    }
+
+    /// Like [`Player::start_early`]; `held` loads the song paused at its
+    /// start ("load next song", #261).
+    pub fn start_early_held(&self, track: Track, held: bool) {
         let me = self.clone();
         std::thread::spawn(move || match me.load(&track) {
             Ok(pcm) => {
@@ -510,6 +521,9 @@ impl Player {
                 let mut mix = me.mix();
                 if mix.start_early(track.id.clone(), pcm, hints.cue_in) {
                     mix.set_track_gain(&track.id, hints.gain, false);
+                    if held {
+                        mix.hold_early(true);
+                    }
                 }
             }
             Err(e) => me.inner().error = Some(e.to_string()),
@@ -650,7 +664,7 @@ impl Player {
     /// the automatic crossfade before the current song ends.
     pub fn tick(&self) {
         self.update_gains();
-        let (mut remaining, fading, mut finished, playing_id, position, out_rate) = {
+        let (mut remaining, fading, parked, mut finished, playing_id, position, out_rate) = {
             let m = self.mix();
             if m.has_pending() {
                 return;
@@ -658,6 +672,7 @@ impl Player {
             (
                 m.remaining_secs(),
                 m.is_fading(),
+                m.parked(),
                 m.finished(),
                 m.active_deck().track_id.clone(),
                 m.position_secs(),
@@ -673,6 +688,19 @@ impl Player {
             remaining = remaining.min((out - position).max(0.0));
             finished |= remaining <= 0.0;
         }
+        // The DJ pulled the crossfader all the way over (#261): the other deck
+        // keeps its song until the playing one is about to be mixed out;
+        // only then does the automix take that deck for the next song.
+        let fading = if parked {
+            let xf = self.inner().crossfade_secs;
+            if finished || remaining <= xf + SCHEDULE_AHEAD_SECS {
+                !self.mix().release_parked()
+            } else {
+                true
+            }
+        } else {
+            fading
+        };
         // A held song loops until the DJ continues.
         if let Some(id) = playing_id.as_deref() {
             let (hold, released) = {

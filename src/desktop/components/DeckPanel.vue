@@ -10,6 +10,7 @@ import * as engine from '../engine'
 import { adjustedBpm, formatTempo, type Lane } from '../wave'
 import { deckError, SHOW_CUE_POINT, STEMS_READY } from '../deckView'
 import SongOverview from './SongOverview.vue'
+import { mixerStatus } from '../mixerStore'
 
 const props = defineProps<{
   lane: Lane
@@ -114,6 +115,12 @@ const playTip = computed(() =>
   running.value ? t('desktop.deck.pauseTip') : onAir.value || !deck.value ? t('desktop.deck.playTip') : t('desktop.decks.startEarlyHint'),
 )
 
+/** "Load next song" (#261): on the deck that is not on the speakers. */
+const loadSoon = computed(() => !!deck.value && mixerStatus.value?.loadSoon === deck.value.trackId)
+function loadNext() {
+  void run(engine.deckLoadNext())
+}
+
 /** Stem buttons (#244), hidden until the stem model is chosen. */
 const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 </script>
@@ -196,6 +203,18 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
           <svg v-if="running" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
         </button>
+        <button
+          type="button"
+          class="load has-tip"
+          :class="{ soon: loadSoon }"
+          :disabled="onAir"
+          :aria-label="t('desktop.deck.loadNext')"
+          :data-tip="t('desktop.deck.loadNext')"
+          :data-testid="`load-next-${lane.key}`"
+          @click="loadNext"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM17 5h3v14h-3z" /></svg>
+        </button>
         <div v-if="STEMS_READY" class="stems" data-testid="stems">
           <button v-for="s in STEMS" :key="s" type="button" class="stem" :class="s" disabled>{{ s }}</button>
         </div>
@@ -261,6 +280,8 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 .controls { display: flex; gap: 0.35rem; align-items: center; margin-block-start: auto; }
 .controls button { min-inline-size: 3.2rem; block-size: 2.3rem; padding: 0 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
 .play svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
+.load svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
+.load.soon { border-color: var(--accent); color: var(--accent); }
 .sync.on { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-2)); border-color: var(--accent-2); color: var(--accent-2); }
 .play.on, .small-btn.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 22%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }
 .tempo { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.6rem; color: var(--muted); }
