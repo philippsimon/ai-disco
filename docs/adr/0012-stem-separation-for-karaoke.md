@@ -1,6 +1,6 @@
 # 0012. Stem separation (DJ stems and karaoke)
 
-- Status: Accepted (C: SCNet ahead of play plus optional high-quality model)
+- Status: Accepted (C: SCNet ahead of play plus optional SCNet-large)
 - Date: 2026-12-20 (first written 2026-12-19, deferred, reopened for #244)
 - Deciders: Philipp (owner)
 
@@ -172,7 +172,7 @@ quality as described above.
 Same pipeline, plus a setting to download a high-quality model for users
 with a GPU or time to wait. Candidates:
 
-- **SCNet-large** (recommended): 45 MB, 9.69 dB, better than SCNet on every
+- **SCNet-large** (chosen): 45 MB, 9.69 dB, better than SCNet on every
   stem, same export and code path as SCNet, MIT.
 - BS-RoFormer 4-stem: 257 MB, ~9.66 dB, second architecture, slow on CPU.
 - HT-Demucs: 166 MB, 9.00 dB, best bass, unclear weight licence.
@@ -209,7 +209,8 @@ first use) separates songs in the background ahead of play; a setting offers
 an optional high-quality model for computers with a GPU. After the owner
 asked to include Demucs in the comparison (2026-12-20), the recommended
 high-quality model is SCNet-large instead of BS-RoFormer (same pipeline,
-45 MB instead of 257 MB, same quality); waiting for the owner's OK.
+45 MB instead of 257 MB, same quality); the owner chose SCNet-large on
+2026-12-20.
 Centre cancellation (A) stays as the fallback until a song's stems are
 ready. The spike described under Recommendation comes first; swapping SCNet
 for HT-Demucs still needs the owner's OK. This replaces the deferral of
