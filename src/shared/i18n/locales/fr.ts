@@ -679,7 +679,6 @@ const fr: Messages = {
       mixOutTip: "Sortir du morceau en cours à cette position",
       autoCuesTip: "Laisser l'app choisir où le morceau entre et sort",
       loadNext: "Charger le suivant",
-      loadNextTip: "Charge le morceau suivant de la playlist dans cette platine, en pause au début",
       loadSoon: "Le morceau suivant se charge bientôt ici",
     },
     overview: {

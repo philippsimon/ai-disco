@@ -679,7 +679,6 @@ const de: Messages = {
       mixOutTip: "Den laufenden Song an dieser Stelle ausblenden",
       autoCuesTip: "Die App wählt, wo der Song ein- und ausgeblendet wird",
       loadNext: "Nächstes Lied laden",
-      loadNextTip: "Lädt das nächste Lied der Playlist in dieses Deck, angehalten am Anfang",
       loadSoon: "Hier wird gleich das nächste Lied geladen",
     },
     overview: {

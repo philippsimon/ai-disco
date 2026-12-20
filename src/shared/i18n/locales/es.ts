@@ -679,7 +679,6 @@ const es: Messages = {
       mixOutTip: "Salir de la canción actual en esta posición",
       autoCuesTip: "Dejar que la app elija dónde entra y sale la canción",
       loadNext: "Cargar siguiente",
-      loadNextTip: "Carga la siguiente canción de la lista en este deck, en pausa al principio",
       loadSoon: "Pronto se carga aquí la siguiente canción",
     },
     overview: {

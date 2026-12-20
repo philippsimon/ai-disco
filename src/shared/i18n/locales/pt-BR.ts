@@ -679,7 +679,6 @@ const ptBR: Messages = {
       mixOutTip: "Sair da música atual nesta posição",
       autoCuesTip: "Deixar o app escolher onde a música entra e sai",
       loadNext: "Carregar próxima",
-      loadNextTip: "Carrega a próxima música da playlist neste deck, pausada no início",
       loadSoon: "A próxima música será carregada aqui em breve",
     },
     overview: {

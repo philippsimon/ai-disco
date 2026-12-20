@@ -687,8 +687,7 @@ const en = {
       tempoTip: "Tempo of the deck. Double click for the original tempo.",
       mixOutTip: "Mix out of the playing song at this position",
       autoCuesTip: "Let the app choose where the song mixes in and out",
-      loadNext: "Load next",
-      loadNextTip: "Load the next song of the playlist into this deck, paused at its start",
+      loadNext: "Load next song",
       loadSoon: "The next song loads here soon",
     },
     overview: {

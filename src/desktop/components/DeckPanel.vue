@@ -187,13 +187,12 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
           class="load has-tip"
           :class="{ soon: loadSoon }"
           :disabled="onAir"
-          :aria-label="t('desktop.deck.loadNextTip')"
-          :data-tip="t('desktop.deck.loadNextTip')"
+          :aria-label="t('desktop.deck.loadNext')"
+          :data-tip="t('desktop.deck.loadNext')"
           :data-testid="`load-next-${lane.key}`"
           @click="loadNext"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
-          {{ t('desktop.deck.loadNext') }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM17 5h3v14h-3z" /></svg>
         </button>
         <div v-if="STEMS_READY" class="stems" data-testid="stems">
           <button v-for="s in STEMS" :key="s" type="button" class="stem" :class="s" disabled>{{ s }}</button>
@@ -260,8 +259,7 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 .controls { display: flex; gap: 0.35rem; align-items: center; margin-block-start: auto; }
 .controls button { min-inline-size: 3.2rem; block-size: 2.3rem; padding: 0 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
 .play svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
-.controls .load { gap: 0.35rem; }
-.load svg { inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.load svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
 .load.soon { border-color: var(--accent); color: var(--accent); }
 .sync.on { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-2)); border-color: var(--accent-2); color: var(--accent-2); }
 .play.on, .small-btn.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 22%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }

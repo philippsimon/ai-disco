@@ -679,7 +679,6 @@ const it: Messages = {
       mixOutTip: "Esci dal brano in corso in questo punto",
       autoCuesTip: "Lascia scegliere all'app dove il brano entra ed esce",
       loadNext: "Carica successivo",
-      loadNextTip: "Carica il brano successivo della playlist in questo deck, in pausa all'inizio",
       loadSoon: "Qui tra poco si carica il brano successivo",
     },
     overview: {
