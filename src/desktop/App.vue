@@ -8,6 +8,8 @@ import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import WaveDecks from './components/WaveDecks.vue'
 import DeckMixer from './components/DeckMixer.vue'
+import DeckPanel from './components/DeckPanel.vue'
+import { deckView, isSpaceToggle } from './deckView'
 import type { Lane } from './wave'
 import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
@@ -48,6 +50,28 @@ const fader = ref(0)
 /** Deck lanes A/B and the tempo range, for the deck mixer (#240). */
 const lanes = ref<Lane[]>([])
 const tempoRange = ref(8)
+/** Both decks, also before the first poll. */
+const deckLanes = computed<Lane[]>(() =>
+  (['a', 'b'] as const).map(
+    (key, i) => lanes.value[i] ?? { key, letter: key.toUpperCase(), deck: null, state: 'empty', label: '' },
+  ),
+)
+/** One-click toggles of the deck area (#242). */
+const viewToggles = computed(() => [
+  { id: 'waves' as const, label: t('desktop.view.waves'), tip: t('desktop.view.wavesTip') },
+  { id: 'channels' as const, label: t('desktop.view.channels'), tip: t('desktop.view.channelsTip') },
+  { id: 'main' as const, label: t('desktop.view.main'), tip: t('desktop.view.mainTip') },
+])
+/** Space bar: small or large live waves, unless a shortcut uses it (#242). */
+function onSpace(e: KeyboardEvent) {
+  if (view.value !== 'music' || !isSpaceToggle(e)) return
+  if (controlSettings.value?.keys && controlSettings.value.bindings.some((b) => b.key === 'Space')) return
+  e.preventDefault()
+  deckView.value = { ...deckView.value, small: !deckView.value.small }
+}
+function setCues(trackId: string, cueOut: number | null) {
+  return engine.setCuePoints(trackId, cueOut === null ? null : (state.value.cueInSecs ?? 0), cueOut)
+}
 const section = ref<SettingsSection>('ai')
 /** First-run setup; shown until finished or skipped once. */
 const SETUP_KEY = 'ai-disco.setupDone'
@@ -125,6 +149,7 @@ onMounted(async () => {
   controlSettings.value = await engine.controlSettings().catch(() => null)
   stopShortcuts = installShortcuts((action) => void engine.controlRun(action))
   window.addEventListener('keydown', onF11)
+  window.addEventListener('keydown', onSpace)
   mcTimer = setInterval(() => void checkAnnouncements(), 5000)
   // Moves to the next event phase when its start time has come (if on).
   phaseTimer = setInterval(() => void engine.timelineTick(), 20000)
@@ -132,6 +157,7 @@ onMounted(async () => {
 onUnmounted(() => {
   stopShortcuts?.()
   window.removeEventListener('keydown', onF11)
+  window.removeEventListener('keydown', onSpace)
   unlisten?.()
   unlistenLibrary?.()
   clearInterval(wishTimer)
@@ -182,6 +208,26 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           {{ t('desktop.settingsView') }}
         </button>
       </nav>
+      <!-- v-show keeps the live controls (and the light presets) alive in the other views. -->
+      <div v-show="view === 'music'" class="live-bar" data-testid="live-controls">
+        <div v-if="info" class="view-toggles" role="group" :aria-label="t('desktop.view.label')">
+          <button
+            v-for="v in viewToggles"
+            :key="v.id"
+            type="button"
+            class="has-tip"
+            :aria-pressed="deckView[v.id]"
+            :data-tip="v.tip"
+            :data-testid="`view-${v.id}`"
+            @click="deckView = { ...deckView, [v.id]: !deckView[v.id] }"
+          >
+            <i aria-hidden="true" />{{ v.label }}
+          </button>
+        </div>
+        <TransportBar :state="state" @next="engine.next('fade')" @crossfade="engine.setCrossfade">
+          <template #controls><PresetBar v-if="info" /></template>
+        </TransportBar>
+      </div>
       <div class="status">
         <span v-if="!info" class="chip warn-chip" data-testid="engine-info">{{ t('desktop.engineMissing') }}</span>
         <UpdateNotice v-if="info" :playing="state.current !== null && !state.paused" />
@@ -212,26 +258,32 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       @demo="async () => (library = await engine.getLibrary())"
       @open-settings="openSettings"
     />
-    <!-- Deck (#193): controls left of the waveforms, no bar at the bottom.
-         v-show keeps the controls (and the light presets) alive in the settings. -->
-    <section v-show="view === 'music'" class="deck" data-testid="deck">
-      <TransportBar
-        :state="state"
-        @toggle-pause="engine.setPaused(!state.paused)"
-        @start="startPlaylist"
-        @next="engine.next('fade')"
-        @crossfade="engine.setCrossfade"
-        @cues="engine.setCuePoints"
-      >
-        <template #controls><PresetBar v-if="info" /></template>
-      </TransportBar>
-      <DeckMixer v-if="view === 'music' && info" class="deck-mixer" :lanes="lanes" :fader="fader" :range-pct="tempoRange" :paused="state.paused" />
+    <!-- Deck (#242, layout A14): live waves of both decks on top, under them
+         deck A | mixer | deck B. Every part hides with one click in the top bar. -->
+    <section v-if="view === 'music'" class="deck" data-testid="deck">
       <WaveDecks
-        v-if="view === 'music' && info"
+        v-if="info"
+        v-show="deckView.waves"
         class="deck-waves"
+        :small="deckView.small"
         @fader="(p) => (fader = p)"
         @lanes="(l, r) => ((lanes = l), (tempoRange = r))"
       />
+      <div class="deck-row">
+        <DeckPanel
+          v-for="(lane, i) in deckLanes"
+          :key="lane.key"
+          :style="{ order: i * 2 }"
+          :lane="lane"
+          :range-pct="tempoRange"
+          :paused="state.paused"
+          :can-start="state.current === null && state.playlist.length > 0"
+          :cue-out-secs="state.cueOutSecs"
+          @start="startPlaylist"
+          @cues="setCues"
+        />
+        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" :main="deckView.main" />
+      </div>
     </section>
     <main v-if="view === 'lights'" class="lights-main">
       <LightView />
@@ -313,10 +365,18 @@ h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; background: var(--gr
 main { flex: 1; min-height: 0; min-width: 0; }
 .settings-main { display: flex; padding: 0.75rem; }
 .lights-main { display: flex; }
-/* Deck (#193): controls column left of both waveform lanes, 1px lines instead of gaps. */
-.deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
-.deck:has(.deck-waves) { grid-template-columns: 19rem 20rem minmax(0, 1fr); }
-.deck > :deep(*) { border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
+/* Deck (#242): waves on top, deck A | mixer | deck B under them, 1px lines instead of gaps. */
+.deck { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
+.deck :deep(.deck-waves) { border: 0; border-radius: 0; box-shadow: none; }
+.deck-waves { block-size: 9.5rem; }
+.deck-waves.small { block-size: auto; }
+.deck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1px; }
+.live-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; }
+.view-toggles { display: flex; gap: 0.2rem; }
+.view-toggles button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--muted); }
+.view-toggles button i { inline-size: 0.4rem; block-size: 0.4rem; border-radius: 50%; background: var(--surface-3); }
+.view-toggles button[aria-pressed='true'] { color: var(--text); }
+.view-toggles button[aria-pressed='true'] i { background: var(--ok, #4ade9b); box-shadow: 0 0 5px var(--ok, #4ade9b); }
 .music {
   display: grid; gap: 1px; background: var(--border);
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
@@ -350,11 +410,10 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
   .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
-  .deck:has(.deck-waves) { grid-template-columns: 17rem 18rem minmax(0, 1fr); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
-  .deck:has(.deck-waves) { grid-template-columns: minmax(0, 1fr); }
+  .deck-row { grid-template-columns: minmax(0, 1fr); }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'playlist' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :not(.segmented) { min-height: 18rem; }

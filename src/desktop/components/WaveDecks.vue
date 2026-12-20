@@ -21,6 +21,14 @@ const waves = shallowRef(new Map<string, WaveData>())
 const fetchedAt = new Map<string, number>()
 const canvases = ref<(HTMLCanvasElement | null)[]>([null, null])
 
+withDefaults(
+  defineProps<{
+    /** Small live waveforms (space bar, #242). */
+    small?: boolean
+  }>(),
+  { small: false },
+)
+
 const emit = defineEmits<{
   /** Crossfader position 0 (deck A) .. 1 (deck B) after each poll (#198). */
   fader: [pos: number]
@@ -143,7 +151,7 @@ defineExpose({ settings })
 </script>
 
 <template>
-  <section class="waves" data-testid="waves" :aria-label="t('desktop.waves.label')">
+  <section class="waves" :class="{ small }" data-testid="waves" :aria-label="t('desktop.waves.label')">
     <div
       v-for="(lane, i) in lanes"
       :key="lane.key"
@@ -151,16 +159,6 @@ defineExpose({ settings })
       :class="[`deck-${lane.key}`, lane.state, { live: lane.deck?.playing }]"
       :data-testid="`deck-${lane.key}`"
     >
-      <div
-        class="level"
-        role="meter"
-        :aria-label="t('desktop.waves.level', { deck: lane.letter })"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        :aria-valuenow="Math.round((lane.state === 'next' ? 0 : lane.deck?.gain ?? 0) * 100)"
-      >
-        <i :style="{ blockSize: `${(lane.state === 'next' ? 0 : lane.deck?.gain ?? 0) * 100}%` }" />
-      </div>
       <div class="body">
         <div class="info">
           <span class="letter" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
@@ -181,6 +179,7 @@ defineExpose({ settings })
             <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
             <span class="window">{{ t('desktop.waves.window', { secs: settings?.windowSecs ?? 12 }) }}</span>
             <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
+            <span class="space-hint" :title="t('desktop.view.spaceHint')"><kbd>{{ t('desktop.view.space') }}</kbd> {{ small ? t('desktop.view.large') : t('desktop.view.small') }}</span>
           </div>
         </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
@@ -193,9 +192,6 @@ defineExpose({ settings })
 .waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
 .lane { flex: 1; display: flex; gap: 0.4rem; min-width: 0; min-height: 0; }
 .body { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; min-height: 0; }
-/* Mix volume of the deck (#198). */
-.level { flex: none; inline-size: 0.4rem; border-radius: 3px; background: var(--surface-3); position: relative; overflow: hidden; }
-.level i { position: absolute; inset-inline: 0; inset-block-end: 0; background: linear-gradient(0deg, var(--ok, #4ade9b), #ffd166); transition: block-size 0.2s linear; }
 .letter { flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.35rem; background: var(--surface-3); color: var(--muted); }
 .lane.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
 .lane.live.deck-b .letter { background: var(--accent); color: #14061f; }
@@ -212,4 +208,9 @@ defineExpose({ settings })
 .window { font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: center; }
 .wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
+/* Space bar: small live waves leave room for the playlist (#242). */
+.small .wave { min-height: 1.3rem; max-height: 1.3rem; }
+.small { gap: 0.15rem; padding-block: 0.25rem; }
+.space-hint { font-size: 0.7rem; white-space: nowrap; }
+kbd { font: inherit; font-size: 0.65rem; padding: 0 0.3rem; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--text); }
 </style>

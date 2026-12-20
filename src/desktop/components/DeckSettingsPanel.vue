@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Deck settings (#240): range of the tempo faders.
+// Deck settings (#240): range of the tempo faders; EQ with mid knob (#242).
 import { onMounted, ref } from 'vue'
 import type { DeckSettings } from '../../shared/types'
 import { t } from '../../shared/i18n'
@@ -27,6 +27,11 @@ async function save() {
       {{ t('desktop.decks.range', { pct: settings.tempoRangePct }) }}
       <input v-model.number="settings.tempoRangePct" type="number" min="2" max="50" step="1" data-testid="deck-range" @change="save" />
     </label>
+    <!-- Mid knob in the mixer (#242): the EQ then splits into three bands. -->
+    <label class="check" :title="t('desktop.decks.threeBandHint')">
+      <input v-model="settings.threeBand" type="checkbox" data-testid="deck-three-band" @change="save" />
+      {{ t('desktop.decks.threeBand') }}
+    </label>
   </fieldset>
 </template>
 
@@ -35,4 +40,6 @@ async function save() {
 .muted { color: var(--muted); margin: 0; flex-basis: 100%; }
 label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 input { inline-size: 6rem; }
+.check { flex-direction: row; align-items: center; gap: 0.4rem; }
+.check input { inline-size: auto; }
 </style>

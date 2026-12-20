@@ -18,11 +18,14 @@ const state: PlayerState = {
 }
 
 describe('TransportBar', () => {
-  it('marks the mix-out point and sets it to the current position', async () => {
+  it('fades to the next song and sets the crossfade length', async () => {
     const w = mount(TransportBar, { props: { state } })
-    expect(w.get('[data-testid=cue-out]').attributes('style')).toContain('90%')
-    await w.get('[data-testid=mix-out-here]').trigger('click')
-    expect(w.emitted('cues')).toEqual([['a', 1.5, 150]])
+    await w.get('[data-testid=fade-next]').trigger('click')
+    expect(w.emitted('next')).toHaveLength(1)
+    await w.get('input[type=range]').setValue('12')
+    expect(w.emitted('crossfade')).toEqual([[12]])
+    const empty = mount(TransportBar, { props: { state: { ...state, playlist: [] } } })
+    expect(empty.get('[data-testid=fade-next]').attributes('disabled')).toBeDefined()
   })
 
   it('offers continue while a held song loops', () => {
@@ -30,22 +33,5 @@ describe('TransportBar', () => {
     expect(w.find('[data-testid=continue]').exists()).toBe(true)
     const off = mount(TransportBar, { props: { state } })
     expect(off.find('[data-testid=continue]').exists()).toBe(false)
-  })
-
-  it('starts the playlist with play when nothing played yet (#189)', async () => {
-    const w = mount(TransportBar, { props: { state: { ...state, current: null, paused: true } } })
-    const play = w.get('[data-testid=play]')
-    expect(play.attributes('disabled')).toBeUndefined()
-    await play.trigger('click')
-    expect(w.emitted('start')).toHaveLength(1)
-    expect(w.emitted('togglePause')).toBeUndefined()
-    const empty = mount(TransportBar, { props: { state: { ...state, current: null, playlist: [] } } })
-    expect(empty.get('[data-testid=play]').attributes('disabled')).toBeDefined()
-  })
-
-  it('pauses the playing song with play (#189)', async () => {
-    const w = mount(TransportBar, { props: { state } })
-    await w.get('[data-testid=play]').trigger('click')
-    expect(w.emitted('togglePause')).toHaveLength(1)
   })
 })

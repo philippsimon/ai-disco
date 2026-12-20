@@ -2,6 +2,7 @@
 // (a DJ with a hardware mixer in front of them hides the on-screen one),
 // and the space bar makes the live waveforms small or large again.
 import { ref, watch } from 'vue'
+import { t } from '../shared/i18n'
 
 export interface DeckView {
   /** Live waveforms of both decks on top. */
@@ -83,4 +84,32 @@ export function knobPos(value: number, min: number, max: number): number {
 export function knobValue(pos: number, min: number, max: number): number {
   const p = Math.min(1, Math.max(0, pos))
   return p >= 0.5 ? ((p - 0.5) / 0.5) * max : ((0.5 - p) / 0.5) * min
+}
+
+/** Stem buttons are planned (#244) but stay hidden until a stem model is chosen (ADR-0012). */
+export const STEMS_READY = false
+
+/** Text for an error code of a deck or mixer command. */
+export function deckError(e: unknown): string {
+  const code = String(e)
+  switch (code) {
+    case 'youtube':
+      return t('desktop.decks.errors.youtube')
+    case 'noPartner':
+      return t('desktop.decks.errors.noPartner')
+    case 'noBeats':
+      return t('desktop.decks.errors.noBeats')
+    case 'tooFar':
+      return t('desktop.decks.errors.tooFar')
+    case 'nothingPlays':
+      return t('desktop.decks.errors.nothingPlays')
+    case 'notRunning':
+      return t('desktop.decks.errors.notRunning')
+    case 'noDevice':
+      return t('desktop.decks.errors.noDevice')
+    case 'onAir':
+      return t('desktop.decks.errors.onAir')
+    default:
+      return t('desktop.decks.errors.generic', { error: code })
+  }
 }

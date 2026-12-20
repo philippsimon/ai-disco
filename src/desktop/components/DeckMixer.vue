@@ -9,7 +9,7 @@ import type { MixerStatus, StripParams } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import { crossfadeTarget, type Lane } from '../wave'
-import { EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
+import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
 import Knob from './Knob.vue'
 
 const props = withDefaults(
@@ -43,13 +43,8 @@ onUnmounted(() => clearInterval(timer))
 
 const error = ref('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
-const ERRORS: Record<string, () => string> = {
-  youtube: () => t('desktop.decks.errors.youtube'),
-  noDevice: () => t('desktop.decks.errors.noDevice'),
-}
 function fail(e: unknown) {
-  const code = String(e)
-  error.value = ERRORS[code]?.() ?? t('desktop.decks.errors.generic', { error: code })
+  error.value = deckError(e)
   clearTimeout(errorTimer)
   errorTimer = setTimeout(() => (error.value = ''), 6000)
 }
@@ -136,7 +131,21 @@ const rows = computed<Row[]>(() => [
 ])
 const rowTemplate = computed(() => rows.value.map((r) => (r.kind === 'line' ? '0.55rem' : '1.9rem')).join(' '))
 
-function knob(s: Strip, key: 'gain' | 'high' | 'mid' | 'low' | 'filter') {
+type KnobKey = 'gain' | 'high' | 'mid' | 'low' | 'filter'
+const CAPS: Record<KnobKey, () => string> = {
+  gain: () => t('desktop.mixer.gain'),
+  high: () => t('desktop.mixer.high'),
+  mid: () => t('desktop.mixer.mid'),
+  low: () => t('desktop.mixer.low'),
+  filter: () => t('desktop.mixer.filter'),
+}
+const EQ_TIPS: Record<'high' | 'mid' | 'low', (deck: string) => string> = {
+  high: (deck) => t('desktop.mixer.highTip', { deck }),
+  mid: (deck) => t('desktop.mixer.midTip', { deck }),
+  low: (deck) => t('desktop.mixer.lowTip', { deck }),
+}
+
+function knob(s: Strip, key: KnobKey) {
   const deck = s.lane.letter
   const lang = locale.value
   switch (key) {
@@ -147,7 +156,7 @@ function knob(s: Strip, key: 'gain' | 'high' | 'mid' | 'low' | 'filter') {
     default: {
       const band = ({ low: 0, mid: 1, high: 2 } as const)[key]
       const db = s.strip.eqDb[band]
-      return { pos: knobPos(db, EQ_MIN_DB, EQ_MAX_DB), text: fmtEq(db, lang), color: 'var(--accent-2)', set: (p: number) => setEq(s, band, p), reset: () => setEq(s, band, 0.5), tip: t(`desktop.mixer.${key}Tip`, { deck }) }
+      return { pos: knobPos(db, EQ_MIN_DB, EQ_MAX_DB), text: fmtEq(db, lang), color: 'var(--accent-2)', set: (p: number) => setEq(s, band, p), reset: () => setEq(s, band, 0.5), tip: EQ_TIPS[key](deck) }
     }
   }
 }
@@ -204,7 +213,7 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
             <div v-if="r.kind === 'line'" class="line" :style="{ gridRow: ri + 1 }" />
             <template v-else>
               <div class="lbl" :style="{ gridRow: ri + 1 }">
-                <span class="cap">{{ t(`desktop.mixer.${r.key}`) }}</span>
+                <span class="cap">{{ CAPS[r.key]() }}</span>
                 <span class="num">{{ knob(s, r.key).text }}</span>
               </div>
               <span class="kcell has-tip" :style="{ gridRow: ri + 1 }" :data-tip="knob(s, r.key).tip">
@@ -341,7 +350,8 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .line { grid-column: 1 / 3; align-self: center; block-size: 1px; background: color-mix(in srgb, var(--text) 19%, transparent); }
 .mirror .line { grid-column: 3 / 5; }
 /* Vertical channel fader: full at the top. */
-.vol { writing-mode: vertical-lr; direction: rtl; inline-size: 1rem; block-size: 100%; margin: 0; accent-color: var(--text); }
+/* Physical size: in vertical writing the inline size is the height. */
+.vol { writing-mode: vertical-lr; direction: rtl; width: 1rem; height: 100%; margin: 0; accent-color: var(--text); }
 .leds { display: flex; flex-direction: column-reverse; gap: 2px; inline-size: 0.5rem; block-size: 100%; }
 .leds i { flex: 1; border-radius: 1px; background: var(--surface-3); }
 .leds i.on { background: var(--ok, #4ade9b); box-shadow: 0 0 4px var(--ok, #4ade9b); }

@@ -54,8 +54,14 @@ function move(e: PointerEvent) {
 }
 const up = () => (drag = null)
 function key(e: KeyboardEvent) {
+  if (props.disabled) return
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    set(e.key === 'Home' ? 0 : 1)
+    return
+  }
   const step = { ArrowUp: STEP, ArrowRight: STEP, ArrowDown: -STEP, ArrowLeft: -STEP }[e.key]
-  if (step === undefined || props.disabled) return
+  if (step === undefined) return
   e.preventDefault()
   set(props.pos + step)
 }

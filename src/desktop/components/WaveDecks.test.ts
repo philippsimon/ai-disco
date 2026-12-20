@@ -18,6 +18,8 @@ const deck = (trackId: string, title: string, playing: boolean) => ({
   early: false,
   held: false,
   youtube: false,
+  key: null,
+  strip: { volume: 1, eqDb: [0, 0, 0] as [number, number, number], filter: 0 },
 })
 
 vi.mock('../engine', () => ({

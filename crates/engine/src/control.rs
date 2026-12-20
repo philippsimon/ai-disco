@@ -92,7 +92,7 @@ impl Default for ControlSettings {
             bindings: vec![
                 key(Action::Next, "KeyN"),
                 key(Action::Cut, "Shift+KeyN"),
-                key(Action::PlayPause, "Space"),
+                key(Action::PlayPause, "KeyP"),
                 key(Action::Blackout, "KeyB"),
                 key(Action::FogOff, "KeyF"),
                 key(Action::Blinder, "KeyW"),
@@ -567,7 +567,7 @@ mod tests {
         let s = ControlSettings::default();
         assert!(s.midi && s.keys);
         let keys: Vec<&str> = s.bindings.iter().map(|b| b.key.as_str()).collect();
-        assert!(keys.contains(&"Space") && keys.contains(&"KeyB"));
+        assert!(keys.contains(&"KeyP") && keys.contains(&"KeyB"));
         let json = serde_json::to_string(&Binding {
             action: Action::Look {
                 look: "ballyhoo".into(),

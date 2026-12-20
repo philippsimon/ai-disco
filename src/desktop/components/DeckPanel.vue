@@ -1,0 +1,235 @@
+<script setup lang="ts">
+// One deck under the live waveforms (#242, layout A14): title with BPM,
+// key and remaining time, the song's progress, SYNC, CUE and PLAY, and the
+// tempo fader at the edge next to the mixer. The song overview with parts
+// and hot cues (#243) and the stem buttons (#244) come into this panel.
+import { computed, ref } from 'vue'
+import { formatTime } from '../../shared/format'
+import { locale, t } from '../../shared/i18n'
+import * as engine from '../engine'
+import { adjustedBpm, formatTempo, type Lane } from '../wave'
+import { deckError, STEMS_READY } from '../deckView'
+
+const props = defineProps<{
+  lane: Lane
+  /** Range of the tempo fader in percent (±). */
+  rangePct: number
+  /** The main output is paused. */
+  paused: boolean
+  /** Nothing has played yet: PLAY starts the playlist (#189). */
+  canStart: boolean
+  /** Where the playing song mixes out (seconds), for its marker. */
+  cueOutSecs?: number | null
+}>()
+const emit = defineEmits<{
+  /** PLAY on an empty deck while nothing plays: start the playlist. */
+  start: []
+  /** Set the playing song's cue points: mix out here, or automatic (both null). */
+  cues: [trackId: string, cueOut: number | null]
+}>()
+
+const error = ref('')
+let errorTimer: ReturnType<typeof setTimeout> | undefined
+function fail(e: unknown) {
+  error.value = deckError(e)
+  clearTimeout(errorTimer)
+  errorTimer = setTimeout(() => (error.value = ''), 6000)
+}
+const run = (p: Promise<unknown>) => p.then(() => (error.value = '')).catch(fail)
+
+const deck = computed(() => props.lane.deck)
+const mirror = computed(() => props.lane.key === 'b')
+const onAir = computed(() => ['playing', 'outgoing', 'incoming'].includes(props.lane.state))
+const running = computed(() => {
+  const d = deck.value
+  if (!d) return false
+  return d.early ? !d.held : onAir.value && !props.paused
+})
+const bpm = computed(() => (deck.value?.bpm ? adjustedBpm(deck.value.bpm, deck.value.tempoPct ?? 0) : null))
+const fmtBpm = (v: number) => v.toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const progress = computed(() => {
+  const d = deck.value
+  return d && d.durationSecs > 0 ? Math.min(100, (d.positionSecs / d.durationSecs) * 100) : 0
+})
+const cueOut = computed(() => {
+  const d = deck.value
+  if (!d || props.lane.state !== 'playing' || props.cueOutSecs == null || d.durationSecs <= 0) return null
+  return (props.cueOutSecs / d.durationSecs) * 100
+})
+
+/** Tempo the DJ is dragging right now wins over the polled one. */
+const tempoDrag = ref<number | null>(null)
+const tempo = computed(() => tempoDrag.value ?? deck.value?.tempoPct ?? 0)
+function setTempo(pct: number) {
+  const d = deck.value
+  if (!d) return
+  tempoDrag.value = pct
+  void run(engine.deckTempo(d.trackId, pct)).finally(() => (tempoDrag.value = null))
+}
+const range = computed(() => Math.round(props.rangePct))
+
+function sync() {
+  const d = deck.value
+  if (d) void run(engine.deckSync(d.trackId, !d.synced))
+}
+function cuePoint() {
+  const d = deck.value
+  if (d) void run(engine.deckCuePoint(d.trackId))
+}
+function play() {
+  const d = deck.value
+  if (!d) {
+    if (props.canStart) emit('start')
+    return
+  }
+  void run(engine.deckPlay(d.trackId, !running.value))
+}
+const playTip = computed(() =>
+  running.value ? t('desktop.deck.pauseTip') : onAir.value || !deck.value ? t('desktop.deck.playTip') : t('desktop.decks.startEarlyHint'),
+)
+
+/** Stem buttons (#244), hidden until the stem model is chosen. */
+const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
+</script>
+
+<template>
+  <section
+    class="deck-panel"
+    :class="[`deck-${lane.key}`, { mirror, live: running }]"
+    :aria-label="t('desktop.waves.deck', { deck: lane.letter })"
+    :data-testid="`deck-panel-${lane.key}`"
+  >
+    <div class="body">
+      <header class="head">
+        <span class="letter">{{ lane.letter }}</span>
+        <template v-if="deck">
+          <strong class="title" :title="deck.title">{{ deck.title }}</strong>
+          <span v-if="bpm" class="fig"><small>BPM</small><b :class="{ synced: deck.synced }" data-testid="deck-bpm">{{ fmtBpm(bpm) }}</b></span>
+          <span v-if="deck.key" class="fig" :title="deck.key.name"><small>{{ t('desktop.deck.key') }}</small><b>{{ deck.key.camelot }}</b></span>
+          <span class="fig"><small>{{ t('desktop.deck.rest') }}</small><b>−{{ formatTime(Math.max(0, deck.durationSecs - deck.positionSecs)) }}</b></span>
+          <span class="time">{{ formatTime(deck.positionSecs) }} / {{ formatTime(deck.durationSecs) }}</span>
+        </template>
+        <span v-else class="empty">{{ t('desktop.waves.empty') }}</span>
+      </header>
+      <div class="progress">
+        <div class="bar" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
+          <div :style="{ inlineSize: `${progress}%` }" />
+          <span
+            v-if="cueOut !== null"
+            class="cue-out"
+            data-testid="cue-out"
+            :style="{ insetInlineStart: `${cueOut}%` }"
+            :title="t('desktop.transport.cueOutAt', { time: formatTime(cueOutSecs ?? 0) })"
+          />
+        </div>
+        <template v-if="deck && lane.state === 'playing'">
+          <button type="button" class="small has-tip" data-testid="mix-out-here" :data-tip="t('desktop.deck.mixOutTip')" @click="emit('cues', deck.trackId, deck.positionSecs)">
+            {{ t('desktop.transport.mixOutHere') }}
+          </button>
+          <button type="button" class="small has-tip" :data-tip="t('desktop.deck.autoCuesTip')" @click="emit('cues', deck.trackId, null)">
+            {{ t('desktop.transport.autoCues') }}
+          </button>
+        </template>
+      </div>
+      <div class="controls">
+        <button
+          type="button"
+          class="sync has-tip"
+          :class="{ on: deck?.synced }"
+          :aria-pressed="!!deck?.synced"
+          :disabled="!deck || deck.youtube"
+          :data-tip="deck?.youtube ? t('desktop.decks.youtube') : t('desktop.decks.syncHint')"
+          :data-testid="`sync-${lane.key}`"
+          @click="sync"
+        >
+          SYNC
+        </button>
+        <button
+          type="button"
+          class="cue has-tip"
+          :disabled="!deck || onAir"
+          :data-tip="t('desktop.deck.cueTip')"
+          :data-testid="`cuepoint-${lane.key}`"
+          @click="cuePoint"
+        >
+          CUE
+        </button>
+        <button
+          type="button"
+          class="play has-tip"
+          :class="{ on: running }"
+          :aria-pressed="running"
+          :aria-label="playTip"
+          :data-tip="playTip"
+          :disabled="!deck && !canStart"
+          :data-testid="`play-${lane.key}`"
+          @click="play"
+        >
+          <svg v-if="running" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+        <div v-if="STEMS_READY" class="stems" data-testid="stems">
+          <button v-for="s in STEMS" :key="s" type="button" class="stem" :class="s" disabled>{{ s }}</button>
+        </div>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </div>
+    <div class="tempo has-tip" :data-tip="deck?.youtube ? t('desktop.decks.youtube') : t('desktop.deck.tempoTip')">
+      <small>{{ t('desktop.decks.tempo') }}</small>
+      <span class="end">−{{ range }}</span>
+      <input
+        class="vfader"
+        type="range"
+        :min="-rangePct"
+        :max="rangePct"
+        step="0.1"
+        :value="tempo"
+        :disabled="!deck || deck.youtube"
+        :aria-label="t('desktop.decks.tempoOf', { deck: lane.letter })"
+        :aria-valuetext="formatTempo(tempo, locale)"
+        :data-testid="`tempo-${lane.key}`"
+        @input="setTempo(Number(($event.target as HTMLInputElement).value))"
+        @dblclick="setTempo(0)"
+      />
+      <span class="end">+{{ range }}</span>
+      <span class="val" :class="{ synced: deck?.synced }">{{ formatTempo(tempo, locale) }}</span>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+/* Plain style (Philipp 2026-12-20): flat card, plain buttons, browser slider. */
+.deck-panel { display: grid; align-items: stretch; grid-template-columns: minmax(0, 1fr) 3.4rem; gap: 0.5rem; padding: 0.45rem 0.6rem; background: var(--surface); min-width: 0; position: relative; }
+/* Tempo fader at the inner edge next to the mixer (Philipp 2026-12-20). */
+.deck-panel.mirror { grid-template-columns: 3.4rem minmax(0, 1fr); }
+.mirror .tempo { order: -1; }
+.body { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+.head { display: flex; align-items: baseline; gap: 0.8rem; min-width: 0; font-size: 0.8rem; color: var(--muted); }
+.letter { align-self: center; flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.4rem; background: var(--surface-3); color: var(--muted); }
+.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
+.live.deck-b .letter { background: var(--accent); color: #14061f; }
+.title { color: var(--text); font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fig { flex: none; display: flex; align-items: baseline; gap: 0.3rem; }
+.fig small, .tempo small { font-size: 0.58rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fig b { font-size: 1.05rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.fig b.synced, .val.synced { color: var(--accent-2); }
+.time { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
+.empty { font-style: italic; }
+.progress { display: flex; align-items: center; gap: 0.35rem; min-block-size: 1.5rem; }
+.bar { position: relative; flex: 1; block-size: 5px; background: var(--surface-3); border-radius: 3px; }
+.bar div { block-size: 100%; border-radius: 3px; background: var(--gradient); }
+.cue-out { position: absolute; inset-block: -3px; inline-size: 2px; background: var(--accent-2); border-radius: 1px; }
+.small { flex: none; font-size: 0.7rem; padding: 0.1rem 0.45rem; }
+.controls { display: flex; gap: 0.35rem; align-items: center; margin-block-start: auto; }
+.controls button { min-inline-size: 3.2rem; block-size: 2.3rem; padding: 0 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
+.play svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
+.sync.on { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-2)); border-color: var(--accent-2); color: var(--accent-2); }
+.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 22%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }
+.tempo { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.6rem; color: var(--muted); }
+.end { font-variant-numeric: tabular-nums; }
+/* Vertical tempo fader: minus at the top like on DJ players. */
+/* Physical size: in vertical writing the inline size is the height. */
+.vfader { writing-mode: vertical-lr; flex: 1 1 0; width: 1.1rem; height: auto; min-height: 4rem; margin: 0; accent-color: var(--accent-2); }
+.val { font-size: 0.7rem; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.error { position: absolute; inset-inline: 0.6rem; inset-block-end: 0.3rem; margin: 0; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.75rem; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); z-index: 5; }
+</style>
