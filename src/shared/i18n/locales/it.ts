@@ -646,6 +646,8 @@ const it: Messages = {
         onAir: "Questo deck suona sulle casse; CUE funziona solo sull'altro deck.",
         noHotCue: "Questo hot cue non c'è ancora; aspetta l'analisi.",
         youtubeJump: "I brani di YouTube non possono saltare a un hot cue.",
+        fading: "Aspetta che la dissolvenza sia finita.",
+        noNext: "Nella playlist non c'è un brano successivo.",
       },
     },
     mixer: {
@@ -679,6 +681,8 @@ const it: Messages = {
       mixOutTip: "Esci dal brano in corso in questo punto",
       autoCuesTip: "Lascia scegliere all'app dove il brano entra ed esce",
       hotCueTip: "Salta all'hot cue {n}",
+      loadNext: "Carica successivo",
+      loadSoon: "Qui tra poco si carica il brano successivo",
     },
     overview: {
       parts: "Parti del brano",

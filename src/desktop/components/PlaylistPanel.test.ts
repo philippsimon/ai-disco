@@ -31,6 +31,19 @@ describe('PlaylistPanel', () => {
     expect(items[2]!.text()).toContain('in 5:34')
   })
 
+  it('shows the deck letter and a stripe as loud as the crossfader lets the deck be (#255)', () => {
+    const w = mount(PlaylistPanel, {
+      props: { state, decks: [{ trackId: 'a', key: 'a', level: 0.75 }, { trackId: 'b', key: 'b', level: 0.25 }] },
+    })
+    expect(w.get('[data-testid=row-deck-0]').text()).toBe('A')
+    expect(w.get('[data-testid=row-deck-1]').text()).toBe('B')
+    const stripes = w.findAll('.stripe')
+    expect(stripes[0]!.attributes('style')).toContain('--deck-level: 0.75')
+    expect(stripes[1]!.attributes('style')).toContain('--deck-level: 0.25')
+    // Songs on no deck keep their number.
+    expect(w.findAll('li')[2]!.get('.pos').text()).toBe('3')
+  })
+
   it('scrolls to the songs on the players when the song changes (#258)', async () => {
     const many: PlayerState = { ...state, playlist: 'abcdefghij'.split('').map((c) => track(c, c.toUpperCase())), upcoming: [] }
     const w = mount(PlaylistPanel, { props: { state: many }, attachTo: document.body })

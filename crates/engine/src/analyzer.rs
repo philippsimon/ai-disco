@@ -299,10 +299,13 @@ impl Engine {
             }
         };
         if next.is_none() {
-            // The next song runs early on the idle deck (#240).
+            // The next song runs early on the idle deck (#240), or the
+            // crossfader was pulled all the way over and the other song
+            // runs on silently (#261).
+            let shown = now.as_ref().map(|d| d.track_id.clone());
             next = running
                 .iter()
-                .find(|d| d.early)
+                .find(|d| d.early || shown.as_deref().is_some_and(|n| n != d.track_id))
                 .and_then(|d| lane(&d.track_id, d.position, playing && !d.held, 0.0));
         }
         if next.is_none() {

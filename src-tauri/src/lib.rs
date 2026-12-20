@@ -1071,6 +1071,11 @@ fn deck_crossfade(engine: Eng, track_id: String, amount: f64) -> Result<(), Stri
 }
 
 #[tauri::command(async)]
+fn deck_load_next(engine: Eng) -> Result<(), String> {
+    engine.deck_load_next().map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
 fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
     engine.mic_settings()
 }
@@ -1511,6 +1516,7 @@ pub fn run() {
             deck_play,
             deck_cue,
             deck_crossfade,
+            deck_load_next,
             cue_stop,
             cue_seek,
             cue_status,

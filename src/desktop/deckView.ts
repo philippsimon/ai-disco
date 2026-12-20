@@ -114,6 +114,10 @@ export function deckError(e: unknown): string {
       return t('desktop.decks.errors.noHotCue')
     case 'youtubeJump':
       return t('desktop.decks.errors.youtubeJump')
+    case 'fading':
+      return t('desktop.decks.errors.fading')
+    case 'noNext':
+      return t('desktop.decks.errors.noNext')
     default:
       return t('desktop.decks.errors.generic', { error: code })
   }

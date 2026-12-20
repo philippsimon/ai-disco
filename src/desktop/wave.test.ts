@@ -1,4 +1,4 @@
-import { adjustedBpm, assignDecks, bandColor, crossfadeTarget, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, songWindow, tempoAt, visibleBeats, zoom } from './wave'
+import { adjustedBpm, approach, assignDecks, bandColor, crossfadeTarget, crossfaderFrom, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, songWindow, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -145,7 +145,15 @@ describe('tempoAt', () => {
     const d = (trackId: string) => ({ trackId })
     expect(crossfadeTarget([{ deck: d('a'), state: 'playing' }, { deck: d('b'), state: 'early' }], 0.4)).toEqual({ trackId: 'b', amount: 0.4 })
     expect(crossfadeTarget([{ deck: d('a'), state: 'incoming' }, { deck: d('b'), state: 'outgoing' }], 0.4)).toEqual({ trackId: 'a', amount: 0.6 })
-    expect(crossfadeTarget([{ deck: d('a'), state: 'playing' }, { deck: null, state: 'empty' }], 0.4)).toBeNull()
+    // Nothing on the other side: only turns the playing deck down (#261).
+    expect(crossfadeTarget([{ deck: d('a'), state: 'playing' }, { deck: null, state: 'empty' }], 0.4)).toEqual({ trackId: '', amount: 0.4 })
+    expect(crossfadeTarget([{ deck: null, state: 'empty' }, { deck: d('b'), state: 'playing' }], 0.4)).toEqual({ trackId: '', amount: 0.6 })
+    expect(crossfadeTarget([{ deck: null, state: 'empty' }, { deck: null, state: 'empty' }], 0.4)).toBeNull()
+    expect(crossfaderFrom([{ deck: d('a') }, { deck: d('b') }], 'b', 0.3, 0)).toBeCloseTo(0.7)
+    expect(crossfaderFrom([{ deck: d('a') }, { deck: null }], 'a', 0.3, 0)).toBeCloseTo(0.3)
+    expect(crossfaderFrom([{ deck: d('a') }, { deck: null }], 'x', 0.3, 0.9)).toBe(0.9)
+    expect(approach(0, 1, 90)).toBeCloseTo(1 - Math.exp(-1))
+    expect(approach(0.999, 1, 16)).toBe(1)
     expect(formatTempo(1.54, 'en')).toBe('+1.5 %')
     expect(formatTempo(-0.2, 'de')).toBe('−0,2 %')
     expect(formatTempo(0, 'en')).toBe('±0.0 %')
