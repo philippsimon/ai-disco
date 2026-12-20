@@ -655,8 +655,28 @@ pub(crate) fn spawn_worker(engine: Weak<Engine>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Puts silent stems of `track` (on a deck) into the cache and attaches
+    /// them, as the worker does.
+    pub(crate) fn give_stems(e: &Arc<Engine>, track: &Track) {
+        let hash = crate::waveform::content_hash(&track.path).unwrap();
+        let silent = vec![0.0f32; store::RATE as usize];
+        e.stems
+            .store
+            .as_ref()
+            .unwrap()
+            .put(
+                &hash,
+                ModelId::Scnet,
+                &[silent.clone(), silent.clone(), silent],
+                u64::MAX,
+            )
+            .unwrap();
+        assert!(e.stem_step());
+        e.attach_stems();
+    }
     use crate::decks::tests::{tone, wait_for};
     use crate::decks::DeckError;
 

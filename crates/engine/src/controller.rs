@@ -231,6 +231,10 @@ pub enum DeckInput {
     TempoCoarse,
     TempoFine,
     Crossfader,
+    /// Stem pad (pad mode ROLL, #292): 0 vocals, 1 melody, 2 bass, 3 drums.
+    Stem(u8),
+    /// Pad 5 in ROLL: melody, bass and drums together.
+    Instruments,
 }
 
 impl DeckInput {
@@ -243,6 +247,8 @@ impl DeckInput {
                 | DeckInput::Sync
                 | DeckInput::Pfl
                 | DeckInput::HotCue(_)
+                | DeckInput::Stem(_)
+                | DeckInput::Instruments
         )
     }
 }
@@ -278,6 +284,11 @@ pub fn deck_input(model: Model, t: MidiTrigger) -> Option<(u8, DeckInput)> {
                 (1 | 2, 0x0c) => Some((t.channel - 1, DeckInput::Pfl)),
                 // Hot cue pads (pad mode HOT CUE), without SHIFT.
                 (c @ (6 | 7), n @ 0x00..=0x03) => Some((c - PAD_CHANNEL, DeckInput::HotCue(n))),
+                // Stem pads (pad mode ROLL, #292).
+                (c @ (6 | 7), n @ 0x10..=0x13) => {
+                    Some((c - PAD_CHANNEL, DeckInput::Stem(n - 0x10)))
+                }
+                (c @ (6 | 7), 0x14) => Some((c - PAD_CHANNEL, DeckInput::Instruments)),
                 _ => None,
             }
         }
@@ -294,6 +305,9 @@ pub struct DeckLights {
     pub pfl: bool,
     /// Hot cues 1-4 that exist.
     pub cues: [bool; 4],
+    /// Stems that play (vocals, melody, bass, drums); all dark while the
+    /// song has no stems yet (#292).
+    pub stems: [bool; 4],
 }
 
 /// The lit deck LEDs of `model` for decks A and B, as (status, note).
@@ -325,6 +339,14 @@ pub fn deck_leds(
                         on.insert([pad, n as u8]);
                     }
                 }
+                for (n, s) in d.stems.iter().enumerate() {
+                    if *s {
+                        on.insert([pad, 0x10 + n as u8]);
+                    }
+                }
+                if d.stems[1..].iter().any(|s| *s) {
+                    on.insert([pad, 0x14]);
+                }
             }
         }
     }
@@ -339,6 +361,7 @@ fn all_deck_leds(model: Model) -> std::collections::HashSet<[u8; 2]> {
         synced: true,
         pfl: true,
         cues: [true; 4],
+        stems: [true; 4],
     };
     deck_leds(model, &[lit.clone(), lit], true)
 }
@@ -625,6 +648,14 @@ mod tests {
         // SHIFT + pad, FX pads, CUE: not deck controls.
         assert_eq!(deck_input(m, note(6, 0x08)), None);
         assert_eq!(deck_input(m, note(6, 0x20)), None);
+        // Stem pads in ROLL mode (#292).
+        assert_eq!(deck_input(m, note(6, 0x10)), Some((0, DeckInput::Stem(0))));
+        assert_eq!(deck_input(m, note(7, 0x13)), Some((1, DeckInput::Stem(3))));
+        assert_eq!(
+            deck_input(m, note(7, 0x14)),
+            Some((1, DeckInput::Instruments))
+        );
+        assert_eq!(deck_input(m, note(7, 0x15)), None);
         assert_eq!(deck_input(m, note(1, 0x06)), None);
         assert_eq!(deck_input(m, cc(0, 0x00)), Some((0, DeckInput::Crossfader)));
         assert_eq!(deck_input(m, cc(1, 0x00)), Some((0, DeckInput::Volume)));
@@ -672,6 +703,20 @@ mod tests {
         let b = DeckLights { loaded: true, ..b };
         assert!(!deck_leds(m, &[a.clone(), b.clone()], false).contains(&[0x92, 0x07]));
         assert!(deck_leds(m, &[a, b], true).contains(&[0x92, 0x07]));
+        // Stem pads (#292): lit while the stem plays, dark when muted;
+        // pad 5 while any instrument plays.
+        let c = DeckLights {
+            stems: [false, true, false, false],
+            ..Default::default()
+        };
+        let lit = deck_leds(m, &[DeckLights::default(), c.clone()], false);
+        assert!(!lit.contains(&[0x97, 0x10]) && lit.contains(&[0x97, 0x11]));
+        assert!(lit.contains(&[0x97, 0x14]) && !lit.contains(&[0x97, 0x12]));
+        let c = DeckLights {
+            stems: [true, false, false, false],
+            ..c
+        };
+        assert!(!deck_leds(m, &[DeckLights::default(), c], false).contains(&[0x97, 0x14]));
         // On connect every deck LED goes dark too.
         assert!(all_dark().contains(&[0x92, 0x0c, 0]));
     }
@@ -738,8 +783,8 @@ mod tests {
             led_messages(&shown, &want),
             vec![[0x96, 0x20, 0], [0x96, 0x22, 0x7f]]
         );
-        // 32 pads plus PLAY, SYNC, PFL and 4 hot cues per deck.
-        assert_eq!(all_dark().len(), 46);
+        // 32 pads plus PLAY, SYNC, PFL, 4 hot cues and 5 stem pads per deck.
+        assert_eq!(all_dark().len(), 56);
         let pads = vec![
             PadBinding {
                 slot: s(0, false),
