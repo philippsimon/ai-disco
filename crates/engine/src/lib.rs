@@ -27,6 +27,7 @@ pub mod hotcues;
 pub mod images;
 pub mod key;
 pub mod library;
+pub mod libview;
 pub mod lightplan;
 pub mod lights;
 pub mod lightshow;

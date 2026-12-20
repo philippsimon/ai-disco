@@ -4,6 +4,7 @@ import type { PlayerState, Track } from '../shared/types'
 import { insertItem, moveItem } from '../shared/format'
 import * as engine from './engine'
 import LibraryPanel from './components/LibraryPanel.vue'
+import LibraryView from './components/LibraryView.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import WaveDecks from './components/WaveDecks.vue'
@@ -46,7 +47,7 @@ const state = ref<PlayerState>({
   upcoming: [],
   error: null,
 })
-const view = ref<'music' | 'lights' | 'settings'>('music')
+const view = ref<'music' | 'library' | 'lights' | 'settings'>('music')
 /** Crossfader position between deck A (0) and B (1), from the waveform decks (#198). */
 const fader = ref(0)
 /** Deck lanes A/B and the tempo range, for the deck mixer (#240). */
@@ -188,6 +189,8 @@ const add = (newIds: string[]) => updatePlaylist([...ids(), ...newIds])
 const remove = (i: number) => updatePlaylist(ids().filter((_, j) => j !== i))
 const move = (from: number, to: number) => updatePlaylist(moveItem(ids(), from, to))
 const insert = (id: string, index: number) => updatePlaylist(insertItem(ids(), id, index))
+// Library tab (#291): right after the playing song (or first when nothing plays).
+const playNext = (id: string) => insert(id, (state.value.current ?? -1) + 1)
 const useAi = (newIds: string[], mode: 'replace' | 'append') => {
   const current = state.value.current !== null ? state.value.playlist[state.value.current]?.id : undefined
   // Keep the playing song first when replacing, so music does not stop.
@@ -212,6 +215,18 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           @click="view = 'music'"
         >
           <ViewIcon name="music" /><span v-if="waitingWishes && view !== 'music'" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
+        </button>
+        <button
+          type="button"
+          class="has-tip"
+          data-tip-below
+          :aria-pressed="view === 'library'"
+          :aria-label="t('desktop.libraryView')"
+          :data-tip="t('desktop.libraryView')"
+          data-testid="open-library"
+          @click="view = 'library'"
+        >
+          <ViewIcon name="library" />
         </button>
         <button
           type="button"
@@ -319,7 +334,17 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" :crossfade-secs="state.crossfadeSecs" :can-next="state.playlist.length > 0" @crossfade="engine.setCrossfade" @next="engine.next('fade')" />
       </div>
     </section>
-    <main v-if="view === 'lights'" class="lights-main">
+    <main v-if="view === 'library'" class="library-main">
+      <LibraryView
+        :tracks="library"
+        :in-playlist="inPlaylist"
+        @next="playNext"
+        @end="(id) => add([id])"
+        @open-sound="openSettings('audio')"
+        @open-library-settings="openSettings('library')"
+      />
+    </main>
+    <main v-else-if="view === 'lights'" class="lights-main">
       <LightView />
     </main>
     <main v-else-if="view === 'settings'" class="settings-main">
@@ -396,6 +421,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 main { flex: 1; min-height: 0; min-width: 0; }
 .settings-main { display: flex; padding: 0.75rem; }
 .lights-main { display: flex; }
+.library-main { display: flex; flex: 1; min-height: 0; }
 /* Deck (#242): waves on top, deck A | mixer | deck B under them, 1px lines instead of gaps. */
 .deck { display: flex; flex-direction: column; gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
 .deck :deep(.deck-waves) { border: 0; border-radius: 0; box-shadow: none; }

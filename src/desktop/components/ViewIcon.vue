@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Icons of the top bar (#284): the views music, lights and settings as line
-// icons, and the filled skip-forward symbol of "fade to next".
-export type ViewIconName = 'music' | 'lights' | 'settings' | 'next'
+// icons (and the library, #291), and the filled skip-forward symbol of "fade to next".
+export type ViewIconName = 'music' | 'library' | 'lights' | 'settings' | 'next'
 defineProps<{ name: ViewIconName }>()
 </script>
 
@@ -16,6 +16,11 @@ defineProps<{ name: ViewIconName }>()
       <path d="M9 18V5l11-2v13" />
       <circle cx="6" cy="18" r="3" />
       <circle cx="17" cy="16" r="3" />
+    </template>
+    <template v-else-if="name === 'library'">
+      <path d="M4 4v16M8.5 4v16" />
+      <path d="M13 4.5l4.5 15.5" />
+      <path d="M19.5 4v16" />
     </template>
     <template v-else-if="name === 'lights'">
       <rect x="3" y="8" width="9" height="6" rx="1.5" transform="rotate(-25 7.5 11)" />

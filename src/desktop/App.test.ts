@@ -66,12 +66,12 @@ describe('desktop App', () => {
     w.unmount()
   })
 
-  it('shows the views as icons with their name, without the logo (#284)', async () => {
+  it('shows the views as icons with their name, without the logo (#284, library #291)', async () => {
     const w = mount(App)
     await flushPromises()
     const views = w.findAll('nav.views button')
-    expect(views.map((b) => b.attributes('data-testid'))).toEqual(['open-music', 'open-lights', 'open-settings'])
-    expect(views.map((b) => b.attributes('data-tip'))).toEqual(['Music', 'Lights', 'Settings'])
+    expect(views.map((b) => b.attributes('data-testid'))).toEqual(['open-music', 'open-library', 'open-lights', 'open-settings'])
+    expect(views.map((b) => b.attributes('data-tip'))).toEqual(['Music', 'Library', 'Lights', 'Settings'])
     for (const b of views) {
       expect(b.find('svg').exists()).toBe(true)
       expect(b.attributes('aria-label')).toBe(b.attributes('data-tip'))

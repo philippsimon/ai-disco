@@ -123,6 +123,8 @@ type Held = (Vec<Look>, Vec<Look>, Selection);
 
 pub struct LightShow {
     analyses: Mutex<HashMap<String, Arc<Analysis>>>,
+    /// Tempos shown in the library view, by track id (#291).
+    bpms: Mutex<HashMap<String, f64>>,
     /// Analyses of the part of a song analysed so far, while its analysis
     /// runs (#229), with the span of the song they cover.
     partials: Mutex<HashMap<String, Partial>>,
@@ -257,6 +259,7 @@ impl LightShow {
             calm: Mutex::new(None),
             seen_transitions: Mutex::new(0),
             analyses: Mutex::new(HashMap::new()),
+            bpms: Mutex::new(HashMap::new()),
             analyzing: Mutex::new(Vec::new()),
             cache: cache_dir.map(AnalysisCache::new),
             config: Mutex::new(config),
@@ -345,6 +348,21 @@ impl LightShow {
         let a = Arc::new(self.cache.as_ref()?.get(&track.path)?);
         lock(&self.analyses).insert(track.id.clone(), a.clone());
         Some(a)
+    }
+
+    /// Tempo of an analysed song for the library view (#291), from memory
+    /// or the analysis cache, without keeping the whole analysis in memory.
+    pub fn cached_bpm(&self, track: &Track) -> Option<f64> {
+        if let Some(bpm) = lock(&self.bpms).get(&track.id) {
+            return Some(*bpm);
+        }
+        let bpm = match self.analysis(&track.id) {
+            Some(a) => a.display_bpm(),
+            None => self.cache.as_ref()?.get(&track.path)?.display_bpm(),
+        }?;
+        let bpm = (bpm * 10.0).round() / 10.0;
+        lock(&self.bpms).insert(track.id.clone(), bpm);
+        Some(bpm)
     }
 
     /// True when the song's analysis is in memory or on disk.
