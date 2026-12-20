@@ -12,6 +12,7 @@ use crate::analysis::Analysis;
 use crate::cue::CueError;
 use crate::engine::{lock, Engine};
 use crate::mixer::{DeckControl, RunningDeck};
+use crate::strip::StripParams;
 
 /// Deck settings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +20,36 @@ use crate::mixer::{DeckControl, RunningDeck};
 pub struct DeckSettings {
     /// Largest tempo change of the tempo control, in percent (±).
     pub tempo_range_pct: f64,
+    /// The DJ's main volume in dB (#242).
+    pub main_db: f32,
+    /// EQ with a mid knob (three bands) instead of high and low (#242).
+    pub three_band: bool,
+}
+
+/// Main volume range in dB.
+pub const MAIN_MIN_DB: f32 = -40.0;
+pub const MAIN_MAX_DB: f32 = 0.0;
+
+/// The mixer as the desktop shows it (#242), polled several times a second.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MixerStatus {
+    pub main_db: f32,
+    pub phones_db: f64,
+    /// The master plays on the headphones (MASTER button).
+    pub master_cue: bool,
+    pub three_band: bool,
+    /// Output level, left and right (1.0 = full scale).
+    pub main_level: [f32; 2],
+    /// Level of each running deck before its channel fader.
+    pub decks: Vec<DeckLevel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckLevel {
+    pub track_id: String,
+    pub level: f32,
 }
 
 pub const DEFAULT_TEMPO_RANGE_PCT: f64 = 8.0;
@@ -31,6 +62,8 @@ impl Default for DeckSettings {
     fn default() -> Self {
         Self {
             tempo_range_pct: DEFAULT_TEMPO_RANGE_PCT,
+            main_db: 0.0,
+            three_band: false,
         }
     }
 }
@@ -42,6 +75,11 @@ impl DeckSettings {
                 .clamp(MIN_TEMPO_RANGE_PCT, MAX_TEMPO_RANGE_PCT)
         } else {
             DEFAULT_TEMPO_RANGE_PCT
+        };
+        self.main_db = if self.main_db.is_finite() {
+            self.main_db.clamp(MAIN_MIN_DB, MAIN_MAX_DB)
+        } else {
+            0.0
         };
         self
     }
@@ -142,6 +180,13 @@ impl Engine {
     pub fn set_deck_settings(&self, s: DeckSettings) {
         let s = s.clamped();
         self.update_settings(|x| x.decks = s.clone());
+        {
+            let mut mix = lock(self.player.mixer());
+            mix.main_target = crate::loudness::db_to_gain(s.main_db as f64);
+            if mix.three_band() != s.three_band {
+                mix.set_three_band(s.three_band);
+            }
+        }
         // Tempos beyond a smaller range come back into it.
         let max = s.tempo_range_pct / 100.0;
         let mut mix = lock(self.player.mixer());
@@ -185,6 +230,54 @@ impl Engine {
         let mut c = mix.controls(track_id);
         c.trim_db = db.clamp(-TRIM_RANGE_DB, TRIM_RANGE_DB);
         mix.set_controls(track_id, c);
+    }
+
+    /// Sets a deck's EQ, filter and channel fader (#242).
+    pub fn deck_strip(&self, track_id: &str, p: StripParams) {
+        let mut mix = lock(self.player.mixer());
+        let mut c = mix.controls(track_id);
+        c.strip = p.clamped();
+        mix.set_controls(track_id, c);
+    }
+
+    /// The DJ's main volume in dB (−40..0).
+    pub fn set_main_volume(&self, db: f32) {
+        let mut s = self.deck_settings();
+        s.main_db = db;
+        self.set_deck_settings(s);
+    }
+
+    /// Headphone volume in dB (−40..0).
+    pub fn set_phones_volume(&self, db: f64) {
+        let mut s = self.cue_settings();
+        s.volume_db = if db.is_finite() { db } else { 0.0 };
+        self.set_cue_settings(s);
+    }
+
+    /// The MASTER button: the master mix on the headphones too.
+    pub fn master_cue(&self, on: bool) -> Result<(), DeckError> {
+        self.cue.listen_master(on, &self.settings().cue)?;
+        Ok(())
+    }
+
+    pub fn mixer_status(&self) -> MixerStatus {
+        let s = self.settings();
+        let mix = lock(self.player.mixer());
+        MixerStatus {
+            main_db: s.decks.main_db,
+            phones_db: s.cue.volume_db,
+            master_cue: self.cue.master_on(),
+            three_band: s.decks.three_band,
+            main_level: mix.main_level(),
+            decks: mix
+                .running()
+                .into_iter()
+                .map(|d| DeckLevel {
+                    track_id: d.track_id,
+                    level: d.level,
+                })
+                .collect(),
+        }
     }
 
     /// Locks (or releases) a deck to the other deck's tempo and beats.
@@ -428,14 +521,20 @@ mod tests {
     fn settings_keep_the_range_sane() {
         let s = DeckSettings {
             tempo_range_pct: 200.0,
+            main_db: 9.0,
+            ..Default::default()
         }
         .clamped();
         assert_eq!(s.tempo_range_pct, MAX_TEMPO_RANGE_PCT);
+        assert_eq!(s.main_db, MAIN_MAX_DB);
         let s = DeckSettings {
             tempo_range_pct: f64::NAN,
+            main_db: f32::NAN,
+            ..Default::default()
         }
         .clamped();
         assert_eq!(s.tempo_range_pct, DEFAULT_TEMPO_RANGE_PCT);
+        assert_eq!(s.main_db, 0.0);
         assert_eq!(DeckSettings::default().tempo_range_pct, 8.0);
     }
 

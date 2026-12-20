@@ -147,6 +147,8 @@ pub struct DeckWave {
     /// The DJ's deck controls (#240): tempo in percent, gain trim in dB.
     pub tempo_pct: f64,
     pub trim_db: f32,
+    /// EQ, filter and channel fader (#242).
+    pub strip: crate::strip::StripParams,
     /// Locked to the other deck's tempo and beats.
     pub synced: bool,
     /// Plays on the headphones.
@@ -251,6 +253,7 @@ impl Engine {
                 bpm,
                 tempo_pct: (c.tempo - 1.0) * 100.0,
                 trim_db: c.trim_db,
+                strip: c.strip,
                 synced,
                 cue,
                 early: run.is_some_and(|d| d.early),
