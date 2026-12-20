@@ -14,6 +14,7 @@
 
 ### Bug fixes
 
+* **stems:** separate a song only once, whatever model made its stems ([#293](https://github.com/philippsimon/ai-disco/pull/293))
 * **engine:** switch stems from the Inpulse 200 pads ([#294](https://github.com/philippsimon/ai-disco/pull/294))
 * **desktop:** stem buttons in their own row ([#289](https://github.com/philippsimon/ai-disco/pull/289))
 * **desktop:** icons instead of text in the top bar ([#285](https://github.com/philippsimon/ai-disco/pull/285))
