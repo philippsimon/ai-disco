@@ -14,6 +14,7 @@
 
 ### Bug fixes
 
+* **engine:** switch stems from the Inpulse 200 pads ([#294](https://github.com/philippsimon/ai-disco/pull/294))
 * **desktop:** stem buttons in their own row ([#289](https://github.com/philippsimon/ai-disco/pull/289))
 * **desktop:** icons instead of text in the top bar ([#285](https://github.com/philippsimon/ai-disco/pull/285))
 * **desktop:** side tabs reach up to the top bar in the compact layout ([#287](https://github.com/philippsimon/ai-disco/pull/287))
