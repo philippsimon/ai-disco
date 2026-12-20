@@ -646,6 +646,8 @@ const es: Messages = {
         onAir: "Este deck suena en los altavoces; CUE solo funciona en el otro deck.",
         noHotCue: "Este hot cue aún no existe; espera al análisis.",
         youtubeJump: "Las canciones de YouTube no pueden saltar a un hot cue.",
+        fading: "Espera a que termine el fundido.",
+        noNext: "No hay más canciones en la lista.",
       },
     },
     mixer: {
@@ -679,6 +681,8 @@ const es: Messages = {
       mixOutTip: "Salir de la canción actual en esta posición",
       autoCuesTip: "Dejar que la app elija dónde entra y sale la canción",
       hotCueTip: "Saltar al hot cue {n}",
+      loadNext: "Cargar siguiente",
+      loadSoon: "Pronto se carga aquí la siguiente canción",
     },
     overview: {
       parts: "Partes de la canción",

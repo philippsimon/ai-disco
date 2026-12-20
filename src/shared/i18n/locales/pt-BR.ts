@@ -646,6 +646,8 @@ const ptBR: Messages = {
         onAir: "Este deck toca nas caixas; CUE só funciona no outro deck.",
         noHotCue: "Este hot cue ainda não existe; espere a análise.",
         youtubeJump: "Músicas do YouTube não podem pular para um hot cue.",
+        fading: "Espere a transição terminar.",
+        noNext: "Não há próxima música na playlist.",
       },
     },
     mixer: {
@@ -679,6 +681,8 @@ const ptBR: Messages = {
       mixOutTip: "Sair da música atual nesta posição",
       autoCuesTip: "Deixar o app escolher onde a música entra e sai",
       hotCueTip: "Pular para o hot cue {n}",
+      loadNext: "Carregar próxima",
+      loadSoon: "A próxima música será carregada aqui em breve",
     },
     overview: {
       parts: "Partes da música",

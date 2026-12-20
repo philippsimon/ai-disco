@@ -646,6 +646,8 @@ const de: Messages = {
         onAir: "Dieses Deck läuft auf den Boxen; CUE geht nur beim anderen Deck.",
         noHotCue: "Diesen Hot Cue gibt es noch nicht; warte auf die Analyse.",
         youtubeJump: "YouTube-Songs können nicht zu einem Hot Cue springen.",
+        fading: "Warte, bis die Überblendung fertig ist.",
+        noNext: "In der Playlist kommt kein weiteres Lied.",
       },
     },
     mixer: {
@@ -679,6 +681,8 @@ const de: Messages = {
       mixOutTip: "Den laufenden Song an dieser Stelle ausblenden",
       autoCuesTip: "Die App wählt, wo der Song ein- und ausgeblendet wird",
       hotCueTip: "Zu Hot Cue {n} springen",
+      loadNext: "Nächstes Lied laden",
+      loadSoon: "Hier wird gleich das nächste Lied geladen",
     },
     overview: {
       parts: "Songteile",

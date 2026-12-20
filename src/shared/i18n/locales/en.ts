@@ -655,6 +655,8 @@ const en = {
         onAir: "This deck plays on the speakers; CUE only works on the other deck.",
         noHotCue: "This hot cue is not there yet; wait for the analysis.",
         youtubeJump: "YouTube songs can't jump to a hot cue.",
+        fading: "Wait until the crossfade has ended.",
+        noNext: "There is no next song in the playlist.",
       },
     },
     mixer: {
@@ -688,6 +690,8 @@ const en = {
       mixOutTip: "Mix out of the playing song at this position",
       autoCuesTip: "Let the app choose where the song mixes in and out",
       hotCueTip: "Jump to hot cue {n}",
+      loadNext: "Load next song",
+      loadSoon: "The next song loads here soon",
     },
     overview: {
       parts: "Song parts",
