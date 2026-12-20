@@ -354,6 +354,11 @@ pub struct Mixer {
     /// Deck that is (or becomes, after a fade) the audible one.
     active: usize,
     fade: Option<Fade>,
+    /// How far the DJ pulled the crossfader away from the playing deck while
+    /// the other side has nothing running (0..1, #261): only mutes it.
+    away: f32,
+    /// Gain from `away` applied right now (glides).
+    away_gain: f32,
     pending: Option<Pending>,
     pub paused: bool,
     pub master_gain: f32,
@@ -424,6 +429,8 @@ impl Mixer {
             main_peak: [Peak::default(); 2],
             tap_out: None,
             tap_in: None,
+            away: 0.0,
+            away_gain: 1.0,
         }
     }
 
@@ -518,8 +525,11 @@ impl Mixer {
             let (Some(id), Some(pcm)) = (&d.track_id, &d.pcm) else {
                 continue;
             };
-            let on_air = i == self.active || self.fade.is_some();
-            if !on_air && !d.early {
+            // A parked fade's silent deck counts as an early started one
+            // (#261): it is not on the speakers and PLAY holds it.
+            let parked = i != self.active && self.parked();
+            let on_air = i == self.active || (self.fade.is_some() && !parked);
+            if !on_air && !d.early && !parked {
                 continue;
             }
             out.push(RunningDeck {
@@ -529,7 +539,7 @@ impl Mixer {
                 speed: d.speed,
                 bend: d.bend,
                 on_air,
-                early: d.early,
+                early: d.early || parked,
                 held: d.held,
                 duration: pcm.duration_secs(),
                 level: d.peak.level,
@@ -560,7 +570,7 @@ impl Mixer {
     /// Pauses (true) or continues the early started idle deck.
     pub fn hold_early(&mut self, held: bool) {
         let idle = 1 - self.active;
-        if self.decks[idle].early {
+        if self.decks[idle].early || self.parked() {
             self.decks[idle].held = held;
         }
     }
@@ -591,8 +601,10 @@ impl Mixer {
             self.set_manual(1.0 - amount);
         } else if !fading && self.takes_early(id) {
             if amount <= 0.0 {
+                self.away = 0.0;
                 return self.active_deck().track_id.clone();
             }
+            self.away = 0.0;
             self.pending = None;
             let d = &mut self.decks[idle];
             d.early = false;
@@ -600,6 +612,8 @@ impl Mixer {
             self.active = idle;
             self.transitions += 1;
             self.last_style = TransitionStyle::Blend;
+            // A new transition takes the crossfader over (#261).
+            self.away = 0.0;
             self.fade = Some(Fade {
                 length: MANUAL_FADE_FRAMES,
                 done: 0,
@@ -607,11 +621,21 @@ impl Mixer {
                 manual: true,
             });
             self.set_manual(amount);
+        } else if !fading
+            && self.active_deck().track_id.is_some()
+            && id != self.active_deck().track_id.as_deref()
+        {
+            // Nothing runs on the other side (#261): the crossfader only
+            // turns the playing deck down, no song loads, no warning.
+            self.away = amount as f32;
+            return self.active_deck().track_id.clone();
         } else {
             return None;
         }
         match self.fade {
-            Some(f) if f.done >= f.length => self.complete_fade(),
+            // All the way over (#261): the other deck goes silent but keeps
+            // its song; the fade stays "parked" until that song ends, the
+            // DJ moves back or the automix needs the deck.
             Some(f) if f.done == 0 => {
                 // All the way back: the incoming song keeps running silently.
                 self.fade = None;
@@ -621,6 +645,36 @@ impl Mixer {
             _ => {}
         }
         self.active_deck().track_id.clone()
+    }
+
+    /// A hand-made fade pulled all the way over: the outgoing deck is silent
+    /// but keeps its song (#261).
+    pub fn parked(&self) -> bool {
+        self.fade.is_some_and(|f| f.manual && f.done >= f.length)
+    }
+
+    /// Ends a parked fade: the silent outgoing deck is emptied, so the
+    /// automix (or the DJ's "load next song") can use it.
+    pub fn release_parked(&mut self) -> bool {
+        if self.parked() {
+            self.complete_fade();
+            return true;
+        }
+        false
+    }
+
+    /// The crossfader as the DJ sees it (#261): the song it comes from and
+    /// how far it is towards the other side (0..1). During a fade that is
+    /// the outgoing song and the fade's progress; else the playing song and
+    /// how far the DJ pulled it away from it.
+    pub fn crossfader(&self) -> (Option<String>, f32) {
+        match self.fade {
+            Some(f) => (
+                self.decks[1 - self.active].track_id.clone(),
+                (f.done as f32 / f.length.max(1) as f32).min(1.0),
+            ),
+            None => (self.active_deck().track_id.clone(), self.away),
+        }
     }
 
     /// Sets the progress (0..1) of the running fade and hands it to the DJ.
@@ -742,7 +796,7 @@ impl Mixer {
     pub fn loaded(&self) -> Vec<LoadedDeck> {
         let (g_in, g_out) = match self.fade {
             Some(f) => style_gains(f.style, (f.done as f32 / f.length.max(1) as f32).min(1.0)),
-            None => (1.0, 0.0),
+            None => (self.away_gain, 0.0),
         };
         let rate = self.rate.max(1) as f64;
         let mut out = Vec::new();
@@ -888,6 +942,8 @@ impl Mixer {
         }
         self.transitions += 1;
         self.last_style = p.style;
+        // A new transition takes the crossfader over (#261).
+        self.away = 0.0;
         self.fade = Some(Fade {
             length: p.length,
             done: 0,
@@ -901,6 +957,7 @@ impl Mixer {
     /// caller must not seek it back to the song's start).
     pub fn play_now(&mut self, track_id: String, pcm: Arc<Pcm>) -> bool {
         self.fade = None;
+        self.away = 0.0;
         self.pending = None;
         let other = 1 - self.active;
         if self.takes_early(Some(&track_id)) {
@@ -956,6 +1013,8 @@ impl Mixer {
             return;
         }
         self.active = next;
+        // A new transition takes the crossfader over (#261).
+        self.away = 0.0;
         self.fade = Some(Fade {
             length: ((secs * self.rate as f64) as usize).max(1),
             done: 0,
@@ -1010,10 +1069,19 @@ impl Mixer {
                 None => (TransitionStyle::Blend, 1.0),
             };
             // Equal-power curves keep the perceived loudness constant.
+            let away_target = if fading {
+                1.0
+            } else {
+                (self.away.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).cos()
+            };
+            if self.away_gain != away_target {
+                let diff = away_target - self.away_gain;
+                self.away_gain += diff.clamp(-glide_step * 8.0, glide_step * 8.0);
+            }
             let (g_in, g_out) = if fading {
                 style_gains(style, t)
             } else {
-                (1.0, 0.0)
+                (self.away_gain, 0.0)
             };
             if fading && style == TransitionStyle::Brake {
                 // The outgoing turntable slows to a stop within 30 % of the fade.
@@ -1116,7 +1184,7 @@ impl Mixer {
             if let Some(fade) = self.fade {
                 // A hand-made fade also ends when the outgoing song does.
                 let out_done = fade.manual && self.decks[1 - self.active].remaining_frames() == 0;
-                if fade.done >= fade.length || out_done {
+                if (!fade.manual && fade.done >= fade.length) || out_done {
                     self.complete_fade();
                 }
             }
@@ -1652,8 +1720,14 @@ mod tests {
     fn crossfader_by_hand_mixes_in_and_back() {
         let mut m = Mixer::new(100);
         m.play_now("a".into(), constant(1.0, 10_000));
-        // Nothing runs early: nothing to fade to.
-        assert_eq!(m.crossfade_manual("b", 0.5), None);
+        // Nothing runs on the other side: the crossfader only turns A
+        // down (#261), no error.
+        assert_eq!(m.crossfade_manual("b", 1.0).as_deref(), Some("a"));
+        let out = render_frames(&mut m, 300);
+        assert!(out[2 * 299].abs() < 0.01, "{}", out[2 * 299]);
+        assert_eq!(m.crossfader(), (Some("a".into()), 1.0));
+        assert_eq!(m.crossfade_manual("b", 0.0).as_deref(), Some("a"));
+        render_frames(&mut m, 300);
         m.start_early("b".into(), constant(1.0, 10_000), 0.0);
         assert_eq!(m.crossfade_manual("b", 0.5).as_deref(), Some("b"));
         let out = render_frames(&mut m, 300);
@@ -1665,8 +1739,19 @@ mod tests {
         assert!(!m.is_fading());
         let b = m.running().into_iter().find(|d| d.track_id == "b").unwrap();
         assert!(b.early && b.position > 2.9);
-        // All the way to B ends the fade.
+        // All the way to B only mutes A (#261): A keeps its song, held
+        // apart like an early start, and nothing loads in its place.
         assert_eq!(m.crossfade_manual("b", 1.0).as_deref(), Some("b"));
+        render_frames(&mut m, 100);
+        assert!(m.parked());
+        let a = m.running().into_iter().find(|d| d.track_id == "a").unwrap();
+        assert!(a.early && !a.on_air);
+        assert_eq!(m.crossfader(), (Some("a".into()), 1.0));
+        // And back again.
+        assert_eq!(m.crossfade_manual("a", 0.5).as_deref(), Some("b"));
+        assert!(!m.parked() && m.is_fading());
+        assert_eq!(m.crossfade_manual("a", 0.0).as_deref(), Some("b"));
+        assert!(m.release_parked());
         assert!(!m.is_fading());
         assert_eq!(m.running().len(), 1);
     }

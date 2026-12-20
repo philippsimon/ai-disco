@@ -644,6 +644,8 @@ const it: Messages = {
         noDevice: "Scegli prima un'uscita cuffie in Impostazioni > Audio.",
         generic: "Deck: {error}",
         onAir: "Questo deck suona sulle casse; CUE funziona solo sull'altro deck.",
+        fading: "Aspetta che la dissolvenza sia finita.",
+        noNext: "Nella playlist non c'è un brano successivo.",
       },
     },
     mixer: {
@@ -676,6 +678,8 @@ const it: Messages = {
       tempoTip: "Tempo del deck. Doppio clic per il tempo originale.",
       mixOutTip: "Esci dal brano in corso in questo punto",
       autoCuesTip: "Lascia scegliere all'app dove il brano entra ed esce",
+      loadNext: "Carica successivo",
+      loadSoon: "Qui tra poco si carica il brano successivo",
     },
     overview: {
       parts: "Parti del brano",

@@ -8,7 +8,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { MixerStatus, StripParams } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { crossfadeTarget, type Lane } from '../wave'
+import { approach, crossfadeTarget, crossfaderFrom, type Lane } from '../wave'
+import { crossfaderPos, mixerStatus } from '../mixerStore'
 import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
 import Knob from './Knob.vue'
 
@@ -32,6 +33,7 @@ const status = ref<MixerStatus | null>(null)
 let timer: ReturnType<typeof setInterval> | undefined
 async function poll() {
   status.value = await engine.mixerStatus().catch(() => status.value)
+  mixerStatus.value = status.value
 }
 onMounted(() => {
   void poll()
@@ -202,7 +204,28 @@ onUnmounted(() => observer?.disconnect())
 
 // Crossfader.
 const faderDrag = ref<number | null>(null)
-const faderPos = computed(() => faderDrag.value ?? props.fader)
+/** Where the engine says the crossfader is (#261), else from the mix volumes. */
+const faderTarget = computed(() => crossfaderFrom(props.lanes, status.value?.crossfadeFrom, status.value?.crossfade, props.fader))
+/** Shown position: follows the target smoothly, so an automatic crossfade glides instead of jumping (#261). */
+const faderShown = ref(props.fader)
+let faderFrame = 0
+let faderAt = 0
+function glideFader(now: number) {
+  faderFrame = requestAnimationFrame(glideFader)
+  const dt = faderAt ? now - faderAt : 16
+  faderAt = now
+  faderShown.value = faderDrag.value ?? approach(faderShown.value, faderTarget.value, dt)
+  crossfaderPos.value = faderShown.value
+}
+const gliding = ref(false)
+onMounted(() => {
+  if (typeof requestAnimationFrame !== 'function') return
+  faderShown.value = faderTarget.value
+  gliding.value = true
+  faderFrame = requestAnimationFrame(glideFader)
+})
+onUnmounted(() => cancelAnimationFrame(faderFrame))
+const faderPos = computed(() => faderDrag.value ?? (gliding.value ? faderShown.value : faderTarget.value))
 function moveFader(pos: number) {
   faderDrag.value = pos
   const target = crossfadeTarget(props.lanes, pos)

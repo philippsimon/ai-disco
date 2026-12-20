@@ -644,6 +644,8 @@ const fr: Messages = {
         noDevice: "Choisissez d'abord une sortie casque dans Réglages > Son.",
         generic: "Platine : {error}",
         onAir: "Ce deck joue sur les enceintes ; CUE ne marche que sur l'autre deck.",
+        fading: "Attends la fin du fondu enchaîné.",
+        noNext: "Il n'y a plus de morceau dans la playlist.",
       },
     },
     mixer: {
@@ -676,6 +678,8 @@ const fr: Messages = {
       tempoTip: "Tempo du deck. Double clic pour le tempo d'origine.",
       mixOutTip: "Sortir du morceau en cours à cette position",
       autoCuesTip: "Laisser l'app choisir où le morceau entre et sort",
+      loadNext: "Charger le suivant",
+      loadSoon: "Le morceau suivant se charge bientôt ici",
     },
     overview: {
       parts: "Parties du morceau",
