@@ -32,16 +32,16 @@
     {
       "version": "0.5.0",
       "title": "Plug in your DJ controller",
-      "summary": "The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run.",
-      "features": ["inpulse"],
-      "issues": [235, 238]
+      "summary": "The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run. On screen, both decks become real DJ players with tempo, sync, headphone cue and a mixer with EQ and filter, plus an overview of each song with hot cues.",
+      "features": ["inpulse", "djdecks", "djmixer", "songoverview"],
+      "issues": [235, 238, 240, 242, 249]
     },
     {
       "version": "0.6.0",
-      "title": "Real DJ decks",
-      "summary": "Both decks get tempo faders, gain, sync, headphone cue and a crossfader you move by hand: start the next song early, line it up on the headphones and mix it in yourself.",
-      "features": ["djdecks", "djmixer", "songoverview"],
-      "issues": [240, 242, 243, 251]
+      "title": "Stems and hot cue pads",
+      "summary": "Split each song into vocals, melody, bass and drums per deck, jump to hot cues with pads and control the new mixer from the Inpulse 200 MK2.",
+      "features": [],
+      "issues": [243, 244, 245, 251]
     }
   ],
   "later": {

@@ -36,16 +36,16 @@ Harmonic and effect-rich transitions, AI VJ clip mixes and a live camera, plus f
 
 ## v0.5.0: Plug in your DJ controller
 
-The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run.
+The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and cut on its buttons, and your light sets on the FX and Sampler pads, which light up while they run. On screen, both decks become real DJ players with tempo, sync, headphone cue and a mixer with EQ and filter, plus an overview of each song with hot cues.
 
-- Issues: [#235](https://github.com/philippsimon/ai-disco/issues/235), [#238](https://github.com/philippsimon/ai-disco/issues/238)
+- Issues: [#235](https://github.com/philippsimon/ai-disco/issues/235), [#238](https://github.com/philippsimon/ai-disco/issues/238), [#240](https://github.com/philippsimon/ai-disco/issues/240), [#242](https://github.com/philippsimon/ai-disco/issues/242), [#249](https://github.com/philippsimon/ai-disco/issues/249)
 - Milestone: [v0.5.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.5.0)
 
-## v0.6.0: Real DJ decks
+## v0.6.0: Stems and hot cue pads
 
-Both decks get tempo faders, gain, sync, headphone cue and a crossfader you move by hand: start the next song early, line it up on the headphones and mix it in yourself.
+Split each song into vocals, melody, bass and drums per deck, jump to hot cues with pads and control the new mixer from the Inpulse 200 MK2.
 
-- Issues: [#240](https://github.com/philippsimon/ai-disco/issues/240), [#242](https://github.com/philippsimon/ai-disco/issues/242), [#243](https://github.com/philippsimon/ai-disco/issues/243), [#251](https://github.com/philippsimon/ai-disco/issues/251)
+- Issues: [#243](https://github.com/philippsimon/ai-disco/issues/243), [#244](https://github.com/philippsimon/ai-disco/issues/244), [#245](https://github.com/philippsimon/ai-disco/issues/245), [#251](https://github.com/philippsimon/ai-disco/issues/251)
 - Milestone: [v0.6.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.6.0)
 
 ## Later

@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "ai-disco"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ai-disco-engine",
  "serde",
@@ -81,7 +81,7 @@ dependencies = [
 
 [[package]]
 name = "ai-disco-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anthropic",
  "axum",
