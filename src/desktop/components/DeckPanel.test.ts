@@ -12,6 +12,7 @@ vi.mock('../engine', () => ({
   deckCuePoint: vi.fn(async () => undefined),
   deckHotCue: vi.fn(async () => undefined),
   deckLoadNext: vi.fn(async () => undefined),
+  deckStem: vi.fn(async () => undefined),
 }))
 
 const deck = (trackId: string, extra: Partial<DeckWave> = {}): DeckWave => ({
@@ -148,5 +149,16 @@ describe('DeckPanel', () => {
     await w.get('[data-testid=sync-b]').trigger('click')
     await flushPromises()
     expect(w.get('[role=alert]').text()).toContain('wait for the analysis')
+  })
+
+  it('puts the stem buttons in their own row under the player buttons (#288)', () => {
+    const w = mountPanel(lane('a', deck('a', { stems: [true, true, true, true] }), 'playing'))
+    const row = w.get('.stem-row')
+    expect(row.find('[data-testid=stem-a-vocals]').exists()).toBe(true)
+    expect(w.get('.controls').find('[data-testid^=stem-]').exists()).toBe(false)
+    expect(w.get('.controls').find('[data-testid=pad-a-1]').exists()).toBe(true)
+    expect(row.element.previousElementSibling?.classList.contains('controls')).toBe(true)
+    const none = mountPanel(lane('a', deck('a'), 'playing'))
+    expect(none.find('.stem-row').exists()).toBe(false)
   })
 })
