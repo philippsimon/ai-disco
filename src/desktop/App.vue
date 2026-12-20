@@ -196,7 +196,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'tabs-top': view === 'music' && !deckView.channels }">
     <header class="top">
       <div class="brand">
         <span class="logo" aria-hidden="true"><i /><i /><i /></span>
@@ -386,6 +386,20 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .deck.compact { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .deck.compact .deck-row { grid-row: 1; grid-column: 1; grid-template-columns: auto auto auto; }
 .deck.compact .deck-waves { grid-row: 1; grid-column: 2; block-size: auto; }
+/* Compact layout (#286, draft A): the side tabs reach up to the top bar, the
+   deck and the playlist share the left column. main.music dissolves into the
+   app grid so its two columns become columns of the whole window. */
+.app.tabs-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+}
+.tabs-top > .top { grid-row: 1; grid-column: 1 / -1; }
+.tabs-top > .warn { grid-column: 1 / -1; }
+.tabs-top > .deck { grid-row: 4; grid-column: 1; }
+.tabs-top > .music { display: contents; }
+.tabs-top .playlist { grid-row: 5; grid-column: 1; min-height: 0; }
+.tabs-top .add { grid-row: 4 / 6; grid-column: 2; border-inline-start: 1px solid var(--border); }
 .live-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .view-toggles { display: flex; gap: 0.2rem; }
 .view-toggles button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.8rem; color: var(--muted); }
@@ -415,7 +429,7 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tabs .tab[aria-selected='true'] { background: transparent; color: var(--text); box-shadow: inset 0 -3px var(--accent); }
 .tab-badge { position: absolute; inset-block-start: 0.2rem; inset-inline-start: calc(50% + 0.35rem); background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.35rem; font-size: 0.68rem; font-weight: 700; line-height: 1.15rem; }
 @media (max-width: 1179px) {
-  .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+  .music, .app.tabs-top { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
@@ -423,5 +437,10 @@ main { flex: 1; min-height: 0; min-width: 0; }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'playlist' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :not(.segmented) { min-height: 18rem; }
+  /* Too narrow for two columns: back to the stacked layout. */
+  .app.tabs-top { display: flex; }
+  .tabs-top > .music { display: grid; }
+  .tabs-top .playlist { grid-area: playlist; }
+  .tabs-top .add { grid-area: add; border-inline-start: 0; }
 }
 </style>
