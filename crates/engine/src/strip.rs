@@ -31,7 +31,10 @@ pub struct StripParams {
     /// EQ in dB: low, mid, high. The mid band is ignored with two bands.
     pub eq_db: [f32; 3],
     /// −1 (low-pass, darkest) … 0 (off) … 1 (high-pass, thinnest).
+    /// As stem filter: −1 (no vocals) … 0 … 1 (no instruments).
     pub filter: f32,
+    /// The filter knob turns stems down instead of filtering (#295).
+    pub stem: bool,
 }
 
 impl Default for StripParams {
@@ -40,6 +43,7 @@ impl Default for StripParams {
             volume: 1.0,
             eq_db: [0.0; 3],
             filter: 0.0,
+            stem: false,
         }
     }
 }
@@ -303,7 +307,7 @@ impl ChannelStrip {
             self.align_low[c].set(b, rate);
         }
         let f = self.params.filter;
-        self.mode = if f.abs() < FILTER_DEAD {
+        self.mode = if f.abs() < FILTER_DEAD || self.params.stem {
             FilterMode::Off
         } else if f < 0.0 {
             FilterMode::Low
@@ -474,11 +478,24 @@ mod tests {
     }
 
     #[test]
+    fn the_stem_filter_leaves_the_sound_unfiltered() {
+        let mut s = ChannelStrip::new(44_100);
+        let p = StripParams {
+            filter: -0.8,
+            stem: true,
+            ..Default::default()
+        };
+        s.jump(p, false);
+        assert_eq!(s.process([0.3, -0.2]), [0.3, -0.2]);
+    }
+
+    #[test]
     fn params_are_clamped_and_fader_has_an_audio_taper() {
         let p = StripParams {
             volume: 2.0,
             eq_db: [-99.0, f32::NAN, 9.0],
             filter: -3.0,
+            stem: false,
         }
         .clamped();
         assert_eq!(p.volume, 1.0);

@@ -1558,6 +1558,7 @@ fn spawn_control_loop(engine: Weak<Engine>) {
                 e.player.tick();
                 e.decks_tick();
                 e.attach_stems();
+                e.apply_filter_types();
                 e.mic_tick();
                 if n.is_multiple_of(10) {
                     e.audio_tick();
