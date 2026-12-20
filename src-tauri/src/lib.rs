@@ -1022,6 +1022,34 @@ fn deck_hot_cue(engine: Eng, track_id: String, n: usize) -> Result<(), String> {
         .map_err(|e| e.code().to_string())
 }
 
+/// Mutes or unmutes a stem of a song's deck (#244).
+#[tauri::command(async)]
+fn deck_stem(
+    engine: Eng,
+    track_id: String,
+    stem: ai_disco_engine::stems::Stem,
+    on: bool,
+) -> Result<(), String> {
+    engine
+        .deck_stem(&track_id, stem, on)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn stem_settings(engine: Eng) -> ai_disco_engine::stems::StemSettings {
+    engine.stem_settings()
+}
+
+#[tauri::command(async)]
+fn stem_set_settings(engine: Eng, settings: ai_disco_engine::stems::StemSettings) {
+    engine.set_stem_settings(settings)
+}
+
+#[tauri::command(async)]
+fn stem_status(engine: Eng) -> ai_disco_engine::stems::StemStatus {
+    engine.stem_status()
+}
+
 #[tauri::command(async)]
 fn mixer_status(engine: Eng) -> ai_disco_engine::decks::MixerStatus {
     engine.mixer_status()
@@ -1508,6 +1536,10 @@ pub fn run() {
             deck_strip,
             deck_cue_point,
             deck_hot_cue,
+            deck_stem,
+            stem_settings,
+            stem_set_settings,
+            stem_status,
             mixer_status,
             mixer_main_volume,
             mixer_phones_volume,

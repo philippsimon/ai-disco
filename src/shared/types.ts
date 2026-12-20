@@ -1291,6 +1291,8 @@ export interface DeckWave {
   youtube: boolean
   /** Hot cues 1-4 in seconds once analysed; the AI's choice when it answered (#243). */
   hotCues?: (number | null)[]
+  /** Stems the DJ hears: vocals, melody, bass, drums (#244); missing while the song has no stems. */
+  stems?: [boolean, boolean, boolean, boolean] | null
 }
 
 /** Deck settings (#240). */
@@ -1382,4 +1384,40 @@ export interface SongPick {
   durationSecs: number | null
   previewUrl: string | null
   description: string | null
+}
+
+/** A stem of a deck (#244). */
+export type Stem = 'vocals' | 'melody' | 'bass' | 'drums'
+
+/** Stem separation model (ADR-0012). */
+export type StemModel = 'scnet' | 'scnetLarge' | 'demucs'
+
+/** Stem settings (#244). */
+export interface StemSettings {
+  enabled: boolean
+  model: StemModel
+  /** Size limit of the stems cache in GB. */
+  cacheGb: number
+}
+
+export type StemPhase = 'idle' | 'runtime' | 'model' | 'separating' | 'error' | 'unavailable'
+
+export interface StemModelStatus {
+  id: StemModel
+  downloaded: boolean
+  bytes: number
+  /** SDR in dB: vocals, drums, bass, melody. */
+  sdr: [number, number, number, number]
+  licenceUnclear: boolean
+}
+
+export interface StemStatus {
+  phase: StemPhase
+  progress: number
+  title: string | null
+  error: string | null
+  ready: number
+  total: number
+  cacheBytes: number
+  models: StemModelStatus[]
 }

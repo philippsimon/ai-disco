@@ -156,6 +156,10 @@ pub enum DeckError {
     Fading,
     #[error("There is no next song in the playlist.")]
     NoNext,
+    #[error("The stems of this song are not ready yet.")]
+    NoStems,
+    #[error("YouTube songs have no stems.")]
+    YouTubeStems,
     #[error(transparent)]
     Cue(#[from] CueError),
 }
@@ -176,6 +180,8 @@ impl DeckError {
             Self::YouTubeJump => "youtubeJump",
             Self::Fading => "fading",
             Self::NoNext => "noNext",
+            Self::NoStems => "noStems",
+            Self::YouTubeStems => "youtubeStems",
             Self::Cue(CueError::NoDevice) => "noDevice",
             Self::Cue(_) => "cue",
         }

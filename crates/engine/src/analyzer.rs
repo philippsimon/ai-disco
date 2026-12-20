@@ -167,6 +167,9 @@ pub struct DeckWave {
     /// Hot cues 1-4 (seconds) once the song is analysed; the AI's choice
     /// replaces the rule-based one when it answers (#243).
     pub hot_cues: crate::hotcues::HotCues,
+    /// Stems the DJ hears (vocals, melody, bass, drums) once the deck has
+    /// the song's stems (#244); `None` hides the stem buttons.
+    pub stems: Option<[bool; 4]>,
 }
 
 /// Both lanes: the playing (or outgoing) song and the incoming or next one.
@@ -282,6 +285,7 @@ impl Engine {
                 held: run.is_some_and(|d| d.held),
                 youtube: crate::youtube::video_of_track(id).is_some(),
                 hot_cues,
+                stems: self.deck_stems(id),
             })
         };
         let playing = !st.paused;
@@ -394,7 +398,7 @@ impl Engine {
     }
 
     /// Songs that play now or next: analysed first and never interrupted.
-    fn urgent_tracks(&self) -> Vec<Track> {
+    pub(crate) fn urgent_tracks(&self) -> Vec<Track> {
         let st = self.player.state();
         let mut ids: Vec<String> = lock(self.player.mixer())
             .audible()
