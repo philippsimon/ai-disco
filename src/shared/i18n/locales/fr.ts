@@ -644,6 +644,8 @@ const fr: Messages = {
         noDevice: "Choisissez d'abord une sortie casque dans Réglages > Son.",
         generic: "Platine : {error}",
         onAir: "Ce deck joue sur les enceintes ; CUE ne marche que sur l'autre deck.",
+        noHotCue: "Ce hot cue n'existe pas encore ; attends l'analyse.",
+        youtubeJump: "Les morceaux YouTube ne peuvent pas sauter à un hot cue.",
       },
     },
     mixer: {
@@ -676,6 +678,7 @@ const fr: Messages = {
       tempoTip: "Tempo du deck. Double clic pour le tempo d'origine.",
       mixOutTip: "Sortir du morceau en cours à cette position",
       autoCuesTip: "Laisser l'app choisir où le morceau entre et sort",
+      hotCueTip: "Sauter au hot cue {n}",
     },
     overview: {
       parts: "Parties du morceau",

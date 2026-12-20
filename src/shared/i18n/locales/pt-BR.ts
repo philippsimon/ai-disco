@@ -644,6 +644,8 @@ const ptBR: Messages = {
         noDevice: "Escolha primeiro uma saída de fones em Configurações > Som.",
         generic: "Deck: {error}",
         onAir: "Este deck toca nas caixas; CUE só funciona no outro deck.",
+        noHotCue: "Este hot cue ainda não existe; espere a análise.",
+        youtubeJump: "Músicas do YouTube não podem pular para um hot cue.",
       },
     },
     mixer: {
@@ -676,6 +678,7 @@ const ptBR: Messages = {
       tempoTip: "Tempo do deck. Clique duplo para o tempo original.",
       mixOutTip: "Sair da música atual nesta posição",
       autoCuesTip: "Deixar o app escolher onde a música entra e sai",
+      hotCueTip: "Pular para o hot cue {n}",
     },
     overview: {
       parts: "Partes da música",

@@ -644,6 +644,8 @@ const es: Messages = {
         noDevice: "Elige primero una salida de auriculares en Ajustes > Sonido.",
         generic: "Deck: {error}",
         onAir: "Este deck suena en los altavoces; CUE solo funciona en el otro deck.",
+        noHotCue: "Este hot cue aún no existe; espera al análisis.",
+        youtubeJump: "Las canciones de YouTube no pueden saltar a un hot cue.",
       },
     },
     mixer: {
@@ -676,6 +678,7 @@ const es: Messages = {
       tempoTip: "Tempo del deck. Doble clic para el tempo original.",
       mixOutTip: "Salir de la canción actual en esta posición",
       autoCuesTip: "Dejar que la app elija dónde entra y sale la canción",
+      hotCueTip: "Saltar al hot cue {n}",
     },
     overview: {
       parts: "Partes de la canción",

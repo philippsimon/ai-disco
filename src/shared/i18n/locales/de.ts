@@ -644,6 +644,8 @@ const de: Messages = {
         noDevice: "Wähle zuerst unter Einstellungen > Sound einen Kopfhörer-Ausgang.",
         generic: "Deck: {error}",
         onAir: "Dieses Deck läuft auf den Boxen; CUE geht nur beim anderen Deck.",
+        noHotCue: "Diesen Hot Cue gibt es noch nicht; warte auf die Analyse.",
+        youtubeJump: "YouTube-Songs können nicht zu einem Hot Cue springen.",
       },
     },
     mixer: {
@@ -676,6 +678,7 @@ const de: Messages = {
       tempoTip: "Tempo des Decks. Doppelklick für das Originaltempo.",
       mixOutTip: "Den laufenden Song an dieser Stelle ausblenden",
       autoCuesTip: "Die App wählt, wo der Song ein- und ausgeblendet wird",
+      hotCueTip: "Zu Hot Cue {n} springen",
     },
     overview: {
       parts: "Songteile",
