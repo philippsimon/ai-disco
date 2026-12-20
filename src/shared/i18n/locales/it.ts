@@ -660,6 +660,9 @@ const it: Messages = {
       filter: "Filtro",
       main: "Main",
       phones: "Cuffie",
+      fade: "Dissolv.",
+      fadeTip: "Durata della dissolvenza automatica al brano successivo. Doppio clic per 8 s.",
+      fadeSecs: "{secs} s",
       gainTip: "Guadagno del deck {deck}: livello prima dell'EQ. Doppio clic per 0 dB.",
       highTip: "Alti del deck {deck}: a sinistra tolti, a destra rinforzati. Doppio clic per azzerare.",
       midTip: "Medi del deck {deck}: a sinistra tolti, a destra rinforzati. Doppio clic per azzerare.",
@@ -695,7 +698,7 @@ const it: Messages = {
     },
     stems: {
       title: "Stem (voce, melodia, basso, batteria)",
-      help: "L'app separa ogni brano della playlist nelle sue tracce in background prima che suoni. Il modello viene scaricato la prima volta che serve.",
+      help: "L'app separa ogni brano della playlist nelle sue tracce in background prima che suoni, poi il resto della libreria finché lo spazio qui sotto lo consente. Il modello viene scaricato la prima volta che serve.",
       enabled: "Separa i brani in stem in background",
       models: {
         scnet: "Standard (SCNet)",

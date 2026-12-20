@@ -15,8 +15,10 @@ const props = withDefaults(
     label: string
     valueText: string
     disabled?: boolean
+    /** Position change of one arrow key or wheel step. */
+    step?: number
   }>(),
-  { color: 'var(--text)', bipolar: true, disabled: false },
+  { color: 'var(--text)', bipolar: true, disabled: false, step: 0.02 },
 )
 const emit = defineEmits<{ 'update:pos': [pos: number]; reset: [] }>()
 
@@ -41,7 +43,6 @@ const dot = computed(() => {
   return [17 + 7 * Math.cos(a), 17 + 7 * Math.sin(a)]
 })
 
-const STEP = 0.02
 let drag: { y: number; start: number } | null = null
 const set = (p: number) => emit('update:pos', Math.min(1, Math.max(0, p)))
 function down(e: PointerEvent) {
@@ -60,13 +61,13 @@ function key(e: KeyboardEvent) {
     set(e.key === 'Home' ? 0 : 1)
     return
   }
-  const step = { ArrowUp: STEP, ArrowRight: STEP, ArrowDown: -STEP, ArrowLeft: -STEP }[e.key]
+  const step = { ArrowUp: props.step, ArrowRight: props.step, ArrowDown: -props.step, ArrowLeft: -props.step }[e.key]
   if (step === undefined) return
   e.preventDefault()
   set(props.pos + step)
 }
 function wheel(e: WheelEvent) {
-  if (!props.disabled) set(props.pos + (e.deltaY < 0 ? STEP : -STEP))
+  if (!props.disabled) set(props.pos + (e.deltaY < 0 ? props.step : -props.step))
 }
 </script>
 

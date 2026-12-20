@@ -660,6 +660,9 @@ const fr: Messages = {
       filter: "Filtre",
       main: "Main",
       phones: "Casque",
+      fade: "Fondu",
+      fadeTip: "Durée du fondu automatique vers le morceau suivant. Double-clic pour 8 s.",
+      fadeSecs: "{secs} s",
       gainTip: "Gain du deck {deck} : niveau avant l'EQ. Double clic pour 0 dB.",
       highTip: "Aigus du deck {deck} : à gauche coupés, à droite renforcés. Double clic pour réinitialiser.",
       midTip: "Médiums du deck {deck} : à gauche coupés, à droite renforcés. Double clic pour réinitialiser.",
@@ -695,7 +698,7 @@ const fr: Messages = {
     },
     stems: {
       title: "Stems (voix, mélodie, basse, batterie)",
-      help: "L'app sépare chaque morceau de la playlist en ses pistes en arrière-plan avant qu'il ne joue. Le modèle est téléchargé la première fois qu'il sert.",
+      help: "L'app sépare chaque morceau de la playlist en ses pistes en arrière-plan avant qu'il ne joue, puis le reste de la bibliothèque tant que l'espace ci-dessous le permet. Le modèle est téléchargé la première fois qu'il sert.",
       enabled: "Séparer les morceaux en stems en arrière-plan",
       models: {
         scnet: "Standard (SCNet)",

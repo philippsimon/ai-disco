@@ -59,4 +59,14 @@ describe('CrowdPanel', () => {
     expect(engine.floorReset).toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
+
+  it('shows only a camera icon with its name as tooltip (#284)', async () => {
+    const w = mount(CrowdPanel)
+    await flushPromises()
+    const chip = w.get('[data-testid="crowd-chip"]')
+    expect(chip.find('svg').exists()).toBe(true)
+    expect(chip.text()).toBe('')
+    expect(chip.attributes('aria-label')).toBe('Crowd')
+    expect(chip.attributes('data-tip')).toBe('Crowd')
+  })
 })

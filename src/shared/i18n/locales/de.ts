@@ -660,6 +660,9 @@ const de: Messages = {
       filter: "Filter",
       main: "Main",
       phones: "Phones",
+      fade: "Fade",
+      fadeTip: "Länge der automatischen Überblendung zum nächsten Song. Doppelklick für 8 s.",
+      fadeSecs: "{secs} s",
       gainTip: "Gain von Deck {deck}: Pegel vor dem EQ. Doppelklick für 0 dB.",
       highTip: "Höhen von Deck {deck}: links weg, rechts lauter. Doppelklick setzt zurück.",
       midTip: "Mitten von Deck {deck}: links weg, rechts lauter. Doppelklick setzt zurück.",
@@ -695,7 +698,7 @@ const de: Messages = {
     },
     stems: {
       title: "Stems (Gesang, Melodie, Bass, Drums)",
-      help: "Die App trennt jedes Lied der Playlist vor dem Abspielen im Hintergrund in seine Spuren. Das Modell wird geladen, wenn es zum ersten Mal gebraucht wird.",
+      help: "Die App trennt jedes Lied der Playlist vor dem Abspielen im Hintergrund in seine Spuren, danach den Rest der Bibliothek, solange der Speicher unten Platz hat. Das Modell wird geladen, wenn es zum ersten Mal gebraucht wird.",
       enabled: "Lieder im Hintergrund in Stems trennen",
       models: {
         scnet: "Standard (SCNet)",
