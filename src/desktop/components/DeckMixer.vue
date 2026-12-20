@@ -457,10 +457,12 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .leds.solo { grid-row: 1 / -1; padding-block: 0.2rem; }
 /* Hidden channel strip: LEDs only (mirror rule above has the same specificity, so this comes after it). */
 .strip.slim .grid { grid-template-columns: 0.5rem; justify-content: center; }
-/* Main section: main and headphone knobs (labels under them) beside the L/R LEDs. */
-.main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
-.knobs { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; justify-content: space-between; padding-block: 0.2rem 0; }
-.mk { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+/* Main section: main, headphone and fade knobs (labels under them) beside the L/R LEDs. */
+.main .grid { display: grid; grid-template-columns: 3.6rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
+/* Main, Phones, Fade stacked with room between them; their knobs a bit smaller (Philipp 2026-12-20, #284). */
+.knobs { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; justify-content: space-around; }
+.mk { display: flex; flex-direction: column; align-items: center; gap: 0.05rem; line-height: 1.1; }
+.mk :deep(.knob) { inline-size: 1.6rem; block-size: 1.25rem; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
 .lr0 { grid-column: 2; }
 .lr1 { grid-column: 3; }
