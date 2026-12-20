@@ -172,8 +172,16 @@
       "id": "songoverview",
       "icon": "🧭",
       "title": "See the whole song at a glance",
-      "text": "Under each deck: intro, verses, choruses and breaks as a strip, the waveform of the whole song and hot cues 1 to 4, with cue 1 at the end of the intro. Pads 1 to 4 or a click on a cue flag jump there.",
+      "text": "Under each deck: intro, verses, choruses and breaks as a strip, the waveform of the whole song and hot cues 1 to 4, with cue 1 at the end of the intro.",
       "status": "available",
+      "screenshot": "desktop-decks"
+    },
+    {
+      "id": "hotcuepads",
+      "icon": "🎯",
+      "title": "Jump to hot cues",
+      "text": "Pads 1 to 4 next to PLAY jump to the song's hot cues; a click on a cue flag in the song overview does the same. A deck that has not started waits at the cue for PLAY.",
+      "status": "in-progress",
       "screenshot": "desktop-decks"
     },
     {
