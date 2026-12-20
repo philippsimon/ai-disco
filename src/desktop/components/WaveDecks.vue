@@ -170,7 +170,7 @@ defineExpose({ settings })
           <span class="time">{{ formatTime(lane.deck.positionSecs) }} / {{ formatTime(lane.deck.durationSecs) }}</span>
         </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
-        <SongOverview v-if="overview" :deck="lane.deck" />
+        <SongOverview v-if="overview" :deck="lane.deck" big />
         <span v-if="lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
         <span v-else-if="!lane.deck" class="state">{{ t('desktop.waves.empty') }}</span>
         <div v-if="i === 0" class="tools">

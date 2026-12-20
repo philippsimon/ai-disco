@@ -172,7 +172,7 @@
       "id": "songoverview",
       "icon": "🧭",
       "title": "See the whole song at a glance",
-      "text": "Under each deck: intro, verses, choruses and breaks as a strip, the waveform of the whole song and hot cues 1 to 4, with cue 1 at the end of the intro.",
+      "text": "Under each deck: intro, verses, choruses and breaks as a strip, the waveform of the whole song and hot cues 1 to 4, with cue 1 at the end of the intro. Pads 1 to 4 or a click on a cue flag jump there.",
       "status": "available",
       "screenshot": "desktop-decks"
     },
