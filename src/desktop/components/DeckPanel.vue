@@ -174,7 +174,7 @@ function loadNext() {
           </button>
         </template>
       </div>
-      <div class="controls" :class="{ 'with-stems': !!deck }">
+      <div class="controls">
         <button
           type="button"
           class="sync has-tip"
@@ -238,11 +238,11 @@ function loadNext() {
             {{ p.n }}
           </button>
         </div>
-        <!-- Stems (#244): always there, greyed out until the stems are ready (#273). -->
-        <template v-if="deck">
-          <span class="grow" />
-          <StemButtons :deck="deck" :lane="lane.key" @error="fail" />
-        </template>
+      </div>
+      <!-- Stems (#244): in their own row under the player buttons (#288);
+           always there, greyed out until the stems are ready (#273). -->
+      <div v-if="deck" class="stem-row">
+        <StemButtons :deck="deck" :lane="lane.key" @error="fail" />
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
@@ -330,13 +330,10 @@ function loadNext() {
 .deck-panel.compact { grid-template-columns: 3.4rem; padding-inline: 0.35rem; }
 .compact .vfader { min-height: 6rem; }
 .small-btn { inline-size: 3.2rem; block-size: 1.8rem; padding: 0; font-size: 0.7rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; margin-block-start: 0.2rem; }
-.grow { flex: 1; }
+.stem-row { display: flex; gap: 0.35rem; align-items: center; min-width: 0; }
 .pads { display: grid; grid-template-columns: repeat(4, 2.6rem); gap: 0.25rem; margin-inline-start: 0.4rem; }
 .controls .pads button { min-inline-size: 0; inline-size: 2.6rem; padding: 0; font-size: 0.85rem; }
 /* With the stem buttons (#244) the row gets a little tighter. */
-.with-stems button { min-inline-size: 2.8rem; padding: 0 0.45rem; }
-.with-stems .pads { grid-template-columns: repeat(4, 2.3rem); margin-inline-start: 0.2rem; }
-.controls.with-stems .pads button { inline-size: 2.3rem; }
 .pad:not(:disabled) { border-color: color-mix(in srgb, #fff 45%, var(--surface-3)); }
 .compact .error { inset-inline: auto; inline-size: 14rem; inset-block-start: 0.3rem; inset-block-end: auto; }
 .error { position: absolute; inset-inline: 0.6rem; inset-block-end: 0.3rem; margin: 0; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.75rem; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); z-index: 5; }

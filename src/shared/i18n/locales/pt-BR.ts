@@ -649,7 +649,7 @@ const ptBR: Messages = {
         fading: "Espere a transição terminar.",
         noNext: "Não há próxima música na playlist.",
         noStems: "Os stems desta música ainda não estão prontos.",
-        youtubeStems: "Músicas do YouTube não têm stems.",
+        youtubeStems: "Por motivos legais, músicas do YouTube não podem ser separadas em stems.",
       },
     },
     mixer: {
@@ -660,6 +660,9 @@ const ptBR: Messages = {
       filter: "Filtro",
       main: "Main",
       phones: "Fones",
+      fade: "Fade",
+      fadeTip: "Duração da transição automática para a próxima música. Clique duplo para 8 s.",
+      fadeSecs: "{secs} s",
       gainTip: "Ganho do deck {deck}: nível antes do EQ. Clique duplo para 0 dB.",
       highTip: "Agudos do deck {deck}: à esquerda some, à direita reforça. Clique duplo restaura.",
       midTip: "Médios do deck {deck}: à esquerda some, à direita reforça. Clique duplo restaura.",
@@ -698,7 +701,7 @@ const ptBR: Messages = {
     },
     stems: {
       title: "Stems (voz, melodia, baixo, bateria)",
-      help: "O app separa cada música da playlist em suas faixas em segundo plano antes de tocar. O modelo é baixado na primeira vez que for necessário.",
+      help: "O app separa cada música da playlist em suas faixas em segundo plano antes de tocar e depois o resto da biblioteca, enquanto houver espaço abaixo. O modelo é baixado na primeira vez que for necessário.",
       enabled: "Separar músicas em stems em segundo plano",
       models: {
         scnet: "Padrão (SCNet)",

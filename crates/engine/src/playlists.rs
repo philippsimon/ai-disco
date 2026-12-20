@@ -219,34 +219,41 @@ pub fn resolve(name: &str, saved: &[SavedTrack], library: &[Track]) -> LoadedPla
     }
 }
 
-/// Maps a saved session to playable songs, keeping repeated songs and the
-/// order. Songs that are not in the library but whose file still exists
-/// (e.g. a library folder that is still being scanned) are read from the
-/// file. Returns the songs and the new index of the current song.
+/// Maps a saved session back to songs, keeping every entry, repeats and
+/// the order. A song that is not in the library (yet) is rebuilt from what
+/// the session saved, with the same id the library gives its file: a folder
+/// that is still being scanned, a music video, or a drive that is not
+/// plugged in never shortens the playlist (#276). If the file is really
+/// gone, the player skips it like any unreadable song. Returns the songs
+/// and the index of the current song.
 pub fn resolve_session(s: &Session, library: &[Track]) -> (Vec<Track>, Option<usize>) {
-    let mut tracks = Vec::new();
-    let mut current = None;
-    for (i, saved) in s.tracks.iter().enumerate() {
-        let track = if let Some(v) = crate::youtube::video_id(&saved.path) {
-            Some(crate::youtube::track(
-                v,
-                Some(saved.title.clone()).filter(|t| !t.is_empty()),
-                saved.artist.clone(),
-                saved.duration_secs,
-            ))
-        } else {
-            find_track(saved, library).cloned().or_else(|| {
-                (saved.path.is_file() && crate::library::is_audio_file(&saved.path))
-                    .then(|| crate::library::read_track(&saved.path))
-            })
-        };
-        if let Some(t) = track {
-            if s.current == Some(i) {
-                current = Some(tracks.len());
+    let tracks = s
+        .tracks
+        .iter()
+        .map(|saved| {
+            if let Some(v) = crate::youtube::video_id(&saved.path) {
+                return crate::youtube::track(
+                    v,
+                    Some(saved.title.clone()).filter(|t| !t.is_empty()),
+                    saved.artist.clone(),
+                    saved.duration_secs,
+                );
             }
-            tracks.push(t);
-        }
-    }
+            find_track(saved, library)
+                .cloned()
+                .unwrap_or_else(|| Track {
+                    id: crate::library::track_id(&saved.path),
+                    path: saved.path.clone(),
+                    title: saved.title.clone(),
+                    artist: saved.artist.clone(),
+                    album: None,
+                    genre: None,
+                    year: None,
+                    duration_secs: saved.duration_secs,
+                })
+        })
+        .collect::<Vec<_>>();
+    let current = s.current.filter(|c| *c < tracks.len());
     (tracks, current)
 }
 
@@ -548,6 +555,7 @@ impl Engine {
             return 0;
         };
         let Some(s) = read_session(&p) else {
+            tracing::info!("no last session in {}", p.display());
             return 0;
         };
         if !self.player.state().playlist.is_empty() {
@@ -555,6 +563,15 @@ impl Engine {
         }
         let (tracks, current) = resolve_session(&s, &self.library());
         let n = tracks.len();
+        tracing::info!(
+            "last session (saved at {}): {} of {} songs found, current {:?} -> {:?} at {:.1} s",
+            s.saved_at,
+            n,
+            s.tracks.len(),
+            s.current,
+            current,
+            s.position_secs
+        );
         if n > 0 {
             self.player.set_playlist(tracks);
             // Nothing was playing: the first song waits at its start.
@@ -565,6 +582,21 @@ impl Engine {
             let _ = self.player.resume_at(c, secs);
         }
         n
+    }
+
+    /// Writes the playing session now (the app closes) and logs it.
+    pub fn save_session_now(&self, why: &str) {
+        if self.data_dir().is_none() {
+            return;
+        }
+        let s = self.session();
+        let ok = self.save_session(&s);
+        tracing::info!(
+            "session saved ({why}): {} songs, current {:?} at {:.1} s, ok: {ok}",
+            s.tracks.len(),
+            s.current,
+            s.position_secs
+        );
     }
 
     /// Writes the session now (also on close). Returns false if it could
@@ -627,7 +659,7 @@ fn write_session(p: &Path, json: &str) -> std::io::Result<()> {
     match moved {
         Ok(()) => Ok(()),
         Err(e) => {
-            tracing::debug!("session: move failed ({e}), writing in place");
+            tracing::warn!("session: move failed ({e}), writing in place");
             std::fs::write(p, json)
         }
     }
@@ -866,28 +898,28 @@ mod tests {
     }
 
     #[test]
-    fn session_keeps_repeats_and_maps_the_current_song() {
+    fn session_keeps_every_song_repeats_and_the_current_song() {
         let lib = vec![track(1, "One"), track(2, "Two")];
-        let dir = tempfile::tempdir().unwrap();
-        // Not in the library yet (folder still scanning), but on disk.
-        let extra = dir.path().join("extra.mp3");
-        std::fs::write(&extra, b"").unwrap();
+        // Philipp's case (#276): a music video in a folder that is not
+        // scanned yet, and a song whose drive is not plugged in.
+        let video = SavedTrack {
+            path: "C:\\Music\\ruhiger\\Ojala (176p).mp4".into(),
+            title: "Ojala".into(),
+            artist: None,
+            duration_secs: 215.4,
+        };
+        let gone = SavedTrack {
+            path: "/gone/missing.mp3".into(),
+            title: "Gone".into(),
+            artist: Some("Band".into()),
+            duration_secs: 1.0,
+        };
         let s = Session {
             tracks: vec![
                 saved(&lib[0]),
-                SavedTrack {
-                    path: "/gone/missing.mp3".into(),
-                    title: "Gone".into(),
-                    artist: None,
-                    duration_secs: 1.0,
-                },
+                gone.clone(),
                 saved(&lib[1]),
-                SavedTrack {
-                    path: extra.clone(),
-                    title: "Extra".into(),
-                    artist: None,
-                    duration_secs: 1.0,
-                },
+                video.clone(),
                 saved(&lib[0]),
             ],
             current: Some(4),
@@ -900,17 +932,23 @@ mod tests {
             paths,
             vec![
                 lib[0].path.clone(),
+                gone.path.clone(),
                 lib[1].path.clone(),
-                extra,
+                video.path.clone(),
                 lib[0].path.clone()
             ]
         );
-        assert_eq!(current, Some(3), "the second copy, after the missing song");
-        let gone = Session {
-            current: Some(1),
-            ..s
-        };
-        assert_eq!(resolve_session(&gone, &lib).1, None);
+        assert_eq!(current, Some(4), "the second copy");
+        // Same id as the library will give the file, details from the session.
+        assert_eq!(tracks[3].id, crate::library::track_id(&video.path));
+        assert_eq!(
+            (tracks[3].title.as_str(), tracks[3].duration_secs),
+            ("Ojala", 215.4)
+        );
+        assert_eq!(tracks[1].artist.as_deref(), Some("Band"));
+        // Saved again, the session is the same as before the restart.
+        let again: Vec<SavedTrack> = tracks.iter().map(SavedTrack::from).collect();
+        assert_eq!(again, s.tracks);
     }
 
     #[test]

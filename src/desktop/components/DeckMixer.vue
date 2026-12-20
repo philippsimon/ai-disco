@@ -2,7 +2,7 @@
 // DJ mixer between the two decks (#242), like the mixer section of a DJ
 // controller: per deck gain, EQ (high, optional mid, low), filter, channel
 // fader, level LEDs and the headphone button; in the middle the main and
-// headphone volume, the MASTER button and the main level; the crossfader
+// headphone volume, the crossfade length (#284), the MASTER button and the main level; the crossfader
 // under all of it. The strips are mirror images around the main section.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { MixerStatus, StripParams } from '../../shared/types'
@@ -12,6 +12,8 @@ import { approach, crossfadeTarget, crossfaderFrom, type Lane } from '../wave'
 import { crossfaderPos, mixerStatus } from '../mixerStore'
 import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
 import Knob from './Knob.vue'
+import ViewIcon from './ViewIcon.vue'
+import TalkButton from '../../shared/TalkButton.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -20,9 +22,16 @@ const props = withDefaults(
     fader: number
     /** Show the channel strips (else only their level LEDs). */
     channels?: boolean
+    /** Length of the automatic crossfade in seconds (#284). */
+    crossfadeSecs?: number
+    /** A next song exists, so fade to next is possible. */
+    canNext?: boolean
   }>(),
-  { channels: true },
+  { channels: true, crossfadeSecs: 8, canNext: true },
 )
+const emit = defineEmits<{ crossfade: [secs: number]; next: [] }>()
+const FADE_MAX_SECS = 20
+const FADE_DEFAULT_SECS = 8
 
 const TRIM_DB = 12
 const MAIN_MIN_DB = -40
@@ -176,6 +185,18 @@ function setPhones(p: number) {
   holdMain({ phones: db })
   void run(engine.mixerPhonesVolume(db))
 }
+// Crossfade length (#284): 0..20 s in whole seconds, held while the DJ turns it.
+const fadeHeld = ref<number | null>(null)
+let fadeTimer: ReturnType<typeof setTimeout> | undefined
+const fadeSecs = computed(() => fadeHeld.value ?? props.crossfadeSecs)
+function setFade(p: number) {
+  const secs = Math.round(Math.min(1, Math.max(0, p)) * FADE_MAX_SECS)
+  fadeHeld.value = secs
+  clearTimeout(fadeTimer)
+  fadeTimer = setTimeout(() => (fadeHeld.value = null), 800)
+  emit('crossfade', secs)
+}
+const talk = (on: boolean) => engine.micTalk(on)
 const masterCue = computed(() => status.value?.masterCue ?? false)
 function toggleMaster() {
   void run(engine.mixerMasterCue(!masterCue.value)).then(poll)
@@ -313,20 +334,40 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
       <!-- Main section: always shown (Philipp 2026-12-20). -->
       <div class="main" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
         <div class="grid" :style="{ gridTemplateRows: rowTemplate }">
-            <div class="mk top">
+          <!-- Main, headphones, then the crossfade length (#284). -->
+          <div class="knobs">
+            <div class="mk">
               <span class="has-tip" :data-tip="t('desktop.mixer.mainTip')">
                 <Knob :pos="dbPos(mainDb)" :bipolar="false" :label="t('desktop.mixer.mainTip')" :value-text="fmtDb(mainDb, locale)" data-testid="main-volume" @update:pos="setMain" @reset="setMain(1)" />
               </span>
               <span class="cap">{{ t('desktop.mixer.main') }}</span>
               <span class="num">{{ fmtDb(mainDb, locale, 0) }}</span>
             </div>
-            <div class="mk bottom">
+            <div class="mk">
               <span class="has-tip" :data-tip="t('desktop.mixer.phonesTip')">
                 <Knob :pos="dbPos(phonesDb)" :bipolar="false" color="#ffd166" :label="t('desktop.mixer.phonesTip')" :value-text="fmtDb(phonesDb, locale)" data-testid="phones-volume" @update:pos="setPhones" @reset="setPhones(1)" />
               </span>
               <span class="cap">{{ t('desktop.mixer.phones') }}</span>
               <span class="num">{{ fmtDb(phonesDb, locale, 0) }}</span>
             </div>
+            <div class="mk">
+              <span class="has-tip" :data-tip="t('desktop.mixer.fadeTip')">
+                <Knob
+                  :pos="fadeSecs / FADE_MAX_SECS"
+                  :bipolar="false"
+                  :step="1 / FADE_MAX_SECS"
+                  color="var(--accent)"
+                  :label="t('desktop.mixer.fadeTip')"
+                  :value-text="t('desktop.mixer.fadeSecs', { secs: fadeSecs })"
+                  data-testid="crossfade-secs"
+                  @update:pos="setFade"
+                  @reset="setFade(FADE_DEFAULT_SECS / FADE_MAX_SECS)"
+                />
+              </span>
+              <span class="cap">{{ t('desktop.mixer.fade') }}</span>
+              <span class="num">{{ t('desktop.mixer.fadeSecs', { secs: fadeSecs }) }}</span>
+            </div>
+          </div>
           <div v-for="(lit, c) in mainLeds" :key="c" class="leds" :class="`lr${c}`" role="meter" :aria-label="t('desktop.mixer.mainLevel')" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="lit">
             <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, lit)" />
           </div>
@@ -346,20 +387,36 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
         </button>
       </div>
     </div>
-    <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
-      <span aria-hidden="true">A</span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        :value="faderPos"
-        :aria-label="t('desktop.waves.crossfader')"
-        data-testid="deck-fader"
-        @input="moveFader(Number(($event.target as HTMLInputElement).value))"
-        @change="faderDrag = null"
-      />
-      <span aria-hidden="true">B</span>
+    <!-- Fade to next and hold to talk (#284): beside the crossfader with the
+         channel strips, under it in the compact view. -->
+    <div class="xrow" :class="{ compact: !channels }">
+      <button
+        type="button"
+        class="xbtn next has-tip"
+        data-testid="fade-next"
+        :aria-label="t('common.fadeToNext')"
+        :data-tip="t('common.fadeToNext')"
+        :disabled="!canNext"
+        @click="emit('next')"
+      >
+        <ViewIcon name="next" />
+      </button>
+      <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
+        <span aria-hidden="true">A</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          :value="faderPos"
+          :aria-label="t('desktop.waves.crossfader')"
+          data-testid="deck-fader"
+          @input="moveFader(Number(($event.target as HTMLInputElement).value))"
+          @change="faderDrag = null"
+        />
+        <span aria-hidden="true">B</span>
+      </div>
+      <TalkButton class="xbtn" :send="talk" icon />
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </section>
@@ -400,11 +457,12 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .leds.solo { grid-row: 1 / -1; padding-block: 0.2rem; }
 /* Hidden channel strip: LEDs only (mirror rule above has the same specificity, so this comes after it). */
 .strip.slim .grid { grid-template-columns: 0.5rem; justify-content: center; }
-/* Main section: main and headphone knobs (labels under them) beside the L/R LEDs. */
-.main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
-.mk { grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
-.mk.bottom { grid-row: 4 / -1; align-self: end; }
+/* Main section: main, headphone and fade knobs (labels under them) beside the L/R LEDs. */
+.main .grid { display: grid; grid-template-columns: 3.6rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
+/* Main, Phones, Fade stacked with room between them; their knobs a bit smaller (Philipp 2026-12-20, #284). */
+.knobs { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; justify-content: space-around; }
+.mk { display: flex; flex-direction: column; align-items: center; gap: 0.05rem; line-height: 1.1; }
+.mk :deep(.knob) { inline-size: 1.6rem; block-size: 1.25rem; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
 .lr0 { grid-column: 2; }
 .lr1 { grid-column: 3; }
@@ -413,6 +471,15 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .pfl.on { background: color-mix(in srgb, #ffd166 22%, var(--surface-2)); border-color: #ffd166; color: #ffd166; box-shadow: 0 0 10px -2px color-mix(in srgb, #ffd166 60%, transparent); }
 /* Crossfader: the same width whatever is shown (Philipp 2026-12-20). */
 /* Crossfader: the slider spans from the level LEDs of deck A to those of deck B (Philipp 2026-12-20); A and B stand outside. */
+.xrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 1.6rem; inline-size: 100%; }
+.xrow > .next { justify-self: end; }
+.xrow > .xbtn:last-child { justify-self: start; }
+/* Compact view: both buttons in one row under the crossfader. */
+.xrow.compact { grid-template-columns: auto auto; justify-content: center; column-gap: 0.4rem; row-gap: 0.35rem; }
+.xrow.compact > .xfader { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
+.xrow.compact > .xbtn { grid-row: 2; }
+.xbtn { display: grid; place-items: center; padding: 0.2rem 0.5rem; }
+.xbtn :deep(svg), .xbtn > svg { inline-size: 1.1rem; block-size: 1.1rem; }
 .xfader { position: relative; display: flex; align-items: center; inline-size: 9rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
 .xfader > span { position: absolute; }
 .xfader > span:first-child { inset-inline-end: calc(100% + 0.4rem); }

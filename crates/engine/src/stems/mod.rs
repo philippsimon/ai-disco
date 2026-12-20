@@ -1,5 +1,6 @@
 //! Stems per deck (#244, ADR-0012): a background worker separates the
-//! songs of the playlist into vocals, melody, bass and drums ahead of play,
+//! songs of the decks and the playlist into vocals, melody, bass and drums
+//! ahead of play, then the rest of the library song by song (#278),
 //! caches them per content hash and model, and hands them to the decks,
 //! where the DJ mutes and unmutes them.
 //!
@@ -10,6 +11,7 @@ pub mod dsp;
 pub mod models;
 pub mod runtime;
 pub mod store;
+pub mod worker;
 
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -31,6 +33,8 @@ const MODEL_RATE: u32 = 44_100;
 const KEEP_DECODED: usize = 4;
 /// Wait after a failed download before trying again.
 const RETRY_AFTER: Duration = Duration::from_secs(120);
+/// Wait before the library pass looks again when it had nothing to do.
+const LIBRARY_RECHECK: Duration = Duration::from_secs(60);
 
 /// A stem the DJ can mute, in the order of the deck's buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,7 +140,7 @@ pub struct StemStatus {
     pub progress: f64,
     pub title: Option<String>,
     pub error: Option<String>,
-    /// Playlist songs with stems of the chosen model, of `total`.
+    /// Playlist songs with stems (of any model), of `total`.
     pub ready: usize,
     pub total: usize,
     pub cache_bytes: u64,
@@ -152,8 +156,10 @@ struct State {
     failed_at: Option<Instant>,
     /// Songs that cannot be separated (decoding or the model failed).
     failed: HashSet<(String, ModelId)>,
-    /// Decoded stems: (track id, model, stems), newest last.
-    decoded: VecDeque<(String, ModelId, Arc<StemPcm>)>,
+    /// Decoded stems: (track id, stems), newest last.
+    decoded: VecDeque<(String, Arc<StemPcm>)>,
+    /// The library pass found nothing to do; look again after this.
+    library_idle_until: Option<Instant>,
 }
 
 /// The stems service of the engine.
@@ -162,7 +168,6 @@ pub struct Stems {
     models_dir: Option<PathBuf>,
     store: Option<StemStore>,
     state: Mutex<State>,
-    net: Mutex<Option<(ModelId, runtime::OrtNet)>>,
 }
 
 impl Stems {
@@ -172,24 +177,22 @@ impl Stems {
             models_dir: dir.map(|d| d.join("stem-models")),
             store: dir.map(|d| StemStore::new(d.join("stems"))),
             state: Mutex::new(State::default()),
-            net: Mutex::new(None),
         }
     }
 
-    /// Decoded stems of a song for the chosen model.
-    pub fn decoded(&self, track_id: &str, model: ModelId) -> Option<Arc<StemPcm>> {
+    /// Decoded stems of a song, of whichever model separated it (#290).
+    pub fn decoded(&self, track_id: &str) -> Option<Arc<StemPcm>> {
         lock(&self.state)
             .decoded
             .iter()
-            .find(|(id, m, _)| id == track_id && *m == model)
-            .map(|(_, _, s)| s.clone())
+            .find(|(id, _)| id == track_id)
+            .map(|(_, s)| s.clone())
     }
 
-    fn keep_decoded(&self, track_id: &str, model: ModelId, stems: Arc<StemPcm>) {
+    fn keep_decoded(&self, track_id: &str, stems: Arc<StemPcm>) {
         let mut st = lock(&self.state);
-        st.decoded
-            .retain(|(id, m, _)| !(id == track_id && *m == model));
-        st.decoded.push_back((track_id.to_string(), model, stems));
+        st.decoded.retain(|(id, _)| id != track_id);
+        st.decoded.push_back((track_id.to_string(), stems));
         while st.decoded.len() > KEEP_DECODED {
             st.decoded.pop_front();
         }
@@ -299,7 +302,8 @@ impl Engine {
             Some(store) => songs
                 .iter()
                 .filter(|t| {
-                    crate::waveform::content_hash(&t.path).is_some_and(|h| store.has(&h, s.model))
+                    crate::waveform::content_hash(&t.path)
+                        .is_some_and(|h| store.model_of(&h, s.model).is_some())
                 })
                 .count(),
             None => 0,
@@ -351,10 +355,9 @@ impl Engine {
 
     /// Hands decoded stems to the decks that wait for them (control loop).
     pub(crate) fn attach_stems(&self) {
-        let model = self.settings().stems.model;
         let waiting = lock(self.player.mixer()).decks_without_stems();
         for id in waiting {
-            if let Some(st) = self.stems.decoded(&id, model) {
+            if let Some(st) = self.stems.decoded(&id) {
                 lock(self.player.mixer()).attach_stems(&id, &st);
             }
         }
@@ -406,37 +409,105 @@ impl Engine {
             let Some(hash) = crate::waveform::content_hash(&track.path) else {
                 continue;
             };
-            if store.has(&hash, s.model) {
-                if urgent && stems.decoded(&track.id, s.model).is_none() {
-                    match store.get(&hash, s.model) {
+            // Stems of any model count: a song is separated only once (#290).
+            if let Some(model) = store.model_of(&hash, s.model) {
+                if urgent && stems.decoded(&track.id).is_none() {
+                    match store.get(&hash, model) {
                         Some(st) => {
                             let pcm = Arc::new(to_deck_rate(st, store::RATE, self.rate));
-                            stems.keep_decoded(&track.id, s.model, pcm);
+                            stems.keep_decoded(&track.id, pcm);
                             return true;
                         }
                         None => {
-                            let _ = std::fs::remove_file(store.path(&hash, s.model));
+                            let _ = std::fs::remove_file(store.path(&hash, model));
                         }
                     }
                 }
                 continue;
             }
-            self.separate_song(&track, &hash, urgent, &s);
+            self.separate_song(&track, &hash, urgent, false, &s);
             return true;
         }
-        false
+        self.stem_library_step(&store, &s)
+    }
+
+    /// The rest of the library, song by song, once the decks and the
+    /// playlist have their stems (#278). Library songs only fill free room
+    /// in the cache, so they never push playlist songs out.
+    fn stem_library_step(self: &Arc<Self>, store: &StemStore, s: &StemSettings) -> bool {
+        match self.next_library_song(store, s) {
+            Some((track, hash)) => {
+                self.separate_song(&track, &hash, false, true, s);
+                true
+            }
+            None => {
+                lock(&self.stems.state).library_idle_until = Some(Instant::now() + LIBRARY_RECHECK);
+                false
+            }
+        }
+    }
+
+    /// The next library song without stems, while the cache has room.
+    fn next_library_song(&self, store: &StemStore, s: &StemSettings) -> Option<(Track, String)> {
+        if lock(&self.stems.state)
+            .library_idle_until
+            .is_some_and(|t| Instant::now() < t)
+            || store.size() >= s.limit_bytes() / 10 * 9
+        {
+            return None;
+        }
+        let library = lock(&self.library).clone();
+        library.into_iter().find_map(|track| {
+            if crate::youtube::is_youtube(&track)
+                || lock(&self.stems.state)
+                    .failed
+                    .contains(&(track.id.clone(), s.model))
+            {
+                return None;
+            }
+            let hash = crate::waveform::content_hash(&track.path)?;
+            store
+                .model_of(&hash, s.model)
+                .is_none()
+                .then_some((track, hash))
+        })
     }
 
     /// Separates one song and stores its stems.
-    fn separate_song(self: &Arc<Self>, track: &Track, hash: &str, urgent: bool, s: &StemSettings) {
+    fn separate_song(
+        self: &Arc<Self>,
+        track: &Track,
+        hash: &str,
+        urgent: bool,
+        library: bool,
+        s: &StemSettings,
+    ) {
         let stems = self.stems.clone();
         let weak = Arc::downgrade(self);
         let model = s.model;
+        // A library song gives way as soon as the playlist gets a new song.
+        let playlist: HashSet<String> = if library {
+            self.player
+                .state()
+                .playlist
+                .into_iter()
+                .map(|t| t.id)
+                .collect()
+        } else {
+            HashSet::new()
+        };
         // Stop when the DJ turns stems off or picks another model.
         let go_on = move || {
             weak.upgrade().is_some_and(|e| {
                 let now = e.settings().stems;
-                now.enabled && now.model == model
+                now.enabled
+                    && now.model == model
+                    && (!library
+                        || e.player
+                            .state()
+                            .playlist
+                            .iter()
+                            .all(|t| playlist.contains(&t.id)))
             })
         };
         let (lib, file) = match stems.ensure_files(model, &go_on) {
@@ -465,34 +536,33 @@ impl Engine {
             .map(|f| (f[0], f[1]))
             .unzip();
         drop(stereo);
-        let mut guard = lock(&stems.net);
-        if guard.as_ref().is_none_or(|(m, _)| *m != model) {
-            *guard = None;
-            match runtime::OrtNet::load(&lib, &file) {
-                Ok(net) => *guard = Some((model, net)),
-                Err(e) => {
-                    drop(guard);
-                    // A broken download is fetched again next time.
-                    let _ = std::fs::remove_file(&file);
-                    return stems.fail(format!("model: {e}"));
-                }
-            }
-        }
-        let Some((_, net)) = guard.as_mut() else {
+        let Some(dir) = stems.models_dir.as_ref().map(|d| d.join("jobs")) else {
             return;
         };
-        let result = dsp::separate(net, model.info().kind, &l, &r, &mut |p| {
+        let command = match std::env::current_exe() {
+            Ok(exe) => {
+                let mut c = std::process::Command::new(exe);
+                c.arg(worker::ARG);
+                c
+            }
+            Err(e) => return stems.fail(format!("worker: {e}")),
+        };
+        let result = worker::separate(command, &lib, &file, model, &dir, &l, &r, &mut |p| {
             lock(&stems.state).progress = p;
             go_on()
         });
-        drop(guard);
         drop((l, r));
         let sources = match result {
             Ok(s) => s,
-            Err(dsp::SeparateError::Cancelled) => {
+            Err(worker::WorkerError::Cancelled) => {
                 return stems.set_phase(StemPhase::Idle, 0.0, None)
             }
-            Err(dsp::SeparateError::Net(e)) => {
+            Err(worker::WorkerError::Load(e)) => {
+                // A broken download is fetched again next time.
+                let _ = std::fs::remove_file(&file);
+                return stems.fail(format!("model: {e}"));
+            }
+            Err(worker::WorkerError::Failed(e)) => {
                 lock(&stems.state).failed.insert((track.id.clone(), model));
                 return stems.fail(format!("separation of {}: {e}", track.title));
             }
@@ -519,7 +589,7 @@ impl Engine {
                 drums: resample_stereo(&three[1], MODEL_RATE, self.rate),
                 bass: resample_stereo(&three[2], MODEL_RATE, self.rate),
             };
-            stems.keep_decoded(&track.id, model, Arc::new(pcm));
+            stems.keep_decoded(&track.id, Arc::new(pcm));
         }
         let stored = three.map(|s| resample_stereo(&s, MODEL_RATE, store::RATE));
         if let Some(store) = &stems.store {
@@ -546,10 +616,12 @@ pub struct StemLanes {
 }
 
 impl Engine {
-    /// The stem lanes of a song (by content hash) for the chosen model.
+    /// The stem lanes of a song (by content hash), of the chosen model or
+    /// the one that separated it.
     pub(crate) fn stem_lanes(&self, hash: &str, from: usize) -> Option<StemLanes> {
-        let model = self.settings().stems.model;
-        let w = self.stems.store.as_ref()?.get_waves(hash, model)?;
+        let store = self.stems.store.as_ref()?;
+        let model = store.model_of(hash, self.settings().stems.model)?;
+        let w = store.get_waves(hash, model)?;
         let lane = |i: usize| hex::encode(w[i].get(from..).unwrap_or_default());
         Some(StemLanes {
             vocals: lane(0),
@@ -588,10 +660,95 @@ pub(crate) fn spawn_worker(engine: Weak<Engine>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Puts silent stems of `track` (on a deck) into the cache and attaches
+    /// them, as the worker does.
+    pub(crate) fn give_stems(e: &Arc<Engine>, track: &Track) {
+        let hash = crate::waveform::content_hash(&track.path).unwrap();
+        let silent = vec![0.0f32; store::RATE as usize];
+        e.stems
+            .store
+            .as_ref()
+            .unwrap()
+            .put(
+                &hash,
+                ModelId::Scnet,
+                &[silent.clone(), silent.clone(), silent],
+                u64::MAX,
+            )
+            .unwrap();
+        assert!(e.stem_step());
+        e.attach_stems();
+    }
     use crate::decks::tests::{tone, wait_for};
     use crate::decks::DeckError;
+
+    #[test]
+    fn the_library_follows_song_by_song_while_the_cache_has_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let [a, b, c] =
+            [("a", 2.0), ("b", 2.5), ("c", 3.0)].map(|(id, secs)| tone(dir.path(), id, secs));
+        *lock(&e.library) = vec![a.clone(), b.clone(), c.clone()];
+        let store = e.stems.store.clone().unwrap();
+        let s = StemSettings::default();
+        let silent = vec![0.0f32; store::RATE as usize / 10];
+        let hash = crate::waveform::content_hash(&a.path).unwrap();
+        store
+            .put(
+                &hash,
+                s.model,
+                &[silent.clone(), silent.clone(), silent],
+                u64::MAX,
+            )
+            .unwrap();
+        // a has stems: b is next, then c once b failed.
+        assert_eq!(e.next_library_song(&store, &s).unwrap().0.id, "b");
+        lock(&e.stems.state).failed.insert(("b".into(), s.model));
+        assert_eq!(e.next_library_song(&store, &s).unwrap().0.id, "c");
+        // A full cache stops the library pass (playlist songs keep their room).
+        let full = StemSettings {
+            cache_gb: 1e-9,
+            ..StemSettings::default()
+        };
+        assert!(e.next_library_song(&store, &full).is_none());
+        // Nothing to do: the pass rests for a while.
+        assert!(!e.stem_library_step(&store, &full));
+        assert!(e.next_library_song(&store, &s).is_none());
+    }
+
+    #[test]
+    fn stems_of_another_model_are_not_separated_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let a = tone(dir.path(), "a", 2.0);
+        *lock(&e.library) = vec![a.clone()];
+        e.player.set_playlist(vec![a.clone()]);
+        let store = e.stems.store.clone().unwrap();
+        let hash = crate::waveform::content_hash(&a.path).unwrap();
+        let silent = vec![0.0f32; store::RATE as usize / 10];
+        store
+            .put(
+                &hash,
+                ModelId::ScnetLarge,
+                &[silent.clone(), silent.clone(), silent],
+                u64::MAX,
+            )
+            .unwrap();
+        // The DJ picks SCNet afterwards: the SCNet-large stems still count.
+        let s = StemSettings::default();
+        assert_eq!(s.model, ModelId::Scnet);
+        assert_eq!(store.model_of(&hash, s.model), Some(ModelId::ScnetLarge));
+        assert!(e.next_library_song(&store, &s).is_none());
+        assert_eq!(e.stem_status().ready, 1);
+        // The chosen model wins when both exist.
+        assert_eq!(
+            store.model_of(&hash, ModelId::ScnetLarge),
+            Some(ModelId::ScnetLarge)
+        );
+    }
 
     #[test]
     fn cached_stems_reach_the_deck_and_its_buttons() {

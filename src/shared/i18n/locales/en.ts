@@ -658,7 +658,7 @@ const en = {
         fading: "Wait until the crossfade has ended.",
         noNext: "There is no next song in the playlist.",
         noStems: "The stems of this song are not ready yet.",
-        youtubeStems: "YouTube songs have no stems.",
+        youtubeStems: "For legal reasons, YouTube songs cannot be split into stems.",
       },
     },
     mixer: {
@@ -669,6 +669,9 @@ const en = {
       filter: "Filter",
       main: "Main",
       phones: "Phones",
+      fade: "Fade",
+      fadeTip: "Length of the automatic crossfade to the next song. Double click for 8 s.",
+      fadeSecs: "{secs} s",
       gainTip: "Gain of deck {deck}: level before the EQ. Double click for 0 dB.",
       highTip: "Treble of deck {deck}: left removes it, right boosts. Double click resets.",
       midTip: "Mids of deck {deck}: left removes them, right boosts. Double click resets.",
@@ -707,7 +710,7 @@ const en = {
     },
     stems: {
       title: "Stems (vocals, melody, bass, drums)",
-      help: "The app splits each song of the playlist into its parts in the background before it plays. The model is downloaded when it is first needed.",
+      help: "The app splits each song of the playlist into its parts in the background before it plays, then the rest of the library, as long as the storage below has room. The model is downloaded when it is first needed.",
       enabled: "Split songs into stems in the background",
       models: {
         scnet: "Standard (SCNet)",

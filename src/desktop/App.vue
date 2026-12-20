@@ -16,6 +16,7 @@ import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import YouTubePanel from './components/YouTubePanel.vue'
 import WishesPanel from './components/WishesPanel.vue'
 import SourceIcon, { type SourceIconName } from './components/SourceIcon.vue'
+import ViewIcon from './components/ViewIcon.vue'
 import SavedPanel from './components/SavedPanel.vue'
 import TimelinePanel from './components/TimelinePanel.vue'
 import ReplanPanel from './components/ReplanPanel.vue'
@@ -196,21 +197,45 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'tabs-top': view === 'music' && !deckView.channels }">
     <header class="top">
-      <div class="brand">
-        <span class="logo" aria-hidden="true"><i /><i /><i /></span>
-        <h1>AI Disco</h1>
-      </div>
+      <!-- View switch (#284): icons, the name as tooltip, the active view underlined. -->
       <nav class="views" :aria-label="t('desktop.views')">
-        <button type="button" :aria-pressed="view === 'music'" @click="view = 'music'">
-          {{ t('desktop.musicView') }}<span v-if="waitingWishes && view !== 'music'" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
+        <button
+          type="button"
+          class="has-tip"
+          data-tip-below
+          :aria-pressed="view === 'music'"
+          :aria-label="t('desktop.musicView')"
+          :data-tip="t('desktop.musicView')"
+          data-testid="open-music"
+          @click="view = 'music'"
+        >
+          <ViewIcon name="music" /><span v-if="waitingWishes && view !== 'music'" class="badge" :aria-label="t('desktop.wishes.waiting', { count: waitingWishes })">{{ waitingWishes }}</span>
         </button>
-        <button type="button" :aria-pressed="view === 'lights'" data-testid="open-lights" @click="view = 'lights'">
-          {{ t('desktop.lightsView') }}
+        <button
+          type="button"
+          class="has-tip"
+          data-tip-below
+          :aria-pressed="view === 'lights'"
+          :aria-label="t('desktop.lightsView')"
+          :data-tip="t('desktop.lightsView')"
+          data-testid="open-lights"
+          @click="view = 'lights'"
+        >
+          <ViewIcon name="lights" />
         </button>
-        <button type="button" :aria-pressed="view === 'settings'" data-testid="open-settings" @click="view = 'settings'">
-          {{ t('desktop.settingsView') }}
+        <button
+          type="button"
+          class="has-tip"
+          data-tip-below
+          :aria-pressed="view === 'settings'"
+          :aria-label="t('desktop.settingsView')"
+          :data-tip="t('desktop.settingsView')"
+          data-testid="open-settings"
+          @click="view = 'settings'"
+        >
+          <ViewIcon name="settings" />
         </button>
       </nav>
       <!-- v-show keeps the live controls (and the light presets) alive in the other views. -->
@@ -229,7 +254,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
             <i aria-hidden="true" />{{ v.label }}
           </button>
         </div>
-        <TransportBar :state="state" @next="engine.next('fade')" @crossfade="engine.setCrossfade">
+        <TransportBar :state="state">
           <template #controls><PresetBar v-if="info" /></template>
         </TransportBar>
       </div>
@@ -291,7 +316,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           @start="startPlaylist"
           @cues="setCues"
         />
-        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" />
+        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" :crossfade-secs="state.crossfadeSecs" :can-next="state.playlist.length > 0" @crossfade="engine.setCrossfade" @next="engine.next('fade')" />
       </div>
     </section>
     <main v-if="view === 'lights'" class="lights-main">
@@ -312,6 +337,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
             :aria-selected="source === tab.id"
             :aria-label="tab.label"
             :data-tip="tab.label"
+            data-tip-below
             :data-testid="`${tab.id}-tab`"
             @click="source = tab.id"
           >
@@ -355,16 +381,11 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
 <style scoped>
 .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .top { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; padding: 0.3rem 0.6rem; border-block-end: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
-.brand { display: flex; align-items: center; gap: 0.6rem; }
-.logo { width: 1.6rem; height: 1.6rem; border-radius: 7px; background: var(--gradient); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0.35rem 0.3rem; }
-.logo i { width: 4px; background: rgb(255 255 255 / 0.9); border-radius: 2px; }
-.logo i:nth-child(1) { height: 45%; }
-.logo i:nth-child(2) { height: 100%; }
-.logo i:nth-child(3) { height: 70%; }
-h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.views { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
-.views button { border-radius: 999px; border-color: transparent; background: transparent; padding: 0.2rem 0.9rem; color: var(--muted); }
-.views button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
+.views { display: flex; gap: 0.1rem; }
+.views button { position: relative; display: grid; place-items: center; border: none; border-radius: 0; background: transparent; padding: 0.4rem 0.55rem; color: var(--muted); }
+.views button:hover { color: var(--text); }
+.views button[aria-pressed='true'] { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+.views .badge { position: absolute; margin: 0; inset-block-start: 0; inset-inline-end: 0; background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.3rem; font-size: 0.65rem; font-weight: 700; line-height: 1rem; }
 .status { margin-inline-start: auto; display: flex; align-items: center; gap: 0.5rem; }
 .fullscreen { width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; }
 .fullscreen svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -385,6 +406,20 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .deck.compact { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .deck.compact .deck-row { grid-row: 1; grid-column: 1; grid-template-columns: auto auto auto; }
 .deck.compact .deck-waves { grid-row: 1; grid-column: 2; block-size: auto; }
+/* Compact layout (#286, draft A): the side tabs reach up to the top bar, the
+   deck and the playlist share the left column. main.music dissolves into the
+   app grid so its two columns become columns of the whole window. */
+.app.tabs-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+}
+.tabs-top > .top { grid-row: 1; grid-column: 1 / -1; }
+.tabs-top > .warn { grid-column: 1 / -1; }
+.tabs-top > .deck { grid-row: 4; grid-column: 1; }
+.tabs-top > .music { display: contents; }
+.tabs-top .playlist { grid-row: 5; grid-column: 1; min-height: 0; }
+.tabs-top .add { grid-row: 4 / 6; grid-column: 2; border-inline-start: 1px solid var(--border); }
 .live-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .view-toggles { display: flex; gap: 0.2rem; }
 .view-toggles button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.45rem; font-size: 0.8rem; color: var(--muted); }
@@ -413,17 +448,8 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tabs .tab:hover { background: var(--surface-2); color: var(--text); }
 .tabs .tab[aria-selected='true'] { background: transparent; color: var(--text); box-shadow: inset 0 -3px var(--accent); }
 .tab-badge { position: absolute; inset-block-start: 0.2rem; inset-inline-start: calc(50% + 0.35rem); background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.35rem; font-size: 0.68rem; font-weight: 700; line-height: 1.15rem; }
-.tab[data-tip]::after {
-  content: attr(data-tip); position: absolute; z-index: 20; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 50%; translate: -50% 0;
-  padding: 0.25rem 0.6rem; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border); color: var(--text);
-  font-size: 0.8rem; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity 0.12s 0.15s;
-}
-.tab[data-tip]:dir(rtl)::after { translate: 50% 0; }
-.tab:first-child::after { inset-inline-start: 0.25rem; translate: none; }
-.tab:last-child::after { inset-inline-start: auto; inset-inline-end: 0.25rem; translate: none; }
-.tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
-  .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+  .music, .app.tabs-top { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
@@ -431,5 +457,10 @@ main { flex: 1; min-height: 0; min-width: 0; }
   .music { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'playlist' 'add'; }
   .music > * { max-height: 70vh; }
   .add > :not(.segmented) { min-height: 18rem; }
+  /* Too narrow for two columns: back to the stacked layout. */
+  .app.tabs-top { display: flex; }
+  .tabs-top > .music { display: grid; }
+  .tabs-top .playlist { grid-area: playlist; }
+  .tabs-top .add { grid-area: add; border-inline-start: 0; }
 }
 </style>
