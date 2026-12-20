@@ -9,6 +9,7 @@
 
 ### Bug fixes
 
+* **decks:** crossfader like on a DJ mixer, deck letters in the playlist ([#263](https://github.com/philippsimon/ai-disco/pull/263))
 * **decks:** smooth tempo fader that stretches the waveform ([#256](https://github.com/philippsimon/ai-disco/pull/256))
 * **decks:** level meter, EQ and filter for YouTube songs ([#257](https://github.com/philippsimon/ai-disco/pull/257))
 * **playlists:** keep saving the session when Windows holds the file ([#264](https://github.com/philippsimon/ai-disco/pull/264))
