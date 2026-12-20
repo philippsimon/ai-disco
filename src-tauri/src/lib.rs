@@ -1418,6 +1418,27 @@ fn playlist_keys(engine: Eng) -> std::collections::HashMap<String, ai_disco_engi
     engine.playlist_keys()
 }
 
+/// Writes the app's log to `ai-disco.log` in the settings folder (the one
+/// of the previous run is kept as `ai-disco.old.log`), so a problem on the
+/// DJ's computer can be looked at afterwards (#274). `RUST_LOG` overrides
+/// the level (default: info).
+fn start_log(dir: &std::path::Path) {
+    let _ = std::fs::create_dir_all(dir);
+    let path = dir.join("ai-disco.log");
+    let _ = std::fs::rename(&path, dir.join("ai-disco.old.log"));
+    let Ok(file) = std::fs::File::create(&path) else {
+        return;
+    };
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_ansi(false)
+        .with_writer(std::sync::Mutex::new(file))
+        .try_init();
+    tracing::info!("AI Disco {} started", env!("CARGO_PKG_VERSION"));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1427,11 +1448,11 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::Pending::default())
         .setup(|app| {
-            let settings = app
-                .path()
-                .app_config_dir()
-                .ok()
-                .map(|d| d.join("settings.json"));
+            let config_dir = app.path().app_config_dir().ok();
+            if let Some(d) = &config_dir {
+                start_log(d);
+            }
+            let settings = config_dir.map(|d| d.join("settings.json"));
             let engine = Engine::start(settings);
             let port = engine.settings().remote_port;
             let server = remote::start(engine.clone(), port, asset_resolver(app.handle()))
@@ -1487,6 +1508,11 @@ pub fn run() {
             if window.label() == "main"
                 && matches!(event, tauri::WindowEvent::CloseRequested { .. })
             {
+                // Keep the playlist and the position before anything else
+                // closes (#274): the exit event below is not always reached.
+                if let Some(engine) = window.app_handle().try_state::<Arc<Engine>>() {
+                    engine.save_session_now("window closed");
+                }
                 window.app_handle().exit(0);
             }
         })
