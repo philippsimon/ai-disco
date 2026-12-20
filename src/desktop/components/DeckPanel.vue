@@ -239,9 +239,9 @@ function loadNext() {
           </button>
         </div>
       </div>
-      <!-- Stems (#244): shown once the deck has its song's stems, in their own
-           row under the player buttons so nothing is cut off (#288). -->
-      <div v-if="deck?.stems" class="stem-row">
+      <!-- Stems (#244): in their own row under the player buttons (#288);
+           always there, greyed out until the stems are ready (#273). -->
+      <div v-if="deck" class="stem-row">
         <StemButtons :deck="deck" :lane="lane.key" @error="fail" />
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>

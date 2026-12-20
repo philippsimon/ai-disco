@@ -40,6 +40,14 @@ impl StemStore {
         self.path(hash, model).is_file()
     }
 
+    /// The model whose stems of the song are cached: `preferred` if it has
+    /// some, else any other (#290). A song is separated only once.
+    pub fn model_of(&self, hash: &str, preferred: ModelId) -> Option<ModelId> {
+        std::iter::once(preferred)
+            .chain(ModelId::ALL)
+            .find(|&m| self.has(hash, m))
+    }
+
     /// Stores the stems (interleaved stereo at [`RATE`], all the same
     /// length), then trims the cache to `limit` bytes (oldest first).
     pub fn put(
