@@ -113,6 +113,9 @@ pub struct Session {
     pub current: Option<usize>,
     /// Where in that song it was (seconds).
     pub position_secs: f64,
+    /// When it was written (ms since 1970): of `session.json` and its
+    /// spare copy, the newer one is loaded.
+    pub saved_at: u64,
 }
 
 impl Session {
@@ -533,6 +536,7 @@ impl Engine {
             } else {
                 0.0
             },
+            saved_at: 0,
         }
     }
 
@@ -543,10 +547,7 @@ impl Engine {
         let Some(p) = self.session_path() else {
             return 0;
         };
-        let Some(s) = std::fs::read_to_string(p)
-            .ok()
-            .and_then(|t| serde_json::from_str::<Session>(&t).ok())
-        else {
+        let Some(s) = read_session(&p) else {
             return 0;
         };
         if !self.player.state().playlist.is_empty() {
@@ -556,28 +557,93 @@ impl Engine {
         let n = tracks.len();
         if n > 0 {
             self.player.set_playlist(tracks);
-            if let Some(c) = current {
-                let _ = self.player.resume_at(c, s.position_secs);
-            }
+            // Nothing was playing: the first song waits at its start.
+            let (c, secs) = match current {
+                Some(c) => (c, Some(s.position_secs)),
+                None => (0, None),
+            };
+            let _ = self.player.resume_at(c, secs);
         }
         n
     }
 
-    /// Writes the session now (also on close). The file is replaced in one
-    /// step, so a crash while writing keeps the previous one.
-    pub fn save_session(&self, s: &Session) {
-        let Some(p) = self.session_path() else { return };
+    /// Writes the session now (also on close). Returns false if it could
+    /// not be written at all (the saver then tries again).
+    pub fn save_session(&self, s: &Session) -> bool {
+        let Some(p) = self.session_path() else {
+            return false;
+        };
         // The saver thread and the close handler never write at once.
         static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-        let tmp = p.with_extension("json.tmp");
-        let json = serde_json::to_string(s).unwrap_or_default();
-        let r = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")))
-            .and_then(|_| std::fs::write(&tmp, json))
-            .and_then(|_| std::fs::rename(&tmp, &p));
-        if let Err(e) = r {
-            tracing::warn!("cannot save session: {e}");
+        let stamped = Session {
+            saved_at: now_ms(),
+            ..s.clone()
+        };
+        let json = serde_json::to_string(&stamped).unwrap_or_default();
+        match write_session(&p, &json) {
+            Ok(()) => true,
+            Err(e) => {
+                tracing::warn!("cannot save session: {e}");
+                false
+            }
         }
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// The spare copy next to `session.json`.
+fn spare_path(p: &Path) -> PathBuf {
+    p.with_extension("json.tmp")
+}
+
+/// Writes the spare copy and moves it over `session.json`, so a crash while
+/// writing keeps the old file. On Windows a virus scanner or the search
+/// indexer often still has the fresh file open and the move fails (#262):
+/// it is tried again a few times, then `session.json` is written in place.
+/// The spare copy stays then, and loading takes the newer of the two.
+fn write_session(p: &Path, json: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")))?;
+    let spare = spare_path(p);
+    let moved = std::fs::write(&spare, json).and_then(|_| {
+        let mut wait = Duration::from_millis(5);
+        loop {
+            match std::fs::rename(&spare, p) {
+                Ok(()) => return Ok(()),
+                Err(e) if wait > Duration::from_millis(80) => return Err(e),
+                Err(_) => {
+                    std::thread::sleep(wait);
+                    wait *= 2;
+                }
+            }
+        }
+    });
+    match moved {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            tracing::debug!("session: move failed ({e}), writing in place");
+            std::fs::write(p, json)
+        }
+    }
+}
+
+/// The newer readable one of `session.json` and its spare copy.
+fn read_session(p: &Path) -> Option<Session> {
+    let read = |p: &Path| {
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Session>(&t).ok())
+    };
+    match (read(p), read(&spare_path(p))) {
+        (Some(a), Some(b)) if b.saved_at > a.saved_at => Some(b),
+        (Some(a), _) => Some(a),
+        (None, b) => b,
     }
 }
 
@@ -601,8 +667,8 @@ pub(crate) fn start_session(engine: &Arc<Engine>) {
                 std::thread::sleep(SESSION_CHECK);
                 let Some(e) = weak.upgrade() else { break };
                 let s = e.session();
-                if session_due(last.as_ref(), &s, Instant::now()) {
-                    e.save_session(&s);
+                // Only a written session counts: else try again next time.
+                if session_due(last.as_ref(), &s, Instant::now()) && e.save_session(&s) {
                     last = Some((s, Instant::now()));
                 }
             }
@@ -786,7 +852,10 @@ mod tests {
         e2.player.set_playlist(vec![]);
         assert_eq!(e2.restore_session(), 3);
         assert_eq!(e2.player.state().playlist, lib);
-        assert_eq!(e2.player.state().current, None, "nothing was playing");
+        assert!(
+            e2.player.state().paused,
+            "nothing plays by itself after a start"
+        );
         assert_eq!(e2.restore_session(), 0, "never replaces a playlist");
         e2.delete_playlist("anna-s-wedding").unwrap();
         assert!(e2.saved_playlists().is_empty());
@@ -823,6 +892,7 @@ mod tests {
             ],
             current: Some(4),
             position_secs: 42.0,
+            saved_at: 0,
         };
         let (tracks, current) = resolve_session(&s, &lib);
         let paths: Vec<_> = tracks.iter().map(|t| t.path.clone()).collect();
@@ -850,6 +920,7 @@ mod tests {
             tracks: lib.iter().map(saved).collect(),
             current: Some(0),
             position_secs: 10.0,
+            saved_at: 0,
         };
         let t0 = Instant::now();
         assert!(session_due(None, &base, t0));
@@ -900,7 +971,7 @@ mod tests {
         let e = Engine::headless(Some(settings.clone()));
         e.set_library_for_tests(lib.clone());
         e.player.set_playlist(lib.clone());
-        e.player.resume_at(1, 61.5).unwrap();
+        e.player.resume_at(1, Some(61.5)).unwrap();
         let loaded = |e: &Engine| {
             e.player
                 .mixer()
@@ -934,5 +1005,83 @@ mod tests {
         }
         let st = e2.player.state();
         assert!((st.position_secs - 61.5).abs() < 0.01, "{st:?}");
+        // The next song waits on the second deck, held at its start (#262).
+        let start = std::time::Instant::now();
+        let next = loop {
+            let running = e2.player.mixer().lock().unwrap().running();
+            if let Some(d) = running.into_iter().find(|d| d.early) {
+                break d;
+            }
+            assert!(start.elapsed() < Duration::from_secs(5), "no second deck");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(next.track_id, lib[2].id);
+        assert!(next.held && !next.on_air && next.position < 0.5, "{next:?}");
+    }
+
+    #[test]
+    fn the_newer_of_session_and_spare_copy_is_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("session.json");
+        let s = |n: usize, at: u64| Session {
+            tracks: (0..n as u32).map(|i| saved(&track(i, "x"))).collect(),
+            current: None,
+            position_secs: 0.0,
+            saved_at: at,
+        };
+        let write =
+            |p: &Path, s: &Session| std::fs::write(p, serde_json::to_string(s).unwrap()).unwrap();
+        assert_eq!(read_session(&p), None);
+        write(&p, &s(1, 100));
+        write(&spare_path(&p), &s(2, 200));
+        assert_eq!(
+            read_session(&p).unwrap().tracks.len(),
+            2,
+            "spare copy is newer"
+        );
+        write(&p, &s(3, 300));
+        assert_eq!(read_session(&p).unwrap().tracks.len(), 3);
+        std::fs::write(&p, "{ cut off").unwrap();
+        assert_eq!(
+            read_session(&p).unwrap().tracks.len(),
+            2,
+            "broken file: spare copy"
+        );
+        // A session from before #262 has no time stamp.
+        std::fs::write(&p, r#"{"tracks":[],"current":null}"#).unwrap();
+        std::fs::remove_file(spare_path(&p)).unwrap();
+        assert_eq!(read_session(&p).unwrap().saved_at, 0);
+    }
+
+    /// A virus scanner holds `session.json` open (Windows): the session is
+    /// still saved and the newest one comes back (#262).
+    #[cfg(windows)]
+    #[test]
+    fn session_is_saved_while_a_scanner_holds_the_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_WRITE: u32 = 2;
+        let dir = tempfile::tempdir().unwrap();
+        let settings = dir.path().join("settings.json");
+        let lib = vec![track(1, "One"), track(2, "Two"), track(3, "Three")];
+        let e = Engine::headless(Some(settings.clone()));
+        e.set_library_for_tests(lib.clone());
+        e.player.set_playlist(lib[..1].to_vec());
+        assert!(e.save_session(&e.session()));
+        let p = dir.path().join("session.json");
+        // Open without FILE_SHARE_DELETE: nothing can be moved over it.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(&p)
+            .unwrap();
+        e.player.set_playlist(lib.clone());
+        assert!(e.save_session(&e.session()), "written in place");
+        drop(held);
+        drop(e);
+        let e2 = Engine::headless(Some(settings));
+        e2.set_library_for_tests(lib.clone());
+        e2.player.set_playlist(vec![]);
+        assert_eq!(e2.restore_session(), 3);
     }
 }
