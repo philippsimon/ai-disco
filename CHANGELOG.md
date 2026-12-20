@@ -4,10 +4,12 @@
 
 ### Features
 
+* **playlist:** follow the decks when the song changes ([#259](https://github.com/philippsimon/ai-disco/pull/259))
 * **site:** tour video recorded live in the app ([#252](https://github.com/philippsimon/ai-disco/pull/252))
 
 ### Bug fixes
 
+* **decks:** level meter, EQ and filter for YouTube songs ([#257](https://github.com/philippsimon/ai-disco/pull/257))
 * **playlists:** keep saving the session when Windows holds the file ([#264](https://github.com/philippsimon/ai-disco/pull/264))
 
 ## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-20)
