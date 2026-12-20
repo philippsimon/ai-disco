@@ -695,7 +695,7 @@ const ptBR: Messages = {
     },
     stems: {
       title: "Stems (voz, melodia, baixo, bateria)",
-      help: "O app separa cada música da playlist em suas faixas em segundo plano antes de tocar. O modelo é baixado na primeira vez que for necessário.",
+      help: "O app separa cada música da playlist em suas faixas em segundo plano antes de tocar e depois o resto da biblioteca, enquanto houver espaço abaixo. O modelo é baixado na primeira vez que for necessário.",
       enabled: "Separar músicas em stems em segundo plano",
       models: {
         scnet: "Padrão (SCNet)",

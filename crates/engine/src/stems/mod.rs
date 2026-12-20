@@ -1,5 +1,6 @@
 //! Stems per deck (#244, ADR-0012): a background worker separates the
-//! songs of the playlist into vocals, melody, bass and drums ahead of play,
+//! songs of the decks and the playlist into vocals, melody, bass and drums
+//! ahead of play, then the rest of the library song by song (#278),
 //! caches them per content hash and model, and hands them to the decks,
 //! where the DJ mutes and unmutes them.
 //!
@@ -32,6 +33,8 @@ const MODEL_RATE: u32 = 44_100;
 const KEEP_DECODED: usize = 4;
 /// Wait after a failed download before trying again.
 const RETRY_AFTER: Duration = Duration::from_secs(120);
+/// Wait before the library pass looks again when it had nothing to do.
+const LIBRARY_RECHECK: Duration = Duration::from_secs(60);
 
 /// A stem the DJ can mute, in the order of the deck's buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +158,8 @@ struct State {
     failed: HashSet<(String, ModelId)>,
     /// Decoded stems: (track id, model, stems), newest last.
     decoded: VecDeque<(String, ModelId, Arc<StemPcm>)>,
+    /// The library pass found nothing to do; look again after this.
+    library_idle_until: Option<Instant>,
 }
 
 /// The stems service of the engine.
@@ -420,22 +425,86 @@ impl Engine {
                 }
                 continue;
             }
-            self.separate_song(&track, &hash, urgent, &s);
+            self.separate_song(&track, &hash, urgent, false, &s);
             return true;
         }
-        false
+        self.stem_library_step(&store, &s)
+    }
+
+    /// The rest of the library, song by song, once the decks and the
+    /// playlist have their stems (#278). Library songs only fill free room
+    /// in the cache, so they never push playlist songs out.
+    fn stem_library_step(self: &Arc<Self>, store: &StemStore, s: &StemSettings) -> bool {
+        match self.next_library_song(store, s) {
+            Some((track, hash)) => {
+                self.separate_song(&track, &hash, false, true, s);
+                true
+            }
+            None => {
+                lock(&self.stems.state).library_idle_until = Some(Instant::now() + LIBRARY_RECHECK);
+                false
+            }
+        }
+    }
+
+    /// The next library song without stems, while the cache has room.
+    fn next_library_song(&self, store: &StemStore, s: &StemSettings) -> Option<(Track, String)> {
+        if lock(&self.stems.state)
+            .library_idle_until
+            .is_some_and(|t| Instant::now() < t)
+            || store.size() >= s.limit_bytes() / 10 * 9
+        {
+            return None;
+        }
+        let library = lock(&self.library).clone();
+        library.into_iter().find_map(|track| {
+            if crate::youtube::is_youtube(&track)
+                || lock(&self.stems.state)
+                    .failed
+                    .contains(&(track.id.clone(), s.model))
+            {
+                return None;
+            }
+            let hash = crate::waveform::content_hash(&track.path)?;
+            (!store.has(&hash, s.model)).then_some((track, hash))
+        })
     }
 
     /// Separates one song and stores its stems.
-    fn separate_song(self: &Arc<Self>, track: &Track, hash: &str, urgent: bool, s: &StemSettings) {
+    fn separate_song(
+        self: &Arc<Self>,
+        track: &Track,
+        hash: &str,
+        urgent: bool,
+        library: bool,
+        s: &StemSettings,
+    ) {
         let stems = self.stems.clone();
         let weak = Arc::downgrade(self);
         let model = s.model;
+        // A library song gives way as soon as the playlist gets a new song.
+        let playlist: HashSet<String> = if library {
+            self.player
+                .state()
+                .playlist
+                .into_iter()
+                .map(|t| t.id)
+                .collect()
+        } else {
+            HashSet::new()
+        };
         // Stop when the DJ turns stems off or picks another model.
         let go_on = move || {
             weak.upgrade().is_some_and(|e| {
                 let now = e.settings().stems;
-                now.enabled && now.model == model
+                now.enabled
+                    && now.model == model
+                    && (!library
+                        || e.player
+                            .state()
+                            .playlist
+                            .iter()
+                            .all(|t| playlist.contains(&t.id)))
             })
         };
         let (lib, file) = match stems.ensure_files(model, &go_on) {
@@ -590,6 +659,40 @@ mod tests {
     use super::*;
     use crate::decks::tests::{tone, wait_for};
     use crate::decks::DeckError;
+
+    #[test]
+    fn the_library_follows_song_by_song_while_the_cache_has_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let [a, b, c] =
+            [("a", 2.0), ("b", 2.5), ("c", 3.0)].map(|(id, secs)| tone(dir.path(), id, secs));
+        *lock(&e.library) = vec![a.clone(), b.clone(), c.clone()];
+        let store = e.stems.store.clone().unwrap();
+        let s = StemSettings::default();
+        let silent = vec![0.0f32; store::RATE as usize / 10];
+        let hash = crate::waveform::content_hash(&a.path).unwrap();
+        store
+            .put(
+                &hash,
+                s.model,
+                &[silent.clone(), silent.clone(), silent],
+                u64::MAX,
+            )
+            .unwrap();
+        // a has stems: b is next, then c once b failed.
+        assert_eq!(e.next_library_song(&store, &s).unwrap().0.id, "b");
+        lock(&e.stems.state).failed.insert(("b".into(), s.model));
+        assert_eq!(e.next_library_song(&store, &s).unwrap().0.id, "c");
+        // A full cache stops the library pass (playlist songs keep their room).
+        let full = StemSettings {
+            cache_gb: 1e-9,
+            ..StemSettings::default()
+        };
+        assert!(e.next_library_song(&store, &full).is_none());
+        // Nothing to do: the pass rests for a while.
+        assert!(!e.stem_library_step(&store, &full));
+        assert!(e.next_library_song(&store, &s).is_none());
+    }
 
     #[test]
     fn cached_stems_reach_the_deck_and_its_buttons() {
