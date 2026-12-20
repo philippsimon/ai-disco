@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-20)
+
+### Features
+
+* song overview with parts and hot cues 1-4 (#243) ([#248](https://github.com/philippsimon/ai-disco/pull/248))
+* DJ mixer with EQ, filter, volumes, headphone mix and level meters (#242) ([#247](https://github.com/philippsimon/ai-disco/pull/247))
+* **desktop:** decks as full DJ players with tempo, gain, sync, CUE and crossfader ([#241](https://github.com/philippsimon/ai-disco/pull/241))
+* **playlists:** resume the playlist and playing position after a restart ([#239](https://github.com/philippsimon/ai-disco/pull/239))
+* **control:** support the Hercules DJControl Inpulse 200 MK2 ([#236](https://github.com/philippsimon/ai-disco/pull/236))
+
+### Documentation
+
+* release DJ decks, mixer and song overview with 0.5.0 ([#250](https://github.com/philippsimon/ai-disco/pull/250))
+* evaluate stem separation models (ADR-0012) ([#246](https://github.com/philippsimon/ai-disco/pull/246))
+
 ## [0.4.0](https://github.com/philippsimon/ai-disco/compare/v0.3.0...v0.4.0) (2026-12-19)
 
 ### Features
