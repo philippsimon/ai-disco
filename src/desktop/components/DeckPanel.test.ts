@@ -85,7 +85,7 @@ describe('DeckPanel', () => {
   })
 
   it('jumps with the hot cue pads 1-4; pads without a cue are off', async () => {
-    waveStore.value = new Map([['a', { hotCues: [16, 44] } as WaveData]])
+    waveStore.value = new Map([['a', { hotCues: [16, 44, null, null] } as WaveData]])
     const w = mountPanel(lane('a', deck('a'), 'next'))
     const pads = w.findAll('[data-testid=hot-cue-pads] button')
     expect(pads.map((p) => p.text())).toEqual(['1', '2', '3', '4'])

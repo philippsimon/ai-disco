@@ -55,9 +55,10 @@ describe('SongOverview', () => {
 
   it('takes the deck\'s current hot cues (the AI\'s choice) over the waveform\'s', () => {
     waveStore.value = new Map([['a', wave]])
-    const w = mount(SongOverview, { props: { deck: { ...deck, hotCues: [20, 120] } } })
-    expect(w.findAll('.cue')).toHaveLength(2)
-    expect(w.get('[data-testid=hot-cue-2]').attributes('style')).toContain('60%')
+    const w = mount(SongOverview, { props: { deck: { ...deck, hotCues: [null, 20, 120, null] } } })
+    // Cue 1 has no place: no flag 1, and 2 stays 2.
+    expect(w.findAll('.cue').map((c) => c.text())).toEqual(['2', '3'])
+    expect(w.get('[data-testid=hot-cue-3]').attributes('style')).toContain('60%')
     w.unmount()
   })
 
