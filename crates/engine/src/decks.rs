@@ -110,6 +110,8 @@ pub enum DeckError {
     NothingPlays,
     #[error("Start the other deck first, then mix it in with the crossfader.")]
     NotRunning,
+    #[error("The deck on the speakers can't jump back to its cue point.")]
+    OnAir,
     #[error(transparent)]
     Cue(#[from] CueError),
 }
@@ -125,6 +127,7 @@ impl DeckError {
             Self::UnknownTrack => "unknownTrack",
             Self::NothingPlays => "nothingPlays",
             Self::NotRunning => "notRunning",
+            Self::OnAir => "onAir",
             Self::Cue(CueError::NoDevice) => "noDevice",
             Self::Cue(_) => "cue",
         }
@@ -373,6 +376,23 @@ impl Engine {
             None => {}
         }
         Ok(())
+    }
+
+    /// The deck's CUE button (#242): an early started deck goes back to
+    /// where the song starts and waits there; a deck that has not started
+    /// waits there anyway. The deck on the speakers is refused.
+    pub fn deck_cue_point(&self, track_id: &str) -> Result<(), DeckError> {
+        let from = self.track_hints(track_id).cue_in;
+        let mut mix = lock(self.player.mixer());
+        match mix.running().into_iter().find(|d| d.track_id == track_id) {
+            Some(d) if d.on_air => Err(DeckError::OnAir),
+            Some(_) => {
+                mix.seek_track(track_id, from);
+                mix.hold_early(true);
+                Ok(())
+            }
+            None => Ok(()),
+        }
     }
 
     /// Puts a deck on the headphones (or takes it off): in time with the

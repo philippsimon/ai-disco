@@ -1266,6 +1266,8 @@ export interface DeckWave {
   playing: boolean
   gain: number
   bpm: number | null
+  /** Musical key (#242), once analysed. */
+  key: KeyInfo | null
   /** The DJ's deck controls (#240): tempo in percent, gain trim in dB. */
   tempoPct: number
   trimDb: number
