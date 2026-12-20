@@ -13,10 +13,11 @@ skip-forward symbol ⏭ for fading to the next song.
 - The view switch shows a music-note icon (Music), a spotlight (Lights) and
   a gear (Settings). The active view is underlined; the name shows as a
   tooltip below the icon. The waiting-wishes badge sits on the music icon.
-- "Fade to next" shows the ⏭ symbol, its name as tooltip.
+- "Fade to next" becomes the ⏭ symbol and "Hold to talk" a grey line
+  microphone, texts as tooltips. Both move into the mixer: left and right
+  of the crossfader, under it in the compact view.
 - The crowd camera chip shows only its camera icon; its name and the crowd
   level are the tooltip.
-- "Hold to talk" shows only a grey line microphone; the text is the tooltip.
 - The crossfade length leaves the top bar and becomes a third knob "Fade"
   in the mixer's main section, under Main and Phones (0 to 20 s, double
   click for 8 s).

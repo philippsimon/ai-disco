@@ -7,6 +7,7 @@ import type { Lane } from '../wave'
 const status: MixerStatus = { mainDb: -2, phonesDb: -6, masterCue: false, threeBand: false, mainLevel: [1, 0.1], decks: [{ trackId: 'a', level: 0.5 }] }
 
 vi.mock('../engine', () => ({
+  micTalk: vi.fn(async () => undefined),
   deckTrim: vi.fn(async () => undefined),
   deckStrip: vi.fn(async () => undefined),
   deckCue: vi.fn(async () => undefined),
@@ -107,6 +108,27 @@ describe('DeckMixer', () => {
     await w.get('[data-testid=crossfade-secs]').trigger('dblclick')
     expect(w.emitted('crossfade')?.at(-1)).toEqual([8])
     w.unmount()
+  })
+
+  it('fades to the next song and talks from beside the crossfader, under it when compact (#284)', async () => {
+    const engine = await import('../engine')
+    const w = mountMixer(two())
+    await flushPromises()
+    const next = w.get('.xrow [data-testid=fade-next]')
+    expect(next.find('svg').exists()).toBe(true)
+    expect(next.text()).toBe('')
+    expect(next.attributes('data-tip')).toBe('Fade to next')
+    await next.trigger('click')
+    expect(w.emitted('next')).toHaveLength(1)
+    await w.get('.xrow [data-testid=talk]').trigger('click')
+    expect(engine.micTalk).toHaveBeenCalledWith(true)
+    expect(w.get('.xrow').classes()).not.toContain('compact')
+    w.unmount()
+    const compact = mountMixer(two(), 0, { channels: false, canNext: false })
+    await flushPromises()
+    expect(compact.get('.xrow').classes()).toContain('compact')
+    expect(compact.get('[data-testid=fade-next]').attributes('disabled')).toBeDefined()
+    compact.unmount()
   })
 
   it('hides the channel strips but keeps LEDs, headphone buttons, main section and crossfader', async () => {

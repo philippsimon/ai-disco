@@ -7,3 +7,4 @@
 - [x] 1.5 Crowd camera chip as icon only
 - [x] 1.6 Microphone icon for hold to talk
 - [x] 1.7 Fade knob in the mixer main section, slider removed from the top bar
+- [x] 1.8 ⏭ and microphone beside the crossfader (under it when compact)

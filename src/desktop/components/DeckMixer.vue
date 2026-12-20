@@ -12,6 +12,8 @@ import { approach, crossfadeTarget, crossfaderFrom, type Lane } from '../wave'
 import { crossfaderPos, mixerStatus } from '../mixerStore'
 import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
 import Knob from './Knob.vue'
+import ViewIcon from './ViewIcon.vue'
+import TalkButton from '../../shared/TalkButton.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -22,10 +24,12 @@ const props = withDefaults(
     channels?: boolean
     /** Length of the automatic crossfade in seconds (#284). */
     crossfadeSecs?: number
+    /** A next song exists, so fade to next is possible. */
+    canNext?: boolean
   }>(),
-  { channels: true, crossfadeSecs: 8 },
+  { channels: true, crossfadeSecs: 8, canNext: true },
 )
-const emit = defineEmits<{ crossfade: [secs: number] }>()
+const emit = defineEmits<{ crossfade: [secs: number]; next: [] }>()
 const FADE_MAX_SECS = 20
 const FADE_DEFAULT_SECS = 8
 
@@ -192,6 +196,7 @@ function setFade(p: number) {
   fadeTimer = setTimeout(() => (fadeHeld.value = null), 800)
   emit('crossfade', secs)
 }
+const talk = (on: boolean) => engine.micTalk(on)
 const masterCue = computed(() => status.value?.masterCue ?? false)
 function toggleMaster() {
   void run(engine.mixerMasterCue(!masterCue.value)).then(poll)
@@ -382,20 +387,36 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
         </button>
       </div>
     </div>
-    <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
-      <span aria-hidden="true">A</span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        :value="faderPos"
-        :aria-label="t('desktop.waves.crossfader')"
-        data-testid="deck-fader"
-        @input="moveFader(Number(($event.target as HTMLInputElement).value))"
-        @change="faderDrag = null"
-      />
-      <span aria-hidden="true">B</span>
+    <!-- Fade to next and hold to talk (#284): beside the crossfader with the
+         channel strips, under it in the compact view. -->
+    <div class="xrow" :class="{ compact: !channels }">
+      <button
+        type="button"
+        class="xbtn next has-tip"
+        data-testid="fade-next"
+        :aria-label="t('common.fadeToNext')"
+        :data-tip="t('common.fadeToNext')"
+        :disabled="!canNext"
+        @click="emit('next')"
+      >
+        <ViewIcon name="next" />
+      </button>
+      <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
+        <span aria-hidden="true">A</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          :value="faderPos"
+          :aria-label="t('desktop.waves.crossfader')"
+          data-testid="deck-fader"
+          @input="moveFader(Number(($event.target as HTMLInputElement).value))"
+          @change="faderDrag = null"
+        />
+        <span aria-hidden="true">B</span>
+      </div>
+      <TalkButton class="xbtn" :send="talk" icon />
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </section>
@@ -448,6 +469,15 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .pfl.on { background: color-mix(in srgb, #ffd166 22%, var(--surface-2)); border-color: #ffd166; color: #ffd166; box-shadow: 0 0 10px -2px color-mix(in srgb, #ffd166 60%, transparent); }
 /* Crossfader: the same width whatever is shown (Philipp 2026-12-20). */
 /* Crossfader: the slider spans from the level LEDs of deck A to those of deck B (Philipp 2026-12-20); A and B stand outside. */
+.xrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 1.6rem; inline-size: 100%; }
+.xrow > .next { justify-self: end; }
+.xrow > .xbtn:last-child { justify-self: start; }
+/* Compact view: both buttons in one row under the crossfader. */
+.xrow.compact { grid-template-columns: auto auto; justify-content: center; column-gap: 0.4rem; row-gap: 0.35rem; }
+.xrow.compact > .xfader { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
+.xrow.compact > .xbtn { grid-row: 2; }
+.xbtn { display: grid; place-items: center; padding: 0.2rem 0.5rem; }
+.xbtn :deep(svg), .xbtn > svg { inline-size: 1.1rem; block-size: 1.1rem; }
 .xfader { position: relative; display: flex; align-items: center; inline-size: 9rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
 .xfader > span { position: absolute; }
 .xfader > span:first-child { inset-inline-end: calc(100% + 0.4rem); }
