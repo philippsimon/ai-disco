@@ -6,6 +6,10 @@
 
 * **site:** tour video recorded live in the app ([#252](https://github.com/philippsimon/ai-disco/pull/252))
 
+### Bug fixes
+
+* **playlists:** keep saving the session when Windows holds the file ([#264](https://github.com/philippsimon/ai-disco/pull/264))
+
 ## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-20)
 
 ### Features
