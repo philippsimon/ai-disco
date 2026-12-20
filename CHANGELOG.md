@@ -14,6 +14,7 @@
 
 ### Bug fixes
 
+* **desktop:** side tabs reach up to the top bar in the compact layout ([#287](https://github.com/philippsimon/ai-disco/pull/287))
 * **ui:** keep hover tooltips inside the window ([#283](https://github.com/philippsimon/ai-disco/pull/283))
 * **playlists:** never drop songs when the last session is restored ([#277](https://github.com/philippsimon/ai-disco/pull/277))
 * **app:** log to ai-disco.log and save the session when the window closes ([#275](https://github.com/philippsimon/ai-disco/pull/275))
