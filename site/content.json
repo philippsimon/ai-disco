@@ -185,6 +185,14 @@
       "screenshot": "desktop-decks"
     },
     {
+      "id": "inpulsedecks",
+      "icon": "🎛️",
+      "title": "Play the decks from the Inpulse 200 MK2",
+      "text": "PLAY, SYNC, the headphone buttons, hot cue pads 1 to 4, volume faders, gain, EQ, filter, pitch faders and the crossfader of the Inpulse 200 MK2 drive decks A and B. Knobs take over softly, and the buttons light up with the deck's state.",
+      "status": "in-progress",
+      "screenshot": "desktop-decks"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",
