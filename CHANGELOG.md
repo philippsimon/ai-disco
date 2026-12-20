@@ -13,6 +13,7 @@
 
 ### Bug fixes
 
+* **engine:** separate stems in a low-priority child process ([#272](https://github.com/philippsimon/ai-disco/pull/272))
 * **decks:** crossfader like on a DJ mixer, deck letters in the playlist ([#263](https://github.com/philippsimon/ai-disco/pull/263))
 * **decks:** smooth tempo fader that stretches the waveform ([#256](https://github.com/philippsimon/ai-disco/pull/256))
 * **decks:** level meter, EQ and filter for YouTube songs ([#257](https://github.com/philippsimon/ai-disco/pull/257))
