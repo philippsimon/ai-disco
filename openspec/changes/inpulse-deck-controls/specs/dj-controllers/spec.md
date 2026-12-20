@@ -1,11 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: Deck controls from the Inpulse 200 MK2
-On a connected Hercules DJControl Inpulse 200 MK2 the deck controls SHALL drive the app's decks A and B as the screen does: PLAY, SYNC, PFL, hot cue pads 1-4, volume fader, GAIN, LOW, HIGH, FILTER, pitch fader and crossfader. A value changed on screen SHALL stay until the knob or fader on the controller really moves; then the hardware value SHALL apply at once. Changes of about two steps or less (jitter of a worn knob) SHALL be ignored unless the control is being moved. The LEDs of PLAY, SYNC, PFL and the hot cue pads SHALL show the state of their deck; PLAY SHALL blink while a song is on the deck but does not play.
+On a connected Hercules DJControl Inpulse 200 MK2 the deck controls SHALL drive the app's decks A and B as the screen does: PLAY, SYNC, PFL, hot cue pads 1-4, volume fader, GAIN, LOW, HIGH, FILTER, pitch fader and crossfader. The LEDs of PLAY, SYNC, PFL and the hot cue pads SHALL show the state of their deck; PLAY SHALL blink while a song is on the deck but does not play.
 
 #### Scenario: Start the next song early
 - **WHEN** a song plays on deck A and the DJ presses PLAY on deck B
 - **THEN** the next song starts early on deck B and B's PLAY LED stops blinking and lights
+
+### Requirement: Screen values stay until the hardware moves
+A value changed on screen SHALL stay until the knob or fader on the controller really moves; then the hardware value SHALL apply at once. Changes of about two steps or less (jitter of a worn knob) SHALL be ignored while the control rests.
 
 #### Scenario: Screen value stays until the knob moves
 - **WHEN** the DJ turns deck A's LOW down on screen while the knob on the controller stays in the middle and jitters by one step
