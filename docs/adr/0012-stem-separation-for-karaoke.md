@@ -35,15 +35,21 @@ above 10 dB is near studio quality.
 
 ### Candidates
 
-Numbers are from the sources listed at the end. Speed per minute of audio
+Numbers are from the sources listed at the end. The per-stem SDR of SCNet,
+SCNet-large and HT-Demucs all come from the same table (SCNet paper, Table 2,
+MUSDB18-HQ test set), so they compare directly; the HT-Demucs row is the
+released `htdemucs`, which was trained with 800 extra songs, SCNet with
+MUSDB18-HQ only. The 6-source `htdemucs_6s` is not needed (4 stems are
+enough) and left out. Speed per minute of audio
 means: how long separating one minute of music takes. "est." marks my own
 estimate, not a measurement.
 
 | Model | 4 stems | SDR avg (voc / drums / bass / other) | Model file | Speed per min of audio | RAM | Weights licence | Rust/ONNX |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **SCNet** (2024) | yes | ~9.0 (9.9 / 9.4 / 8.4 / 6.1) | 13 MB int8, 43 MB fp32 | ~10 s CPU (est., paper: 48 % of HT-Demucs time) | < 1 GB (est.) | MIT (author confirmed, starrytong/SCNet#35) | ONNX exports exist, STFT inside the graph |
-| **HT-Demucs v4** (2022) | yes (6 with `htdemucs_6s`) | 9.0 (8.8 / 9.5 / – / –) | 166 MB fp16, 316 MB fp32 | 21 s CPU, 1.9 s GPU (Mixxx GSoC 2025) | ~1.1 GB per 7.8 s segment on CPU; 3-7 GB VRAM | Code MIT; weights "not clear" per the author (trained on research-only MUSDB data; 6-stem on Meta data, likely non-commercial) | ONNX exports exist (Mixxx, StemSplit), Rust crate `stem-splitter-core` uses it via ONNX Runtime |
-| HT-Demucs FT | yes | ~9.0-9.2 | 4 × 166 MB | ~4× HT-Demucs | as HT-Demucs | as HT-Demucs | per-stem ONNX exports exist |
+| **SCNet** (2024) | yes | 9.00 (9.89 / 10.51 / 8.82 / 6.76) | 13 MB int8, 43 MB fp32, 10 M params | ~10 s CPU (est. from the paper's 48 % of HT-Demucs time) | < 1 GB (est.) | MIT (author confirmed, starrytong/SCNet#35) | community ONNX export (int8/fp32), STFT inside the graph |
+| **HT-Demucs v4** (2022, `htdemucs`) | yes | 9.00 (9.20 / 10.08 / 10.39 / 6.32) | 166 MB fp16, 316 MB fp32, ~40 M params | 21 s CPU, 1.9 s GPU (Mixxx GSoC 2025) | ~1.1 GB per 7.8 s segment on CPU; 3-7 GB VRAM | Code MIT; weights "not clear" per the author (MUSDB18 is research-only data, he cannot license it) | most mature ONNX path: Mixxx's fork exports it with CI; Rust crate `stem-splitter-core` runs it via ONNX Runtime |
+| HT-Demucs FT (`htdemucs_ft`) | yes | "might be a bit better" than `htdemucs` (README) | 4 × 166 MB | ~4× HT-Demucs | as HT-Demucs | as HT-Demucs | per-stem ONNX exports exist |
+| **SCNet-large** (2024) | yes | 9.69 (10.86 / 10.98 / 9.49 / 7.44) | 45 MB int8, 169 MB fp32, 41 M params | ~2-4× SCNet (est., 4× the params) | 1-2 GB (est.) | MIT (same author confirmation) | same ONNX export and pipeline as SCNet |
 | **BS-RoFormer** 4-stem (MSST) | yes | ~9.7 (checkpoint name `sdr_9.6568`) | 257 MB fp16 | several times slower than HT-Demucs (est.); GPU recommended | 2-4 GB (est.) | MIT (ZFTurbo repository) | ONNX export exists |
 | Spleeter (2019) | yes (2/4/5) | ~5.9 | ~40-150 MB | very fast, "100× real time on GPU" | low | MIT (repository) | TensorFlow; community ONNX exports |
 | Open-Unmix `umxl` | yes | 6.3 (7.2 / 7.2 / 6.0 / 4.9) | ~100 MB | fast | low | **CC BY-NC-SA 4.0** (non-commercial) | ONNX exports exist |
@@ -51,6 +57,68 @@ estimate, not a measurement.
 | UVR / MDX-Net / Mel-RoFormer vocal models | mostly 2 (vocals / instrumental) | vocals up to ~11-12 | 50-900 MB | slow to very slow | 2-6 GB | mostly unstated | partly ONNX |
 | HS-TasNet (real-time) | yes | 4.7 (5.6 with extra data) | small | real time, 23 ms latency | low | no released weights | – |
 | StemgenRT (real-time) | yes | ~4.6 | small | real time, 5.8 ms latency | low | code MIT, weights unstated | ONNX |
+
+### Head-to-head: SCNet, HT-Demucs, SCNet-large, BS-RoFormer
+
+The owner asked to weigh quality, performance and fit with the current
+architecture above all. Licence is listed last.
+
+| | SCNet | HT-Demucs | SCNet-large | BS-RoFormer 4-stem |
+| --- | --- | --- | --- | --- |
+| Vocals (dB) | 9.89 | 9.20 | **10.86** | n/a per stem |
+| Drums | 10.51 | 10.08 | **10.98** | n/a |
+| Bass | 8.82 | **10.39** | 9.49 | n/a |
+| Other / melody | 6.76 | 6.32 | **7.44** | n/a |
+| Average | 9.00 | 9.00 | **9.69** | ~9.66 |
+| CPU time, paper (single thread, RTF) | **0.67** | 1.38 | n/a | n/a |
+| CPU time, 4-min song on a laptop | **~40 s** (est.) | ~85 s | ~1.5-3 min (est.) | several min (est.) |
+| GPU time, 4-min song | a few s (est.) | ~8 s | a few s (est.) | ~10-20 s (est.) |
+| Download | **13 MB** | 166 MB | 45 MB | 257 MB |
+| RAM while separating | < 1 GB (est.) | ~1.1 GB | 1-2 GB (est.) | 2-4 GB (est.) |
+| ONNX maturity | community export | **Mixxx fork with CI, Rust crate in use** | community export | community export |
+| Weights licence | MIT | unclear (author) | MIT | MIT |
+
+Reading it:
+
+- **Quality:** SCNet and HT-Demucs tie on average. HT-Demucs is clearly
+  better on bass (+1.6 dB); SCNet is better on vocals (+0.7), drums (+0.4)
+  and melody (+0.4). For the vocal button and karaoke, vocals matter most.
+  SCNet-large beats both on every stem except bass and matches
+  BS-RoFormer's average.
+- **Performance:** SCNet needs about half of HT-Demucs' CPU time and a
+  tenth of its download. On a laptop without GPU this decides whether a
+  50-song playlist is ready in ~35 or ~70 minutes.
+- **Integration:** HT-Demucs has the most proven ONNX path (Mixxx, a Rust
+  crate with the same `ort` setup we would use), so it has the lowest
+  technical risk. SCNet and SCNet-large share one export and one pipeline,
+  so a default plus a high-quality model costs no extra code. BS-RoFormer
+  would be a second architecture with its own pre/post-processing and the
+  largest download for no better average than SCNet-large.
+
+### Fit with the current architecture
+
+All candidates plug in at the same places; none needs Python:
+
+- **Where it runs:** the background analyzer (`crates/engine/src/analyzer.rs`,
+  #180) already works through the songs by urgency (decks, next song,
+  headphones, playlist, library) and decodes each song to 44.1 kHz stereo
+  PCM (`decode.rs`), the input every model expects. Stem separation becomes
+  one more job per song in that queue, after the waveform and beat analysis,
+  on its own worker thread so waveforms stay fast.
+- **Cache:** stems go into the content-hash cache next to waveforms and
+  analysis (`waveform::content_hash`), keyed by hash + model, so renamed
+  songs keep them and results are reproducible.
+- **Playback:** the player decodes a whole song into memory (`decode_file`,
+  f32). With stems a deck holds the mix plus vocals, bass and drums ("other"
+  = mix − the three), about 4× the memory: ~340 MB per 4-min song as f32,
+  ~170 MB as i16. The mixer (`mixer.rs`) sums the enabled stems instead of
+  the mix; when all are on it plays the mix itself, so nothing changes
+  without stems.
+- **YouTube songs** (#183) are captured while they play; they can only be
+  separated after the full capture, like their full waveform today.
+- **Runtime:** `ort` (ONNX Runtime 1.28) is one native library per
+  platform; DirectML, CoreML and CUDA are execution providers of that same
+  library, chosen at start with CPU fallback.
 
 ### What "real time" means here
 
@@ -79,7 +147,7 @@ settings and is cleaned like the waveform cache (#180).
 No download, no licence risk, no stem buttons (they stay hidden). Karaoke
 quality as described above.
 
-### B. SCNet via ONNX Runtime, separated ahead of play, model downloaded on first use (recommended)
+### B. SCNet via ONNX Runtime, separated ahead of play, model downloaded on first use
 - The engine adds `ort` (Rust binding of ONNX Runtime, MIT/Apache-2.0) with
   the platform's GPU provider (DirectML on Windows, CoreML on macOS, CUDA if
   present on Linux) and CPU fallback.
@@ -100,11 +168,14 @@ quality as described above.
   ~10-30 MB native library per platform; `ort` 2.0 is still a release
   candidate (2.0.0-rc.13, ONNX Runtime 1.28), so we pin it.
 
-### C. Like B, with an optional "high quality" model
-Same pipeline, plus a setting to download BS-RoFormer (257 MB, ~9.7 dB) or
-HT-Demucs (166 MB) for users with a GPU. Better melody/other stem, but large
-download and slow on a CPU; HT-Demucs weights have an unclear licence, so
-BS-RoFormer is preferred. Can be added later without changing B.
+### C. Like B, with an optional "high quality" model (chosen)
+Same pipeline, plus a setting to download a high-quality model for users
+with a GPU or time to wait. Candidates:
+
+- **SCNet-large** (recommended): 45 MB, 9.69 dB, better than SCNet on every
+  stem, same export and code path as SCNet, MIT.
+- BS-RoFormer 4-stem: 257 MB, ~9.66 dB, second architecture, slow on CPU.
+- HT-Demucs: 166 MB, 9.00 dB, best bass, unclear weight licence.
 
 ### D. Real-time streaming separation
 Small causal model (StemgenRT/HS-TasNet type) or sliding-window HT-Demucs per
@@ -121,20 +192,24 @@ with its own notice the safer choice.
 
 ## Recommendation
 
-B now (SCNet, offline ahead of play, download on first use), C later as an
-optional high-quality model (BS-RoFormer), A stays as the fallback. Not D and
-not E.
+C: SCNet by default, SCNet-large as the optional high-quality model (one
+pipeline for both), A stays as the fallback. Not D and not E.
 
 Before building, a short spike measures SCNet with `ort` on the three
 platforms (time per song, peak RAM, CPU vs GPU) and listens to the stems of
 a few royalty-free songs; if SCNet's melody stem sounds too weak, HT-Demucs
-fp16 replaces it in B (needs the owner's OK because of its weight licence).
+fp16 replaces it as default (needs the owner's OK because of its weight
+licence). The spike runs SCNet, SCNet-large and HT-Demucs side by side on
+the same songs so the comparison rests on our own measurements.
 
 ## Decision
 
 Accepted by the owner on 2026-12-20: **option C**. SCNet (download on
 first use) separates songs in the background ahead of play; a setting offers
-an optional high-quality model (BS-RoFormer 4-stem) for computers with a GPU.
+an optional high-quality model for computers with a GPU. After the owner
+asked to include Demucs in the comparison (2026-12-20), the recommended
+high-quality model is SCNet-large instead of BS-RoFormer (same pipeline,
+45 MB instead of 257 MB, same quality); waiting for the owner's OK.
 Centre cancellation (A) stays as the fallback until a song's stems are
 ready. The spike described under Recommendation comes first; swapping SCNet
 for HT-Demucs still needs the owner's OK. This replaces the deferral of
@@ -152,9 +227,10 @@ are ready. The same stems can later drive the lights (drums → strobes, vocals
 
 ## Sources
 
-- SCNet paper (SDR 9.0, 48 % of HT-Demucs CPU time): https://arxiv.org/abs/2401.13276
+- SCNet paper (per-stem SDR of SCNet, SCNet-large and HT-Demucs; 48 % of HT-Demucs CPU time): https://arxiv.org/abs/2401.13276
 - SCNet ONNX export, sizes, per-stem SDR, MIT weights: https://huggingface.co/audiojs/scnet
-- Demucs README (models, weight licence, GPU memory): https://github.com/adefossez/demucs
+- Demucs README, maintained repository (models, weight licence, GPU memory): https://github.com/adefossez/demucs
+- SCNet-large ONNX export, sizes, MIT weights: https://huggingface.co/audiojs/scnet-large
 - Mixxx GSoC 2025, HT-Demucs to ONNX, CPU/GPU timings: https://mixxx.org/news/2025-10-27-gsoc2025-demucs-to-onnx-dhunstack/
 - HT-Demucs ONNX (size, RAM, RTF on M4 Pro CPU): https://huggingface.co/StemSplitio/htdemucs-onnx
 - Rust crate using HT-Demucs via ONNX Runtime: https://docs.rs/crate/stem-splitter-core
