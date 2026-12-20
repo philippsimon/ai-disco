@@ -1519,9 +1519,7 @@ impl Engine {
     /// Saves the session and stops audio output (the app closes).
     pub fn shutdown(&self) {
         // Keep the playlist and the position for the next start (#238).
-        if self.data_dir().is_some() {
-            self.save_session(&self.session());
-        }
+        self.save_session_now("app closes");
         lock(&self.output).take();
     }
 }

@@ -548,6 +548,7 @@ impl Engine {
             return 0;
         };
         let Some(s) = read_session(&p) else {
+            tracing::info!("no last session in {}", p.display());
             return 0;
         };
         if !self.player.state().playlist.is_empty() {
@@ -555,6 +556,15 @@ impl Engine {
         }
         let (tracks, current) = resolve_session(&s, &self.library());
         let n = tracks.len();
+        tracing::info!(
+            "last session (saved at {}): {} of {} songs found, current {:?} -> {:?} at {:.1} s",
+            s.saved_at,
+            n,
+            s.tracks.len(),
+            s.current,
+            current,
+            s.position_secs
+        );
         if n > 0 {
             self.player.set_playlist(tracks);
             // Nothing was playing: the first song waits at its start.
@@ -565,6 +575,21 @@ impl Engine {
             let _ = self.player.resume_at(c, secs);
         }
         n
+    }
+
+    /// Writes the playing session now (the app closes) and logs it.
+    pub fn save_session_now(&self, why: &str) {
+        if self.data_dir().is_none() {
+            return;
+        }
+        let s = self.session();
+        let ok = self.save_session(&s);
+        tracing::info!(
+            "session saved ({why}): {} songs, current {:?} at {:.1} s, ok: {ok}",
+            s.tracks.len(),
+            s.current,
+            s.position_secs
+        );
     }
 
     /// Writes the session now (also on close). Returns false if it could
@@ -627,7 +652,7 @@ fn write_session(p: &Path, json: &str) -> std::io::Result<()> {
     match moved {
         Ok(()) => Ok(()),
         Err(e) => {
-            tracing::debug!("session: move failed ({e}), writing in place");
+            tracing::warn!("session: move failed ({e}), writing in place");
             std::fs::write(p, json)
         }
     }
