@@ -1,0 +1,105 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import DeckPanel from './DeckPanel.vue'
+import * as engine from '../engine'
+import type { DeckWave } from '../../shared/types'
+import type { Lane } from '../wave'
+
+vi.mock('../engine', () => ({
+  deckTempo: vi.fn(async () => undefined),
+  deckSync: vi.fn(async () => undefined),
+  deckPlay: vi.fn(async () => undefined),
+  deckCuePoint: vi.fn(async () => undefined),
+}))
+
+const deck = (trackId: string, extra: Partial<DeckWave> = {}): DeckWave => ({
+  trackId,
+  title: trackId.toUpperCase(),
+  artist: null,
+  positionSecs: 30,
+  durationSecs: 200,
+  playing: true,
+  gain: 1,
+  bpm: 120,
+  key: { camelot: '9A', name: 'Em' },
+  tempoPct: 0,
+  trimDb: 0,
+  strip: { volume: 1, eqDb: [0, 0, 0], filter: 0 },
+  synced: false,
+  cue: false,
+  early: false,
+  held: false,
+  youtube: false,
+  ...extra,
+})
+
+const lane = (key: 'a' | 'b', d: DeckWave | null, state: Lane['state']): Lane => ({ key, letter: key.toUpperCase(), deck: d, state, label: '' })
+const mountPanel = (l: Lane, extra: Record<string, unknown> = {}) =>
+  mount(DeckPanel, { props: { lane: l, rangePct: 8, paused: false, canStart: false, ...extra } })
+
+describe('DeckPanel', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows BPM after the tempo change, key and remaining time', () => {
+    const w = mountPanel(lane('a', deck('a', { tempoPct: 2.5 }), 'playing'))
+    expect(w.get('[data-testid=deck-bpm]').text()).toBe('123.0')
+    expect(w.text()).toContain('9A')
+    expect(w.text()).toContain('−2:50')
+  })
+
+  it('sets tempo and sync; CUE is hidden for now', async () => {
+    const w = mountPanel(lane('b', deck('b', { playing: false, gain: 0 }), 'next'))
+    const tempo = w.get('[data-testid=tempo-b]')
+    expect(tempo.attributes('min')).toBe('-8')
+    await tempo.setValue('2.5')
+    expect(engine.deckTempo).toHaveBeenCalledWith('b', 2.5)
+    await w.get('[data-testid=sync-b]').trigger('click')
+    expect(engine.deckSync).toHaveBeenCalledWith('b', true)
+    expect(w.find('[data-testid=cuepoint-b]').exists()).toBe(false)
+  })
+
+  it('starts the next song early and pauses the playing one', async () => {
+    const next = mountPanel(lane('b', deck('b', { playing: false, gain: 0 }), 'next'))
+    await next.get('[data-testid=play-b]').trigger('click')
+    expect(engine.deckPlay).toHaveBeenCalledWith('b', true)
+    const playing = mountPanel(lane('a', deck('a'), 'playing'))
+    expect(playing.get('[data-testid=play-a]').classes()).toContain('on')
+    await playing.get('[data-testid=play-a]').trigger('click')
+    expect(engine.deckPlay).toHaveBeenCalledWith('a', false)
+  })
+
+  it('starts the playlist from an empty deck when nothing played yet (#189)', async () => {
+    const w = mountPanel(lane('a', null, 'empty'), { canStart: true })
+    await w.get('[data-testid=play-a]').trigger('click')
+    expect(w.emitted('start')).toHaveLength(1)
+    const none = mountPanel(lane('a', null, 'empty'))
+    expect(none.get('[data-testid=play-a]').attributes('disabled')).toBeDefined()
+  })
+
+  it('marks and sets the mix-out point of the playing song', async () => {
+    const w = mountPanel(lane('a', deck('a', { positionSecs: 150 }), 'playing'), { cueOutSecs: 180 })
+    expect(w.get('[data-testid=cue-out]').attributes('style')).toContain('90%')
+    await w.get('[data-testid=mix-out-here]').trigger('click')
+    expect(w.emitted('cues')).toEqual([['a', 150]])
+  })
+
+  it('shows only the tempo fader with SYNC and PLAY in the compact layout', async () => {
+    const w = mountPanel(lane('a', deck('a'), 'playing'), { compact: true })
+    expect(w.find('.head').exists()).toBe(false)
+    expect(w.find('[data-testid=tempo-a]').exists()).toBe(true)
+    await w.get('[data-testid=sync-a]').trigger('click')
+    expect(engine.deckSync).toHaveBeenCalledWith('a', true)
+    await w.get('[data-testid=play-a]').trigger('click')
+    expect(engine.deckPlay).toHaveBeenCalledWith('a', false)
+  })
+
+  it('explains errors and has no tempo or sync for YouTube songs', async () => {
+    const yt = mountPanel(lane('a', deck('yt-x', { youtube: true }), 'playing'))
+    expect(yt.get('[data-testid=tempo-a]').attributes('disabled')).toBeDefined()
+    expect(yt.get('[data-testid=sync-a]').attributes('disabled')).toBeDefined()
+    vi.mocked(engine.deckSync).mockRejectedValueOnce('noBeats')
+    const w = mountPanel(lane('b', deck('b'), 'next'))
+    await w.get('[data-testid=sync-b]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('wait for the analysis')
+  })
+})

@@ -18,6 +18,8 @@ const deck = (trackId: string, title: string, playing: boolean) => ({
   early: false,
   held: false,
   youtube: false,
+  key: null,
+  strip: { volume: 1, eqDb: [0, 0, 0] as [number, number, number], filter: 0 },
 })
 
 vi.mock('../engine', () => ({
@@ -42,10 +44,9 @@ describe('WaveDecks', () => {
     const w = mount(WaveDecks)
     await flushPromises()
     expect(w.findAll('canvas')).toHaveLength(2)
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Playing')
-    expect(w.text()).toContain('Neon Skyline')
-    expect(w.text()).toContain('124 BPM')
-    expect(w.text()).toContain('Golden Hour Groove')
+    expect(w.get('[data-testid=deck-a] .letter').attributes('title')).toBe('Playing')
+    // Title and BPM are in the deck panels (#242), not repeated above the waves.
+    expect(w.text()).not.toContain('Neon Skyline')
     expect(w.text()).toContain('Analysing 40 %')
     expect(engine.waveform).toHaveBeenCalledWith('a', 0)
     w.unmount()
@@ -67,7 +68,8 @@ describe('WaveDecks', () => {
     const w = mount(WaveDecks)
     await flushPromises()
     const fader = () => w.emitted('fader')!.at(-1)![0]
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Neon Skyline')
+    const ids = () => (w.emitted('lanes')!.at(-1)![0] as { deck: { trackId: string } | null }[]).map((l) => l.deck?.trackId)
+    expect(ids()).toEqual(['a', 'b'])
     expect(fader()).toBe(0)
     // Fade: the outgoing song stays in A, the incoming one plays in B.
     vi.mocked(engine.waveDecks).mockResolvedValue({
@@ -79,8 +81,8 @@ describe('WaveDecks', () => {
     })
     vi.advanceTimersByTime(250)
     await flushPromises()
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Fading out')
-    expect(w.get('[data-testid=deck-b]').text()).toContain('Incoming')
+    expect(w.get('[data-testid=deck-a] .letter').attributes('title')).toBe('Fading out')
+    expect(w.get('[data-testid=deck-b] .letter').attributes('title')).toBe('Incoming')
     expect(fader()).toBeCloseTo(0.6)
     // Done: B plays, the next song loads into A.
     vi.mocked(engine.waveDecks).mockResolvedValue({
@@ -92,14 +94,14 @@ describe('WaveDecks', () => {
     })
     vi.advanceTimersByTime(250)
     await flushPromises()
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Midnight Roller')
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Next')
-    expect(w.get('[data-testid=deck-b]').text()).toContain('Playing')
+    expect(ids()).toEqual(['c', 'b'])
+    expect(w.get('[data-testid=deck-a] .letter').attributes('title')).toBe('Next')
+    expect(w.get('[data-testid=deck-b] .letter').attributes('title')).toBe('Playing')
     expect(fader()).toBe(1)
     w.unmount()
   })
 
-  it('shows an early started deck and the tempo as heard, and hands the lanes to the mixer (#240)', async () => {
+  it('shows an early started deck and hands the lanes to the mixer (#240)', async () => {
     vi.mocked(engine.waveDecks).mockResolvedValue({
       now: { ...deck('a', 'Neon Skyline', true), tempoPct: 2 },
       next: { ...deck('b', 'Golden Hour Groove', true), gain: 0, early: true },
@@ -109,9 +111,8 @@ describe('WaveDecks', () => {
     })
     const w = mount(WaveDecks)
     await flushPromises()
-    expect(w.get('[data-testid=deck-a]').text()).toContain('Playing')
-    expect(w.get('[data-testid=deck-a]').text()).toMatch(/124 → 126\.5 BPM/)
-    expect(w.get('[data-testid=deck-b]').text()).toContain('Started early')
+    expect(w.get('[data-testid=deck-a] .letter').attributes('title')).toBe('Playing')
+    expect(w.get('[data-testid=deck-b] .letter').attributes('title')).toContain('Started early')
     const [lanes, range] = w.emitted('lanes')!.at(-1)! as [{ state: string }[], number]
     expect(lanes.map((l) => l.state)).toEqual(['playing', 'early'])
     expect(range).toBe(10)

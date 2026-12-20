@@ -40,8 +40,8 @@
       "version": "0.6.0",
       "title": "Real DJ decks",
       "summary": "Both decks get tempo faders, gain, sync, headphone cue and a crossfader you move by hand: start the next song early, line it up on the headphones and mix it in yourself.",
-      "features": ["djdecks"],
-      "issues": [240]
+      "features": ["djdecks", "djmixer"],
+      "issues": [240, 242]
     }
   ],
   "later": {

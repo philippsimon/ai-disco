@@ -5,6 +5,8 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   DeckSettings,
+  MixerStatus,
+  StripParams,
   UpdateProgress,
   YouTubeSettings,
   YouTubeSong,
@@ -378,6 +380,15 @@ export const setDeckSettings = (settings: DeckSettings) => invoke<void>('deck_se
 export const deckTempo = (trackId: string, pct: number) => invoke<void>('deck_tempo', { trackId, pct })
 export const deckTrim = (trackId: string, db: number) => invoke<void>('deck_trim', { trackId, db })
 export const deckSync = (trackId: string, on: boolean) => invoke<void>('deck_sync', { trackId, on })
+/** EQ, filter and channel fader of a deck (#242). */
+export const deckStrip = (trackId: string, strip: StripParams) => invoke<void>('deck_strip', { trackId, strip })
+/** The deck's CUE button: back to the song's start, waiting there. */
+export const deckCuePoint = (trackId: string) => invoke<void>('deck_cue_point', { trackId })
+export const mixerStatus = () => invoke<MixerStatus>('mixer_status')
+export const mixerMainVolume = (db: number) => invoke<void>('mixer_main_volume', { db })
+export const mixerPhonesVolume = (db: number) => invoke<void>('mixer_phones_volume', { db })
+/** The MASTER button: the master mix on the headphones too. */
+export const mixerMasterCue = (on: boolean) => invoke<void>('mixer_master_cue', { on })
 export const deckPlay = (trackId: string, play: boolean) => invoke<void>('deck_play', { trackId, play })
 export const deckCue = (trackId: string, on: boolean) => invoke<void>('deck_cue', { trackId, on })
 export const deckCrossfade = (trackId: string, amount: number) => invoke<void>('deck_crossfade', { trackId, amount })

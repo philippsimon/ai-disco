@@ -177,6 +177,7 @@ impl CuePlayer {
             crate::mixer::DeckControl {
                 tempo: rate,
                 trim_db: 0.0,
+                ..Default::default()
             },
         );
         Ok(())
@@ -196,6 +197,7 @@ impl CuePlayer {
                 crate::mixer::DeckControl {
                     tempo: rate,
                     trim_db: 0.0,
+                    ..Default::default()
                 },
             );
         }
@@ -204,14 +206,54 @@ impl CuePlayer {
         }
     }
 
-    /// Stops the headphones and releases the device.
+    /// Stops the headphones and releases the device (kept while the
+    /// master plays on the headphones).
     pub fn stop(&self) {
         let mut inner = lock(&self.inner);
         inner.generation += 1;
         inner.track = None;
         inner.loading = false;
-        inner.output = None;
-        lock(&self.mixer).stop();
+        let mut m = lock(&self.mixer);
+        m.stop();
+        if !m.tap_in.as_ref().is_some_and(|t| t.is_on()) {
+            inner.output = None;
+        }
+    }
+
+    /// The master copy the headphones can play (#242).
+    pub fn set_master_tap(&self, tap: Arc<crate::mixer::MasterTap>) {
+        lock(&self.mixer).tap_in = Some(tap);
+    }
+
+    /// True while the master plays on the headphones.
+    pub fn master_on(&self) -> bool {
+        lock(&self.mixer).tap_in.as_ref().is_some_and(|t| t.is_on())
+    }
+
+    /// The MASTER button (#242): the master mix on the headphones, under
+    /// the cued deck.
+    pub fn listen_master(&self, on: bool, settings: &CueSettings) -> Result<(), CueError> {
+        let mut inner = lock(&self.inner);
+        if on {
+            let device = settings.device.clone().ok_or(CueError::NoDevice)?;
+            if self.audio && inner.output.as_ref().map(|(d, _)| d) != Some(&device) {
+                inner.output = None;
+                let out = output::start_on(self.mixer.clone(), Some(device.clone()))
+                    .map_err(|e| CueError::Output(e.to_string()))?;
+                inner.output = Some((device, out));
+            }
+        }
+        let mut m = lock(&self.mixer);
+        if let Some(t) = &m.tap_in {
+            t.set_on(on);
+        }
+        if on {
+            m.master_target = crate::loudness::db_to_gain(settings.volume_db);
+            m.master_gain = m.master_target;
+        } else if inner.track.is_none() {
+            inner.output = None;
+        }
+        Ok(())
     }
 
     pub fn seek(&self, secs: f64) {

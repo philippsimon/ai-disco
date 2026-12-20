@@ -161,6 +161,14 @@
       "screenshot": "desktop-decks"
     },
     {
+      "id": "djmixer",
+      "icon": "🎚️",
+      "title": "A DJ mixer on screen",
+      "text": "Gain, EQ (high and low, or with a mid knob), filter and channel fader per deck, mirrored around main and headphone volume, with level LEDs and a MASTER button for the room mix on your headphones. Hide the parts you have on your controller with one click; the space bar makes the live waves small.",
+      "status": "available",
+      "screenshot": "desktop-decks"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",

@@ -144,9 +144,13 @@ pub struct DeckWave {
     /// Current volume of the deck in the mix (0..1).
     pub gain: f32,
     pub bpm: Option<f64>,
+    /// Musical key (#242), once analysed.
+    pub key: Option<crate::key::KeyInfo>,
     /// The DJ's deck controls (#240): tempo in percent, gain trim in dB.
     pub tempo_pct: f64,
     pub trim_db: f32,
+    /// EQ, filter and channel fader (#242).
+    pub strip: crate::strip::StripParams,
     /// Locked to the other deck's tempo and beats.
     pub synced: bool,
     /// Plays on the headphones.
@@ -232,11 +236,15 @@ impl Engine {
                 .find(|t| t.id == id)
                 .cloned()
                 .or_else(|| self.find_track(id))?;
-            let bpm = self
+            let analysis = self
                 .lights
                 .cached_analysis(&t)
-                .or_else(|| self.lights.partial(&t.id).map(|p| p.0))
-                .and_then(|a| a.display_bpm());
+                .or_else(|| self.lights.partial(&t.id).map(|p| p.0));
+            let bpm = analysis.as_ref().and_then(|a| a.display_bpm());
+            let key = analysis
+                .as_ref()
+                .and_then(|a| a.key)
+                .map(crate::key::KeyInfo::from);
             let c = controls.get(id).copied().unwrap_or_default();
             let run = running.iter().find(|d| d.track_id == id);
             let (synced, cue) = self.deck_flags(id);
@@ -249,8 +257,10 @@ impl Engine {
                 playing,
                 gain,
                 bpm,
+                key,
                 tempo_pct: (c.tempo - 1.0) * 100.0,
                 trim_db: c.trim_db,
+                strip: c.strip,
                 synced,
                 cue,
                 early: run.is_some_and(|d| d.early),
