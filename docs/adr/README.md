@@ -16,7 +16,7 @@ We record significant decisions as ADRs using the format from
 | [0009](0009-streaming-sources.md) | Streaming sources besides Amazon Music | Accepted (A local files + find links, D YouTube) |
 | [0010](0010-video-output-to-pro-gear.md) | Video output to pro gear (NDI, Spout, Syphon) | Deferred |
 | [0011](0011-signed-installers-and-in-app-updates.md) | Signed installers and in-app updates | Accepted (B: in-app updates on Windows/Linux; C later) |
-| [0012](0012-stem-separation-for-karaoke.md) | Stem separation (DJ stems and karaoke) | Accepted (C: SCNet ahead of play + optional SCNet-large) |
+| [0012](0012-stem-separation-for-karaoke.md) | Stem separation (DJ stems and karaoke) | Accepted (C: SCNet default, SCNet-large and HT-Demucs selectable) |
 
 ## Process
 

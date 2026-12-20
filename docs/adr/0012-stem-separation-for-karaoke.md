@@ -1,6 +1,6 @@
 # 0012. Stem separation (DJ stems and karaoke)
 
-- Status: Accepted (C: SCNet ahead of play plus optional SCNet-large)
+- Status: Accepted (C: SCNet ahead of play, SCNet-large and HT-Demucs selectable)
 - Date: 2026-12-20 (first written 2026-12-19, deferred, reopened for #244)
 - Deciders: Philipp (owner)
 
@@ -177,6 +177,16 @@ with a GPU or time to wait. Candidates:
 - BS-RoFormer 4-stem: 257 MB, ~9.66 dB, second architecture, slow on CPU.
 - HT-Demucs: 166 MB, 9.00 dB, best bass, unclear weight licence.
 
+The owner chose SCNet-large as the high-quality model and also wants
+HT-Demucs selectable (2026-12-20). The setting "Stem separation model" then
+offers: **Standard (SCNet)**, **High quality (SCNet-large)** and
+**Demucs (best bass)**. SCNet and SCNet-large share one pipeline; HT-Demucs
+needs a second one (7.8 s segments, its own pre/post-processing, ONNX export
+as in Mixxx). Each model is downloaded only when picked; Demucs shows a
+notice that the licence of its weights is unclear. Stems are cached per
+model, so switching keeps the stems already made and only separates songs
+that have none from the chosen model.
+
 ### D. Real-time streaming separation
 Small causal model (StemgenRT/HS-TasNet type) or sliding-window HT-Demucs per
 deck while playing. No waiting, but either poor quality (4-5 dB) or a strong
@@ -210,7 +220,7 @@ an optional high-quality model for computers with a GPU. After the owner
 asked to include Demucs in the comparison (2026-12-20), the recommended
 high-quality model is SCNet-large instead of BS-RoFormer (same pipeline,
 45 MB instead of 257 MB, same quality); the owner chose SCNet-large on
-2026-12-20.
+2026-12-20, and HT-Demucs as a third selectable model.
 Centre cancellation (A) stays as the fallback until a song's stems are
 ready. The spike described under Recommendation comes first; swapping SCNet
 for HT-Demucs still needs the owner's OK. This replaces the deferral of
