@@ -266,11 +266,39 @@ export function crossfadeTarget(
   lanes: { deck: { trackId: string } | null; state: LaneState }[],
   pos: number,
 ): { trackId: string; amount: number } | null {
+  const p = Math.min(1, Math.max(0, pos))
   const i = lanes.findIndex((l) => l.deck && (l.state === 'early' || l.state === 'incoming' || l.state === 'next'))
   const lane = lanes[i]
-  if (i < 0 || !lane?.deck) return null
-  const p = Math.min(1, Math.max(0, pos))
-  return { trackId: lane.deck.trackId, amount: i === 1 ? p : 1 - p }
+  if (i >= 0 && lane?.deck) return { trackId: lane.deck.trackId, amount: i === 1 ? p : 1 - p }
+  // Nothing on the other side (#261): the crossfader only turns the
+  // playing deck down (no track id), towards the empty side.
+  const on = lanes.findIndex((l) => l.deck && (l.state === 'playing' || l.state === 'outgoing'))
+  if (on < 0) return null
+  return { trackId: '', amount: on === 0 ? p : 1 - p }
+}
+
+/**
+ * Crossfader position 0 (all A) .. 1 (all B) from the engine's crossfader
+ * (#261): the song it comes from and how far towards the other side. Falls
+ * back to `fallback` when that song is in neither lane.
+ */
+export function crossfaderFrom(
+  lanes: { deck: { trackId: string } | null }[],
+  from: string | null | undefined,
+  amount: number | undefined,
+  fallback: number,
+): number {
+  const i = from ? lanes.findIndex((l) => l.deck?.trackId === from) : -1
+  if (i < 0 || amount === undefined) return fallback
+  const a = Math.min(1, Math.max(0, amount))
+  return i === 0 ? a : 1 - a
+}
+
+/** Moves a shown value `x` towards `target` over about `tau` ms (smooth crossfader, #261). */
+export function approach(x: number, target: number, dtMs: number, tau = 90): number {
+  const k = 1 - Math.exp(-Math.max(0, dtMs) / tau)
+  const next = x + (target - x) * k
+  return Math.abs(target - next) < 0.002 ? target : next
 }
 
 /** Tempo in percent as the fader shows it: sign, one decimal. */

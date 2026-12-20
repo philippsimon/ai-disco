@@ -392,6 +392,8 @@ export const mixerMasterCue = (on: boolean) => invoke<void>('mixer_master_cue', 
 export const deckPlay = (trackId: string, play: boolean) => invoke<void>('deck_play', { trackId, play })
 export const deckCue = (trackId: string, on: boolean) => invoke<void>('deck_cue', { trackId, on })
 export const deckCrossfade = (trackId: string, amount: number) => invoke<void>('deck_crossfade', { trackId, amount })
+/** "Load next song" (#261): the next playlist song waits paused on the deck that is not on the speakers. */
+export const deckLoadNext = () => invoke<void>('deck_load_next')
 export const cueStatus = () => invoke<CueStatus>('cue_status')
 export const cueParts = (trackId: string) => invoke<CueParts | null>('cue_parts', { trackId })
 export const micSettings = () => invoke<MicSettings>('mic_settings')

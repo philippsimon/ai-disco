@@ -644,6 +644,8 @@ const de: Messages = {
         noDevice: "Wähle zuerst unter Einstellungen > Sound einen Kopfhörer-Ausgang.",
         generic: "Deck: {error}",
         onAir: "Dieses Deck läuft auf den Boxen; CUE geht nur beim anderen Deck.",
+        fading: "Warte, bis die Überblendung fertig ist.",
+        noNext: "In der Playlist kommt kein weiteres Lied.",
       },
     },
     mixer: {
@@ -676,6 +678,9 @@ const de: Messages = {
       tempoTip: "Tempo des Decks. Doppelklick für das Originaltempo.",
       mixOutTip: "Den laufenden Song an dieser Stelle ausblenden",
       autoCuesTip: "Die App wählt, wo der Song ein- und ausgeblendet wird",
+      loadNext: "Nächstes Lied laden",
+      loadNextTip: "Lädt das nächste Lied der Playlist in dieses Deck, angehalten am Anfang",
+      loadSoon: "Hier wird gleich das nächste Lied geladen",
     },
     overview: {
       parts: "Songteile",

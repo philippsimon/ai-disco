@@ -1316,6 +1316,11 @@ export interface MixerStatus {
   mainLevel: [number, number]
   /** Level of each running deck before its channel fader. */
   decks: { trackId: string; level: number }[]
+  /** The crossfader (#261): the song it comes from and how far towards the other side (0..1). */
+  crossfadeFrom?: string | null
+  crossfade?: number
+  /** A silent deck whose song the automix replaces soon: its waveform blinks. */
+  loadSoon?: string | null
 }
 
 export interface WaveDecks {

@@ -43,6 +43,13 @@ pub struct MixerStatus {
     pub main_level: [f32; 2],
     /// Level of each running deck before its channel fader.
     pub decks: Vec<DeckLevel>,
+    /// The crossfader (#261): the song it comes from and how far it is
+    /// towards the other side (0..1).
+    pub crossfade_from: Option<String>,
+    pub crossfade: f32,
+    /// A silent deck whose song the automix will replace with the next
+    /// one soon (#261): its waveform blinks gently.
+    pub load_soon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -112,6 +119,10 @@ pub enum DeckError {
     NotRunning,
     #[error("The deck on the speakers can't jump back to its cue point.")]
     OnAir,
+    #[error("Wait until the crossfade has ended.")]
+    Fading,
+    #[error("There is no next song in the playlist.")]
+    NoNext,
     #[error(transparent)]
     Cue(#[from] CueError),
 }
@@ -128,11 +139,17 @@ impl DeckError {
             Self::NothingPlays => "nothingPlays",
             Self::NotRunning => "notRunning",
             Self::OnAir => "onAir",
+            Self::Fading => "fading",
+            Self::NoNext => "noNext",
             Self::Cue(CueError::NoDevice) => "noDevice",
             Self::Cue(_) => "cue",
         }
     }
 }
+
+/// The waveform of a silent deck blinks this long before the automix
+/// replaces its song (#261).
+const LOAD_SOON_SECS: f64 = 20.0;
 
 /// Phase error below which a synced deck is left alone (seconds).
 const PHASE_OK_SECS: f64 = 0.004;
@@ -265,8 +282,18 @@ impl Engine {
 
     pub fn mixer_status(&self) -> MixerStatus {
         let s = self.settings();
+        let xf = self.player.crossfade_secs();
         let mix = lock(self.player.mixer());
+        let (crossfade_from, crossfade) = mix.crossfader();
+        let load_soon = if mix.parked() && mix.remaining_secs() <= xf + LOAD_SOON_SECS {
+            crossfade_from.clone()
+        } else {
+            None
+        };
         MixerStatus {
+            crossfade_from,
+            crossfade,
+            load_soon,
             main_db: s.decks.main_db,
             phones_db: s.cue.volume_db,
             master_cue: self.cue.master_on(),
@@ -450,6 +477,25 @@ impl Engine {
             .crossfade_manual(track_id, amount)
             .ok_or(DeckError::NotRunning)?;
         self.player.set_current_track(&on_master);
+        Ok(())
+    }
+
+    /// "Load next song" on the deck that is not on the speakers (#261): a
+    /// silent deck whose song was faded out gives it up, and the next song
+    /// of the playlist loads there paused at its start, ready for PLAY or
+    /// the crossfader.
+    pub fn deck_load_next(&self) -> Result<(), DeckError> {
+        let st = self.player.state();
+        let cur = st.current.ok_or(DeckError::NothingPlays)?;
+        let next = st.playlist.get(cur + 1).cloned().ok_or(DeckError::NoNext)?;
+        {
+            let mut mix = lock(self.player.mixer());
+            if mix.is_fading() && !mix.release_parked() {
+                return Err(DeckError::Fading);
+            }
+            mix.stop_early();
+        }
+        self.player.start_early_held(next, true);
         Ok(())
     }
 
@@ -669,10 +715,19 @@ mod tests {
         assert!(lock(e.player.mixer()).is_fading());
         assert_eq!(e.player.state().current, Some(1));
         e.deck_crossfade("b", 1.0).unwrap();
-        assert!(!lock(e.player.mixer()).is_fading());
+        assert!(lock(e.player.mixer()).parked());
         assert_eq!(e.player.state().current, Some(1));
-        // Nothing runs early any more.
-        assert_eq!(e.deck_crossfade("a", 0.5), Err(DeckError::NotRunning));
+        let st = e.mixer_status();
+        assert_eq!(
+            (st.crossfade_from.as_deref(), st.crossfade),
+            (Some("a"), 1.0)
+        );
+        // "Load next song" frees A's deck and loads the next song there.
+        assert_eq!(e.deck_load_next(), Err(DeckError::NoNext));
+        lock(e.player.mixer()).release_parked();
+        // Nothing runs on A's side: the crossfader only turns B down.
+        e.deck_crossfade("a", 0.5).unwrap();
+        assert_eq!(e.mixer_status().crossfade, 0.5);
     }
 
     #[test]

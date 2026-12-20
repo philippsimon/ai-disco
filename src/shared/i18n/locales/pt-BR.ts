@@ -644,6 +644,8 @@ const ptBR: Messages = {
         noDevice: "Escolha primeiro uma saída de fones em Configurações > Som.",
         generic: "Deck: {error}",
         onAir: "Este deck toca nas caixas; CUE só funciona no outro deck.",
+        fading: "Espere a transição terminar.",
+        noNext: "Não há próxima música na playlist.",
       },
     },
     mixer: {
@@ -676,6 +678,9 @@ const ptBR: Messages = {
       tempoTip: "Tempo do deck. Clique duplo para o tempo original.",
       mixOutTip: "Sair da música atual nesta posição",
       autoCuesTip: "Deixar o app escolher onde a música entra e sai",
+      loadNext: "Carregar próxima",
+      loadNextTip: "Carrega a próxima música da playlist neste deck, pausada no início",
+      loadSoon: "A próxima música será carregada aqui em breve",
     },
     overview: {
       parts: "Partes da música",

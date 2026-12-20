@@ -28,6 +28,7 @@ import type { SettingsSection } from './settings'
 import { controlSettings, installShortcuts } from './shortcuts'
 import { locale, t } from '../shared/i18n'
 import { announce } from './mc'
+import { crossfaderPos } from './mixerStore'
 
 const info = ref<engine.EngineInfo | null>(null)
 const library = ref<Track[]>([])
@@ -55,6 +56,10 @@ const deckLanes = computed<Lane[]>(() =>
   (['a', 'b'] as const).map(
     (key, i) => lanes.value[i] ?? { key, letter: key.toUpperCase(), deck: null, state: 'empty', label: '' },
   ),
+)
+/** Songs on the decks for the playlist (#255): lane letter and how far the crossfader lets each be heard. */
+const playlistDecks = computed(() =>
+  deckLanes.value.flatMap((l, i) => (l.deck ? [{ trackId: l.deck.trackId, key: l.key, level: i === 0 ? 1 - crossfaderPos.value : crossfaderPos.value }] : [])),
 )
 /** One-click toggles of the deck area (#242). */
 const viewToggles = computed(() => [
@@ -335,6 +340,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
       <PlaylistPanel
         class="playlist"
         :state="state"
+        :decks="playlistDecks"
         @fade-to="(i) => engine.switchTo(i, 'fade')"
         @play-now="(i) => engine.switchTo(i, 'cut')"
         @remove="remove"

@@ -10,6 +10,7 @@ import { formatTime } from '../../shared/format'
 import * as engine from '../engine'
 import { waveStore } from '../waveStore'
 import SongOverview from './SongOverview.vue'
+import { mixerStatus } from '../mixerStore'
 import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane } from '../wave'
 
 const POLL_MS = 250
@@ -155,8 +156,9 @@ defineExpose({ settings })
       v-for="(lane, i) in lanes"
       :key="lane.key"
       class="lane"
-      :class="[`deck-${lane.key}`, lane.state, { live: lane.deck?.playing }]"
+      :class="[`deck-${lane.key}`, lane.state, { live: lane.deck?.playing, soon: !!lane.deck && mixerStatus?.loadSoon === lane.deck.trackId }]"
       :data-testid="`deck-${lane.key}`"
+      :title="lane.deck && mixerStatus?.loadSoon === lane.deck.trackId ? t('desktop.deck.loadSoon') : undefined"
     >
       <!-- Only the deck letter (Philipp 2026-12-20): title, BPM and state are in the deck panels below. -->
       <span class="letter" :title="lane.label || undefined" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
@@ -207,6 +209,17 @@ defineExpose({ settings })
 .window { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: center; }
 .wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
+/* The automix loads the next song into this deck soon (#261): a gentle pulse. */
+.lane.soon { border-radius: 6px; animation: load-soon 1.6s ease-in-out infinite; }
+.lane.soon.deck-a { --soon: var(--accent-2); }
+.lane.soon.deck-b { --soon: var(--accent); }
+@keyframes load-soon {
+  0%, 100% { box-shadow: inset 0 0 0 1px transparent; background: transparent; }
+  50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--soon) 55%, transparent); background: color-mix(in srgb, var(--soon) 8%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lane.soon { animation: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--soon) 55%, transparent); }
+}
 /* Space bar: small live waves leave room for the playlist (#242). */
 .small .wave { min-height: 1.3rem; max-height: 1.3rem; }
 .small .tools { inset-block-start: -0.05rem; padding-block: 0; }

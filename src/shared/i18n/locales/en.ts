@@ -653,6 +653,8 @@ const en = {
         noDevice: "Choose a headphone output in Settings > Sound first.",
         generic: "Deck: {error}",
         onAir: "This deck plays on the speakers; CUE only works on the other deck.",
+        fading: "Wait until the crossfade has ended.",
+        noNext: "There is no next song in the playlist.",
       },
     },
     mixer: {
@@ -685,6 +687,9 @@ const en = {
       tempoTip: "Tempo of the deck. Double click for the original tempo.",
       mixOutTip: "Mix out of the playing song at this position",
       autoCuesTip: "Let the app choose where the song mixes in and out",
+      loadNext: "Load next",
+      loadNextTip: "Load the next song of the playlist into this deck, paused at its start",
+      loadSoon: "The next song loads here soon",
     },
     overview: {
       parts: "Song parts",

@@ -10,7 +10,16 @@ import { camelotCompatible } from '../../shared/camelot'
 
 // The hold option (#108) is hidden until it has a clearer design (#208);
 // the engine logic stays.
-const props = withDefaults(defineProps<{ state: PlayerState; showHold?: boolean }>(), { showHold: false })
+/** A song on a deck (#255): its lane letter and how loud the crossfader lets it be (0..1). */
+interface PlaylistDeck {
+  trackId: string
+  key: 'a' | 'b'
+  level: number
+}
+const props = withDefaults(defineProps<{ state: PlayerState; showHold?: boolean; decks?: PlaylistDeck[] }>(), {
+  showHold: false,
+  decks: () => [],
+})
 const emit = defineEmits<{
   fadeTo: [index: number]
   playNow: [index: number]
@@ -19,6 +28,26 @@ const emit = defineEmits<{
   insert: [trackId: string, index: number]
   hold: [trackId: string, hold: Hold | null]
 }>()
+
+/**
+ * Deck of each row (#255): the lane letter instead of the play symbol and a
+ * stripe in the deck's colour that is as opaque as the crossfader lets the
+ * deck be heard. A song that is twice in the playlist marks the entry
+ * nearest to the playing one.
+ */
+const rowDecks = computed(() => {
+  const out = new Map<number, PlaylistDeck>()
+  const cur = props.state.current ?? 0
+  for (const d of props.decks) {
+    let best = -1
+    props.state.playlist.forEach((x, i) => {
+      if (x.id === d.trackId && !out.has(i) && (best < 0 || Math.abs(i - cur) < Math.abs(best - cur))) best = i
+    })
+    if (best >= 0) out.set(best, d)
+  }
+  return out
+})
+const stripe = (d: PlaylistDeck) => ({ '--deck-level': String(Math.max(0.12, Math.min(1, d.level))) })
 
 /** Row keys: a song can be in the playlist more than once (#228). */
 const rowKeys = computed(() => entryKeys(props.state.playlist.map((x) => x.id)))
@@ -265,7 +294,9 @@ watch(
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
         </button>
-        <span class="pos" aria-hidden="true">{{ state.current === i ? '▶' : i + 1 }}</span>
+        <span v-if="rowDecks.get(i)" class="pos deck" :class="`deck-${rowDecks.get(i)!.key}`" :title="t('desktop.waves.deck', { deck: rowDecks.get(i)!.key.toUpperCase() })" :data-testid="`row-deck-${i}`">{{ rowDecks.get(i)!.key.toUpperCase() }}</span>
+        <span v-else class="pos" aria-hidden="true">{{ state.current === i ? '▶' : i + 1 }}</span>
+        <i v-if="rowDecks.get(i)" class="stripe" :class="`deck-${rowDecks.get(i)!.key}`" :style="stripe(rowDecks.get(i)!)" aria-hidden="true" />
         <span class="label" :title="trackLabel(track)">
           <span class="title">{{ track.title }}</span>
           <span v-if="track.artist" class="artist">{{ track.artist }}</span>
@@ -381,6 +412,13 @@ li.current .pos:dir(rtl) { transform: scaleX(-1); }
 .title { flex: 0 1 auto; min-width: 3rem; }
 .artist { flex: 0 4 auto; min-width: 0; }
 li.current .title { font-weight: 600; }
+/* Deck of the song (#255): letter in the deck colour, stripe as loud as the crossfader lets it be. */
+.pos.deck { font-weight: 800; }
+.pos.deck.deck-a, li.current .pos.deck-a { color: var(--accent-2); }
+.pos.deck.deck-b, li.current .pos.deck-b { color: var(--accent); }
+.stripe { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 4px; border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); opacity: var(--deck-level, 1); transition: opacity 0.15s linear; }
+.stripe.deck-a { background: var(--accent-2); }
+.stripe.deck-b { background: var(--accent); }
 .artist { color: var(--muted); font-size: 0.82rem; }
 .meta { flex: none; color: var(--muted); font-size: 0.8rem; text-align: end; font-variant-numeric: tabular-nums; }
 .actions { flex: none; display: flex; gap: 0.2rem; opacity: 0.55; transition: opacity 0.15s; }
