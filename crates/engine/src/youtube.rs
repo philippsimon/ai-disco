@@ -293,6 +293,8 @@ pub struct VideoTarget {
     pub speed: f64,
     /// The window is shown (else hidden).
     pub visible: bool,
+    /// The deck's EQ and filter as Web Audio filters (#253).
+    pub tone: crate::strip::WebTone,
 }
 
 /// All YouTube windows the shell should have open, and their state.
@@ -333,6 +335,44 @@ struct Tap {
     last: Option<Instant>,
     /// When the light show first asked for this song's samples.
     since: Instant,
+    /// Peaks of the newest block in steps of [`LEVEL_STEP_SECS`], played
+    /// back on the deck meter while the next block is on its way (#253).
+    levels: Vec<f32>,
+}
+
+/// Resolution of the YouTube deck meter (s).
+const LEVEL_STEP_SECS: f64 = 0.05;
+/// The meter of a YouTube deck falls to zero when no block came for so long.
+const LEVEL_STALE_SECS: f64 = 0.6;
+
+/// Peaks of `samples` in steps of `step` samples.
+fn block_levels(samples: &[f32], step: usize) -> Vec<f32> {
+    samples
+        .chunks(step.max(1))
+        .map(|c| c.iter().fold(0f32, |m, x| m.max(x.abs())))
+        .collect()
+}
+
+/// Level (peak, 0..1) of a YouTube song that plays live now, from the
+/// samples its window sends; the mixer only runs a silent deck for it.
+pub fn live_level(track_id: &str) -> f32 {
+    let taps = lock(taps());
+    let Some(tap) = taps.get(track_id) else {
+        return 0.0;
+    };
+    let Some(last) = tap.last else {
+        return 0.0;
+    };
+    let age = last.elapsed().as_secs_f64();
+    if age >= LEVEL_STALE_SECS {
+        return 0.0;
+    }
+    let i = (age / LEVEL_STEP_SECS) as usize;
+    tap.levels
+        .get(i)
+        .or(tap.levels.last())
+        .copied()
+        .unwrap_or(0.0)
 }
 
 fn taps() -> &'static Mutex<HashMap<String, Tap>> {
@@ -354,11 +394,13 @@ pub(crate) fn push_live(track_id: &str, rate: u32, samples: Vec<f32>) {
         samples: VecDeque::new(),
         last: None,
         since: Instant::now(),
+        levels: Vec::new(),
     });
     if tap.rate != rate {
         tap.rate = rate;
         tap.samples.clear();
     }
+    tap.levels = block_levels(&samples, (rate as f64 * LEVEL_STEP_SECS) as usize);
     tap.samples.extend(samples);
     let max = rate as usize * 2;
     let over = tap.samples.len().saturating_sub(max);
@@ -375,6 +417,7 @@ pub fn take_live(track_id: &str) -> Option<(u32, Vec<f32>)> {
         samples: VecDeque::new(),
         last: None,
         since: Instant::now(),
+        levels: Vec::new(),
     });
     let fresh = tap.last.is_some_and(|l| l.elapsed() < TAP_STALE);
     (fresh && tap.rate > 0).then(|| (tap.rate, tap.samples.drain(..).collect()))
@@ -984,9 +1027,13 @@ impl Engine {
         let s = self.settings().youtube;
         let st = self.player.state();
         let mut windows: Vec<VideoTarget> = Vec::new();
-        let (decks, master) = {
+        let (decks, master, three_band) = {
             let mix = lock(self.player.mixer());
-            (mix.loaded(), mix.master_gain * mix.duck_gain())
+            (
+                mix.loaded(),
+                mix.master_gain * mix.duck_gain() * mix.main_volume(),
+                mix.three_band(),
+            )
         };
         let mut playing_ids: Vec<&str> = Vec::new();
         for d in &decks {
@@ -1002,9 +1049,11 @@ impl Engine {
                 mode: TapMode::Live,
                 playing: !st.paused && !d.waiting,
                 at: Some(d.position),
-                volume: (d.gain * master).clamp(0.0, 1.0),
+                // The channel fader and main volume count too (#253).
+                volume: (d.gain * d.strip.fader_gain() * master).clamp(0.0, 1.0),
                 speed: d.speed,
                 visible: s.show_video,
+                tone: crate::strip::web_tone(d.strip, three_band),
             });
         }
         retain_live(&playing_ids);
@@ -1036,6 +1085,7 @@ impl Engine {
                         volume: 0.0,
                         speed: 1.0,
                         visible: s.show_video,
+                        tone: Default::default(),
                     });
                 }
             }
@@ -1052,6 +1102,7 @@ impl Engine {
                     volume: 0.0,
                     speed: s.prefetch_speed,
                     visible: false,
+                    tone: Default::default(),
                 });
             }
         }
@@ -1315,6 +1366,15 @@ mod tests {
         let b64 = base64::engine::general_purpose::STANDARD.encode(raw);
         assert_eq!(decode_pcm(&b64), Some(vec![0.0, 0.5, -1.0]));
         assert_eq!(decode_pcm("%%%"), None);
+    }
+
+    #[test]
+    fn youtube_meter_reads_peaks_of_the_newest_block() {
+        let mut block = vec![0.1f32; 40];
+        block[5] = -0.8;
+        block[25] = 0.4;
+        assert_eq!(block_levels(&block, 10), vec![0.8, 0.1, 0.4, 0.1]);
+        assert_eq!(live_level("yt-test-never-played"), 0.0);
     }
 
     #[test]
