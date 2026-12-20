@@ -649,7 +649,7 @@ const de: Messages = {
         fading: "Warte, bis die Überblendung fertig ist.",
         noNext: "In der Playlist kommt kein weiteres Lied.",
         noStems: "Die Stems dieses Lieds sind noch nicht fertig.",
-        youtubeStems: "YouTube-Lieder haben keine Stems.",
+        youtubeStems: "YouTube-Lieder können aus rechtlichen Gründen nicht in Stems getrennt werden.",
       },
     },
     mixer: {
@@ -694,6 +694,9 @@ const de: Messages = {
         melody: "Melodie an/aus",
         bass: "Bass an/aus",
         drums: "Drums an/aus",
+        pending: "Stem-Analyse für dieses Lied läuft noch",
+        running: "Stem-Analyse für dieses Lied läuft ({pct} %)",
+        off: "Stems sind in den Einstellungen ausgeschaltet",
       },
     },
     stems: {
