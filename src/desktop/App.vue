@@ -312,6 +312,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
             :aria-selected="source === tab.id"
             :aria-label="tab.label"
             :data-tip="tab.label"
+            data-tip-below
             :data-testid="`${tab.id}-tab`"
             @click="source = tab.id"
           >
@@ -413,15 +414,6 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tabs .tab:hover { background: var(--surface-2); color: var(--text); }
 .tabs .tab[aria-selected='true'] { background: transparent; color: var(--text); box-shadow: inset 0 -3px var(--accent); }
 .tab-badge { position: absolute; inset-block-start: 0.2rem; inset-inline-start: calc(50% + 0.35rem); background: var(--accent-2); color: var(--bg); border-radius: 999px; padding: 0 0.35rem; font-size: 0.68rem; font-weight: 700; line-height: 1.15rem; }
-.tab[data-tip]::after {
-  content: attr(data-tip); position: absolute; z-index: 20; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 50%; translate: -50% 0;
-  padding: 0.25rem 0.6rem; border-radius: 6px; background: var(--surface-3); border: 1px solid var(--border); color: var(--text);
-  font-size: 0.8rem; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity 0.12s 0.15s;
-}
-.tab[data-tip]:dir(rtl)::after { translate: 50% 0; }
-.tab:first-child::after { inset-inline-start: 0.25rem; translate: none; }
-.tab:last-child::after { inset-inline-start: auto; inset-inline-end: 0.25rem; translate: none; }
-.tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
   .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
 }
