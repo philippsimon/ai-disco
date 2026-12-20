@@ -245,6 +245,42 @@ function onGripKey(e: KeyboardEvent, i: number) {
   refocus = to
   emit('move', i, to)
 }
+// Follow the decks (#258): when the song changes, the list scrolls so the
+// songs on both players are in view (the one before the playing song, which
+// may still be on its deck, the playing one and the next one), unless the
+// DJ is dragging songs or did so a moment ago.
+const FOLLOW_PAUSE_MS = 5000
+let lastDragAt = -Infinity
+watch(drag, (d) => {
+  if (!d) lastDragAt = performance.now()
+})
+function followDecks(smooth = true) {
+  const el = listEl.value
+  const cur = props.state.current
+  if (!el || cur === null || drag.value || incomingSlot.value !== null) return
+  if (performance.now() - lastDragAt < FOLLOW_PAUSE_MS) return
+  const rows = el.querySelectorAll<HTMLElement>(':scope > li')
+  const first = rows[Math.max(0, cur - 1)]
+  const last = rows[Math.min(rows.length - 1, cur + 1)]
+  if (!first || !last) return
+  const box = el.getBoundingClientRect()
+  const top = first.getBoundingClientRect().top - box.top + el.scrollTop
+  const bottom = last.getBoundingClientRect().bottom - box.top + el.scrollTop
+  // Already in view: leave the list where the DJ put it.
+  if (top >= el.scrollTop && bottom <= el.scrollTop + el.clientHeight) return
+  const to = bottom - top <= el.clientHeight ? top : bottom - el.clientHeight
+  if (typeof el.scrollTo === 'function') el.scrollTo({ top: Math.max(0, to), behavior: smooth ? 'smooth' : 'auto' })
+  else el.scrollTop = Math.max(0, to)
+}
+watch(
+  () => props.state.current,
+  async () => {
+    await nextTick()
+    followDecks()
+  },
+)
+onMounted(() => void nextTick(() => followDecks(false)))
+
 watch(
   () => props.state.playlist.map((x) => x.id).join('\n'),
   async () => {

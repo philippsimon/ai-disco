@@ -1270,6 +1270,12 @@ export interface DeckWave {
   key: KeyInfo | null
   /** The DJ's deck controls (#240): tempo in percent, gain trim in dB. */
   tempoPct: number
+  /**
+   * Song seconds per second right now (tempo, automix tempo matching, sync
+   * bend); the live waveform scales its window by it (#254). Older engines
+   * leave it out.
+   */
+  rate?: number
   trimDb: number
   /** EQ, filter and channel fader (#242). */
   strip: StripParams

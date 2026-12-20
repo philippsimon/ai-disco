@@ -284,6 +284,21 @@ impl Engine {
         let s = self.settings();
         let xf = self.player.crossfade_secs();
         let mix = lock(self.player.mixer());
+        let mut main_level = mix.main_level();
+        // YouTube songs play in their own window; the mixer only runs a
+        // silent deck for them, so their level comes from the window's
+        // samples (#253), on the deck meter and the main meter.
+        let master = mix.master_gain * mix.duck_gain() * mix.main_volume();
+        for d in mix.loaded() {
+            if is_youtube(&d.track_id) {
+                let heard = crate::youtube::live_level(&d.track_id)
+                    * d.gain
+                    * d.strip.fader_gain()
+                    * master;
+                main_level = main_level.map(|l| l.max(heard));
+            }
+        }
+        let trim = |id: &str| crate::loudness::db_to_gain(mix.controls(id).trim_db as f64);
         let (crossfade_from, crossfade) = mix.crossfader();
         let load_soon = if mix.parked() && mix.remaining_secs() <= xf + LOAD_SOON_SECS {
             crossfade_from.clone()
@@ -298,13 +313,20 @@ impl Engine {
             phones_db: s.cue.volume_db,
             master_cue: self.cue.master_on(),
             three_band: s.decks.three_band,
-            main_level: mix.main_level(),
+            main_level,
             decks: mix
                 .running()
                 .into_iter()
-                .map(|d| DeckLevel {
-                    track_id: d.track_id,
-                    level: d.level,
+                .map(|d| {
+                    let level = if is_youtube(&d.track_id) {
+                        crate::youtube::live_level(&d.track_id) * trim(&d.track_id)
+                    } else {
+                        d.level
+                    };
+                    DeckLevel {
+                        track_id: d.track_id,
+                        level,
+                    }
                 })
                 .collect(),
         }

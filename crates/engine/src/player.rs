@@ -554,19 +554,22 @@ impl Player {
         }
     }
 
-    /// Loads playlist entry `index` paused at `secs`, as the song that was
-    /// playing in the last session. Play (unpause) continues from there.
-    /// Until the song is decoded, the state already shows it as the current
-    /// song at that position.
-    pub fn resume_at(&self, index: usize, secs: f64) -> Result<()> {
+    /// Loads playlist entry `index` paused at `secs` (None: where the song
+    /// starts), as the song of the last session. Play (unpause) continues
+    /// from there. Until the song is decoded, the state already shows it as
+    /// the current song at that position. The next song then waits on the
+    /// other deck at its start, ready for the mix (#262).
+    pub fn resume_at(&self, index: usize, secs: Option<f64>) -> Result<()> {
+        let track = self
+            .inner()
+            .playlist
+            .get(index)
+            .cloned()
+            .ok_or(Error::NoTrack(index))?;
+        let secs = secs.unwrap_or_else(|| self.hints_for(&track.id).cue_in);
+        let secs = secs.clamp(0.0, (track.duration_secs - 1.0).max(0.0));
         let track = {
             let mut inner = self.inner();
-            let track = inner
-                .playlist
-                .get(index)
-                .cloned()
-                .ok_or(Error::NoTrack(index))?;
-            let secs = secs.clamp(0.0, (track.duration_secs - 1.0).max(0.0));
             inner.current = Some(index);
             inner.resume = Some((track.id.clone(), secs));
             track
@@ -585,10 +588,13 @@ impl Player {
                 Ok(pcm) => {
                     drop(inner);
                     let gain = me.hints_for(&id).gain;
-                    let mut mix = me.mix();
-                    mix.play_now(id.clone(), pcm);
-                    mix.seek(secs);
-                    mix.set_track_gain(&id, gain, false);
+                    {
+                        let mut mix = me.mix();
+                        mix.play_now(id.clone(), pcm);
+                        mix.seek(secs);
+                        mix.set_track_gain(&id, gain, false);
+                    }
+                    me.cue_next();
                 }
                 Err(e) => {
                     inner.current = None;
@@ -597,6 +603,30 @@ impl Player {
             }
         });
         Ok(())
+    }
+
+    /// Loads the song after the current one on the idle deck, held at its
+    /// start: the second player is ready before anything plays.
+    fn cue_next(&self) {
+        let next = {
+            let inner = self.inner();
+            let Some(cur) = inner.current else { return };
+            (cur + 1..inner.playlist.len())
+                .find(|i| !inner.broken.contains(&inner.playlist[*i].id))
+                .map(|i| inner.playlist[i].clone())
+        };
+        let Some(next) = next else { return };
+        let Ok(pcm) = self.load(&next) else { return };
+        let hints = self.hints_for(&next.id);
+        let mut mix = self.mix();
+        // Only while the restored song still waits on the master.
+        if !mix.paused || mix.is_fading() {
+            return;
+        }
+        if mix.start_early(next.id.clone(), pcm, hints.cue_in) {
+            mix.hold_early(true);
+            mix.set_track_gain(&next.id, hints.gain, false);
+        }
     }
 
     /// Fades to the next song in the playlist.
@@ -918,7 +948,7 @@ mod tests {
     fn resume_at_loads_the_song_paused_at_its_position() {
         let p = player();
         p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
-        p.resume_at(1, 12.0).unwrap();
+        p.resume_at(1, Some(12.0)).unwrap();
         // Shown right away, before the song is decoded.
         let s = p.state();
         assert_eq!((s.current, s.paused), (Some(1), true));
@@ -943,7 +973,7 @@ mod tests {
     fn resume_keeps_its_song_when_the_playlist_changes_and_stops_on_a_switch() {
         let p = player();
         p.set_playlist(vec![track("a", 30.0), track("b", 30.0)]);
-        p.resume_at(1, 5.0).unwrap();
+        p.resume_at(1, Some(5.0)).unwrap();
         p.set_playlist(vec![track("b", 30.0), track("c", 30.0), track("a", 30.0)]);
         assert_eq!(p.state().current, Some(0));
         p.switch_to(1, Transition::Cut).unwrap();

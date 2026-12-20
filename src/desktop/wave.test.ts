@@ -1,4 +1,4 @@
-import { adjustedBpm, approach, assignDecks, bandColor, crossfadeTarget, crossfaderFrom, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, tempoAt, visibleBeats, zoom } from './wave'
+import { adjustedBpm, approach, assignDecks, bandColor, crossfadeTarget, crossfaderFrom, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, songWindow, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -61,6 +61,15 @@ describe('deck waveforms', () => {
     expect(livePosition(10, true, 1000, 1500, 200)).toBeCloseTo(10.5)
     expect(livePosition(10, false, 1000, 1500, 200)).toBe(10)
     expect(livePosition(199.9, true, 0, 5000, 200)).toBe(200)
+    // A deck at +8 % moves 8 % faster through its song (#254).
+    expect(livePosition(10, true, 1000, 2000, 200, 1.08)).toBeCloseTo(11.08)
+  })
+
+  it('squeezes the window of a faster deck and stretches a slower one', () => {
+    expect(songWindow(12, 1.08)).toBeCloseTo(12.96)
+    expect(songWindow(12, 0.92)).toBeCloseTo(11.04)
+    expect(songWindow(12, undefined)).toBe(12)
+    expect(songWindow(12, Number.NaN)).toBe(12)
   })
 
   it('zooms in steps and stays in range', () => {
