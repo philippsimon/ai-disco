@@ -95,7 +95,7 @@ const playTip = computed(() =>
 )
 
 /** Hot cue pads 1-4 (#243): jump there; a deck that has not started loads there and waits. */
-const cues = computed(() => (deck.value ? waveStore.value.get(deck.value.trackId)?.hotCues ?? [] : []))
+const cues = computed(() => (deck.value ? deck.value.hotCues ?? waveStore.value.get(deck.value.trackId)?.hotCues ?? [] : []))
 const pads = computed(() =>
   [0, 1, 2, 3].map((i) => ({ n: i + 1, secs: cues.value[i] ?? null })),
 )

@@ -17,7 +17,8 @@ pads.
 - Knobs and faders take over softly: they change a value only after they
   reached it, so a new song on a deck does not jump to where the hardware
   happens to be.
-- The LEDs of PLAY, SYNC, PFL and the hot cue pads show the decks' state.
+- The LEDs of PLAY, SYNC, PFL and the hot cue pads show the decks' state;
+  PLAY blinks while a song is loaded on the deck but does not play.
 - The engine keeps which song is on deck A and B (a song keeps its deck)
   and reports it with the waveform decks, so screen and controller agree.
 - Main and headphone volume are analog on this controller (its own sound

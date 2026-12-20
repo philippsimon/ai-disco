@@ -286,6 +286,8 @@ pub fn deck_input(model: Model, t: MidiTrigger) -> Option<(u8, DeckInput)> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeckLights {
     pub playing: bool,
+    /// A song is on the deck (PLAY blinks while it does not play).
+    pub loaded: bool,
     pub synced: bool,
     pub pfl: bool,
     /// Hot cues 1-4 that exist.
@@ -293,7 +295,13 @@ pub struct DeckLights {
 }
 
 /// The lit deck LEDs of `model` for decks A and B, as (status, note).
-pub fn deck_leds(model: Model, decks: &[DeckLights; 2]) -> std::collections::HashSet<[u8; 2]> {
+/// `blink` is the phase of blinking LEDs (PLAY of a loaded deck that does
+/// not play).
+pub fn deck_leds(
+    model: Model,
+    decks: &[DeckLights; 2],
+    blink: bool,
+) -> std::collections::HashSet<[u8; 2]> {
     let mut on = std::collections::HashSet::new();
     match model {
         Model::Inpulse200 => {
@@ -301,7 +309,7 @@ pub fn deck_leds(model: Model, decks: &[DeckLights; 2]) -> std::collections::Has
                 let i = i as u8;
                 let button = 0x91 + i;
                 let pad = 0x90 | (PAD_CHANNEL + i);
-                if d.playing {
+                if d.playing || (d.loaded && blink) {
                     on.insert([button, 0x07]);
                 }
                 if d.synced {
@@ -325,11 +333,12 @@ pub fn deck_leds(model: Model, decks: &[DeckLights; 2]) -> std::collections::Has
 fn all_deck_leds(model: Model) -> std::collections::HashSet<[u8; 2]> {
     let lit = DeckLights {
         playing: true,
+        loaded: true,
         synced: true,
         pfl: true,
         cues: [true; 4],
     };
-    deck_leds(model, &[lit.clone(), lit])
+    deck_leds(model, &[lit.clone(), lit], true)
 }
 
 /// Messages that bring the deck LEDs from `shown` to `want`.
@@ -632,7 +641,7 @@ mod tests {
             pfl: true,
             ..Default::default()
         };
-        let want = deck_leds(m, &[a, b]);
+        let want = deck_leds(m, &[a.clone(), b.clone()], false);
         let none = HashSet::new();
         assert_eq!(
             deck_led_messages(&none, &want),
@@ -646,6 +655,10 @@ mod tests {
         );
         assert!(deck_led_messages(&want, &want).is_empty());
         assert_eq!(deck_led_messages(&want, &none).len(), 5);
+        // PLAY of a loaded deck that does not play blinks.
+        let b = DeckLights { loaded: true, ..b };
+        assert!(!deck_leds(m, &[a.clone(), b.clone()], false).contains(&[0x92, 0x07]));
+        assert!(deck_leds(m, &[a, b], true).contains(&[0x92, 0x07]));
         // On connect every deck LED goes dark too.
         assert!(all_dark().contains(&[0x92, 0x0c, 0]));
     }

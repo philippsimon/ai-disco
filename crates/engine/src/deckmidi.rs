@@ -13,13 +13,26 @@ use crate::engine::Engine;
 use crate::strip::{EQ_MAX_DB, EQ_MIN_DB};
 
 /// Controller state kept between MIDI messages.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DeckMidi {
+    /// Clock of the blinking LEDs.
+    started: std::time::Instant,
     pickup: Pickup,
     /// Last coarse (MSB) and fine (LSB) value of each pitch fader.
     tempo: [(u8, u8); 2],
     /// Deck LEDs lit on the controller.
     shown: HashSet<[u8; 2]>,
+}
+
+impl Default for DeckMidi {
+    fn default() -> Self {
+        Self {
+            started: std::time::Instant::now(),
+            pickup: Pickup::default(),
+            tempo: [(0, 0); 2],
+            shown: HashSet::new(),
+        }
+    }
 }
 
 /// Knob position 0..1 of a value between `min` and `max` with 0 in the
@@ -224,18 +237,14 @@ impl Engine {
     /// What the deck lights of the controller show now.
     pub fn controller_lights(&self) -> [DeckLights; 2] {
         let (lanes, _, _) = self.lane_decks();
-        let st = self.player.state();
         lanes.map(|l| match l {
-            Some(d) => {
-                let track = st.playlist.iter().find(|t| t.id == d.track_id);
-                let cues = self.hot_cue_times(&d.track_id, track);
-                DeckLights {
-                    playing: running(&d),
-                    synced: d.synced,
-                    pfl: d.cue,
-                    cues: [0, 1, 2, 3].map(|n| n < cues.len() && !d.youtube),
-                }
-            }
+            Some(d) => DeckLights {
+                playing: running(&d),
+                loaded: true,
+                synced: d.synced,
+                pfl: d.cue,
+                cues: [0, 1, 2, 3].map(|n| n < d.hot_cues.len() && !d.youtube),
+            },
             None => DeckLights::default(),
         })
     }
@@ -247,7 +256,9 @@ impl Engine {
         model: Model,
         conn: &mut midir::MidiOutputConnection,
     ) {
-        let want = crate::controller::deck_leds(model, &self.controller_lights());
+        // Blink twice a second (the MIDI loop runs at least every 250 ms).
+        let blink = (st.started.elapsed().as_millis() / 500).is_multiple_of(2);
+        let want = crate::controller::deck_leds(model, &self.controller_lights(), blink);
         for m in crate::controller::deck_led_messages(&st.shown, &want) {
             let _ = conn.send(&m);
         }

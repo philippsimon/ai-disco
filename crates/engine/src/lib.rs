@@ -6,6 +6,7 @@
 //! engine, so the engine can be tested without a window (ADR-0004).
 
 pub mod ai;
+pub mod aicues;
 pub mod analysis;
 pub mod analyzer;
 pub mod announce;

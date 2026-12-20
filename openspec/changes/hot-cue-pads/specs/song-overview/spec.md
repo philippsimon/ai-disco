@@ -10,3 +10,10 @@ Each deck SHALL let the DJ jump to its hot cues 1-4: with pads 1-4 next to SYNC 
 #### Scenario: Playing deck
 - **WHEN** the DJ clicks flag 3 in the overview of the song on the speakers
 - **THEN** the song jumps to hot cue 3 and keeps playing
+
+### Requirement: Hot cues 2-4 chosen by the AI
+When an AI provider is set up, the app SHALL ask it once per song which part starts become hot cues 2-4; cue 1 SHALL stay at the end of the intro. The answer SHALL be cached per song content and SHALL replace the rule-based cues 2-4 on screen and on the pads as soon as it arrives. Without an AI or when it fails, the rule-based cues SHALL stay.
+
+#### Scenario: AI picks the drop
+- **WHEN** the AI picks the second chorus, then the break, then the first chorus
+- **THEN** hot cues 2-4 are those three part starts in song order, and they keep their place in later sessions without asking again
