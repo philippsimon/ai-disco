@@ -17,7 +17,7 @@ export interface WaveData {
   analysed: boolean
   /** Song parts and hot cues 1-4 (#243). */
   sections: SectionSummary[]
-  hotCues: number[]
+  hotCues: (number | null)[]
 }
 
 /** Decodes a hex lane (two digits per point). */

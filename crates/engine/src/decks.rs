@@ -119,6 +119,10 @@ pub enum DeckError {
     NotRunning,
     #[error("The deck on the speakers can't jump back to its cue point.")]
     OnAir,
+    #[error("This hot cue is not there yet; wait for the analysis.")]
+    NoHotCue,
+    #[error("YouTube songs can't jump to a hot cue.")]
+    YouTubeJump,
     #[error("Wait until the crossfade has ended.")]
     Fading,
     #[error("There is no next song in the playlist.")]
@@ -139,6 +143,8 @@ impl DeckError {
             Self::NothingPlays => "nothingPlays",
             Self::NotRunning => "notRunning",
             Self::OnAir => "onAir",
+            Self::NoHotCue => "noHotCue",
+            Self::YouTubeJump => "youtubeJump",
             Self::Fading => "fading",
             Self::NoNext => "noNext",
             Self::Cue(CueError::NoDevice) => "noDevice",
@@ -442,6 +448,100 @@ impl Engine {
             }
             None => Ok(()),
         }
+    }
+
+    /// Hot cues 1-4 of a song (seconds), empty until it is analysed.
+    pub fn hot_cue_times(
+        &self,
+        track_id: &str,
+        track: Option<&crate::library::Track>,
+    ) -> crate::hotcues::HotCues {
+        let found = track.cloned().or_else(|| self.find_track(track_id));
+        let analysis = self
+            .lights
+            .analysis(track_id)
+            .or_else(|| found.as_ref().and_then(|t| self.lights.cached_analysis(t)));
+        match (found, analysis) {
+            (Some(t), Some(a)) => self.hot_cues_of(&t, &a),
+            (None, Some(a)) => crate::hotcues::hot_cues(&a),
+            _ => Default::default(),
+        }
+    }
+
+    /// Hot cues of an analysed song: the AI's choice once it answered
+    /// (asked in the background, once per song), else the rule-based cues.
+    pub fn hot_cues_of(
+        &self,
+        track: &crate::library::Track,
+        a: &Analysis,
+    ) -> crate::hotcues::HotCues {
+        let Some(hash) = crate::waveform::content_hash(&track.path) else {
+            return crate::hotcues::hot_cues(a);
+        };
+        if let Some(c) = self.ai_cues.get(&hash) {
+            return c;
+        }
+        let ask = !cfg!(test) && !a.sections.is_empty() && self.ai_cues.first_ask(&hash);
+        if let (true, Ok(llm)) = (ask, self.llm()) {
+            let cues = self.ai_cues.clone();
+            let (track, a) = (track.clone(), a.clone());
+            std::thread::spawn(move || {
+                // One question at a time.
+                let _busy = lock(&cues.busy);
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                match rt.block_on(crate::aicues::ask(
+                    &llm,
+                    &track.title,
+                    track.artist.as_deref(),
+                    &a,
+                )) {
+                    Ok(c) => cues.put(&hash, c),
+                    Err(e) => tracing::info!("no AI hot cues for {}: {e}", track.title),
+                }
+            });
+        }
+        crate::hotcues::hot_cues(a)
+    }
+
+    /// Hot cue pad `n` (0..4) of a deck (#243): a running deck jumps there
+    /// and keeps playing or waiting; a deck that has not started loads
+    /// there and waits for PLAY.
+    pub fn deck_hot_cue(&self, track_id: &str, n: usize) -> Result<(), DeckError> {
+        if is_youtube(track_id) {
+            return Err(DeckError::YouTubeJump);
+        }
+        let track = self
+            .player
+            .state()
+            .playlist
+            .into_iter()
+            .find(|t| t.id == track_id);
+        let at = self
+            .hot_cue_times(track_id, track.as_ref())
+            .get(n)
+            .copied()
+            .flatten()
+            .ok_or(DeckError::NoHotCue)?;
+        let running = {
+            let mut mix = lock(self.player.mixer());
+            let running = mix.running().into_iter().any(|d| d.track_id == track_id);
+            if running {
+                mix.seek_track(track_id, at);
+            } else if !mix.running().iter().any(|d| d.on_air) {
+                return Err(DeckError::NothingPlays);
+            }
+            running
+        };
+        if !running {
+            let track = track.ok_or(DeckError::UnknownTrack)?;
+            self.player.start_early_at(track, at);
+        }
+        Ok(())
     }
 
     /// Puts a deck on the headphones (or takes it off): in time with the
@@ -750,6 +850,76 @@ mod tests {
         // Nothing runs on A's side: the crossfader only turns B down.
         e.deck_crossfade("a", 0.5).unwrap();
         assert_eq!(e.mixer_status().crossfade, 0.5);
+    }
+
+    #[test]
+    fn hot_cues_load_a_waiting_deck_and_jump_on_a_running_one() {
+        use crate::analysis::{Section, SectionKind};
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let (a, b) = (tone(dir.path(), "a", 40.0), tone(dir.path(), "b", 40.0));
+        let part = |start, end, kind| Section {
+            start,
+            end,
+            kind,
+            energy: 0.5,
+        };
+        e.lights.store_analysis(
+            &b,
+            Analysis {
+                duration: 40.0,
+                sections: vec![
+                    part(0.0, 5.0, SectionKind::Intro),
+                    part(5.0, 14.0, SectionKind::Verse),
+                    part(14.0, 40.0, SectionKind::Chorus),
+                ],
+                ..Default::default()
+            },
+            true,
+        );
+        e.lights.store_analysis(
+            &a,
+            Analysis {
+                duration: 40.0,
+                sections: vec![
+                    part(0.0, 10.0, SectionKind::Intro),
+                    part(10.0, 40.0, SectionKind::Chorus),
+                ],
+                ..Default::default()
+            },
+            true,
+        );
+        e.player.set_playlist(vec![a, b]);
+        assert_eq!(e.deck_hot_cue("b", 0), Err(DeckError::NothingPlays));
+        e.player
+            .switch_to(0, crate::player::Transition::Cut)
+            .unwrap();
+        wait_for(|| !lock(e.player.mixer()).running().is_empty());
+        let deck = |id: &str| {
+            lock(e.player.mixer())
+                .running()
+                .into_iter()
+                .find(|d| d.track_id == id)
+        };
+
+        // The waiting deck loads at cue 1 and holds there.
+        e.deck_hot_cue("b", 0).unwrap();
+        wait_for(|| deck("b").is_some());
+        render(&e, 0.5);
+        let d = deck("b").unwrap();
+        assert!(d.early && d.held, "{d:?}");
+        assert!((d.position - 5.0).abs() < 0.01, "{}", d.position);
+        // Cue 2 jumps and keeps it waiting.
+        e.deck_hot_cue("b", 1).unwrap();
+        let d = deck("b").unwrap();
+        assert!(d.held && (d.position - 14.0).abs() < 0.01);
+        assert_eq!(e.deck_hot_cue("b", 3), Err(DeckError::NoHotCue));
+        // The deck on the speakers jumps and plays on.
+        e.deck_hot_cue("a", 0).unwrap();
+        let d = deck("a").unwrap();
+        assert!(d.on_air && (d.position - 10.0).abs() < 0.01, "{d:?}");
+        let yt = crate::youtube::track("aaaaaaaaaaa", Some("A".into()), None, 100.0).id;
+        assert_eq!(e.deck_hot_cue(&yt, 0), Err(DeckError::YouTubeJump));
     }
 
     #[test]

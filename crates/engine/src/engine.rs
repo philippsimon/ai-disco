@@ -69,6 +69,8 @@ pub struct Engine {
     pub(crate) floor: Mutex<crate::floor::Floor>,
     /// Background waveform and beat analysis (`analyzer.rs`, #180).
     pub(crate) waves: Arc<crate::analyzer::Analyzer>,
+    /// Hot cues 2-4 chosen by the AI (#243).
+    pub(crate) ai_cues: Arc<crate::aicues::AiCues>,
     /// YouTube links as a source (`youtube.rs`, #183).
     pub(crate) youtube: crate::youtube::YouTube,
     audio_status: Mutex<AudioStatus>,
@@ -269,6 +271,9 @@ impl Engine {
             midi: crate::control::Midi::new(),
             floor: Mutex::new(floor),
             youtube: Default::default(),
+            ai_cues: Arc::new(crate::aicues::AiCues::new(
+                settings_dir.as_ref().map(|d| d.join("hotcues")),
+            )),
             waves: Arc::new(crate::analyzer::Analyzer::new(
                 settings_dir
                     .as_ref()

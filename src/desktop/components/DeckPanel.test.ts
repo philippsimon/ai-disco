@@ -2,13 +2,15 @@ import { mount, flushPromises } from '@vue/test-utils'
 import DeckPanel from './DeckPanel.vue'
 import * as engine from '../engine'
 import type { DeckWave } from '../../shared/types'
-import type { Lane } from '../wave'
+import type { Lane, WaveData } from '../wave'
+import { waveStore } from '../waveStore'
 
 vi.mock('../engine', () => ({
   deckTempo: vi.fn(async () => undefined),
   deckSync: vi.fn(async () => undefined),
   deckPlay: vi.fn(async () => undefined),
   deckCuePoint: vi.fn(async () => undefined),
+  deckHotCue: vi.fn(async () => undefined),
   deckLoadNext: vi.fn(async () => undefined),
 }))
 
@@ -107,6 +109,18 @@ describe('DeckPanel', () => {
     expect(w.get('[data-testid=cue-out]').attributes('style')).toContain('90%')
     await w.get('[data-testid=mix-out-here]').trigger('click')
     expect(w.emitted('cues')).toEqual([['a', 150]])
+  })
+
+  it('jumps with the hot cue pads 1-4; pads without a cue are off', async () => {
+    waveStore.value = new Map([['a', { hotCues: [16, 44, null, null] } as WaveData]])
+    const w = mountPanel(lane('a', deck('a'), 'next'))
+    const pads = w.findAll('[data-testid=hot-cue-pads] button')
+    expect(pads.map((p) => p.text())).toEqual(['1', '2', '3', '4'])
+    expect(pads.map((p) => p.attributes('disabled') !== undefined)).toEqual([false, false, true, true])
+    expect(pads[0]!.attributes('data-tip')).toBe('Jump to hot cue 1')
+    await pads[1]!.trigger('click')
+    expect(engine.deckHotCue).toHaveBeenCalledWith('a', 1)
+    waveStore.value = new Map()
   })
 
   it('shows only the tempo fader with SYNC and PLAY in the compact layout', async () => {

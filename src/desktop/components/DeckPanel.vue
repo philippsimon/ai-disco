@@ -10,6 +10,7 @@ import * as engine from '../engine'
 import { adjustedBpm, formatTempo, type Lane } from '../wave'
 import { deckError, SHOW_CUE_POINT, STEMS_READY } from '../deckView'
 import SongOverview from './SongOverview.vue'
+import { waveStore } from '../waveStore'
 import { mixerStatus } from '../mixerStore'
 
 const props = defineProps<{
@@ -115,6 +116,16 @@ const playTip = computed(() =>
   running.value ? t('desktop.deck.pauseTip') : onAir.value || !deck.value ? t('desktop.deck.playTip') : t('desktop.decks.startEarlyHint'),
 )
 
+/** Hot cue pads 1-4 (#243): jump there; a deck that has not started loads there and waits. */
+const cues = computed(() => (deck.value ? deck.value.hotCues ?? waveStore.value.get(deck.value.trackId)?.hotCues ?? [] : []))
+const pads = computed(() =>
+  [0, 1, 2, 3].map((i) => ({ n: i + 1, secs: cues.value[i] ?? null })),
+)
+function hotCue(i: number) {
+  const d = deck.value
+  if (d) void run(engine.deckHotCue(d.trackId, i))
+}
+
 /** "Load next song" (#261): on the deck that is not on the speakers. */
 const loadSoon = computed(() => !!deck.value && mixerStatus.value?.loadSoon === deck.value.trackId)
 function loadNext() {
@@ -215,6 +226,20 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM17 5h3v14h-3z" /></svg>
         </button>
+        <div class="pads" data-testid="hot-cue-pads">
+          <button
+            v-for="(p, i) in pads"
+            :key="p.n"
+            type="button"
+            class="pad has-tip"
+            :disabled="!deck || p.secs === null || deck.youtube"
+            :data-tip="t('desktop.deck.hotCueTip', { n: p.n })"
+            :data-testid="`pad-${lane.key}-${p.n}`"
+            @click="hotCue(i)"
+          >
+            {{ p.n }}
+          </button>
+        </div>
         <div v-if="STEMS_READY" class="stems" data-testid="stems">
           <button v-for="s in STEMS" :key="s" type="button" class="stem" :class="s" disabled>{{ s }}</button>
         </div>
@@ -293,6 +318,9 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 .deck-panel.compact { grid-template-columns: 3.4rem; padding-inline: 0.35rem; }
 .compact .vfader { min-height: 6rem; }
 .small-btn { inline-size: 3.2rem; block-size: 1.8rem; padding: 0; font-size: 0.7rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; margin-block-start: 0.2rem; }
+.pads { display: grid; grid-template-columns: repeat(4, 2.6rem); gap: 0.25rem; margin-inline-start: 0.4rem; }
+.controls .pads button { min-inline-size: 0; inline-size: 2.6rem; padding: 0; font-size: 0.85rem; }
+.pad:not(:disabled) { border-color: color-mix(in srgb, #fff 45%, var(--surface-3)); }
 .compact .error { inset-inline: auto; inline-size: 14rem; inset-block-start: 0.3rem; inset-block-end: auto; }
 .error { position: absolute; inset-inline: 0.6rem; inset-block-end: 0.3rem; margin: 0; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.75rem; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); z-index: 5; }
 </style>

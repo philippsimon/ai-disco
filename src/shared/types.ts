@@ -1289,6 +1289,8 @@ export interface DeckWave {
   held: boolean
   /** YouTube song: no tempo, sync or headphones. */
   youtube: boolean
+  /** Hot cues 1-4 in seconds once analysed; the AI's choice when it answered (#243). */
+  hotCues?: (number | null)[]
 }
 
 /** Deck settings (#240). */
@@ -1359,7 +1361,7 @@ export interface WaveView {
   /** Song parts for the overview (#243); empty until the song is analysed. */
   sections?: SectionSummary[]
   /** Hot cues 1-4 in seconds (#243). */
-  hotCues?: number[]
+  hotCues?: (number | null)[]
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */
