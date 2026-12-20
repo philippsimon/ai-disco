@@ -84,6 +84,10 @@ allows.
   finished release build), merge nothing into `main` except fixes with that
   milestone; the PR-title check enforces it. Never run *Release (final)*: the
   owner releases by hand after testing.
+- UI style: a simple, plain style is preferred (owner's rule): flat cards,
+  plain buttons and the platform's own sliders and inputs, no imitation of
+  hardware (fader caps, 3D knobs, LED meters) or decoration. UI changes still
+  start with several drafts as pictures for the owner to pick from.
 - Small commits, imperative messages, no unrelated reformatting.
 
 ## Layout
