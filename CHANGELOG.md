@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-19)
+## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-20)
 
 ### Features
 
+* **desktop:** decks as full DJ players with tempo, gain, sync, CUE and crossfader ([#241](https://github.com/philippsimon/ai-disco/pull/241))
 * **playlists:** resume the playlist and playing position after a restart ([#239](https://github.com/philippsimon/ai-disco/pull/239))
 * **control:** support the Hercules DJControl Inpulse 200 MK2 ([#236](https://github.com/philippsimon/ai-disco/pull/236))
 
