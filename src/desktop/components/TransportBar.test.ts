@@ -18,14 +18,11 @@ const state: PlayerState = {
 }
 
 describe('TransportBar', () => {
-  it('fades to the next song and sets the crossfade length', async () => {
+  it('leaves fade to next, hold to talk and the crossfade length to the mixer (#284)', () => {
     const w = mount(TransportBar, { props: { state } })
-    await w.get('[data-testid=fade-next]').trigger('click')
-    expect(w.emitted('next')).toHaveLength(1)
-    await w.get('input[type=range]').setValue('12')
-    expect(w.emitted('crossfade')).toEqual([[12]])
-    const empty = mount(TransportBar, { props: { state: { ...state, playlist: [] } } })
-    expect(empty.get('[data-testid=fade-next]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid=fade-next]').exists()).toBe(false)
+    expect(w.find('[data-testid=talk]').exists()).toBe(false)
+    expect(w.find('input[type=range]').exists()).toBe(false)
   })
 
   it('offers continue while a held song loops', () => {
