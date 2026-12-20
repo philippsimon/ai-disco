@@ -12,12 +12,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{Analysis, SectionKind};
-use crate::hotcues::Candidate;
+use crate::hotcues::{Candidate, HotCues};
 use crate::llm::{Effort, Llm, Prompt};
 
 /// Bump when the prompt or the candidate rules change: older answers are
 /// asked again.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 const SYSTEM: &str = "You are an experienced club and wedding DJ. You set hot cues on songs: \
 places to jump to while mixing. Cue 1 is fixed at the end of the intro. Pick the three best \
@@ -78,7 +78,7 @@ pub async fn ask(
     title: &str,
     artist: Option<&str>,
     a: &Analysis,
-) -> Result<Vec<f64>, crate::ai::AiError> {
+) -> Result<HotCues, crate::ai::AiError> {
     let (first, cands) = crate::hotcues::candidates(a);
     let picks: Picks = llm
         .parse(&Prompt {
@@ -95,14 +95,14 @@ pub async fn ask(
 #[derive(Debug, Serialize, Deserialize)]
 struct Cached {
     version: u32,
-    cues: Vec<f64>,
+    cues: HotCues,
 }
 
 /// AI hot cues in memory and on disk (`<config>/hotcues/<hash>.json`).
 #[derive(Debug, Default)]
 pub struct AiCues {
     dir: Option<PathBuf>,
-    known: Mutex<HashMap<String, Vec<f64>>>,
+    known: Mutex<HashMap<String, HotCues>>,
     /// Songs (content hashes) asked about in this session, answered or not.
     asked: Mutex<HashSet<String>>,
     /// One question at a time.
@@ -123,24 +123,24 @@ impl AiCues {
     }
 
     /// The AI's cues of a song, if it answered (now or in an earlier session).
-    pub fn get(&self, hash: &str) -> Option<Vec<f64>> {
+    pub fn get(&self, hash: &str) -> Option<HotCues> {
         if let Some(c) = crate::engine::lock(&self.known).get(hash) {
-            return Some(c.clone());
+            return Some(*c);
         }
         let text = std::fs::read_to_string(self.path(hash)?).ok()?;
         let c: Cached = serde_json::from_str(&text).ok()?;
         (c.version == VERSION).then(|| {
-            crate::engine::lock(&self.known).insert(hash.into(), c.cues.clone());
+            crate::engine::lock(&self.known).insert(hash.into(), c.cues);
             c.cues
         })
     }
 
-    pub fn put(&self, hash: &str, cues: Vec<f64>) {
+    pub fn put(&self, hash: &str, cues: HotCues) {
         if let Some(p) = self.path(hash) {
             let _ = std::fs::create_dir_all(p.parent().unwrap_or(&p));
             if let Ok(json) = serde_json::to_string(&Cached {
                 version: VERSION,
-                cues: cues.clone(),
+                cues,
             }) {
                 let _ = std::fs::write(p, json);
             }
@@ -204,10 +204,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let c = AiCues::new(Some(dir.path().join("hotcues")));
         assert_eq!(c.get("abc"), None);
-        c.put("abc", vec![16.0, 60.0]);
+        c.put("abc", [Some(16.0), Some(60.0), None, None]);
         assert_eq!(
             AiCues::new(Some(dir.path().join("hotcues"))).get("abc"),
-            Some(vec![16.0, 60.0])
+            Some([Some(16.0), Some(60.0), None, None])
         );
         assert!(c.first_ask("abc") && !c.first_ask("abc"));
     }

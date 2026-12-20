@@ -17,3 +17,10 @@ When an AI provider is set up, the app SHALL ask it once per song which part sta
 #### Scenario: AI picks the drop
 - **WHEN** the AI picks the second chorus, then the break, then the first chorus
 - **THEN** hot cues 2-4 are those three part starts in song order, and they keep their place in later sessions without asking again
+
+### Requirement: Hot cues in song order
+Hot cue n+1 SHALL never lie before hot cue n. A cue without a fitting place SHALL stay empty: no flag in the overview, its pad off on screen and on the controller, and the other cues SHALL keep their numbers.
+
+#### Scenario: Start point after the intro
+- **WHEN** the DJ's start point lies after the end of the intro
+- **THEN** cue 1 stays empty and cues 2-4 follow in song order after the start point

@@ -402,7 +402,11 @@ impl Engine {
     }
 
     /// Hot cues 1-4 of a song (seconds), empty until it is analysed.
-    pub fn hot_cue_times(&self, track_id: &str, track: Option<&crate::library::Track>) -> Vec<f64> {
+    pub fn hot_cue_times(
+        &self,
+        track_id: &str,
+        track: Option<&crate::library::Track>,
+    ) -> crate::hotcues::HotCues {
         let found = track.cloned().or_else(|| self.find_track(track_id));
         let analysis = self
             .lights
@@ -411,13 +415,17 @@ impl Engine {
         match (found, analysis) {
             (Some(t), Some(a)) => self.hot_cues_of(&t, &a),
             (None, Some(a)) => crate::hotcues::hot_cues(&a),
-            _ => Vec::new(),
+            _ => Default::default(),
         }
     }
 
     /// Hot cues of an analysed song: the AI's choice once it answered
     /// (asked in the background, once per song), else the rule-based cues.
-    pub fn hot_cues_of(&self, track: &crate::library::Track, a: &Analysis) -> Vec<f64> {
+    pub fn hot_cues_of(
+        &self,
+        track: &crate::library::Track,
+        a: &Analysis,
+    ) -> crate::hotcues::HotCues {
         let Some(hash) = crate::waveform::content_hash(&track.path) else {
             return crate::hotcues::hot_cues(a);
         };
@@ -468,6 +476,7 @@ impl Engine {
             .hot_cue_times(track_id, track.as_ref())
             .get(n)
             .copied()
+            .flatten()
             .ok_or(DeckError::NoHotCue)?;
         let running = {
             let mut mix = lock(self.player.mixer());

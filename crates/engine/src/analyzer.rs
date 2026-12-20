@@ -163,7 +163,7 @@ pub struct DeckWave {
     pub youtube: bool,
     /// Hot cues 1-4 (seconds) once the song is analysed; the AI's choice
     /// replaces the rule-based one when it answers (#243).
-    pub hot_cues: Vec<f64>,
+    pub hot_cues: crate::hotcues::HotCues,
 }
 
 /// Both lanes: the playing (or outgoing) song and the incoming or next one.
@@ -204,7 +204,7 @@ pub struct WaveView {
     /// Song parts (intro, verse, chorus, ...) for the overview (#243).
     pub sections: Vec<crate::analysis::Section>,
     /// Hot cues 1-4 in seconds (#243); empty until the song is analysed.
-    pub hot_cues: Vec<f64>,
+    pub hot_cues: crate::hotcues::HotCues,
 }
 
 impl Engine {

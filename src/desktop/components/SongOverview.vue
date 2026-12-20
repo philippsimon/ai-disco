@@ -30,7 +30,10 @@ const SECTION_NAMES: Record<SectionKind, () => string> = {
 const sections = computed(() =>
   (wave.value?.sections ?? []).map((s) => ({ kind: s.kind, name: SECTION_NAMES[s.kind](), left: pct(s.start), width: pct(s.end) - pct(s.start) })),
 )
-const cues = computed(() => (props.deck?.hotCues ?? wave.value?.hotCues ?? []).map((secs, i) => ({ n: i + 1, secs, left: pct(secs) })))
+/** Hot cue flags; an empty slot (no fitting place) has no flag (#243). */
+const cues = computed(() =>
+  (props.deck?.hotCues ?? wave.value?.hotCues ?? []).flatMap((secs, i) => (secs == null ? [] : [{ n: i + 1, secs, left: pct(secs) }])),
+)
 
 /** Click on a cue flag: jump there (#243). */
 const error = ref('')
