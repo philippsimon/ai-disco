@@ -1,7 +1,13 @@
 //! Ready-made support for DJ controllers that the app recognises by their
 //! MIDI port name. Today: the Hercules DJControl Inpulse 200 MK2 (the MK1
 //! sends the same messages). Only controls whose function the app has are
-//! used; jog wheels, EQ, hot cues, gain, pitch and the like are ignored.
+//! used; jog wheels, loops and the like are ignored.
+//!
+//! The deck controls (#245) drive the app's decks A and B: PLAY, SYNC, the
+//! headphone button (PFL), the hot cue pads 1-4, the volume faders, GAIN,
+//! the two EQ knobs, FILTER, the pitch faders and the crossfader. Main and
+//! headphone volume are analog on this controller (its own sound card), so
+//! the app does not see them.
 //!
 //! The FX and Sampler pads (8 per deck, plus a SHIFT layer each) run light
 //! actions (looks, presets, live hits) that the DJ assigns in the settings,
@@ -181,10 +187,6 @@ pub fn fixed_controls(model: Model) -> Vec<FixedControl> {
                 action: Action::PlayPause,
             },
             FixedControl {
-                control: "LOAD",
-                action: Action::Next,
-            },
-            FixedControl {
                 control: "SHIFT + PLAY",
                 action: Action::Cut,
             },
@@ -200,14 +202,195 @@ pub fn fixed_action(model: Model, t: MidiTrigger) -> Option<Action> {
                 return None;
             }
             match (t.channel, t.number) {
-                // Deck A / B.
-                (1 | 2, 0x07) => Some(Action::PlayPause),
-                (1 | 2, 0x0d) => Some(Action::Next),
+                // Deck A / B: PLAY and LOAD are deck controls (`deck_input`).
                 // SHIFT layer of deck A / B.
                 (4 | 5, 0x07) => Some(Action::Cut),
                 _ => None,
             }
         }
+    }
+}
+
+/// A control of one deck (or the crossfader between them), #245.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DeckInput {
+    Play,
+    /// LOAD: the next playlist song onto this deck, paused (#261).
+    Load,
+    Sync,
+    /// The deck's headphone button.
+    Pfl,
+    /// Hot cue pad 0..4.
+    HotCue(u8),
+    Volume,
+    Gain,
+    Low,
+    High,
+    Filter,
+    /// Pitch fader, coarse (MSB) and fine (LSB) part of its 14-bit value.
+    TempoCoarse,
+    TempoFine,
+    Crossfader,
+}
+
+impl DeckInput {
+    /// Buttons act when pressed; the rest are knobs and faders.
+    pub fn is_button(self) -> bool {
+        matches!(
+            self,
+            DeckInput::Play
+                | DeckInput::Load
+                | DeckInput::Sync
+                | DeckInput::Pfl
+                | DeckInput::HotCue(_)
+        )
+    }
+}
+
+/// The deck (0 = A, 1 = B) and deck control of `model` behind `t`, if any.
+/// The crossfader reports deck 0.
+pub fn deck_input(model: Model, t: MidiTrigger) -> Option<(u8, DeckInput)> {
+    match model {
+        Model::Inpulse200 => {
+            if t.cc {
+                return match (t.channel, t.number) {
+                    (0, 0x00) => Some((0, DeckInput::Crossfader)),
+                    (1 | 2, n) => {
+                        let input = match n {
+                            0x00 => DeckInput::Volume,
+                            0x01 => DeckInput::Filter,
+                            0x02 => DeckInput::Low,
+                            0x04 => DeckInput::High,
+                            0x05 => DeckInput::Gain,
+                            0x08 => DeckInput::TempoCoarse,
+                            0x28 => DeckInput::TempoFine,
+                            _ => return None,
+                        };
+                        Some((t.channel - 1, input))
+                    }
+                    _ => None,
+                };
+            }
+            match (t.channel, t.number) {
+                (1 | 2, 0x07) => Some((t.channel - 1, DeckInput::Play)),
+                (1 | 2, 0x0d) => Some((t.channel - 1, DeckInput::Load)),
+                (1 | 2, 0x05) => Some((t.channel - 1, DeckInput::Sync)),
+                (1 | 2, 0x0c) => Some((t.channel - 1, DeckInput::Pfl)),
+                // Hot cue pads (pad mode HOT CUE), without SHIFT.
+                (c @ (6 | 7), n @ 0x00..=0x03) => Some((c - PAD_CHANNEL, DeckInput::HotCue(n))),
+                _ => None,
+            }
+        }
+    }
+}
+
+/// What a deck's lights show (#245).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DeckLights {
+    pub playing: bool,
+    /// A song is on the deck (PLAY blinks while it does not play).
+    pub loaded: bool,
+    pub synced: bool,
+    pub pfl: bool,
+    /// Hot cues 1-4 that exist.
+    pub cues: [bool; 4],
+}
+
+/// The lit deck LEDs of `model` for decks A and B, as (status, note).
+/// `blink` is the phase of blinking LEDs (PLAY of a loaded deck that does
+/// not play).
+pub fn deck_leds(
+    model: Model,
+    decks: &[DeckLights; 2],
+    blink: bool,
+) -> std::collections::HashSet<[u8; 2]> {
+    let mut on = std::collections::HashSet::new();
+    match model {
+        Model::Inpulse200 => {
+            for (i, d) in decks.iter().enumerate() {
+                let i = i as u8;
+                let button = 0x91 + i;
+                let pad = 0x90 | (PAD_CHANNEL + i);
+                if d.playing || (d.loaded && blink) {
+                    on.insert([button, 0x07]);
+                }
+                if d.synced {
+                    on.insert([button, 0x05]);
+                }
+                if d.pfl {
+                    on.insert([button, 0x0c]);
+                }
+                for (n, c) in d.cues.iter().enumerate() {
+                    if *c {
+                        on.insert([pad, n as u8]);
+                    }
+                }
+            }
+        }
+    }
+    on
+}
+
+/// Every deck LED of `model` (to turn them dark).
+fn all_deck_leds(model: Model) -> std::collections::HashSet<[u8; 2]> {
+    let lit = DeckLights {
+        playing: true,
+        loaded: true,
+        synced: true,
+        pfl: true,
+        cues: [true; 4],
+    };
+    deck_leds(model, &[lit.clone(), lit], true)
+}
+
+/// Messages that bring the deck LEDs from `shown` to `want`.
+pub fn deck_led_messages(
+    shown: &std::collections::HashSet<[u8; 2]>,
+    want: &std::collections::HashSet<[u8; 2]>,
+) -> Vec<[u8; 3]> {
+    let mut out: Vec<[u8; 3]> = want
+        .difference(shown)
+        .map(|[s, n]| [*s, *n, 0x7f])
+        .chain(shown.difference(want).map(|[s, n]| [*s, *n, 0]))
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// Which knob and fader moves count (#245, Philipp 2026-12-20): a value
+/// set on screen stays until the hardware control really moves; then the
+/// hardware value applies at once. Small jitter of a worn knob is ignored.
+#[derive(Debug, Default)]
+pub struct Pickup {
+    /// Per control: the hardware value last used (or seen first), and when
+    /// it last moved.
+    state: std::collections::HashMap<(u8, DeckInput), (f32, Option<std::time::Instant>)>,
+}
+
+/// A change smaller than this (0..1, about 2 of 127 steps) is jitter.
+const JITTER: f32 = 0.016;
+/// While a control moved this recently, every step counts (fine moves).
+const MOVING: std::time::Duration = std::time::Duration::from_millis(1000);
+
+impl Pickup {
+    /// Whether hardware value `hw` (0..1) of `control` should be used now.
+    pub fn take(&mut self, control: (u8, DeckInput), hw: f32) -> bool {
+        self.take_at(control, hw, std::time::Instant::now())
+    }
+
+    fn take_at(&mut self, control: (u8, DeckInput), hw: f32, now: std::time::Instant) -> bool {
+        let Some((last, moved)) = self.state.get_mut(&control) else {
+            // The first value only tells where the control stands.
+            self.state.insert(control, (hw, None));
+            return false;
+        };
+        let moving = moved.is_some_and(|t| now.duration_since(t) < MOVING);
+        if (hw - *last).abs() < JITTER && !(moving && hw != *last) {
+            return false;
+        }
+        *last = hw;
+        *moved = Some(now);
+        true
     }
 }
 
@@ -272,10 +455,13 @@ pub fn led_messages(
     out
 }
 
-/// Every pad LED of the visible layer dark (on connect, so none stays lit
-/// from another program).
+/// Every pad and deck LED dark (on connect, so none stays lit from another
+/// program).
 pub fn all_dark() -> Vec<[u8; 3]> {
-    let mut out = Vec::new();
+    let mut out: Vec<[u8; 3]> = all_deck_leds(Model::Inpulse200)
+        .into_iter()
+        .map(|[s, n]| [s, n, 0])
+        .collect();
     for deck in 0..2 {
         for mode in [PadMode::Fx, PadMode::Sampler] {
             for pad in 0..PADS {
@@ -371,9 +557,9 @@ mod tests {
             number,
         };
         let m = Model::Inpulse200;
-        assert_eq!(fixed_action(m, t(1, 0x07)), Some(Action::PlayPause));
-        assert_eq!(fixed_action(m, t(2, 0x07)), Some(Action::PlayPause));
-        assert_eq!(fixed_action(m, t(2, 0x0d)), Some(Action::Next));
+        // PLAY belongs to its deck now (#245).
+        assert_eq!(fixed_action(m, t(1, 0x07)), None);
+        assert_eq!(fixed_action(m, t(2, 0x0d)), None);
         assert_eq!(fixed_action(m, t(4, 0x07)), Some(Action::Cut));
         // Cue, sync, jog touch, crossfader: ignored.
         assert_eq!(fixed_action(m, t(1, 0x06)), None);
@@ -390,7 +576,7 @@ mod tests {
             ),
             None
         );
-        assert_eq!(fixed_controls(m).len(), 3);
+        assert_eq!(fixed_controls(m).len(), 2);
         // Assigned pads run their action; music actions never run from a pad.
         let pads = vec![
             PadBinding {
@@ -408,7 +594,107 @@ mod tests {
         );
         assert_eq!(action_for(m, &pads, t(7, 0x32)), None);
         assert_eq!(action_for(m, &pads, t(7, 0x33)), None);
-        assert_eq!(action_for(m, &pads, t(1, 0x07)), Some(Action::PlayPause));
+        assert_eq!(action_for(m, &pads, t(4, 0x07)), Some(Action::Cut));
+    }
+
+    #[test]
+    fn deck_controls_map_to_decks_a_and_b() {
+        let m = Model::Inpulse200;
+        let note = |channel, number| MidiTrigger {
+            cc: false,
+            channel,
+            number,
+        };
+        let cc = |channel, number| MidiTrigger {
+            cc: true,
+            channel,
+            number,
+        };
+        assert_eq!(deck_input(m, note(1, 0x07)), Some((0, DeckInput::Play)));
+        assert_eq!(deck_input(m, note(2, 0x05)), Some((1, DeckInput::Sync)));
+        assert_eq!(deck_input(m, note(2, 0x0d)), Some((1, DeckInput::Load)));
+        assert_eq!(deck_input(m, note(2, 0x0c)), Some((1, DeckInput::Pfl)));
+        assert_eq!(
+            deck_input(m, note(6, 0x02)),
+            Some((0, DeckInput::HotCue(2)))
+        );
+        assert_eq!(
+            deck_input(m, note(7, 0x00)),
+            Some((1, DeckInput::HotCue(0)))
+        );
+        // SHIFT + pad, FX pads, CUE: not deck controls.
+        assert_eq!(deck_input(m, note(6, 0x08)), None);
+        assert_eq!(deck_input(m, note(6, 0x20)), None);
+        assert_eq!(deck_input(m, note(1, 0x06)), None);
+        assert_eq!(deck_input(m, cc(0, 0x00)), Some((0, DeckInput::Crossfader)));
+        assert_eq!(deck_input(m, cc(1, 0x00)), Some((0, DeckInput::Volume)));
+        assert_eq!(deck_input(m, cc(2, 0x01)), Some((1, DeckInput::Filter)));
+        assert_eq!(deck_input(m, cc(1, 0x02)), Some((0, DeckInput::Low)));
+        assert_eq!(deck_input(m, cc(1, 0x04)), Some((0, DeckInput::High)));
+        assert_eq!(deck_input(m, cc(2, 0x05)), Some((1, DeckInput::Gain)));
+        assert_eq!(
+            deck_input(m, cc(2, 0x08)),
+            Some((1, DeckInput::TempoCoarse))
+        );
+        assert_eq!(deck_input(m, cc(2, 0x28)), Some((1, DeckInput::TempoFine)));
+        // Jog wheel: ignored.
+        assert_eq!(deck_input(m, cc(1, 0x09)), None);
+    }
+
+    #[test]
+    fn deck_leds_follow_the_decks() {
+        let m = Model::Inpulse200;
+        let a = DeckLights {
+            playing: true,
+            cues: [true, true, false, false],
+            ..Default::default()
+        };
+        let b = DeckLights {
+            synced: true,
+            pfl: true,
+            ..Default::default()
+        };
+        let want = deck_leds(m, &[a.clone(), b.clone()], false);
+        let none = HashSet::new();
+        assert_eq!(
+            deck_led_messages(&none, &want),
+            vec![
+                [0x91, 0x07, 0x7f],
+                [0x92, 0x05, 0x7f],
+                [0x92, 0x0c, 0x7f],
+                [0x96, 0x00, 0x7f],
+                [0x96, 0x01, 0x7f],
+            ]
+        );
+        assert!(deck_led_messages(&want, &want).is_empty());
+        assert_eq!(deck_led_messages(&want, &none).len(), 5);
+        // PLAY of a loaded deck that does not play blinks.
+        let b = DeckLights { loaded: true, ..b };
+        assert!(!deck_leds(m, &[a.clone(), b.clone()], false).contains(&[0x92, 0x07]));
+        assert!(deck_leds(m, &[a, b], true).contains(&[0x92, 0x07]));
+        // On connect every deck LED goes dark too.
+        assert!(all_dark().contains(&[0x92, 0x0c, 0]));
+    }
+
+    #[test]
+    fn hardware_counts_only_when_it_really_moves() {
+        use std::time::{Duration, Instant};
+        let mut p = Pickup::default();
+        let c = (0, DeckInput::Volume);
+        let t0 = Instant::now();
+        let at = |ms| t0 + Duration::from_millis(ms);
+        // The first value only says where the knob stands.
+        assert!(!p.take_at(c, 0.2, at(0)));
+        // Jitter of one step is ignored ...
+        assert!(!p.take_at(c, 0.2 + 1.0 / 127.0, at(100)));
+        assert!(!p.take_at(c, 0.2, at(200)));
+        // ... a real move counts at once, and fine steps follow while it moves.
+        assert!(p.take_at(c, 0.25, at(300)));
+        assert!(p.take_at(c, 0.25 + 1.0 / 127.0, at(400)));
+        // After a rest, jitter is ignored again.
+        assert!(!p.take_at(c, 0.25, at(3000)));
+        // Other controls are separate.
+        assert!(!p.take_at((1, DeckInput::Volume), 0.9, at(3000)));
     }
 
     #[test]
@@ -452,7 +738,8 @@ mod tests {
             led_messages(&shown, &want),
             vec![[0x96, 0x20, 0], [0x96, 0x22, 0x7f]]
         );
-        assert_eq!(all_dark().len(), 32);
+        // 32 pads plus PLAY, SYNC, PFL and 4 hot cues per deck.
+        assert_eq!(all_dark().len(), 46);
         let pads = vec![
             PadBinding {
                 slot: s(0, false),

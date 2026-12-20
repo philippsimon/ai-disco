@@ -1340,6 +1340,8 @@ export interface WaveDecks {
   progress: number | null
   /** Range of the tempo faders in percent (±). */
   tempoRangePct: number
+  /** Songs on the fixed decks A and B, as the controller uses them (#245). */
+  lanes?: [string | null, string | null]
 }
 
 /** Waveform from point `from` on; lanes are hex strings, 2 digits a point. */
