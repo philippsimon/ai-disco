@@ -46,7 +46,7 @@ describe('DeckPanel', () => {
     expect(w.text()).toContain('−2:50')
   })
 
-  it('sets tempo and sync, jumps to the cue point of a deck that is not on air', async () => {
+  it('sets tempo and sync; CUE is hidden for now', async () => {
     const w = mountPanel(lane('b', deck('b', { playing: false, gain: 0 }), 'next'))
     const tempo = w.get('[data-testid=tempo-b]')
     expect(tempo.attributes('min')).toBe('-8')
@@ -54,10 +54,7 @@ describe('DeckPanel', () => {
     expect(engine.deckTempo).toHaveBeenCalledWith('b', 2.5)
     await w.get('[data-testid=sync-b]').trigger('click')
     expect(engine.deckSync).toHaveBeenCalledWith('b', true)
-    await w.get('[data-testid=cuepoint-b]').trigger('click')
-    expect(engine.deckCuePoint).toHaveBeenCalledWith('b')
-    const onAir = mountPanel(lane('a', deck('a'), 'playing'))
-    expect(onAir.get('[data-testid=cuepoint-a]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid=cuepoint-b]').exists()).toBe(false)
   })
 
   it('starts the next song early and pauses the playing one', async () => {
@@ -83,6 +80,16 @@ describe('DeckPanel', () => {
     expect(w.get('[data-testid=cue-out]').attributes('style')).toContain('90%')
     await w.get('[data-testid=mix-out-here]').trigger('click')
     expect(w.emitted('cues')).toEqual([['a', 150]])
+  })
+
+  it('shows only the tempo fader with SYNC and PLAY in the compact layout', async () => {
+    const w = mountPanel(lane('a', deck('a'), 'playing'), { compact: true })
+    expect(w.find('.head').exists()).toBe(false)
+    expect(w.find('[data-testid=tempo-a]').exists()).toBe(true)
+    await w.get('[data-testid=sync-a]').trigger('click')
+    expect(engine.deckSync).toHaveBeenCalledWith('a', true)
+    await w.get('[data-testid=play-a]').trigger('click')
+    expect(engine.deckPlay).toHaveBeenCalledWith('a', false)
   })
 
   it('explains errors and has no tempo or sync for YouTube songs', async () => {
