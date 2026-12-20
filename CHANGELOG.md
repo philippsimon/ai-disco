@@ -13,6 +13,7 @@
 
 ### Bug fixes
 
+* **playlists:** never drop songs when the last session is restored ([#277](https://github.com/philippsimon/ai-disco/pull/277))
 * **app:** log to ai-disco.log and save the session when the window closes ([#275](https://github.com/philippsimon/ai-disco/pull/275))
 * **engine:** separate stems in a low-priority child process ([#272](https://github.com/philippsimon/ai-disco/pull/272))
 * **decks:** crossfader like on a DJ mixer, deck letters in the playlist ([#263](https://github.com/philippsimon/ai-disco/pull/263))
