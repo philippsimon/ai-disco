@@ -1,0 +1,332 @@
+//! The decks A and B from a known DJ controller (#245): its deck buttons,
+//! knobs, faders and hot cue pads run the same deck commands as the screen,
+//! and its lights show the decks' state. Knobs and faders take over softly
+//! (see [`Pickup`]).
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use crate::analyzer::DeckWave;
+use crate::controller::{DeckInput, DeckLights, Model, Pickup};
+use crate::decks::TRIM_RANGE_DB;
+use crate::engine::Engine;
+use crate::strip::{EQ_MAX_DB, EQ_MIN_DB};
+
+/// Controller state kept between MIDI messages.
+#[derive(Debug, Default)]
+pub struct DeckMidi {
+    pickup: Pickup,
+    /// Last coarse (MSB) and fine (LSB) value of each pitch fader.
+    tempo: [(u8, u8); 2],
+    /// Deck LEDs lit on the controller.
+    shown: HashSet<[u8; 2]>,
+}
+
+/// Knob position 0..1 of a value between `min` and `max` with 0 in the
+/// middle (as the screen's knobs, see deckView.ts).
+pub fn knob_pos(value: f32, min: f32, max: f32) -> f32 {
+    if value >= 0.0 {
+        0.5 + if max > 0.0 { value / max * 0.5 } else { 0.0 }
+    } else {
+        0.5 - if min < 0.0 { value / min * 0.5 } else { 0.0 }
+    }
+}
+
+/// Value of a knob position (inverse of [`knob_pos`]); the middle snaps to 0.
+pub fn knob_value(pos: f32, min: f32, max: f32) -> f32 {
+    let p = pos.clamp(0.0, 1.0);
+    if (p - 0.5).abs() < 0.02 {
+        0.0
+    } else if p >= 0.5 {
+        (p - 0.5) / 0.5 * max
+    } else {
+        (0.5 - p) / 0.5 * min
+    }
+}
+
+/// Pitch fader position 0..1 from its 14-bit value; the top (0) is minus,
+/// as on DJ players and the screen.
+fn tempo_pos((msb, lsb): (u8, u8)) -> f32 {
+    ((msb as u32) << 7 | lsb as u32) as f32 / 16383.0
+}
+
+/// A deck is running: started early and not held, or playing.
+fn running(d: &DeckWave) -> bool {
+    if d.early {
+        !d.held
+    } else {
+        d.playing
+    }
+}
+
+impl Engine {
+    /// The songs on decks A and B with their state, the deck of the song to
+    /// mix in next (incoming, early started or next), and the tempo range.
+    fn lane_decks(&self) -> ([Option<DeckWave>; 2], Option<usize>, f64) {
+        let w = self.wave_decks();
+        let next = w.next.as_ref().and_then(|n| {
+            w.lanes
+                .iter()
+                .position(|l| l.as_deref() == Some(n.track_id.as_str()))
+        });
+        let pick = |id: &Option<String>| {
+            [&w.now, &w.next]
+                .into_iter()
+                .flatten()
+                .find(|d| Some(&d.track_id) == id.as_ref())
+                .cloned()
+        };
+        (
+            [pick(&w.lanes[0]), pick(&w.lanes[1])],
+            next,
+            w.tempo_range_pct,
+        )
+    }
+
+    /// PLAY before anything played: the first song, or the one loading
+    /// (as the screen's PLAY, #189).
+    fn start_playlist(&self) {
+        self.player.set_paused(false);
+        let st = self.player.state();
+        if st.current.is_none() && st.loading.is_none() {
+            if let Err(e) = self.player.switch_to(0, crate::player::Transition::Cut) {
+                tracing::debug!("controller start: {e}");
+            }
+        }
+    }
+
+    /// Runs one deck control of the controller: `value` 0..1 (buttons: 1
+    /// pressed, 0 released).
+    pub fn controller_deck(
+        self: &Arc<Self>,
+        st: &mut DeckMidi,
+        deck: u8,
+        input: DeckInput,
+        value: f32,
+    ) {
+        if input.is_button() && value < 0.5 {
+            return;
+        }
+        let (lanes, next, range) = self.lane_decks();
+        let i = (deck as usize).min(1);
+        if input == DeckInput::Crossfader {
+            self.controller_crossfader(st, &lanes, next, value);
+            return;
+        }
+        let Some(d) = lanes[i].as_ref() else {
+            // PLAY on an empty deck before anything played starts the playlist.
+            if input == DeckInput::Play && lanes.iter().all(Option::is_none) {
+                self.start_playlist();
+            }
+            return;
+        };
+        let id = d.track_id.as_str();
+        let control = (deck, input);
+        let result = match input {
+            DeckInput::Play => match self.deck_play(id, !running(d)) {
+                // Nothing plays yet: PLAY starts the playlist (as on screen).
+                Err(crate::decks::DeckError::NothingPlays) => {
+                    self.start_playlist();
+                    Ok(())
+                }
+                r => r,
+            },
+            DeckInput::Sync => self.deck_sync(id, !d.synced),
+            DeckInput::Pfl => self.deck_cue(id, !d.cue),
+            DeckInput::HotCue(n) => self.deck_hot_cue(id, n as usize),
+            DeckInput::TempoCoarse | DeckInput::TempoFine => {
+                let raw = (value * 127.0).round() as u8;
+                if input == DeckInput::TempoCoarse {
+                    st.tempo[i].0 = raw;
+                } else {
+                    st.tempo[i].1 = raw;
+                }
+                let hw = tempo_pos(st.tempo[i]);
+                let current = ((d.tempo_pct / range.max(1.0) + 1.0) / 2.0) as f32;
+                if d.youtube
+                    || !st
+                        .pickup
+                        .take((deck, DeckInput::TempoCoarse), id, hw, current)
+                {
+                    return;
+                }
+                self.deck_tempo(id, ((hw * 2.0 - 1.0) as f64) * range)
+            }
+            DeckInput::Gain => {
+                if st.pickup.take(
+                    control,
+                    id,
+                    value,
+                    knob_pos(d.trim_db, -TRIM_RANGE_DB, TRIM_RANGE_DB),
+                ) {
+                    self.deck_trim(id, knob_value(value, -TRIM_RANGE_DB, TRIM_RANGE_DB));
+                }
+                Ok(())
+            }
+            DeckInput::Volume | DeckInput::Low | DeckInput::High | DeckInput::Filter => {
+                let mut s = d.strip;
+                let (current, set): (f32, &mut f32) = match input {
+                    DeckInput::Volume => (s.volume, &mut s.volume),
+                    DeckInput::Filter => (knob_pos(s.filter, -1.0, 1.0), &mut s.filter),
+                    DeckInput::Low => (knob_pos(s.eq_db[0], EQ_MIN_DB, EQ_MAX_DB), &mut s.eq_db[0]),
+                    _ => (knob_pos(s.eq_db[2], EQ_MIN_DB, EQ_MAX_DB), &mut s.eq_db[2]),
+                };
+                if st.pickup.take(control, id, value, current) {
+                    *set = match input {
+                        DeckInput::Volume => value,
+                        DeckInput::Filter => knob_value(value, -1.0, 1.0),
+                        _ => (knob_value(value, EQ_MIN_DB, EQ_MAX_DB) * 2.0).round() / 2.0,
+                    };
+                    self.deck_strip(id, s);
+                }
+                Ok(())
+            }
+            DeckInput::Crossfader => Ok(()),
+        };
+        if let Err(e) = result {
+            tracing::debug!("controller deck {deck} {input:?}: {e}");
+        }
+    }
+
+    /// The crossfader: 0 = all deck A, 1 = all deck B. It moves the
+    /// transition into the deck that is not on the speakers yet, once it
+    /// reached the current mix.
+    fn controller_crossfader(
+        &self,
+        st: &mut DeckMidi,
+        lanes: &[Option<DeckWave>; 2],
+        next: Option<usize>,
+        value: f32,
+    ) {
+        // Mix volume of a deck on the speakers (an early started one is not).
+        let gain = |l: &Option<DeckWave>| {
+            l.as_ref()
+                .filter(|d| !d.early)
+                .map_or(0.0, |d| d.gain.max(0.0))
+        };
+        let (a, b) = (gain(&lanes[0]), gain(&lanes[1]));
+        let current = if a + b > 0.0 { b / (a + b) } else { 0.0 };
+        let Some((i, d)) = next.and_then(|i| lanes[i].as_ref().map(|d| (i, d))) else {
+            return;
+        };
+        if !st
+            .pickup
+            .take((0, DeckInput::Crossfader), &d.track_id, value, current)
+        {
+            return;
+        }
+        let amount = if i == 1 { value } else { 1.0 - value };
+        if let Err(e) = self.deck_crossfade(&d.track_id, amount as f64) {
+            tracing::debug!("controller crossfader: {e}");
+        }
+    }
+
+    /// What the deck lights of the controller show now.
+    pub fn controller_lights(&self) -> [DeckLights; 2] {
+        let (lanes, _, _) = self.lane_decks();
+        let st = self.player.state();
+        lanes.map(|l| match l {
+            Some(d) => {
+                let track = st.playlist.iter().find(|t| t.id == d.track_id);
+                let cues = self.hot_cue_times(&d.track_id, track);
+                DeckLights {
+                    playing: running(&d),
+                    synced: d.synced,
+                    pfl: d.cue,
+                    cues: [0, 1, 2, 3].map(|n| n < cues.len() && !d.youtube),
+                }
+            }
+            None => DeckLights::default(),
+        })
+    }
+
+    /// Sends the deck LED changes to the controller.
+    pub fn update_deck_leds(
+        &self,
+        st: &mut DeckMidi,
+        model: Model,
+        conn: &mut midir::MidiOutputConnection,
+    ) {
+        let want = crate::controller::deck_leds(model, &self.controller_lights());
+        for m in crate::controller::deck_led_messages(&st.shown, &want) {
+            let _ = conn.send(&m);
+        }
+        st.shown = want;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::decks::tests::{tone, wait_for};
+    use crate::engine::lock;
+
+    #[test]
+    fn the_controller_drives_decks_a_and_b() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let (a, b) = (tone(dir.path(), "a", 30.0), tone(dir.path(), "b", 30.0));
+        e.player.set_playlist(vec![a, b]);
+        let mut st = DeckMidi::default();
+        // PLAY on deck A before anything played starts the playlist.
+        e.controller_deck(&mut st, 0, DeckInput::Play, 1.0);
+        wait_for(|| !lock(e.player.mixer()).running().is_empty());
+        assert_eq!(e.wave_decks().lanes, [Some("a".into()), Some("b".into())]);
+        let running = |id: &str| {
+            lock(e.player.mixer())
+                .running()
+                .into_iter()
+                .find(|d| d.track_id == id)
+        };
+
+        // PLAY on deck B starts the next song early; a release does nothing.
+        e.controller_deck(&mut st, 1, DeckInput::Play, 0.0);
+        e.controller_deck(&mut st, 1, DeckInput::Play, 1.0);
+        wait_for(|| running("b").is_some());
+        assert!(running("b").unwrap().early);
+        let lights = e.controller_lights();
+        assert!(lights[0].playing && lights[1].playing);
+
+        // The volume fader of B takes over only once it reaches full volume.
+        e.controller_deck(&mut st, 1, DeckInput::Volume, 0.3);
+        assert_eq!(lock(e.player.mixer()).controls("b").strip.volume, 1.0);
+        e.controller_deck(&mut st, 1, DeckInput::Volume, 0.99);
+        e.controller_deck(&mut st, 1, DeckInput::Volume, 0.5);
+        assert_eq!(lock(e.player.mixer()).controls("b").strip.volume, 0.5);
+        // EQ low of A from the middle (0 dB) down; GAIN of A.
+        e.controller_deck(&mut st, 0, DeckInput::Low, 0.5);
+        e.controller_deck(&mut st, 0, DeckInput::Low, 0.0);
+        assert_eq!(
+            lock(e.player.mixer()).controls("a").strip.eq_db[0],
+            EQ_MIN_DB
+        );
+        e.controller_deck(&mut st, 0, DeckInput::Gain, 0.5);
+        e.controller_deck(&mut st, 0, DeckInput::Gain, 1.0);
+        assert_eq!(lock(e.player.mixer()).controls("a").trim_db, TRIM_RANGE_DB);
+        // Pitch fader of B: picks up at 0 % (the middle), then follows.
+        e.controller_deck(&mut st, 1, DeckInput::TempoCoarse, 64.0 / 127.0);
+        e.controller_deck(&mut st, 1, DeckInput::TempoCoarse, 1.0);
+        e.controller_deck(&mut st, 1, DeckInput::TempoFine, 1.0);
+        assert!((lock(e.player.mixer()).controls("b").tempo - 1.08).abs() < 1e-3);
+
+        // The crossfader from A over to B mixes B in.
+        e.controller_deck(&mut st, 0, DeckInput::Crossfader, 0.0);
+        e.controller_deck(&mut st, 0, DeckInput::Crossfader, 0.5);
+        assert!(lock(e.player.mixer()).is_fading());
+        e.controller_deck(&mut st, 0, DeckInput::Crossfader, 1.0);
+        assert!(!lock(e.player.mixer()).is_fading());
+        assert_eq!(e.player.state().current, Some(1));
+    }
+
+    #[test]
+    fn knobs_match_the_screen() {
+        assert_eq!(knob_pos(0.0, EQ_MIN_DB, EQ_MAX_DB), 0.5);
+        assert_eq!(knob_pos(EQ_MAX_DB, EQ_MIN_DB, EQ_MAX_DB), 1.0);
+        assert_eq!(knob_pos(EQ_MIN_DB, EQ_MIN_DB, EQ_MAX_DB), 0.0);
+        assert_eq!(knob_value(0.51, -1.0, 1.0), 0.0);
+        assert_eq!(knob_value(1.0, EQ_MIN_DB, EQ_MAX_DB), EQ_MAX_DB);
+        assert_eq!(knob_value(0.0, EQ_MIN_DB, EQ_MAX_DB), EQ_MIN_DB);
+        assert_eq!(tempo_pos((0, 0)), 0.0);
+        assert_eq!(tempo_pos((127, 127)), 1.0);
+    }
+}

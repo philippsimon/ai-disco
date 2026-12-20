@@ -174,6 +174,8 @@ pub struct WaveDecks {
     pub progress: Option<f64>,
     /// Range of the tempo controls in percent (±, #240).
     pub tempo_range_pct: f64,
+    /// Songs on the fixed decks A and B (#245): a song keeps its deck.
+    pub lanes: [Option<String>; 2],
 }
 
 /// Waveform and beats of one song from point `from` on. The lanes are hex
@@ -308,12 +310,18 @@ impl Engine {
             ),
             None => (None, None),
         };
+        drop(ws);
+        let lanes = self.update_lanes(
+            now.as_ref().map(|d| d.track_id.as_str()),
+            next.as_ref().map(|d| d.track_id.as_str()),
+        );
         WaveDecks {
             now,
             next,
             analysing,
             progress,
             tempo_range_pct: self.deck_settings().tempo_range_pct,
+            lanes,
         }
     }
 

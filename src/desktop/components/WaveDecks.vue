@@ -82,7 +82,8 @@ async function poll() {
   decks.value = await engine.waveDecks()
   sampledAt.value = performance.now()
   const { now, next } = decks.value
-  slots.value = assignDecks(slots.value, now?.trackId ?? null, next?.trackId ?? null)
+  // The engine keeps the deck of each song, so the controller agrees (#245).
+  slots.value = decks.value.lanes ?? assignDecks(slots.value, now?.trackId ?? null, next?.trackId ?? null)
   const [a, b] = lanes.value
   const gain = (l: typeof a) => (l?.deck && (l.state === 'playing' || l.state === 'outgoing' || l.state === 'incoming') ? l.deck.gain : 0)
   emit('fader', faderPosition(gain(a), gain(b)))
