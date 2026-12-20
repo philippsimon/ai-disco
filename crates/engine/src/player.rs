@@ -508,18 +508,30 @@ impl Player {
     }
 
     pub fn start_early(&self, track: Track) {
-        self.start_early_held(track, false);
+        self.start_early_from(track, None, false);
     }
 
     /// Like [`Player::start_early`]; `held` loads the song paused at its
     /// start ("load next song", #261).
     pub fn start_early_held(&self, track: Track, held: bool) {
+        self.start_early_from(track, None, held);
+    }
+
+    /// Like [`Self::start_early`], but loads the deck at `secs` and holds
+    /// it, ready for PLAY (a hot cue on a deck that has not started, #243).
+    pub fn start_early_at(&self, track: Track, secs: f64) {
+        self.start_early_from(track, Some(secs), true);
+    }
+
+    /// Starts `track` early on the idle deck at `at` (None = its cue-in),
+    /// held (paused) or running.
+    fn start_early_from(&self, track: Track, at: Option<f64>, held: bool) {
         let me = self.clone();
         std::thread::spawn(move || match me.load(&track) {
             Ok(pcm) => {
                 let hints = me.hints_for(&track.id);
                 let mut mix = me.mix();
-                if mix.start_early(track.id.clone(), pcm, hints.cue_in) {
+                if mix.start_early(track.id.clone(), pcm, at.unwrap_or(hints.cue_in)) {
                     mix.set_track_gain(&track.id, hints.gain, false);
                     if held {
                         mix.hold_early(true);

@@ -110,6 +110,10 @@ export function deckError(e: unknown): string {
       return t('desktop.decks.errors.noDevice')
     case 'onAir':
       return t('desktop.decks.errors.onAir')
+    case 'noHotCue':
+      return t('desktop.decks.errors.noHotCue')
+    case 'youtubeJump':
+      return t('desktop.decks.errors.youtubeJump')
     case 'fading':
       return t('desktop.decks.errors.fading')
     case 'noNext':

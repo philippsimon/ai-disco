@@ -164,6 +164,9 @@ pub struct DeckWave {
     pub held: bool,
     /// YouTube song: no tempo, sync or headphones.
     pub youtube: bool,
+    /// Hot cues 1-4 (seconds) once the song is analysed; the AI's choice
+    /// replaces the rule-based one when it answers (#243).
+    pub hot_cues: crate::hotcues::HotCues,
 }
 
 /// Both lanes: the playing (or outgoing) song and the incoming or next one.
@@ -204,7 +207,7 @@ pub struct WaveView {
     /// Song parts (intro, verse, chorus, ...) for the overview (#243).
     pub sections: Vec<crate::analysis::Section>,
     /// Hot cues 1-4 in seconds (#243); empty until the song is analysed.
-    pub hot_cues: Vec<f64>,
+    pub hot_cues: crate::hotcues::HotCues,
 }
 
 impl Engine {
@@ -217,7 +220,7 @@ impl Engine {
         self.waves.poke();
     }
 
-    fn find_track(&self, id: &str) -> Option<Track> {
+    pub(crate) fn find_track(&self, id: &str) -> Option<Track> {
         let st = self.player.state();
         st.playlist
             .into_iter()
@@ -243,10 +246,12 @@ impl Engine {
                 .find(|t| t.id == id)
                 .cloned()
                 .or_else(|| self.find_track(id))?;
-            let analysis = self
-                .lights
-                .cached_analysis(&t)
-                .or_else(|| self.lights.partial(&t.id).map(|p| p.0));
+            let full = self.lights.cached_analysis(&t);
+            let hot_cues = full
+                .as_ref()
+                .map(|a| self.hot_cues_of(&t, a))
+                .unwrap_or_default();
+            let analysis = full.or_else(|| self.lights.partial(&t.id).map(|p| p.0));
             let bpm = analysis.as_ref().and_then(|a| a.display_bpm());
             let key = analysis
                 .as_ref()
@@ -274,6 +279,7 @@ impl Engine {
                 early: run.is_some_and(|d| d.early),
                 held: run.is_some_and(|d| d.held),
                 youtube: crate::youtube::video_of_track(id).is_some(),
+                hot_cues,
             })
         };
         let playing = !st.paused;
@@ -347,7 +353,7 @@ impl Engine {
         };
         let from = from.min(wave.len());
         Some(WaveView {
-            track_id: track.id,
+            track_id: track.id.clone(),
             points_per_sec: POINTS_PER_SEC,
             from,
             peak: hex::encode(&wave.peak[from..]),
@@ -373,7 +379,7 @@ impl Engine {
             hot_cues: analysis
                 .as_ref()
                 .filter(|_| analysed)
-                .map(|a| crate::hotcues::hot_cues(a))
+                .map(|a| self.hot_cues_of(&track, a))
                 .unwrap_or_default(),
             analysed,
         })

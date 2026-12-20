@@ -1,8 +1,11 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import * as engine from '../engine'
 import SongOverview from './SongOverview.vue'
 import { waveStore } from '../waveStore'
 import type { DeckWave } from '../../shared/types'
 import type { WaveData } from '../wave'
+
+vi.mock('../engine', () => ({ deckHotCue: vi.fn(async () => undefined) }))
 
 const deck = { trackId: 'a', title: 'A', artist: null, positionSecs: 50, durationSecs: 200 } as DeckWave
 const wave: WaveData = {
@@ -33,7 +36,29 @@ describe('SongOverview', () => {
     expect(w.get('.part.chorus').attributes('style')).toContain('40%')
     expect(w.findAll('.cue').map((c) => c.text())).toEqual(['1', '2', '3', '4'])
     expect(w.get('[data-testid=hot-cue-3]').attributes('style')).toContain('50%')
-    expect(w.get('[data-testid=hot-cue-1]').attributes('title')).toBe('Hot cue 1 at 0:20')
+    expect(w.get('[data-testid=hot-cue-1]').attributes('title')).toBe('Jump to hot cue 1')
+    w.unmount()
+  })
+
+  it('jumps to a hot cue when its flag is clicked and explains a refusal', async () => {
+    waveStore.value = new Map([['a', wave]])
+    const w = mount(SongOverview, { props: { deck, big: true } })
+    expect(w.get('.cue').classes()).toContain('big')
+    await w.get('[data-testid=hot-cue-3]').trigger('click')
+    expect(engine.deckHotCue).toHaveBeenCalledWith('a', 2)
+    vi.mocked(engine.deckHotCue).mockRejectedValueOnce('youtubeJump')
+    await w.get('[data-testid=hot-cue-1]').trigger('click')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toBe("YouTube songs can't jump to a hot cue.")
+    w.unmount()
+  })
+
+  it('takes the deck\'s current hot cues (the AI\'s choice) over the waveform\'s', () => {
+    waveStore.value = new Map([['a', wave]])
+    const w = mount(SongOverview, { props: { deck: { ...deck, hotCues: [null, 20, 120, null] } } })
+    // Cue 1 has no place: no flag 1, and 2 stays 2.
+    expect(w.findAll('.cue').map((c) => c.text())).toEqual(['2', '3'])
+    expect(w.get('[data-testid=hot-cue-3]').attributes('style')).toContain('60%')
     w.unmount()
   })
 
