@@ -265,12 +265,24 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
       />
       <span class="end">+{{ range }}</span>
       <span class="val" :class="{ synced: deck?.synced }">{{ formatTempo(tempo, locale) }}</span>
-      <!-- Compact: SYNC and PLAY under the tempo fader. -->
+      <!-- Compact: SYNC, PLAY and load next under the tempo fader. -->
       <template v-if="compact">
         <button type="button" class="sync small-btn" :class="{ on: deck?.synced }" :aria-pressed="!!deck?.synced" :disabled="!deck || deck.youtube" :data-testid="`sync-${lane.key}`" @click="sync">SYNC</button>
         <button type="button" class="play small-btn" :class="{ on: running }" :aria-pressed="running" :aria-label="playTip" :disabled="!deck && !canStart" :data-testid="`play-${lane.key}`" @click="play">
           <svg v-if="running" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+        <button
+          type="button"
+          class="load small-btn has-tip"
+          :class="{ soon: loadSoon }"
+          :disabled="onAir"
+          :aria-label="t('desktop.deck.loadNext')"
+          :data-tip="t('desktop.deck.loadNext')"
+          :data-testid="`load-next-${lane.key}`"
+          @click="loadNext"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l10-7zM17 5h3v14h-3z" /></svg>
         </button>
       </template>
     </div>

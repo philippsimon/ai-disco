@@ -123,6 +123,12 @@ describe('DeckPanel', () => {
     waveStore.value = new Map()
   })
 
+  it('has the load-next button under PLAY in the compact layout too', async () => {
+    const w = mountPanel(lane('b', deck('b'), 'next'), { compact: true })
+    await w.get('[data-testid=load-next-b]').trigger('click')
+    expect(engine.deckLoadNext).toHaveBeenCalled()
+  })
+
   it('shows only the tempo fader with SYNC and PLAY in the compact layout', async () => {
     const w = mountPanel(lane('a', deck('a'), 'playing'), { compact: true })
     expect(w.find('.head').exists()).toBe(false)
