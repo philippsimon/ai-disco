@@ -19,10 +19,8 @@ const props = withDefaults(
     fader: number
     /** Show the channel strips (else only their level LEDs). */
     channels?: boolean
-    /** Show the main section (else only the main level LEDs). */
-    main?: boolean
   }>(),
-  { channels: true, main: true },
+  { channels: true },
 )
 
 const TRIM_DB = 12
@@ -269,14 +267,13 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
             <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, s.leds)" />
           </div>
         </div>
-        <template v-else>
-          <span class="letter">{{ s.lane.letter }}</span>
+        <!-- Hidden channel strip: only the level LEDs, over the same height as the main LEDs, and the headphone button. -->
+        <div v-else class="grid" :style="{ gridTemplateRows: rowTemplate }">
           <div class="leds solo" role="meter" :aria-label="t('desktop.mixer.levelOf', { deck: s.lane.letter })" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="s.leds">
             <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, s.leds)" />
           </div>
-        </template>
+        </div>
         <button
-          v-if="channels"
           type="button"
           class="pfl has-tip"
           :class="{ on: s.deck?.cue }"
@@ -290,10 +287,9 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
         </button>
       </div>
-      <div class="main" :class="{ slim: !main }" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
-        <span v-if="!main" class="letter lr">L R</span>
-        <div class="grid" :style="{ gridTemplateRows: channels ? rowTemplate : undefined }">
-          <template v-if="main">
+      <!-- Main section: always shown (Philipp 2026-12-20). -->
+      <div class="main" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
+        <div class="grid" :style="{ gridTemplateRows: rowTemplate }">
             <div class="mk top">
               <span class="has-tip" :data-tip="t('desktop.mixer.mainTip')">
                 <Knob :pos="dbPos(mainDb)" :bipolar="false" :label="t('desktop.mixer.mainTip')" :value-text="fmtDb(mainDb, locale)" data-testid="main-volume" @update:pos="setMain" @reset="setMain(1)" />
@@ -308,13 +304,11 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
               <span class="cap">{{ t('desktop.mixer.phones') }}</span>
               <span class="num">{{ fmtDb(phonesDb, locale, 0) }}</span>
             </div>
-          </template>
           <div v-for="(lit, c) in mainLeds" :key="c" class="leds" :class="`lr${c}`" role="meter" :aria-label="t('desktop.mixer.mainLevel')" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="lit">
             <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, lit)" />
           </div>
         </div>
         <button
-          v-if="main"
           type="button"
           class="pfl master has-tip"
           :class="{ on: masterCue }"
@@ -327,13 +321,6 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
           MASTER
         </button>
-        <!-- Main and headphone volume stay readable when the section is hidden. -->
-        <dl v-else class="vols" data-testid="main-values">
-          <dt class="cap">{{ t('desktop.mixer.main') }}</dt>
-          <dd class="num">{{ fmtDb(mainDb, locale, 0) }}</dd>
-          <dt class="cap">{{ t('desktop.mixer.phones') }}</dt>
-          <dd class="num">{{ fmtDb(phonesDb, locale, 0) }}</dd>
-        </dl>
       </div>
     </div>
     <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
@@ -360,10 +347,6 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .mixer { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--surface); min-width: 0; position: relative; }
 .sections { display: flex; gap: 0.4rem; align-items: stretch; justify-content: center; }
 .strip, .main { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; background: var(--surface-2); border-radius: 9px; }
-.strip.slim, .main.slim { align-items: center; justify-content: flex-start; }
-/* Slim: letters on one line, LEDs start and end on the same line (Philipp 2026-12-20). */
-.slim .letter { block-size: 1.1rem; line-height: 1.1rem; }
-.letter.lr { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.08em; }
 .cap { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .num { font-size: 0.65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Channel strip grid: label, knob, fader, LEDs; deck B is the mirror image. */
@@ -387,22 +370,17 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .leds i.on { background: var(--ok, #4ade9b); box-shadow: 0 0 4px var(--ok, #4ade9b); }
 .leds i.hot { background: #ffd166; box-shadow: 0 0 4px #ffd166; }
 .leds i.peak { background: #ff5b6e; box-shadow: 0 0 4px #ff5b6e; }
-.leds.solo { block-size: 7rem; }
-.letter { font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.4rem; }
-.deck-a .letter { background: var(--accent-2); color: #06121a; }
-.deck-b .letter { background: var(--accent); color: #14061f; }
+.leds.solo { grid-row: 1 / -1; padding-block: 0.2rem; }
+/* Hidden channel strip: LEDs only (mirror rule above has the same specificity, so this comes after it). */
+.strip.slim .grid { grid-template-columns: 0.5rem; justify-content: center; }
 /* Main section: main and headphone knobs (labels under them) beside the L/R LEDs. */
 .main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
-.main.slim .grid { grid-template-columns: 0.5rem 0.5rem; block-size: 7rem; flex: none; }
 .mk { grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
 .mk.bottom { grid-row: 4 / -1; align-self: end; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
-.main.slim .lr0, .main.slim .lr1 { padding-block: 0; }
-.main:not(.slim) .lr0 { grid-column: 2; }
-.main:not(.slim) .lr1 { grid-column: 3; }
-.vols { margin: 0; display: grid; justify-items: center; line-height: 1.15; }
-.vols dd { margin: 0 0 0.15rem; }
+.lr0 { grid-column: 2; }
+.lr1 { grid-column: 3; }
 .pfl { margin-block-start: auto; display: flex; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; border-radius: 6px; }
 .pfl svg { inline-size: 0.9rem; block-size: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2; }
 .pfl.on { background: color-mix(in srgb, #ffd166 22%, var(--surface-2)); border-color: #ffd166; color: #ffd166; box-shadow: 0 0 10px -2px color-mix(in srgb, #ffd166 60%, transparent); }

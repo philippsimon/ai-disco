@@ -95,13 +95,16 @@ describe('DeckMixer', () => {
     w.unmount()
   })
 
-  it('hides the channel strips and the main section, keeping the LEDs and the crossfader', async () => {
-    const w = mountMixer(two(), 0, { channels: false, main: false })
+  it('hides the channel strips but keeps LEDs, headphone buttons, main section and crossfader', async () => {
+    const w = mountMixer(two(), 0, { channels: false })
     await flushPromises()
     expect(w.find('[data-testid=gain-a]').exists()).toBe(false)
-    expect(w.find('[data-testid=main-volume]').exists()).toBe(false)
-    expect(w.get('[data-testid=main-values]').text()).toContain('−2 dB')
-    expect(w.get('[data-testid=main-values]').text()).toContain('−6 dB')
+    expect(w.find('[data-testid=volume-a]').exists()).toBe(false)
+    expect(w.find('[data-testid=main-volume]').exists()).toBe(true)
+    expect(w.find('[data-testid=phones-volume]').exists()).toBe(true)
+    expect(w.find('[data-testid=master-cue]').exists()).toBe(true)
+    await w.get('[data-testid=cue-a]').trigger('click')
+    expect(engine.deckCue).toHaveBeenCalledWith('a', true)
     expect(w.findAll('[role=meter]')).toHaveLength(4)
     expect(w.find('[data-testid=deck-fader]').exists()).toBe(true)
     w.unmount()

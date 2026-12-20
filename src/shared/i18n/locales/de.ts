@@ -683,8 +683,6 @@ const de: Messages = {
       wavesTip: "Live-Wellen beider Decks ein- oder ausblenden",
       channels: "Kanal-Mixer",
       channelsTip: "Gain, EQ, Filter und Fader beider Decks ein- oder ausblenden",
-      main: "Master",
-      mainTip: "Haupt- und Kopfhörer-Lautstärke und den MASTER-Knopf ein- oder ausblenden",
       space: "Leertaste",
       spaceHint: "Die Leertaste macht die Live-Wellen klein oder groß",
       small: "klein",

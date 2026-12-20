@@ -683,8 +683,6 @@ const it: Messages = {
       wavesTip: "Mostra o nascondi le onde live dei due deck",
       channels: "Mixer canali",
       channelsTip: "Mostra o nascondi guadagno, EQ, filtro e fader dei due deck",
-      main: "Master",
-      mainTip: "Mostra o nascondi il volume principale, quello delle cuffie e il tasto MASTER",
       space: "Spazio",
       spaceHint: "La barra spaziatrice rende le onde live piccole o grandi",
       small: "piccole",

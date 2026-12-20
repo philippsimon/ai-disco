@@ -13,14 +13,12 @@ export interface DeckView {
   overview: boolean
   /** Channel strips: gain, EQ, filter, fader, headphone button. */
   channels: boolean
-  /** Main section: main and headphone volume, MASTER button. */
-  main: boolean
   /** Hot cue pads (and stems, when they come, #244). */
   cues: boolean
 }
 
 export const VIEW_KEY = 'ai-disco.deckView'
-export const DEFAULT_VIEW: DeckView = { waves: true, small: false, overview: true, channels: true, main: true, cues: true }
+export const DEFAULT_VIEW: DeckView = { waves: true, small: false, overview: true, channels: true, cues: true }
 
 export function loadView(raw: string | null): DeckView {
   try {

@@ -692,8 +692,6 @@ const en = {
       wavesTip: "Show or hide the live waveforms of both decks",
       channels: "Channel mixer",
       channelsTip: "Show or hide gain, EQ, filter and fader of both decks",
-      main: "Main",
-      mainTip: "Show or hide main and headphone volume and the MASTER button",
       space: "Space",
       spaceHint: "The space bar makes the live waves small or large",
       small: "small",

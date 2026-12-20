@@ -683,8 +683,6 @@ const ptBR: Messages = {
       wavesTip: "Mostrar ou ocultar as ondas ao vivo dos dois decks",
       channels: "Mixer de canais",
       channelsTip: "Mostrar ou ocultar ganho, EQ, filtro e fader dos dois decks",
-      main: "Master",
-      mainTip: "Mostrar ou ocultar o volume principal, o dos fones e o botão MASTER",
       space: "Espaço",
       spaceHint: "A barra de espaço deixa as ondas ao vivo pequenas ou grandes",
       small: "pequenas",

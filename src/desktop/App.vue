@@ -60,7 +60,6 @@ const deckLanes = computed<Lane[]>(() =>
 const viewToggles = computed(() => [
   { id: 'waves' as const, label: t('desktop.view.waves'), tip: t('desktop.view.wavesTip') },
   { id: 'channels' as const, label: t('desktop.view.channels'), tip: t('desktop.view.channelsTip') },
-  { id: 'main' as const, label: t('desktop.view.main'), tip: t('desktop.view.mainTip') },
 ])
 /** Space bar: small or large live waves, unless a shortcut uses it (#242). */
 function onSpace(e: KeyboardEvent) {
@@ -282,7 +281,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           @start="startPlaylist"
           @cues="setCues"
         />
-        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" :main="deckView.main" />
+        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" />
       </div>
     </section>
     <main v-if="view === 'lights'" class="lights-main">
