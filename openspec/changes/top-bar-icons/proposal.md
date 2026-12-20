@@ -16,6 +16,10 @@ skip-forward symbol ⏭ for fading to the next song.
 - "Fade to next" shows the ⏭ symbol, its name as tooltip.
 - The crowd camera chip shows only its camera icon; its name and the crowd
   level are the tooltip.
+- "Hold to talk" shows only a grey line microphone; the text is the tooltip.
+- The crossfade length leaves the top bar and becomes a third knob "Fade"
+  in the mixer's main section, under Main and Phones (0 to 20 s, double
+  click for 8 s).
 - The logo and the "AI Disco" title at the left of the top bar are removed.
 
 ## Capabilities
@@ -26,5 +30,5 @@ skip-forward symbol ⏭ for fading to the next song.
 
 ## Impact
 
-`src/desktop/App.vue`, `TransportBar.vue`, `CrowdPanel.vue`, new `ViewIcon.vue`,
+`src/desktop/App.vue`, `TransportBar.vue`, `CrowdPanel.vue`, `DeckMixer.vue`, `Knob.vue` (step), `TalkButton.vue`, locales, new `ViewIcon.vue`,
 `src/shared/theme.css` (tooltip below), tests.

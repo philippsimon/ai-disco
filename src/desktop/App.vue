@@ -251,7 +251,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
             <i aria-hidden="true" />{{ v.label }}
           </button>
         </div>
-        <TransportBar :state="state" @next="engine.next('fade')" @crossfade="engine.setCrossfade">
+        <TransportBar :state="state" @next="engine.next('fade')">
           <template #controls><PresetBar v-if="info" /></template>
         </TransportBar>
       </div>
@@ -313,7 +313,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           @start="startPlaylist"
           @cues="setCues"
         />
-        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" />
+        <DeckMixer v-if="info" class="deck-mixer" :style="{ order: 1 }" :lanes="deckLanes" :fader="fader" :channels="deckView.channels" :crossfade-secs="state.crossfadeSecs" @crossfade="engine.setCrossfade" />
       </div>
     </section>
     <main v-if="view === 'lights'" class="lights-main">

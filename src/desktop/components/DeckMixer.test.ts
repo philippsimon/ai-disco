@@ -95,6 +95,20 @@ describe('DeckMixer', () => {
     w.unmount()
   })
 
+  it('sets the crossfade length with the third knob of the main section (#284)', async () => {
+    const w = mountMixer(two(), 0, { crossfadeSecs: 8 })
+    await flushPromises()
+    const knobs = w.findAll('.main .mk .cap').map((c) => c.text())
+    expect(knobs).toEqual(['Main', 'Phones', 'Fade'])
+    expect(w.get('.main').text()).toContain('8 s')
+    await w.get('[data-testid=crossfade-secs]').trigger('keydown', { key: 'ArrowUp' })
+    const secs = w.emitted('crossfade')?.[0]?.[0] as number
+    expect(secs).toBeGreaterThan(8)
+    await w.get('[data-testid=crossfade-secs]').trigger('dblclick')
+    expect(w.emitted('crossfade')?.at(-1)).toEqual([8])
+    w.unmount()
+  })
+
   it('hides the channel strips but keeps LEDs, headphone buttons, main section and crossfader', async () => {
     const w = mountMixer(two(), 0, { channels: false })
     await flushPromises()

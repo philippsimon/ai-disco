@@ -23,4 +23,13 @@ describe('TalkButton', () => {
     await w.get('button').trigger('click')
     expect(send).toHaveBeenLastCalledWith(false)
   })
+
+  it('shows only a microphone with the text as tooltip when asked (#284)', () => {
+    const w = mount(TalkButton, { props: { send: vi.fn(async () => undefined), icon: true } })
+    const b = w.get('button')
+    expect(b.find('svg').exists()).toBe(true)
+    expect(b.text()).toBe('')
+    expect(b.attributes('data-tip')).toBe('Hold to talk')
+    expect(b.attributes('aria-label')).toBe('Hold to talk')
+  })
 })

@@ -2,7 +2,7 @@
 // DJ mixer between the two decks (#242), like the mixer section of a DJ
 // controller: per deck gain, EQ (high, optional mid, low), filter, channel
 // fader, level LEDs and the headphone button; in the middle the main and
-// headphone volume, the MASTER button and the main level; the crossfader
+// headphone volume, the crossfade length (#284), the MASTER button and the main level; the crossfader
 // under all of it. The strips are mirror images around the main section.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { MixerStatus, StripParams } from '../../shared/types'
@@ -20,9 +20,14 @@ const props = withDefaults(
     fader: number
     /** Show the channel strips (else only their level LEDs). */
     channels?: boolean
+    /** Length of the automatic crossfade in seconds (#284). */
+    crossfadeSecs?: number
   }>(),
-  { channels: true },
+  { channels: true, crossfadeSecs: 8 },
 )
+const emit = defineEmits<{ crossfade: [secs: number] }>()
+const FADE_MAX_SECS = 20
+const FADE_DEFAULT_SECS = 8
 
 const TRIM_DB = 12
 const MAIN_MIN_DB = -40
@@ -176,6 +181,17 @@ function setPhones(p: number) {
   holdMain({ phones: db })
   void run(engine.mixerPhonesVolume(db))
 }
+// Crossfade length (#284): 0..20 s in whole seconds, held while the DJ turns it.
+const fadeHeld = ref<number | null>(null)
+let fadeTimer: ReturnType<typeof setTimeout> | undefined
+const fadeSecs = computed(() => fadeHeld.value ?? props.crossfadeSecs)
+function setFade(p: number) {
+  const secs = Math.round(Math.min(1, Math.max(0, p)) * FADE_MAX_SECS)
+  fadeHeld.value = secs
+  clearTimeout(fadeTimer)
+  fadeTimer = setTimeout(() => (fadeHeld.value = null), 800)
+  emit('crossfade', secs)
+}
 const masterCue = computed(() => status.value?.masterCue ?? false)
 function toggleMaster() {
   void run(engine.mixerMasterCue(!masterCue.value)).then(poll)
@@ -313,20 +329,40 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
       <!-- Main section: always shown (Philipp 2026-12-20). -->
       <div class="main" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
         <div class="grid" :style="{ gridTemplateRows: rowTemplate }">
-            <div class="mk top">
+          <!-- Main, headphones, then the crossfade length (#284). -->
+          <div class="knobs">
+            <div class="mk">
               <span class="has-tip" :data-tip="t('desktop.mixer.mainTip')">
                 <Knob :pos="dbPos(mainDb)" :bipolar="false" :label="t('desktop.mixer.mainTip')" :value-text="fmtDb(mainDb, locale)" data-testid="main-volume" @update:pos="setMain" @reset="setMain(1)" />
               </span>
               <span class="cap">{{ t('desktop.mixer.main') }}</span>
               <span class="num">{{ fmtDb(mainDb, locale, 0) }}</span>
             </div>
-            <div class="mk bottom">
+            <div class="mk">
               <span class="has-tip" :data-tip="t('desktop.mixer.phonesTip')">
                 <Knob :pos="dbPos(phonesDb)" :bipolar="false" color="#ffd166" :label="t('desktop.mixer.phonesTip')" :value-text="fmtDb(phonesDb, locale)" data-testid="phones-volume" @update:pos="setPhones" @reset="setPhones(1)" />
               </span>
               <span class="cap">{{ t('desktop.mixer.phones') }}</span>
               <span class="num">{{ fmtDb(phonesDb, locale, 0) }}</span>
             </div>
+            <div class="mk">
+              <span class="has-tip" :data-tip="t('desktop.mixer.fadeTip')">
+                <Knob
+                  :pos="fadeSecs / FADE_MAX_SECS"
+                  :bipolar="false"
+                  :step="1 / FADE_MAX_SECS"
+                  color="var(--accent)"
+                  :label="t('desktop.mixer.fadeTip')"
+                  :value-text="t('desktop.mixer.fadeSecs', { secs: fadeSecs })"
+                  data-testid="crossfade-secs"
+                  @update:pos="setFade"
+                  @reset="setFade(FADE_DEFAULT_SECS / FADE_MAX_SECS)"
+                />
+              </span>
+              <span class="cap">{{ t('desktop.mixer.fade') }}</span>
+              <span class="num">{{ t('desktop.mixer.fadeSecs', { secs: fadeSecs }) }}</span>
+            </div>
+          </div>
           <div v-for="(lit, c) in mainLeds" :key="c" class="leds" :class="`lr${c}`" role="meter" :aria-label="t('desktop.mixer.mainLevel')" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="lit">
             <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, lit)" />
           </div>
@@ -402,9 +438,8 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .strip.slim .grid { grid-template-columns: 0.5rem; justify-content: center; }
 /* Main section: main and headphone knobs (labels under them) beside the L/R LEDs. */
 .main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
-.mk { grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
-.mk.bottom { grid-row: 4 / -1; align-self: end; }
+.knobs { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; justify-content: space-between; padding-block: 0.2rem 0; }
+.mk { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
 .lr0 { grid-column: 2; }
 .lr1 { grid-column: 3; }
