@@ -350,15 +350,16 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .cap { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .num { font-size: 0.65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Channel strip grid: label, knob, fader, LEDs; deck B is the mirror image. */
-.strip .grid { display: grid; grid-template-columns: 3.2rem 1.9rem 1rem 0.5rem; column-gap: 0.3rem; }
-.strip.mirror .grid { grid-template-columns: 0.5rem 1rem 1.9rem 3.2rem; }
+.strip .grid { display: grid; grid-template-columns: 3.2rem 1.9rem 1.4rem 0.5rem; column-gap: 0.3rem; }
+.strip.mirror .grid { grid-template-columns: 0.5rem 1.4rem 1.9rem 3.2rem; }
 .lbl { grid-column: 1; display: flex; flex-direction: column; justify-content: center; text-align: end; line-height: 1.1; }
 .kcell { grid-column: 2; align-self: center; }
-.fcell { grid-column: 3; grid-row: 1 / -1; padding-block: 0.2rem; display: flex; justify-content: center; }
+/* More room between channel fader and its LEDs (Philipp 2026-12-20): the fader sits on the knob side of its column. */
+.fcell { grid-column: 3; grid-row: 1 / -1; padding-block: 0.2rem; display: flex; justify-content: flex-start; }
 .lcell { grid-column: 4; grid-row: 1 / -1; padding-block: 0.2rem; }
 .mirror .lbl { grid-column: 4; text-align: start; }
 .mirror .kcell { grid-column: 3; }
-.mirror .fcell { grid-column: 2; }
+.mirror .fcell { grid-column: 2; justify-content: flex-end; }
 .mirror .lcell { grid-column: 1; }
 .line { grid-column: 1 / 3; align-self: center; block-size: 1px; background: color-mix(in srgb, var(--text) 19%, transparent); }
 .mirror .line { grid-column: 3 / 5; }
