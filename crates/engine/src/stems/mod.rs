@@ -10,6 +10,7 @@ pub mod dsp;
 pub mod models;
 pub mod runtime;
 pub mod store;
+pub mod worker;
 
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -162,7 +163,6 @@ pub struct Stems {
     models_dir: Option<PathBuf>,
     store: Option<StemStore>,
     state: Mutex<State>,
-    net: Mutex<Option<(ModelId, runtime::OrtNet)>>,
 }
 
 impl Stems {
@@ -172,7 +172,6 @@ impl Stems {
             models_dir: dir.map(|d| d.join("stem-models")),
             store: dir.map(|d| StemStore::new(d.join("stems"))),
             state: Mutex::new(State::default()),
-            net: Mutex::new(None),
         }
     }
 
@@ -465,34 +464,33 @@ impl Engine {
             .map(|f| (f[0], f[1]))
             .unzip();
         drop(stereo);
-        let mut guard = lock(&stems.net);
-        if guard.as_ref().is_none_or(|(m, _)| *m != model) {
-            *guard = None;
-            match runtime::OrtNet::load(&lib, &file) {
-                Ok(net) => *guard = Some((model, net)),
-                Err(e) => {
-                    drop(guard);
-                    // A broken download is fetched again next time.
-                    let _ = std::fs::remove_file(&file);
-                    return stems.fail(format!("model: {e}"));
-                }
-            }
-        }
-        let Some((_, net)) = guard.as_mut() else {
+        let Some(dir) = stems.models_dir.as_ref().map(|d| d.join("jobs")) else {
             return;
         };
-        let result = dsp::separate(net, model.info().kind, &l, &r, &mut |p| {
+        let command = match std::env::current_exe() {
+            Ok(exe) => {
+                let mut c = std::process::Command::new(exe);
+                c.arg(worker::ARG);
+                c
+            }
+            Err(e) => return stems.fail(format!("worker: {e}")),
+        };
+        let result = worker::separate(command, &lib, &file, model, &dir, &l, &r, &mut |p| {
             lock(&stems.state).progress = p;
             go_on()
         });
-        drop(guard);
         drop((l, r));
         let sources = match result {
             Ok(s) => s,
-            Err(dsp::SeparateError::Cancelled) => {
+            Err(worker::WorkerError::Cancelled) => {
                 return stems.set_phase(StemPhase::Idle, 0.0, None)
             }
-            Err(dsp::SeparateError::Net(e)) => {
+            Err(worker::WorkerError::Load(e)) => {
+                // A broken download is fetched again next time.
+                let _ = std::fs::remove_file(&file);
+                return stems.fail(format!("model: {e}"));
+            }
+            Err(worker::WorkerError::Failed(e)) => {
                 lock(&stems.state).failed.insert((track.id.clone(), model));
                 return stems.fail(format!("separation of {}: {e}", track.title));
             }
