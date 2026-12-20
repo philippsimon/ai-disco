@@ -12,6 +12,7 @@
 
 ### Documentation
 
+* release DJ decks, mixer and song overview with 0.5.0 ([#250](https://github.com/philippsimon/ai-disco/pull/250))
 * evaluate stem separation models (ADR-0012) ([#246](https://github.com/philippsimon/ai-disco/pull/246))
 
 ## [0.4.0](https://github.com/philippsimon/ai-disco/compare/v0.3.0...v0.4.0) (2026-12-19)
