@@ -221,7 +221,7 @@ impl Engine {
                 loaded: true,
                 synced: d.synced,
                 pfl: d.cue,
-                cues: [0, 1, 2, 3].map(|n| n < d.hot_cues.len() && !d.youtube),
+                cues: [0, 1, 2, 3].map(|n| d.hot_cues[n].is_some() && !d.youtube),
             },
             None => DeckLights::default(),
         })
