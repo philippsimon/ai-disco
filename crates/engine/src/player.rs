@@ -503,13 +503,23 @@ impl Player {
     /// Starts `track` early on the idle deck, silent on the master until a
     /// fade brings it in (#240). Decoding runs in the background.
     pub fn start_early(&self, track: Track) {
+        self.start_early_at(track, None);
+    }
+
+    /// Like [`Self::start_early`], but `at` = Some(secs) loads the deck
+    /// there and holds it, ready for PLAY (a hot cue on a deck that has
+    /// not started, #243).
+    pub fn start_early_at(&self, track: Track, at: Option<f64>) {
         let me = self.clone();
         std::thread::spawn(move || match me.load(&track) {
             Ok(pcm) => {
                 let hints = me.hints_for(&track.id);
                 let mut mix = me.mix();
-                if mix.start_early(track.id.clone(), pcm, hints.cue_in) {
+                if mix.start_early(track.id.clone(), pcm, at.unwrap_or(hints.cue_in)) {
                     mix.set_track_gain(&track.id, hints.gain, false);
+                    if at.is_some() {
+                        mix.hold_early(true);
+                    }
                 }
             }
             Err(e) => me.inner().error = Some(e.to_string()),

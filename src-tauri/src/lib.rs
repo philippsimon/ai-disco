@@ -1016,6 +1016,13 @@ fn deck_cue_point(engine: Eng, track_id: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
+fn deck_hot_cue(engine: Eng, track_id: String, n: usize) -> Result<(), String> {
+    engine
+        .deck_hot_cue(&track_id, n)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
 fn mixer_status(engine: Eng) -> ai_disco_engine::decks::MixerStatus {
     engine.mixer_status()
 }
@@ -1495,6 +1502,7 @@ pub fn run() {
             deck_trim,
             deck_strip,
             deck_cue_point,
+            deck_hot_cue,
             mixer_status,
             mixer_main_volume,
             mixer_phones_volume,

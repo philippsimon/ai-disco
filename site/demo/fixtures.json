@@ -1668,6 +1668,7 @@
     "deck_settings": {"tempoRangePct": 8, "mainDb": -2, "threeBand": false},
     "deck_strip": null,
     "deck_cue_point": null,
+    "deck_hot_cue": null,
     "mixer_status": {"mainDb": -2, "phonesDb": -3, "masterCue": true, "threeBand": false, "mainLevel": [0.62, 0.55], "decks": [{"trackId": "t2", "level": 0.6}, {"trackId": "t3", "level": 0.35}]},
     "mixer_main_volume": null,
     "mixer_phones_volume": null,
