@@ -63,14 +63,35 @@ const cueOut = computed(() => {
   return (props.cueOutSecs / d.durationSecs) * 100
 })
 
-/** Tempo the DJ is dragging right now wins over the polled one. */
+/**
+ * Tempo the DJ is moving wins over the polled one until a moment after the
+ * last change, so the fader never jumps back to an older polled value while
+ * it is dragged (#254). At most one request is on its way; a newer value
+ * waits and replaces older ones, so a fast drag does not flood the engine.
+ */
 const tempoDrag = ref<number | null>(null)
 const tempo = computed(() => tempoDrag.value ?? deck.value?.tempoPct ?? 0)
+const TEMPO_HOLD_MS = 800
+let tempoQueued: { trackId: string; pct: number } | null = null
+let tempoBusy = false
+let tempoTimer: ReturnType<typeof setTimeout> | undefined
 function setTempo(pct: number) {
   const d = deck.value
   if (!d) return
   tempoDrag.value = pct
-  void run(engine.deckTempo(d.trackId, pct)).finally(() => (tempoDrag.value = null))
+  clearTimeout(tempoTimer)
+  tempoTimer = setTimeout(() => (tempoDrag.value = null), TEMPO_HOLD_MS)
+  tempoQueued = { trackId: d.trackId, pct }
+  if (!tempoBusy) void sendTempo()
+}
+async function sendTempo() {
+  tempoBusy = true
+  while (tempoQueued) {
+    const { trackId, pct } = tempoQueued
+    tempoQueued = null
+    await run(engine.deckTempo(trackId, pct))
+  }
+  tempoBusy = false
 }
 const range = computed(() => Math.round(props.rangePct))
 

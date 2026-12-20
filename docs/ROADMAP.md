@@ -45,7 +45,7 @@ The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and
 
 Split each song into vocals, melody, bass and drums per deck, jump to hot cues with pads and control the new mixer from the Inpulse 200 MK2.
 
-- Issues: [#243](https://github.com/philippsimon/ai-disco/issues/243), [#244](https://github.com/philippsimon/ai-disco/issues/244), [#245](https://github.com/philippsimon/ai-disco/issues/245)
+- Issues: [#243](https://github.com/philippsimon/ai-disco/issues/243), [#244](https://github.com/philippsimon/ai-disco/issues/244), [#245](https://github.com/philippsimon/ai-disco/issues/245), [#251](https://github.com/philippsimon/ai-disco/issues/251), [#253](https://github.com/philippsimon/ai-disco/issues/253), [#254](https://github.com/philippsimon/ai-disco/issues/254), [#255](https://github.com/philippsimon/ai-disco/issues/255), [#258](https://github.com/philippsimon/ai-disco/issues/258), [#261](https://github.com/philippsimon/ai-disco/issues/261), [#262](https://github.com/philippsimon/ai-disco/issues/262)
 - Milestone: [v0.6.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.6.0)
 
 ## Later

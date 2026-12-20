@@ -14,3 +14,14 @@ The app SHALL save the playlist, the playing song and its position when the app 
 #### Scenario: Crash while saving
 - **WHEN** the app crashes while it writes the session
 - **THEN** the previous saved session is still readable
+
+#### Scenario: The session file is held open (Windows virus scanner)
+- **WHEN** another program holds `session.json` open while the app saves
+- **THEN** the session is still saved and the newest one is restored on the next start
+
+### Requirement: The next song waits on the second deck after a start
+After the session is restored, the song after the current one (or the second song, when nothing was playing and the first one waits at its start) SHALL be loaded on the second deck, held at its start, without playing.
+
+#### Scenario: Start the app
+- **WHEN** the app starts with a restored playlist of three songs and song 1 was playing
+- **THEN** song 1 waits paused on the first deck and song 2 waits held at its start on the second deck

@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://philippsimon.github.io/ai-disco/video/ai-disco-tour.mp4"><strong>▶ Watch the video</strong></a> ·
   <a href="https://philippsimon.github.io/ai-disco/">Website</a> ·
   <a href="https://github.com/philippsimon/ai-disco/releases/latest">Download</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -33,9 +34,11 @@ control from yours.
   </a>
 </p>
 
-> 🎬 **See it in action:** every release comes with a short tour video,
-> attached to the [release](https://github.com/philippsimon/ai-disco/releases/latest)
-> and shown on the [website](https://philippsimon.github.io/ai-disco/).
+> 🎬 **See it in action:** a short [tour video](https://philippsimon.github.io/ai-disco/video/ai-disco-tour.mp4),
+> recorded live in the app, shows a birthday, a wedding, a company event and a
+> home disco. Every release attaches it to the
+> [release](https://github.com/philippsimon/ai-disco/releases/latest) and the
+> [website](https://philippsimon.github.io/ai-disco/#video) shows it at the top.
 
 ## Features
 
@@ -166,12 +169,15 @@ these:
 | File | What to add |
 | --- | --- |
 | [`site/content.json`](site/content.json) | Feature text and its `status`, use cases, how-to steps. Then run `node scripts/site/readme.mjs` to update the table above. |
-| [`site/tour.json`](site/tour.json) | A screenshot scene: page, viewport, optional clicks. |
+| [`site/tour.json`](site/tour.json) | A screenshot scene (`scenes`: page, viewport, optional clicks) or a tour video clip (`video.clips`: clicks, typing and camera moves in the live app). |
 | [`site/demo/fixtures.json`](site/demo/fixtures.json) | Demo answers for new engine commands or remote API calls. |
 
 The `Website` workflow deploys to GitHub Pages for every release, built from
 the release tag, with its change list and the roadmap; the `Release`
-workflow attaches the tour video to every release. Demo data uses made-up
+workflow attaches the tour video to every release. The video is recorded
+from the real app with a demo engine that keeps songs and lights moving
+(`node scripts/site/video.mjs [clip ...]` after `npm run site:build -- --no-video`;
+needs ffmpeg). Demo data uses made-up
 songs only. Release plan: [docs/ROADMAP.md](docs/ROADMAP.md), process:
 [docs/releasing.md](docs/releasing.md).
 
