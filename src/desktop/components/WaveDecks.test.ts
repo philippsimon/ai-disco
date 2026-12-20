@@ -11,6 +11,13 @@ const deck = (trackId: string, title: string, playing: boolean) => ({
   playing,
   gain: 1,
   bpm: 124,
+  tempoPct: 0,
+  trimDb: 0,
+  synced: false,
+  cue: false,
+  early: false,
+  held: false,
+  youtube: false,
 })
 
 vi.mock('../engine', () => ({
@@ -21,6 +28,7 @@ vi.mock('../engine', () => ({
     next: deck('b', 'Golden Hour Groove', false),
     analysing: 'b',
     progress: 0.4,
+    tempoRangePct: 8,
   })),
   waveform: vi.fn(async (trackId: string) =>
     trackId === 'a'
@@ -67,6 +75,7 @@ describe('WaveDecks', () => {
       next: { ...deck('b', 'Golden Hour Groove', true), gain: 0.6 },
       analysing: null,
       progress: null,
+      tempoRangePct: 8,
     })
     vi.advanceTimersByTime(250)
     await flushPromises()
@@ -79,6 +88,7 @@ describe('WaveDecks', () => {
       next: deck('c', 'Midnight Roller', false),
       analysing: null,
       progress: null,
+      tempoRangePct: 8,
     })
     vi.advanceTimersByTime(250)
     await flushPromises()
@@ -87,6 +97,24 @@ describe('WaveDecks', () => {
     expect(w.get('[data-testid=deck-b]').text()).toContain('Playing')
     expect(fader()).toBe(1)
     w.unmount()
-    vi.useRealTimers()
+  })
+
+  it('shows an early started deck and the tempo as heard, and hands the lanes to the mixer (#240)', async () => {
+    vi.mocked(engine.waveDecks).mockResolvedValue({
+      now: { ...deck('a', 'Neon Skyline', true), tempoPct: 2 },
+      next: { ...deck('b', 'Golden Hour Groove', true), gain: 0, early: true },
+      analysing: null,
+      progress: null,
+      tempoRangePct: 10,
+    })
+    const w = mount(WaveDecks)
+    await flushPromises()
+    expect(w.get('[data-testid=deck-a]').text()).toContain('Playing')
+    expect(w.get('[data-testid=deck-a]').text()).toMatch(/124 → 126\.5 BPM/)
+    expect(w.get('[data-testid=deck-b]').text()).toContain('Started early')
+    const [lanes, range] = w.emitted('lanes')!.at(-1)! as [{ state: string }[], number]
+    expect(lanes.map((l) => l.state)).toEqual(['playing', 'early'])
+    expect(range).toBe(10)
+    w.unmount()
   })
 })

@@ -982,6 +982,56 @@ fn cue_status(engine: Eng) -> ai_disco_engine::cue::CueStatus {
 }
 
 #[tauri::command(async)]
+fn deck_settings(engine: Eng) -> ai_disco_engine::decks::DeckSettings {
+    engine.deck_settings()
+}
+
+#[tauri::command(async)]
+fn deck_set_settings(engine: Eng, settings: ai_disco_engine::decks::DeckSettings) {
+    engine.set_deck_settings(settings)
+}
+
+#[tauri::command(async)]
+fn deck_tempo(engine: Eng, track_id: String, pct: f64) -> Result<(), String> {
+    engine
+        .deck_tempo(&track_id, pct)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn deck_trim(engine: Eng, track_id: String, db: f32) {
+    engine.deck_trim(&track_id, db)
+}
+
+#[tauri::command(async)]
+fn deck_sync(engine: Eng, track_id: String, on: bool) -> Result<(), String> {
+    engine
+        .deck_sync(&track_id, on)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn deck_play(engine: Eng, track_id: String, play: bool) -> Result<(), String> {
+    engine
+        .deck_play(&track_id, play)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn deck_cue(engine: Eng, track_id: String, on: bool) -> Result<(), String> {
+    engine
+        .deck_cue(&track_id, on)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn deck_crossfade(engine: Eng, track_id: String, amount: f64) -> Result<(), String> {
+    engine
+        .deck_crossfade(&track_id, amount)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
 fn mic_settings(engine: Eng) -> ai_disco_engine::mic::MicSettings {
     engine.mic_settings()
 }
@@ -1407,6 +1457,14 @@ pub fn run() {
             cue_set_settings,
             cue_parts,
             cue_play,
+            deck_settings,
+            deck_set_settings,
+            deck_tempo,
+            deck_trim,
+            deck_sync,
+            deck_play,
+            deck_cue,
+            deck_crossfade,
             cue_stop,
             cue_seek,
             cue_status,

@@ -8,13 +8,13 @@ import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, tempoAt, zoom, type DeckSlots, type WaveData } from '../wave'
+import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, tempoAt, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
 
 const settings = ref<WaveSettings | null>(null)
-const decks = ref<WaveDecks>({ now: null, next: null, analysing: null, progress: null })
+const decks = ref<WaveDecks>({ now: null, next: null, analysing: null, progress: null, tempoRangePct: 8 })
 const sampledAt = ref(0)
 /** Known waveforms by track id (not reactive: drawn every frame). */
 const waves = shallowRef(new Map<string, WaveData>())
@@ -24,6 +24,8 @@ const canvases = ref<(HTMLCanvasElement | null)[]>([null, null])
 const emit = defineEmits<{
   /** Crossfader position 0 (deck A) .. 1 (deck B) after each poll (#198). */
   fader: [pos: number]
+  /** Both lanes after each poll, for the deck mixer (#240). */
+  lanes: [lanes: Lane[], tempoRangePct: number]
 }>()
 
 /** Fixed decks A and B (#198): the next song loads into the lane that is not playing. */
@@ -33,9 +35,10 @@ const stateLabel = {
   outgoing: () => t('desktop.waves.outgoing'),
   incoming: () => t('desktop.waves.incoming'),
   next: () => t('desktop.waves.next'),
+  early: () => t('desktop.waves.early'),
   empty: () => '',
 }
-const lanes = computed(() => {
+const lanes = computed<Lane[]>(() => {
   const { now, next } = decks.value
   const find = (id: string | null) => (id && now?.trackId === id ? now : id && next?.trackId === id ? next : null)
   const pair = [find(slots.value[0]), find(slots.value[1])]
@@ -69,6 +72,7 @@ async function poll() {
   const [a, b] = lanes.value
   const gain = (l: typeof a) => (l?.deck && (l.state === 'playing' || l.state === 'outgoing' || l.state === 'incoming') ? l.deck.gain : 0)
   emit('fader', faderPosition(gain(a), gain(b)))
+  emit('lanes', lanes.value, decks.value.tempoRangePct)
   for (const d of [decks.value.now, decks.value.next]) if (d) void fetchWave(d.trackId)
 }
 
@@ -103,6 +107,10 @@ function bpmOf(d: DeckWave): number | null {
   const w = waves.value.get(d.trackId)
   return (w && tempoAt(w.beats, d.positionSecs)) ?? w?.bpm ?? d.bpm
 }
+
+/** BPM as heard: after the deck's tempo change (#240). */
+const heardBpm = (d: DeckWave) => adjustedBpm(bpmOf(d), d.tempoPct ?? 0)
+const fmtBpm = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 })
 
 function status(d: DeckWave): string {
   if (decks.value.analysing === d.trackId)
@@ -160,7 +168,10 @@ defineExpose({ settings })
           <template v-if="lane.deck">
             <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
             <span v-if="bpmOf(lane.deck)" class="bpm" data-testid="wave-bpm">
-              {{ Math.round(bpmOf(lane.deck)!) }} BPM
+              <template v-if="Math.abs(lane.deck.tempoPct ?? 0) >= 0.05">
+                {{ Math.round(bpmOf(lane.deck)!) }} → <em>{{ fmtBpm(heardBpm(lane.deck)!) }} BPM</em>
+              </template>
+              <template v-else>{{ Math.round(bpmOf(lane.deck)!) }} BPM</template>
             </span>
             <span class="time">−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</span>
             <span v-if="status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
@@ -189,7 +200,8 @@ defineExpose({ settings })
 .lane.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
 .lane.live.deck-b .letter { background: var(--accent); color: #14061f; }
 .lane.playing .tag, .lane.incoming .tag { color: var(--ok, #4ade9b); }
-.lane.outgoing .tag { color: #ffd166; }
+.lane.outgoing .tag, .lane.early .tag { color: #ffd166; }
+.bpm em { font-style: normal; color: var(--accent-2); }
 .info { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 .tag { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; color: var(--muted); flex: none; }
 .title { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

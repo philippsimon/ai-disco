@@ -41,6 +41,13 @@ The Hercules DJControl Inpulse 200 MK2 works out of the box: play, next song and
 - Issues: [#235](https://github.com/philippsimon/ai-disco/issues/235), [#238](https://github.com/philippsimon/ai-disco/issues/238)
 - Milestone: [v0.5.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.5.0)
 
+## v0.6.0: Real DJ decks
+
+Both decks get tempo faders, gain, sync, headphone cue and a crossfader you move by hand: start the next song early, line it up on the headphones and mix it in yourself.
+
+- Issues: [#240](https://github.com/philippsimon/ai-disco/issues/240)
+- Milestone: [v0.6.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.6.0)
+
 ## Later
 
 Streaming services such as Amazon Music, as soon as one offers an open API that allows mixing. Ideas and wishes are welcome as GitHub issues.

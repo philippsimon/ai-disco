@@ -1266,6 +1266,25 @@ export interface DeckWave {
   playing: boolean
   gain: number
   bpm: number | null
+  /** The DJ's deck controls (#240): tempo in percent, gain trim in dB. */
+  tempoPct: number
+  trimDb: number
+  /** Locked to the other deck's tempo and beats. */
+  synced: boolean
+  /** Plays on the headphones. */
+  cue: boolean
+  /** Started early on the idle deck, not mixed in yet. */
+  early: boolean
+  /** An early started deck that the DJ paused. */
+  held: boolean
+  /** YouTube song: no tempo, sync or headphones. */
+  youtube: boolean
+}
+
+/** Deck settings (#240). */
+export interface DeckSettings {
+  /** Range of the tempo faders in percent (±). */
+  tempoRangePct: number
 }
 
 export interface WaveDecks {
@@ -1275,6 +1294,8 @@ export interface WaveDecks {
   next: DeckWave | null
   analysing: string | null
   progress: number | null
+  /** Range of the tempo faders in percent (±). */
+  tempoRangePct: number
 }
 
 /** Waveform from point `from` on; lanes are hex strings, 2 digits a point. */

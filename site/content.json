@@ -153,6 +153,14 @@
       "screenshot": "desktop-controller"
     },
     {
+      "id": "djdecks",
+      "icon": "🎛️",
+      "title": "Decks you play like a DJ",
+      "text": "A mixer between the decks like on DJ gear: tempo fader (±8 %, adjustable), gain, SYNC to lock tempo and beats, CUE for the headphones and a crossfader. Start the next song early, line it up on the headphones and mix it in by hand, or let the automix do it.",
+      "status": "available",
+      "screenshot": "desktop-decks"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",
