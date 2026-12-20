@@ -4,8 +4,12 @@
 
 use std::sync::Arc;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
 use crate::decode::Pcm;
 use crate::loudness::Limiter;
+use crate::strip::{ChannelStrip, Peak, StripParams};
 
 /// Time a deck gain change takes, so corrections never click.
 const GAIN_GLIDE_SECS: f32 = 0.5;
@@ -44,6 +48,12 @@ pub struct Deck {
     /// Filter states (bass split, sweep) per channel.
     bass_lp: [f32; 2],
     sweep_lp: [f32; 2],
+    /// The DJ's EQ, filter and channel fader (#242).
+    pub strip: ChannelStrip,
+    /// Channel fader gain applied right now (glides to the strip's).
+    fader: f32,
+    /// Level before the channel fader (#242).
+    pub peak: Peak,
 }
 
 impl Default for Deck {
@@ -64,6 +74,9 @@ impl Default for Deck {
             loop_frames: None,
             bass_lp: [0.0; 2],
             sweep_lp: [0.0; 2],
+            strip: ChannelStrip::new(44_100),
+            fader: 1.0,
+            peak: Peak::default(),
         }
     }
 }
@@ -173,6 +186,8 @@ pub struct DeckControl {
     pub tempo: f64,
     /// Gain trim in dB.
     pub trim_db: f32,
+    /// EQ, filter and channel fader (#242).
+    pub strip: StripParams,
 }
 
 impl Default for DeckControl {
@@ -180,7 +195,93 @@ impl Default for DeckControl {
         Self {
             tempo: 1.0,
             trim_db: 0.0,
+            strip: StripParams::default(),
         }
+    }
+}
+
+/// Copy of the master output for the headphones (#242, the MASTER button):
+/// the master's audio callback writes, the headphone mixer reads. Bounded,
+/// so the headphones never lag more than [`TAP_MAX_SECS`]; it never blocks
+/// an audio callback (a busy ring skips one block).
+#[derive(Debug)]
+pub struct MasterTap {
+    on: AtomicBool,
+    ring: Mutex<Ring>,
+}
+
+#[derive(Debug)]
+struct Ring {
+    buf: Vec<f32>,
+    read: usize,
+    len: usize,
+}
+
+/// Longest delay of the master on the headphones.
+const TAP_MAX_SECS: f32 = 0.15;
+
+impl MasterTap {
+    pub fn new(rate: u32) -> Self {
+        let cap = ((rate.max(1) as f32 * TAP_MAX_SECS) as usize).max(64) * 2;
+        Self {
+            on: AtomicBool::new(false),
+            ring: Mutex::new(Ring {
+                buf: vec![0.0; cap],
+                read: 0,
+                len: 0,
+            }),
+        }
+    }
+
+    pub fn is_on(&self) -> bool {
+        self.on.load(Ordering::Relaxed)
+    }
+
+    pub fn set_on(&self, on: bool) {
+        self.on.store(on, Ordering::Relaxed);
+        if !on {
+            if let Ok(mut r) = self.ring.lock() {
+                r.len = 0;
+            }
+        }
+    }
+
+    /// Master side: appends stereo samples, dropping the oldest when full.
+    fn push(&self, samples: &[f32]) {
+        if !self.is_on() {
+            return;
+        }
+        let Ok(mut r) = self.ring.try_lock() else {
+            return;
+        };
+        let cap = r.buf.len();
+        for &x in samples {
+            if r.len == cap {
+                r.read = (r.read + 1) % cap;
+                r.len -= 1;
+            }
+            let w = (r.read + r.len) % cap;
+            r.buf[w] = x;
+            r.len += 1;
+        }
+    }
+
+    /// Headphone side: adds what is there to `out` (stereo).
+    fn add_to(&self, out: &mut [f32]) {
+        if !self.is_on() {
+            return;
+        }
+        let Ok(mut r) = self.ring.try_lock() else {
+            return;
+        };
+        let cap = r.buf.len();
+        // Keep left and right in step.
+        let n = out.len().min(r.len & !1);
+        for o in &mut out[..n] {
+            *o += r.buf[r.read];
+            r.read = (r.read + 1) % cap;
+        }
+        r.len -= n;
     }
 }
 
@@ -201,6 +302,8 @@ pub struct RunningDeck {
     pub early: bool,
     pub held: bool,
     pub duration: f64,
+    /// Level before the channel fader (#242).
+    pub level: f32,
 }
 
 /// Songs whose controls the mixer remembers (both decks plus a few that
@@ -269,6 +372,17 @@ pub struct Mixer {
     /// The DJ's tempo and gain per song (#240), applied whenever the song
     /// loads into a deck. Only touched on the control side.
     controls: Vec<(String, DeckControl)>,
+    /// Three-band EQ (with mid) instead of two bands (#242).
+    three_band: bool,
+    /// The DJ's main volume (#242) the output glides to, and the applied one.
+    pub main_target: f32,
+    main_volume: f32,
+    /// Level of the output, left and right (#242).
+    main_peak: [Peak; 2],
+    /// The master writes a copy here for the headphones (MASTER button).
+    pub tap_out: Option<Arc<MasterTap>>,
+    /// The headphone mixer adds the master copy from here.
+    pub tap_in: Option<Arc<MasterTap>>,
 }
 
 impl Mixer {
@@ -294,7 +408,37 @@ impl Mixer {
             transitions: 0,
             last_style: TransitionStyle::Blend,
             controls: Vec::new(),
+            three_band: false,
+            main_target: 1.0,
+            main_volume: 1.0,
+            main_peak: [Peak::default(); 2],
+            tap_out: None,
+            tap_in: None,
         }
+    }
+
+    /// Two or three EQ bands on both decks (#242).
+    pub fn set_three_band(&mut self, on: bool) {
+        self.three_band = on;
+        let decks: Vec<(Option<String>, usize)> = self
+            .decks
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (d.track_id.clone(), i))
+            .collect();
+        for (id, i) in decks {
+            let p = id.map(|id| self.controls(&id).strip).unwrap_or_default();
+            self.decks[i].strip.set(p, on);
+        }
+    }
+
+    pub fn three_band(&self) -> bool {
+        self.three_band
+    }
+
+    /// Output level (left, right), 0..1 and more when it clips.
+    pub fn main_level(&self) -> [f32; 2] {
+        [self.main_peak[0].level, self.main_peak[1].level]
     }
 
     /// The DJ's controls of a song (defaults when none were set).
@@ -322,6 +466,7 @@ impl Mixer {
             if d.track_id.as_deref() == Some(track_id) {
                 d.tempo = c.tempo;
                 d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
+                d.strip.set(c.strip, self.three_band);
             }
         }
     }
@@ -342,6 +487,9 @@ impl Mixer {
         d.tempo = c.tempo;
         d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
         d.applied_gain = d.gain * d.trim;
+        d.strip = ChannelStrip::new(self.rate);
+        d.strip.jump(c.strip, self.three_band);
+        d.fader = c.strip.fader_gain();
         d
     }
 
@@ -368,6 +516,7 @@ impl Mixer {
                 early: d.early,
                 held: d.held,
                 duration: pcm.duration_secs(),
+                level: d.peak.level,
             });
         }
         out
@@ -807,8 +956,16 @@ impl Mixer {
     pub fn render(&mut self, out: &mut [f32]) {
         out.fill(0.0);
         if self.paused {
+            // The master copy on the headphones goes on (#242).
+            if let Some(tap) = &self.tap_in {
+                tap.add_to(out);
+                for x in out.iter_mut() {
+                    *x *= self.master_gain;
+                }
+            }
             return;
         }
+        let mut deck_peak = [0f32; 2];
         let frames = out.len() / 2;
         let rate = self.rate.max(1) as f32;
         let glide_step = 1.0 / (GAIN_GLIDE_SECS * self.rate.max(1) as f32);
@@ -877,7 +1034,15 @@ impl Mixer {
                                 pcm.samples[i + 1] * (1.0 - t) + pcm.samples[i + 3] * t,
                             )
                         };
-                        let mut lr = [l, r];
+                        let mut lr = d.strip.process([l, r]);
+                        deck_peak[deck] =
+                            deck_peak[deck].max(lr[0].abs().max(lr[1].abs()) * d.applied_gain);
+                        let fader_target = d.strip.params().fader_gain();
+                        if d.fader != fader_target {
+                            let diff = fader_target - d.fader;
+                            d.fader += diff.clamp(-glide_step * 8.0, glide_step * 8.0);
+                        }
+                        let gain = gain * d.fader;
                         if fading {
                             for (c, x) in lr.iter_mut().enumerate() {
                                 *x = match (style, deck == incoming) {
@@ -935,7 +1100,14 @@ impl Mixer {
                 }
             }
         }
+        for (d, peak) in self.decks.iter_mut().zip(deck_peak) {
+            d.peak.update(peak, frames, self.rate);
+        }
         self.vocals.process(out);
+        if let Some(tap) = &self.tap_in {
+            // Headphones: the master copy under the cued deck (#242).
+            tap.add_to(out);
+        }
         if self.master_gain != self.master_target {
             // Glide over about two seconds per full step, so a quiet-hours
             // rule turns the music down smoothly.
@@ -964,6 +1136,27 @@ impl Mixer {
         if let Some(l) = &mut self.limiter {
             l.process(out);
         }
+        if let Some(tap) = &self.tap_out {
+            // Before the main volume, like the master cue of a DJ mixer.
+            tap.push(out);
+        }
+        if self.main_volume != self.main_target || self.main_volume != 1.0 {
+            let step = 1.0 / (0.05 * self.rate.max(1) as f32);
+            for frame in out.as_chunks_mut::<2>().0 {
+                let diff = self.main_target - self.main_volume;
+                self.main_volume += diff.clamp(-step, step);
+                frame[0] *= self.main_volume;
+                frame[1] *= self.main_volume;
+            }
+        }
+        let mut peak = [0f32; 2];
+        for frame in out.as_chunks::<2>().0 {
+            peak[0] = peak[0].max(frame[0].abs());
+            peak[1] = peak[1].max(frame[1].abs());
+        }
+        for (m, p) in self.main_peak.iter_mut().zip(peak) {
+            m.update(p, frames, self.rate);
+        }
     }
 
     /// Current ducking gain (1.0 = none).
@@ -981,6 +1174,53 @@ mod tests {
             rate: 100,
             samples: vec![level; frames * 2],
         })
+    }
+
+    #[test]
+    fn main_volume_glides_and_meters_follow() {
+        let mut m = Mixer::new(100);
+        m.play_now("a".into(), constant(0.5, 1000));
+        m.main_target = 0.5;
+        let mut out = vec![0.0; 2 * 50];
+        m.render(&mut out);
+        assert!((out[2 * 49] - 0.25).abs() < 1e-4, "{}", out[2 * 49]);
+        // The meter falls back to the new level.
+        for _ in 0..5 {
+            m.render(&mut out);
+        }
+        assert!((m.main_level()[0] - 0.25).abs() < 0.01);
+        // Deck meter: before the channel fader.
+        let mut c = m.controls("a");
+        c.strip.volume = 0.0;
+        m.set_controls("a", c);
+        m.render(&mut out);
+        assert_eq!(out[2 * 49], 0.0);
+        assert!((m.running()[0].level - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn master_tap_plays_the_master_on_the_headphones() {
+        let tap = Arc::new(MasterTap::new(100));
+        let mut master = Mixer::new(100);
+        master.tap_out = Some(tap.clone());
+        master.play_now("a".into(), constant(0.5, 1000));
+        let mut phones = Mixer::new(100);
+        phones.tap_in = Some(tap.clone());
+        let mut out = vec![0.0; 2 * 10];
+        master.render(&mut out);
+        let mut head = vec![0.0; 2 * 10];
+        phones.render(&mut head);
+        // Off: nothing reaches the headphones.
+        assert!(head.iter().all(|x| *x == 0.0));
+        tap.set_on(true);
+        master.render(&mut out);
+        phones.render(&mut head);
+        assert!(head.iter().all(|x| (*x - 0.5).abs() < 1e-6), "{head:?}");
+        // Also while the headphone mixer is paused.
+        phones.paused = true;
+        master.render(&mut out);
+        phones.render(&mut head);
+        assert!((head[0] - 0.5).abs() < 1e-6);
     }
 
     #[test]
@@ -1282,6 +1522,7 @@ mod tests {
             DeckControl {
                 tempo: 1.08,
                 trim_db: 0.0,
+                ..Default::default()
             },
         );
         // Set before the song loads: applied when it does.
@@ -1300,6 +1541,7 @@ mod tests {
             DeckControl {
                 tempo: 1.0,
                 trim_db: -6.0,
+                ..Default::default()
             },
         );
         let out = render_frames(&mut m, 100);

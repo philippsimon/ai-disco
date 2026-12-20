@@ -161,6 +161,22 @@
       "screenshot": "desktop-decks"
     },
     {
+      "id": "djmixer",
+      "icon": "🎚️",
+      "title": "A DJ mixer on screen",
+      "text": "Gain, EQ (high and low, or with a mid knob), filter and channel fader per deck, mirrored around main and headphone volume, with level LEDs and a MASTER button for the room mix on your headphones. Hide the parts you have on your controller with one click; the space bar makes the live waves small.",
+      "status": "available",
+      "screenshot": "desktop-decks"
+    },
+    {
+      "id": "songoverview",
+      "icon": "🧭",
+      "title": "See the whole song at a glance",
+      "text": "Under each deck: intro, verses, choruses and breaks as a strip, the waveform of the whole song and hot cues 1 to 4, with cue 1 at the end of the intro.",
+      "status": "available",
+      "screenshot": "desktop-decks"
+    },
+    {
       "id": "safety",
       "icon": "🛡️",
       "title": "Safe by default",

@@ -1,110 +1,207 @@
 <script setup lang="ts">
-// Deck mixer (#240): one channel strip per deck like a DJ mixer (gain
-// knob, tempo fader, SYNC, CUE, play/pause) and the crossfader under both,
-// in the plain style of draft B. Replaces the crossfader display of #198.
-import { computed, ref } from 'vue'
+// DJ mixer between the two decks (#242), like the mixer section of a DJ
+// controller: per deck gain, EQ (high, optional mid, low), filter, channel
+// fader, level LEDs and the headphone button; in the middle the main and
+// headphone volume, the MASTER button and the main level; the crossfader
+// under all of it. The strips are mirror images around the main section.
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { MixerStatus, StripParams } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
-import { crossfadeTarget, formatTempo, type Lane } from '../wave'
+import { crossfadeTarget, type Lane } from '../wave'
+import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
+import Knob from './Knob.vue'
 
-const props = defineProps<{
-  lanes: Lane[]
-  /** Crossfader position from the mix volumes: 0 = deck A .. 1 = deck B. */
-  fader: number
-  /** Range of the tempo faders in percent (±). */
-  rangePct: number
-  /** The master is paused. */
-  paused: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    lanes: Lane[]
+    /** Crossfader position from the mix volumes: 0 = deck A .. 1 = deck B. */
+    fader: number
+    /** Show the channel strips (else only their level LEDs). */
+    channels?: boolean
+  }>(),
+  { channels: true },
+)
 
 const TRIM_DB = 12
-const METER_STEPS = 12
+const MAIN_MIN_DB = -40
+const LEDS = 14
+const POLL_MS = 80
+
+const status = ref<MixerStatus | null>(null)
+let timer: ReturnType<typeof setInterval> | undefined
+async function poll() {
+  status.value = await engine.mixerStatus().catch(() => status.value)
+}
+onMounted(() => {
+  void poll()
+  timer = setInterval(() => void poll(), POLL_MS)
+})
+onUnmounted(() => clearInterval(timer))
 
 const error = ref('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
-const ERRORS: Record<string, () => string> = {
-  youtube: () => t('desktop.decks.errors.youtube'),
-  noPartner: () => t('desktop.decks.errors.noPartner'),
-  noBeats: () => t('desktop.decks.errors.noBeats'),
-  tooFar: () => t('desktop.decks.errors.tooFar'),
-  nothingPlays: () => t('desktop.decks.errors.nothingPlays'),
-  notRunning: () => t('desktop.decks.errors.notRunning'),
-  noDevice: () => t('desktop.decks.errors.noDevice'),
-}
 function fail(e: unknown) {
-  const code = String(e)
-  error.value = ERRORS[code]?.() ?? t('desktop.decks.errors.generic', { error: code })
+  error.value = deckError(e)
   clearTimeout(errorTimer)
   errorTimer = setTimeout(() => (error.value = ''), 6000)
 }
 const run = (p: Promise<unknown>) => p.then(() => (error.value = '')).catch(fail)
 
-/** Values the DJ is moving right now win over the polled ones. */
-const tempoDrag = ref<Record<string, number>>({})
-const trimDrag = ref<Record<string, number>>({})
-const faderDrag = ref<number | null>(null)
+/** Values the DJ is moving right now win over the polled ones for a moment. */
+const held = ref<Record<string, { strip?: StripParams; trim?: number }>>({})
+const holdTimers = new Map<string, ReturnType<typeof setTimeout>>()
+function hold(id: string, v: { strip?: StripParams; trim?: number }) {
+  held.value = { ...held.value, [id]: { ...held.value[id], ...v } }
+  clearTimeout(holdTimers.get(id))
+  holdTimers.set(
+    id,
+    setTimeout(() => {
+      const { [id]: _, ...rest } = held.value
+      held.value = rest
+    }, 800),
+  )
+}
+const mainHeld = ref<{ main?: number; phones?: number }>({})
+let mainTimer: ReturnType<typeof setTimeout> | undefined
+function holdMain(v: { main?: number; phones?: number }) {
+  mainHeld.value = { ...mainHeld.value, ...v }
+  clearTimeout(mainTimer)
+  mainTimer = setTimeout(() => (mainHeld.value = {}), 800)
+}
+
+const threeBand = computed(() => status.value?.threeBand ?? false)
+const DEFAULT_STRIP: StripParams = { volume: 1, eqDb: [0, 0, 0], filter: 0 }
 
 const strips = computed(() =>
   props.lanes.map((lane) => {
     const d = lane.deck
     const id = d?.trackId ?? ''
+    const h = id ? held.value[id] : undefined
+    const level = (d && status.value?.decks.find((x) => x.trackId === d.trackId)?.level) || 0
     return {
       lane,
       deck: d,
-      tempo: (id ? tempoDrag.value[id] : undefined) ?? d?.tempoPct ?? 0,
-      trim: (id ? trimDrag.value[id] : undefined) ?? d?.trimDb ?? 0,
-      /** Volume of the deck on the master (0..1). */
-      level: d && lane.state !== 'next' && lane.state !== 'early' ? d.gain : 0,
-      onAir: lane.state === 'playing' || lane.state === 'outgoing' || lane.state === 'incoming',
-      running: !!d && (d.early ? !d.held : (lane.state === 'playing' || lane.state === 'outgoing' || lane.state === 'incoming') && !props.paused),
+      id,
+      mirror: lane.key === 'b',
+      strip: h?.strip ?? d?.strip ?? DEFAULT_STRIP,
+      trim: h?.trim ?? d?.trimDb ?? 0,
+      leds: meterLeds(level, LEDS),
     }
   }),
 )
+type Strip = (typeof strips.value)[number]
 
-function setTempo(id: string, pct: number) {
-  tempoDrag.value = { ...tempoDrag.value, [id]: pct }
-  void run(engine.deckTempo(id, pct)).finally(() => {
-    const { [id]: _, ...rest } = tempoDrag.value
-    tempoDrag.value = rest
-  })
+function setStrip(s: Strip, change: Partial<StripParams>) {
+  if (!s.deck) return
+  const next = { ...s.strip, ...change }
+  hold(s.id, { strip: next })
+  void run(engine.deckStrip(s.id, next))
 }
-
-function setTrim(id: string, db: number) {
+function setEq(s: Strip, band: 0 | 1 | 2, pos: number) {
+  const eqDb = [...s.strip.eqDb] as StripParams['eqDb']
+  eqDb[band] = Math.round(knobValue(pos, EQ_MIN_DB, EQ_MAX_DB) * 2) / 2
+  setStrip(s, { eqDb })
+}
+function setTrim(s: Strip, db: number) {
+  if (!s.deck) return
   const v = Math.round(Math.min(TRIM_DB, Math.max(-TRIM_DB, db)) * 2) / 2
-  trimDrag.value = { ...trimDrag.value, [id]: v }
-  void run(engine.deckTrim(id, v)).finally(() => {
-    const { [id]: _, ...rest } = trimDrag.value
-    trimDrag.value = rest
-  })
+  hold(s.id, { trim: v })
+  void run(engine.deckTrim(s.id, v))
+}
+function setVolume(s: Strip, v: number) {
+  setStrip(s, { volume: v })
+}
+function pfl(s: Strip) {
+  if (s.deck) void run(engine.deckCue(s.id, !s.deck.cue))
 }
 
-// Gain knob: drag up/down, mouse wheel or arrow keys; double click = 0 dB.
-let knob: { id: string; y: number; start: number } | null = null
-function knobDown(e: PointerEvent, id: string, start: number) {
-  knob = { id, y: e.clientY, start }
-  ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
-}
-function knobMove(e: PointerEvent) {
-  if (!knob) return
-  setTrim(knob.id, knob.start + (knob.y - e.clientY) / 6)
-}
-const knobUp = () => (knob = null)
-function knobKey(e: KeyboardEvent, id: string, db: number) {
-  const step = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5 }[e.key]
-  if (step === undefined) return
-  e.preventDefault()
-  setTrim(id, db + step)
-}
-/** Share of the knob ring that is lit: −12 dB empty, 0 dB half, +12 dB full. */
-const knobFill = (db: number) => ((db + TRIM_DB) / (2 * TRIM_DB)) * 100
+/** Rows of a channel strip: knobs and the lines around the EQ group. */
+type Row = { kind: 'knob'; key: 'gain' | 'high' | 'mid' | 'low' | 'filter' } | { kind: 'line' }
+const rows = computed<Row[]>(() => [
+  { kind: 'knob', key: 'gain' },
+  { kind: 'line' },
+  { kind: 'knob', key: 'high' },
+  ...(threeBand.value ? [{ kind: 'knob', key: 'mid' } as Row] : []),
+  { kind: 'knob', key: 'low' },
+  { kind: 'line' },
+  { kind: 'knob', key: 'filter' },
+])
+const rowTemplate = computed(() => rows.value.map((r) => (r.kind === 'line' ? '0.55rem' : '1.9rem')).join(' '))
 
-function toggle(kind: 'cue' | 'sync', id: string, on: boolean) {
-  void run(kind === 'cue' ? engine.deckCue(id, on) : engine.deckSync(id, on))
+type KnobKey = 'gain' | 'high' | 'mid' | 'low' | 'filter'
+const CAPS: Record<KnobKey, () => string> = {
+  gain: () => t('desktop.mixer.gain'),
+  high: () => t('desktop.mixer.high'),
+  mid: () => t('desktop.mixer.mid'),
+  low: () => t('desktop.mixer.low'),
+  filter: () => t('desktop.mixer.filter'),
 }
-function playPause(id: string, running: boolean) {
-  void run(engine.deckPlay(id, !running))
+const EQ_TIPS: Record<'high' | 'mid' | 'low', (deck: string) => string> = {
+  high: (deck) => t('desktop.mixer.highTip', { deck }),
+  mid: (deck) => t('desktop.mixer.midTip', { deck }),
+  low: (deck) => t('desktop.mixer.lowTip', { deck }),
 }
 
+function knob(s: Strip, key: KnobKey) {
+  const deck = s.lane.letter
+  const lang = locale.value
+  switch (key) {
+    case 'gain':
+      return { pos: knobPos(s.trim, -TRIM_DB, TRIM_DB), text: fmtDb(s.trim, lang), color: 'var(--text)', set: (p: number) => setTrim(s, knobValue(p, -TRIM_DB, TRIM_DB)), reset: () => setTrim(s, 0), tip: t('desktop.mixer.gainTip', { deck }) }
+    case 'filter':
+      return { pos: knobPos(s.strip.filter, -1, 1), text: fmtFilter(s.strip.filter), color: 'var(--accent)', set: (p: number) => setStrip(s, { filter: Math.round(knobValue(p, -1, 1) * 100) / 100 }), reset: () => setStrip(s, { filter: 0 }), tip: t('desktop.mixer.filterTip', { deck }) }
+    default: {
+      const band = ({ low: 0, mid: 1, high: 2 } as const)[key]
+      const db = s.strip.eqDb[band]
+      return { pos: knobPos(db, EQ_MIN_DB, EQ_MAX_DB), text: fmtEq(db, lang), color: 'var(--accent-2)', set: (p: number) => setEq(s, band, p), reset: () => setEq(s, band, 0.5), tip: EQ_TIPS[key](deck) }
+    }
+  }
+}
+
+// Main section.
+const mainDb = computed(() => mainHeld.value.main ?? status.value?.mainDb ?? 0)
+const phonesDb = computed(() => mainHeld.value.phones ?? status.value?.phonesDb ?? 0)
+const dbPos = (db: number) => (db - MAIN_MIN_DB) / -MAIN_MIN_DB
+const posDb = (p: number) => Math.round((MAIN_MIN_DB + p * -MAIN_MIN_DB) * 2) / 2
+function setMain(p: number) {
+  const db = posDb(p)
+  holdMain({ main: db })
+  void run(engine.mixerMainVolume(db))
+}
+function setPhones(p: number) {
+  const db = posDb(p)
+  holdMain({ phones: db })
+  void run(engine.mixerPhonesVolume(db))
+}
+const masterCue = computed(() => status.value?.masterCue ?? false)
+function toggleMaster() {
+  void run(engine.mixerMasterCue(!masterCue.value)).then(poll)
+}
+const mainLeds = computed(() => (status.value?.mainLevel ?? [0, 0]).map((l) => meterLeds(l, LEDS)))
+
+// Crossfader width: from deck A's level LEDs to deck B's, measured after layout.
+const sectionsEl = ref<HTMLElement | null>(null)
+const span = ref<number | null>(null)
+function measure() {
+  const root = sectionsEl.value
+  const a = root?.querySelector('.deck-a .leds')?.getBoundingClientRect()
+  const b = root?.querySelector('.deck-b .leds')?.getBoundingClientRect()
+  if (!a || !b || !a.width) return
+  span.value = Math.round(Math.max(a.right, b.right) - Math.min(a.left, b.left))
+}
+const xfaderStyle = computed(() => (span.value ? { inlineSize: `${span.value}px` } : undefined))
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined' || !sectionsEl.value) return
+  observer = new ResizeObserver(measure)
+  observer.observe(sectionsEl.value)
+  measure()
+})
+onUnmounted(() => observer?.disconnect())
+
+// Crossfader.
+const faderDrag = ref<number | null>(null)
 const faderPos = computed(() => faderDrag.value ?? props.fader)
 function moveFader(pos: number) {
   faderDrag.value = pos
@@ -112,132 +209,121 @@ function moveFader(pos: number) {
   if (!target) return
   void run(engine.deckCrossfade(target.trackId, target.amount))
 }
-function releaseFader() {
-  faderDrag.value = null
-}
 
-const fmtDb = (db: number) =>
-  `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dB`
-/** Lit level LEDs: full volume at 0 dB lights all but the top two (those only with gain added). */
-const meter = (level: number, trimDb: number) => {
-  const lit = Math.round(level * 10 ** (trimDb / 20) * (METER_STEPS - 2))
-  return Array.from({ length: METER_STEPS }, (_, i) => i < lit)
-}
-const range = computed(() => Math.round(props.rangePct))
+const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >= LEDS - 4, peak: i < lit && i >= LEDS - 1 })
 </script>
 
 <template>
   <section class="mixer" data-testid="deck-mixer" :aria-label="t('desktop.decks.label')">
-    <div class="strips">
+    <div ref="sectionsEl" class="sections">
       <div
-        v-for="s in strips"
+        v-for="(s, si) in strips"
         :key="s.lane.key"
         class="strip"
-        :class="`deck-${s.lane.key}`"
+        :class="[`deck-${s.lane.key}`, { mirror: s.mirror, slim: !channels }]"
+        :style="{ order: si === 0 ? 0 : 2 }"
         role="group"
         :aria-label="t('desktop.waves.deck', { deck: s.lane.letter })"
         :data-testid="`mixer-${s.lane.key}`"
       >
-        <span class="letter">{{ s.lane.letter }}</span>
-        <span class="lb">{{ t('desktop.decks.gain') }}</span>
-        <div
-          class="knob"
-          role="slider"
-          :tabindex="s.deck ? 0 : -1"
-          :aria-disabled="!s.deck"
-          :aria-label="t('desktop.decks.gainOf', { deck: s.lane.letter })"
-          :aria-valuemin="-12"
-          :aria-valuemax="12"
-          :aria-valuenow="s.trim"
-          :aria-valuetext="fmtDb(s.trim)"
-          :data-testid="`gain-${s.lane.key}`"
-          :title="t('desktop.decks.gainHint')"
-          :style="{ '--fill': `${knobFill(s.trim)}%` }"
-          @pointerdown="s.deck && knobDown($event, s.deck.trackId, s.trim)"
-          @pointermove="knobMove"
-          @pointerup="knobUp"
-          @pointercancel="knobUp"
-          @wheel.prevent="s.deck && setTrim(s.deck.trackId, s.trim + ($event.deltaY < 0 ? 0.5 : -0.5))"
-          @keydown="s.deck && knobKey($event, s.deck.trackId, s.trim)"
-          @dblclick="s.deck && setTrim(s.deck.trackId, 0)"
-        >
-          <i />
-        </div>
-        <span class="val">{{ fmtDb(s.trim) }}</span>
-        <span class="lb">{{ t('desktop.decks.tempo') }}</span>
-        <div class="pitch" :title="s.deck?.youtube ? t('desktop.decks.youtube') : undefined">
-          <div class="scale" aria-hidden="true">
-            <span>−{{ range }}</span><span>0</span><span>+{{ range }}</span>
-          </div>
-          <input
-            class="vfader"
-            type="range"
-            :min="-rangePct"
-            :max="rangePct"
-            step="0.1"
-            :value="s.tempo"
-            :disabled="!s.deck || s.deck.youtube"
-            :aria-label="t('desktop.decks.tempoOf', { deck: s.lane.letter })"
-            :aria-valuetext="formatTempo(s.tempo, locale)"
-            :data-testid="`tempo-${s.lane.key}`"
-            @input="setTempo(s.deck!.trackId, Number(($event.target as HTMLInputElement).value))"
-            @dblclick="s.deck && setTempo(s.deck.trackId, 0)"
-          />
-          <div
-            class="meter"
-            role="meter"
-            :aria-label="t('desktop.waves.level', { deck: s.lane.letter })"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="Math.round(s.level * 100)"
-          >
-            <span v-for="(on, i) in meter(s.level, s.trim)" :key="i" :class="{ on, hot: on && i >= METER_STEPS - 4, peak: on && i >= METER_STEPS - 2 }" />
+        <div v-if="channels" class="grid" :style="{ gridTemplateRows: rowTemplate }">
+          <template v-for="(r, ri) in rows" :key="ri">
+            <div v-if="r.kind === 'line'" class="line" :style="{ gridRow: ri + 1 }" />
+            <template v-else>
+              <div class="lbl" :style="{ gridRow: ri + 1 }">
+                <span class="cap">{{ CAPS[r.key]() }}</span>
+                <span class="num">{{ knob(s, r.key).text }}</span>
+              </div>
+              <span class="kcell has-tip" :style="{ gridRow: ri + 1 }" :data-tip="knob(s, r.key).tip">
+                <Knob
+                  :pos="knob(s, r.key).pos"
+                  :color="knob(s, r.key).color"
+                  :label="knob(s, r.key).tip"
+                  :value-text="knob(s, r.key).text"
+                  :disabled="!s.deck"
+                  :data-testid="`${r.key}-${s.lane.key}`"
+                  @update:pos="knob(s, r.key).set"
+                  @reset="knob(s, r.key).reset"
+                />
+              </span>
+            </template>
+          </template>
+          <span class="fcell has-tip" :data-tip="t('desktop.mixer.volumeTip', { deck: s.lane.letter })">
+            <input
+              class="vol"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              :value="s.strip.volume"
+              :disabled="!s.deck"
+              :aria-label="t('desktop.mixer.volumeTip', { deck: s.lane.letter })"
+              :data-testid="`volume-${s.lane.key}`"
+              @input="setVolume(s, Number(($event.target as HTMLInputElement).value))"
+              @dblclick="setVolume(s, 1)"
+            />
+          </span>
+          <div class="leds lcell" role="meter" :aria-label="t('desktop.mixer.levelOf', { deck: s.lane.letter })" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="s.leds">
+            <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, s.leds)" />
           </div>
         </div>
-        <span class="val" :class="{ synced: s.deck?.synced }">{{ formatTempo(s.tempo, locale) }}</span>
-        <div class="row">
-          <button
-            type="button"
-            class="sync"
-            :class="{ on: s.deck?.synced }"
-            :aria-pressed="!!s.deck?.synced"
-            :disabled="!s.deck || s.deck.youtube"
-            :title="s.deck?.youtube ? t('desktop.decks.youtube') : t('desktop.decks.syncHint')"
-            :data-testid="`sync-${s.lane.key}`"
-            @click="toggle('sync', s.deck!.trackId, !s.deck!.synced)"
-          >
-            SYNC
-          </button>
-          <button
-            type="button"
-            class="cue"
-            :class="{ on: s.deck?.cue }"
-            :aria-pressed="!!s.deck?.cue"
-            :aria-label="t('desktop.decks.cueHint')"
-            :disabled="!s.deck || s.deck.youtube"
-            :title="s.deck?.youtube ? t('desktop.decks.youtube') : t('desktop.decks.cueHint')"
-            :data-testid="`cue-${s.lane.key}`"
-            @click="toggle('cue', s.deck!.trackId, !s.deck!.cue)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
-          </button>
+        <!-- Hidden channel strip: only the level LEDs, over the same height as the main LEDs, and the headphone button. -->
+        <div v-else class="grid" :style="{ gridTemplateRows: rowTemplate }">
+          <div class="leds solo" role="meter" :aria-label="t('desktop.mixer.levelOf', { deck: s.lane.letter })" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="s.leds">
+            <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, s.leds)" />
+          </div>
         </div>
         <button
           type="button"
-          class="play"
-          :class="{ on: s.running }"
-          :disabled="!s.deck"
-          :aria-label="s.running ? t('common.pause') : s.onAir ? t('common.resume') : t('desktop.decks.startEarly')"
-          :title="s.running ? t('common.pause') : s.onAir ? t('common.resume') : t('desktop.decks.startEarlyHint')"
-          :data-testid="`play-${s.lane.key}`"
-          @click="playPause(s.deck!.trackId, s.running)"
+          class="pfl has-tip"
+          :class="{ on: s.deck?.cue }"
+          :aria-pressed="!!s.deck?.cue"
+          :aria-label="t('desktop.mixer.pflTip', { deck: s.lane.letter })"
+          :data-tip="s.deck?.youtube ? t('desktop.decks.youtube') : t('desktop.mixer.pflTip', { deck: s.lane.letter })"
+          :disabled="!s.deck || s.deck.youtube"
+          :data-testid="`cue-${s.lane.key}`"
+          @click="pfl(s)"
         >
-          <svg v-if="s.running" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
-          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
+        </button>
+      </div>
+      <!-- Main section: always shown (Philipp 2026-12-20). -->
+      <div class="main" :style="{ order: 1 }" role="group" :aria-label="t('desktop.mixer.main')">
+        <div class="grid" :style="{ gridTemplateRows: rowTemplate }">
+            <div class="mk top">
+              <span class="has-tip" :data-tip="t('desktop.mixer.mainTip')">
+                <Knob :pos="dbPos(mainDb)" :bipolar="false" :label="t('desktop.mixer.mainTip')" :value-text="fmtDb(mainDb, locale)" data-testid="main-volume" @update:pos="setMain" @reset="setMain(1)" />
+              </span>
+              <span class="cap">{{ t('desktop.mixer.main') }}</span>
+              <span class="num">{{ fmtDb(mainDb, locale, 0) }}</span>
+            </div>
+            <div class="mk bottom">
+              <span class="has-tip" :data-tip="t('desktop.mixer.phonesTip')">
+                <Knob :pos="dbPos(phonesDb)" :bipolar="false" color="#ffd166" :label="t('desktop.mixer.phonesTip')" :value-text="fmtDb(phonesDb, locale)" data-testid="phones-volume" @update:pos="setPhones" @reset="setPhones(1)" />
+              </span>
+              <span class="cap">{{ t('desktop.mixer.phones') }}</span>
+              <span class="num">{{ fmtDb(phonesDb, locale, 0) }}</span>
+            </div>
+          <div v-for="(lit, c) in mainLeds" :key="c" class="leds" :class="`lr${c}`" role="meter" :aria-label="t('desktop.mixer.mainLevel')" aria-valuemin="0" :aria-valuemax="LEDS" :aria-valuenow="lit">
+            <i v-for="i in LEDS" :key="i" :class="ledClass(i - 1, lit)" />
+          </div>
+        </div>
+        <button
+          type="button"
+          class="pfl master has-tip"
+          :class="{ on: masterCue }"
+          :aria-pressed="masterCue"
+          :aria-label="t('desktop.mixer.masterTip')"
+          :data-tip="t('desktop.mixer.masterTip')"
+          data-testid="master-cue"
+          @click="toggleMaster"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M3 14h3v6H3zM18 14h3v6h-3z" /></svg>
+          MASTER
         </button>
       </div>
     </div>
-    <div class="xfader">
+    <div class="xfader has-tip" :style="xfaderStyle" :data-tip="t('desktop.decks.crossfaderHint')">
       <span aria-hidden="true">A</span>
       <input
         type="range"
@@ -246,10 +332,9 @@ const range = computed(() => Math.round(props.rangePct))
         step="0.01"
         :value="faderPos"
         :aria-label="t('desktop.waves.crossfader')"
-        :title="t('desktop.decks.crossfaderHint')"
         data-testid="deck-fader"
         @input="moveFader(Number(($event.target as HTMLInputElement).value))"
-        @change="releaseFader"
+        @change="faderDrag = null"
       />
       <span aria-hidden="true">B</span>
     </div>
@@ -258,44 +343,56 @@ const range = computed(() => Math.round(props.rangePct))
 </template>
 
 <style scoped>
-/* Plain style of draft B (Philipp 2026-12-20): flat cards, ring knob, browser sliders. */
-.mixer { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; background: var(--surface); min-width: 0; position: relative; }
-.strips { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; min-height: 0; }
-.strip { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.3rem; background: var(--surface-2); border-radius: 9px; min-height: 0; min-width: 0; }
-.letter { font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.45rem; }
-.deck-a .letter { background: var(--accent-2); color: #06121a; }
-.deck-b .letter { background: var(--accent); color: #14061f; }
-.lb { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
-.val { font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.val.synced { color: var(--accent-2); }
-.knob { inline-size: 1.9rem; block-size: 1.9rem; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) 0 var(--fill), var(--surface-3) var(--fill) 100%); cursor: ns-resize; touch-action: none; }
-.knob i { inline-size: 1.3rem; block-size: 1.3rem; border-radius: 50%; background: var(--surface-2); }
-.knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.knob[aria-disabled='true'] { opacity: 0.4; cursor: default; }
-.pitch { display: flex; gap: 0.3rem; align-items: stretch; }
-.scale { display: flex; flex-direction: column; justify-content: space-between; font-size: 0.55rem; color: var(--muted); text-align: end; }
-/* Vertical: minimum (−) at the top like DJ tempo faders. */
+/* Plain style (Philipp 2026-12-20): flat cards, ring knobs, browser sliders, simple LEDs. */
+.mixer { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--surface); min-width: 0; position: relative; }
+.sections { display: flex; gap: 0.4rem; align-items: stretch; justify-content: center; }
+.strip, .main { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; background: var(--surface-2); border-radius: 9px; }
+.cap { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.num { font-size: 0.65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Channel strip grid: label, knob, fader, LEDs; deck B is the mirror image. */
+.strip .grid { display: grid; grid-template-columns: 3.2rem 1.9rem 1.4rem 0.5rem; column-gap: 0.3rem; }
+.strip.mirror .grid { grid-template-columns: 0.5rem 1.4rem 1.9rem 3.2rem; }
+.lbl { grid-column: 1; display: flex; flex-direction: column; justify-content: center; text-align: end; line-height: 1.1; }
+.kcell { grid-column: 2; align-self: center; }
+/* More room between channel fader and its LEDs (Philipp 2026-12-20): the fader sits on the knob side of its column. */
+.fcell { grid-column: 3; grid-row: 1 / -1; padding-block: 0.2rem; display: flex; justify-content: flex-start; }
+.lcell { grid-column: 4; grid-row: 1 / -1; padding-block: 0.2rem; }
+.mirror .lbl { grid-column: 4; text-align: start; }
+.mirror .kcell { grid-column: 3; }
+.mirror .fcell { grid-column: 2; justify-content: flex-end; }
+.mirror .lcell { grid-column: 1; }
+.line { grid-column: 1 / 3; align-self: center; block-size: 1px; background: color-mix(in srgb, var(--text) 19%, transparent); }
+.mirror .line { grid-column: 3 / 5; }
+/* Vertical channel fader: full at the top. */
 /* Physical size: in vertical writing the inline size is the height. */
-.vfader { writing-mode: vertical-lr; width: 1.1rem; height: 4.4rem; margin: 0; accent-color: var(--accent-2); }
-/* Level LEDs of the deck on the master (Philipp 2026-12-20). */
-.meter { display: flex; flex-direction: column-reverse; gap: 2px; inline-size: 0.45rem; }
-.meter span { flex: 1; border-radius: 1px; background: var(--surface-3); }
-.meter span.on { background: var(--ok, #4ade9b); }
-.meter span.hot { background: #ffd166; }
-.meter span.peak { background: #ff5b6e; }
-.row { display: flex; gap: 0.25rem; }
-.strip button { padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
-.strip svg { inline-size: 0.9rem; block-size: 0.9rem; }
-.cue svg { fill: none; stroke: currentColor; stroke-width: 2; }
-.play { inline-size: 100%; }
-.play svg { fill: currentColor; }
-.cue.on { background: color-mix(in srgb, #ffd166 30%, var(--surface-2)); border-color: #ffd166; color: #ffd166; }
-.sync.on { background: color-mix(in srgb, var(--accent-2) 28%, var(--surface-2)); border-color: var(--accent-2); color: var(--accent-2); }
-.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 25%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }
-/* Crossfader like the A-B display of #198, now movable. */
-.xfader { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+.vol { writing-mode: vertical-lr; direction: rtl; width: 1rem; height: 100%; margin: 0; accent-color: var(--text); }
+.leds { display: flex; flex-direction: column-reverse; gap: 2px; inline-size: 0.5rem; block-size: 100%; }
+.leds i { flex: 1; border-radius: 1px; background: var(--surface-3); }
+.leds i.on { background: var(--ok, #4ade9b); box-shadow: 0 0 4px var(--ok, #4ade9b); }
+.leds i.hot { background: #ffd166; box-shadow: 0 0 4px #ffd166; }
+.leds i.peak { background: #ff5b6e; box-shadow: 0 0 4px #ff5b6e; }
+.leds.solo { grid-row: 1 / -1; padding-block: 0.2rem; }
+/* Hidden channel strip: LEDs only (mirror rule above has the same specificity, so this comes after it). */
+.strip.slim .grid { grid-template-columns: 0.5rem; justify-content: center; }
+/* Main section: main and headphone knobs (labels under them) beside the L/R LEDs. */
+.main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
+.mk { grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
+.mk.bottom { grid-row: 4 / -1; align-self: end; }
+.lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
+.lr0 { grid-column: 2; }
+.lr1 { grid-column: 3; }
+.pfl { margin-block-start: auto; display: flex; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.15rem 0.4rem; font-size: 0.65rem; font-weight: 700; border-radius: 6px; }
+.pfl svg { inline-size: 0.9rem; block-size: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2; }
+.pfl.on { background: color-mix(in srgb, #ffd166 22%, var(--surface-2)); border-color: #ffd166; color: #ffd166; box-shadow: 0 0 10px -2px color-mix(in srgb, #ffd166 60%, transparent); }
+/* Crossfader: the same width whatever is shown (Philipp 2026-12-20). */
+/* Crossfader: the slider spans from the level LEDs of deck A to those of deck B (Philipp 2026-12-20); A and B stand outside. */
+.xfader { position: relative; display: flex; align-items: center; inline-size: 9rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+.xfader > span { position: absolute; }
+.xfader > span:first-child { inset-inline-end: calc(100% + 0.4rem); }
+.xfader > span:last-child { inset-inline-start: calc(100% + 0.4rem); }
 .xfader input { flex: 1; margin: 0; block-size: 1.1rem; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
-.xfader input::-webkit-slider-runnable-track { block-size: 5px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 45%, var(--surface-3)), color-mix(in srgb, var(--accent) 45%, var(--surface-3))); }
-.xfader input::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 8px; block-size: 13px; margin-block-start: -4px; border-radius: 3px; background: var(--text); }
+.xfader input::-webkit-slider-runnable-track { block-size: 4px; border-radius: 2px; background: var(--surface-3); }
+.xfader input::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 10px; block-size: 16px; margin-block-start: -6px; border-radius: 3px; background: var(--text); }
 .error { position: absolute; inset-inline: 0.5rem; inset-block-end: 0.3rem; margin: 0; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.75rem; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); }
 </style>

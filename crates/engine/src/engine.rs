@@ -276,6 +276,17 @@ impl Engine {
             )),
         });
         {
+            // The MASTER button plays a copy of the master on the
+            // headphones (#242); the DJ's main volume and EQ bands.
+            let tap = Arc::new(crate::mixer::MasterTap::new(rate));
+            engine.cue.set_master_tap(tap.clone());
+            let decks = engine.settings().decks;
+            let mut mix = lock(engine.player.mixer());
+            mix.tap_out = Some(tap);
+            mix.main_target = crate::loudness::db_to_gain(decks.main_db as f64);
+            mix.set_three_band(decks.three_band);
+        }
+        {
             let weak = Arc::downgrade(&engine);
             engine.lights.set_planner(Arc::new(move |t, a| {
                 if let Some(e) = weak.upgrade() {

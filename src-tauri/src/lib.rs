@@ -1004,6 +1004,38 @@ fn deck_trim(engine: Eng, track_id: String, db: f32) {
 }
 
 #[tauri::command(async)]
+fn deck_strip(engine: Eng, track_id: String, strip: ai_disco_engine::strip::StripParams) {
+    engine.deck_strip(&track_id, strip)
+}
+
+#[tauri::command(async)]
+fn deck_cue_point(engine: Eng, track_id: String) -> Result<(), String> {
+    engine
+        .deck_cue_point(&track_id)
+        .map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
+fn mixer_status(engine: Eng) -> ai_disco_engine::decks::MixerStatus {
+    engine.mixer_status()
+}
+
+#[tauri::command(async)]
+fn mixer_main_volume(engine: Eng, db: f32) {
+    engine.set_main_volume(db)
+}
+
+#[tauri::command(async)]
+fn mixer_phones_volume(engine: Eng, db: f64) {
+    engine.set_phones_volume(db)
+}
+
+#[tauri::command(async)]
+fn mixer_master_cue(engine: Eng, on: bool) -> Result<(), String> {
+    engine.master_cue(on).map_err(|e| e.code().to_string())
+}
+
+#[tauri::command(async)]
 fn deck_sync(engine: Eng, track_id: String, on: bool) -> Result<(), String> {
     engine
         .deck_sync(&track_id, on)
@@ -1461,6 +1493,12 @@ pub fn run() {
             deck_set_settings,
             deck_tempo,
             deck_trim,
+            deck_strip,
+            deck_cue_point,
+            mixer_status,
+            mixer_main_volume,
+            mixer_phones_volume,
+            mixer_master_cue,
             deck_sync,
             deck_play,
             deck_cue,

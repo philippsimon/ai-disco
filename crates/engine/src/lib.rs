@@ -21,6 +21,7 @@ pub mod error;
 pub mod findsong;
 pub mod floor;
 pub mod history;
+pub mod hotcues;
 pub mod images;
 pub mod key;
 pub mod library;
@@ -50,6 +51,7 @@ pub mod settings;
 pub mod shortlist;
 pub mod songdb;
 pub mod songsearch;
+pub mod strip;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod timeline;

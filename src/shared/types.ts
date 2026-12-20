@@ -1266,9 +1266,13 @@ export interface DeckWave {
   playing: boolean
   gain: number
   bpm: number | null
+  /** Musical key (#242), once analysed. */
+  key: KeyInfo | null
   /** The DJ's deck controls (#240): tempo in percent, gain trim in dB. */
   tempoPct: number
   trimDb: number
+  /** EQ, filter and channel fader (#242). */
+  strip: StripParams
   /** Locked to the other deck's tempo and beats. */
   synced: boolean
   /** Plays on the headphones. */
@@ -1285,6 +1289,33 @@ export interface DeckWave {
 export interface DeckSettings {
   /** Range of the tempo faders in percent (±). */
   tempoRangePct: number
+  /** The DJ's main volume in dB (−40..0, #242). */
+  mainDb: number
+  /** EQ with a mid knob (three bands) instead of high and low. */
+  threeBand: boolean
+}
+
+/** Knobs of one channel strip (#242). */
+export interface StripParams {
+  /** Channel fader 0..1. */
+  volume: number
+  /** EQ in dB (−26 = band off … +6): low, mid, high. */
+  eqDb: [number, number, number]
+  /** −1 low-pass … 0 off … 1 high-pass. */
+  filter: number
+}
+
+/** The mixer as the desktop shows it (#242). */
+export interface MixerStatus {
+  mainDb: number
+  phonesDb: number
+  /** The master plays on the headphones (MASTER button). */
+  masterCue: boolean
+  threeBand: boolean
+  /** Output level, left and right (1 = full scale). */
+  mainLevel: [number, number]
+  /** Level of each running deck before its channel fader. */
+  decks: { trackId: string; level: number }[]
 }
 
 export interface WaveDecks {
@@ -1314,6 +1345,10 @@ export interface WaveView {
   downbeats: number[]
   /** Beats of the whole song; false while they are those of the part analysed so far (#229). */
   analysed?: boolean
+  /** Song parts for the overview (#243); empty until the song is analysed. */
+  sections?: SectionSummary[]
+  /** Hot cues 1-4 in seconds (#243). */
+  hotCues?: number[]
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */
