@@ -695,7 +695,7 @@ const es: Messages = {
     },
     stems: {
       title: "Stems (voz, melodía, bajo, batería)",
-      help: "La app separa cada canción de la lista en sus pistas en segundo plano antes de que suene. El modelo se descarga la primera vez que hace falta.",
+      help: "La app separa cada canción de la lista en sus pistas en segundo plano antes de que suene, y después el resto de la biblioteca mientras quede espacio abajo. El modelo se descarga la primera vez que hace falta.",
       enabled: "Separar canciones en stems en segundo plano",
       models: {
         scnet: "Estándar (SCNet)",

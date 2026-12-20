@@ -695,7 +695,7 @@ const it: Messages = {
     },
     stems: {
       title: "Stem (voce, melodia, basso, batteria)",
-      help: "L'app separa ogni brano della playlist nelle sue tracce in background prima che suoni. Il modello viene scaricato la prima volta che serve.",
+      help: "L'app separa ogni brano della playlist nelle sue tracce in background prima che suoni, poi il resto della libreria finché lo spazio qui sotto lo consente. Il modello viene scaricato la prima volta che serve.",
       enabled: "Separa i brani in stem in background",
       models: {
         scnet: "Standard (SCNet)",

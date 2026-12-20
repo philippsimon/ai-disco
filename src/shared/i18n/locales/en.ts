@@ -704,7 +704,7 @@ const en = {
     },
     stems: {
       title: "Stems (vocals, melody, bass, drums)",
-      help: "The app splits each song of the playlist into its parts in the background before it plays. The model is downloaded when it is first needed.",
+      help: "The app splits each song of the playlist into its parts in the background before it plays, then the rest of the library, as long as the storage below has room. The model is downloaded when it is first needed.",
       enabled: "Split songs into stems in the background",
       models: {
         scnet: "Standard (SCNet)",
