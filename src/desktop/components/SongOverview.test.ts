@@ -53,6 +53,14 @@ describe('SongOverview', () => {
     w.unmount()
   })
 
+  it('takes the deck\'s current hot cues (the AI\'s choice) over the waveform\'s', () => {
+    waveStore.value = new Map([['a', wave]])
+    const w = mount(SongOverview, { props: { deck: { ...deck, hotCues: [20, 120] } } })
+    expect(w.findAll('.cue')).toHaveLength(2)
+    expect(w.get('[data-testid=hot-cue-2]').attributes('style')).toContain('60%')
+    w.unmount()
+  })
+
   it('stays empty without a waveform', () => {
     waveStore.value = new Map()
     const w = mount(SongOverview, { props: { deck: null } })

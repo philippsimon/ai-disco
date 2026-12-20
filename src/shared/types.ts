@@ -1283,6 +1283,8 @@ export interface DeckWave {
   held: boolean
   /** YouTube song: no tempo, sync or headphones. */
   youtube: boolean
+  /** Hot cues 1-4 in seconds once analysed; the AI's choice when it answered (#243). */
+  hotCues?: number[]
 }
 
 /** Deck settings (#240). */

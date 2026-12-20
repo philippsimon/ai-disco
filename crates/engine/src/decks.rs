@@ -401,6 +401,56 @@ impl Engine {
         }
     }
 
+    /// Hot cues 1-4 of a song (seconds), empty until it is analysed.
+    pub fn hot_cue_times(&self, track_id: &str, track: Option<&crate::library::Track>) -> Vec<f64> {
+        let found = track.cloned().or_else(|| self.find_track(track_id));
+        let analysis = self
+            .lights
+            .analysis(track_id)
+            .or_else(|| found.as_ref().and_then(|t| self.lights.cached_analysis(t)));
+        match (found, analysis) {
+            (Some(t), Some(a)) => self.hot_cues_of(&t, &a),
+            (None, Some(a)) => crate::hotcues::hot_cues(&a),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Hot cues of an analysed song: the AI's choice once it answered
+    /// (asked in the background, once per song), else the rule-based cues.
+    pub fn hot_cues_of(&self, track: &crate::library::Track, a: &Analysis) -> Vec<f64> {
+        let Some(hash) = crate::waveform::content_hash(&track.path) else {
+            return crate::hotcues::hot_cues(a);
+        };
+        if let Some(c) = self.ai_cues.get(&hash) {
+            return c;
+        }
+        let ask = !cfg!(test) && !a.sections.is_empty() && self.ai_cues.first_ask(&hash);
+        if let (true, Ok(llm)) = (ask, self.llm()) {
+            let cues = self.ai_cues.clone();
+            let (track, a) = (track.clone(), a.clone());
+            std::thread::spawn(move || {
+                // One question at a time.
+                let _busy = lock(&cues.busy);
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                match rt.block_on(crate::aicues::ask(
+                    &llm,
+                    &track.title,
+                    track.artist.as_deref(),
+                    &a,
+                )) {
+                    Ok(c) => cues.put(&hash, c),
+                    Err(e) => tracing::info!("no AI hot cues for {}: {e}", track.title),
+                }
+            });
+        }
+        crate::hotcues::hot_cues(a)
+    }
+
     /// Hot cue pad `n` (0..4) of a deck (#243): a running deck jumps there
     /// and keeps playing or waiting; a deck that has not started loads
     /// there and waits for PLAY.
@@ -414,13 +464,10 @@ impl Engine {
             .playlist
             .into_iter()
             .find(|t| t.id == track_id);
-        let analysis = self
-            .lights
-            .analysis(track_id)
-            .or_else(|| track.as_ref().and_then(|t| self.lights.cached_analysis(t)));
-        let at = analysis
-            .map(|a| crate::hotcues::hot_cues(&a))
-            .and_then(|c| c.get(n).copied())
+        let at = self
+            .hot_cue_times(track_id, track.as_ref())
+            .get(n)
+            .copied()
             .ok_or(DeckError::NoHotCue)?;
         let running = {
             let mut mix = lock(self.player.mixer());

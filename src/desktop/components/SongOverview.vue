@@ -30,7 +30,7 @@ const SECTION_NAMES: Record<SectionKind, () => string> = {
 const sections = computed(() =>
   (wave.value?.sections ?? []).map((s) => ({ kind: s.kind, name: SECTION_NAMES[s.kind](), left: pct(s.start), width: pct(s.end) - pct(s.start) })),
 )
-const cues = computed(() => (wave.value?.hotCues ?? []).map((secs, i) => ({ n: i + 1, secs, left: pct(secs) })))
+const cues = computed(() => (props.deck?.hotCues ?? wave.value?.hotCues ?? []).map((secs, i) => ({ n: i + 1, secs, left: pct(secs) })))
 
 /** Click on a cue flag: jump there (#243). */
 const error = ref('')

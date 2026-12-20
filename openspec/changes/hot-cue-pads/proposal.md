@@ -18,7 +18,14 @@ and clickable flags for the compact layout (project files
 - The cue flags in the song overview jump there on click; under the live
   waves (compact layout) they are larger.
 
+- **AI hot cues**: with an AI provider set up, the app asks once per song
+  which part starts (choruses, breaks, verses, outro, with energy) should
+  be cues 2-4; cue 1 stays at the end of the intro. The answer is cached
+  per content hash (`<config>/hotcues/`) and replaces the rule-based cues
+  as soon as it arrives (`DeckWave.hotCues`).
+
 ## Impact
 
-- Engine: `decks.rs`, `player.rs` (`start_early_at`); Tauri command.
+- Engine: `decks.rs`, `player.rs` (`start_early_at`), `hotcues.rs`, new
+  `aicues.rs`, `analyzer.rs`; Tauri command.
 - Desktop: `DeckPanel.vue`, `SongOverview.vue`, `WaveDecks.vue`, texts.

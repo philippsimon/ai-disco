@@ -58,6 +58,61 @@ pub fn hot_cues(a: &Analysis) -> Vec<f64> {
     first.into_iter().chain(rest).collect()
 }
 
+/// A place the AI may pick as hot cue 2-4: the start of a song part, on
+/// its downbeat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    pub secs: f64,
+    pub kind: SectionKind,
+    pub energy: f32,
+}
+
+/// Cue 1 (end of the intro) and the part starts that may become cues 2-4,
+/// in song order. Same rules as [`hot_cues`] (inside the song, apart from
+/// cue 1); the candidates themselves may be closer to each other.
+pub fn candidates(a: &Analysis) -> (Option<f64>, Vec<Candidate>) {
+    let first = hot_cues(a).first().copied();
+    let end = a.cue_out.unwrap_or(a.duration);
+    let mut out: Vec<Candidate> = Vec::new();
+    for s in &a.sections {
+        let t = snap_to(&a.downbeats, s.start);
+        let near_first = first.is_some_and(|f| (f - t).abs() < MIN_GAP);
+        if t > a.cue_in
+            && t < end - MIN_GAP
+            && !near_first
+            && !out.iter().any(|c| (c.secs - t).abs() < 1.0)
+        {
+            out.push(Candidate {
+                secs: t,
+                kind: s.kind,
+                energy: s.energy,
+            });
+        }
+    }
+    (first, out)
+}
+
+/// Hot cues from cue 1 and the candidates the AI picked (indices, best
+/// first): at most three, at least 8 s apart, filled up from [`hot_cues`]
+/// when the AI picked fewer, then sorted after cue 1.
+pub fn from_picks(a: &Analysis, picks: &[usize]) -> Vec<f64> {
+    let (first, cands) = candidates(a);
+    let mut picked: Vec<f64> = first.into_iter().collect();
+    let fallback = hot_cues(a);
+    let chosen = picks.iter().filter_map(|&i| cands.get(i).map(|c| c.secs));
+    for t in chosen.chain(fallback.iter().skip(1).copied()) {
+        if picked.len() >= HOT_CUES {
+            break;
+        }
+        if picked.iter().all(|p| (p - t).abs() >= MIN_GAP) {
+            picked.push(t);
+        }
+    }
+    let head = usize::from(first.is_some()).min(picked.len());
+    picked[head..].sort_by(f64::total_cmp);
+    picked
+}
+
 /// The downbeat nearest to `t`, or `t` without downbeats.
 fn snap_to(downbeats: &[f64], t: f64) -> f64 {
     downbeats
@@ -88,6 +143,28 @@ mod tests {
                 .collect(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn ai_picks_replace_cues_two_to_four() {
+        let a = song(&[
+            (0.0, 15.1, SectionKind::Intro),
+            (15.1, 45.0, SectionKind::Verse),
+            (45.0, 75.0, SectionKind::Chorus),
+            (75.0, 105.0, SectionKind::Verse),
+            (105.0, 135.0, SectionKind::Chorus),
+            (135.0, 150.0, SectionKind::Break),
+            (150.0, 200.0, SectionKind::Outro),
+        ]);
+        let (first, cands) = candidates(&a);
+        assert_eq!(first, Some(16.0));
+        let at: Vec<f64> = cands.iter().map(|c| c.secs).collect();
+        assert_eq!(at, vec![44.0, 74.0, 104.0, 134.0, 150.0]);
+        // The AI likes the break, then the second chorus; the rest is filled up.
+        assert_eq!(from_picks(&a, &[3, 2]), vec![16.0, 44.0, 104.0, 134.0]);
+        assert_eq!(from_picks(&a, &[4, 1, 3]), vec![16.0, 74.0, 134.0, 150.0]);
+        // Unknown indices are ignored.
+        assert_eq!(from_picks(&a, &[99]), hot_cues(&a));
     }
 
     #[test]
