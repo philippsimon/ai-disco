@@ -23,6 +23,7 @@
   let video = null;
   let ctx = null;
   let out = null; // gain to the speakers (live volume, 0 ahead of time)
+  let tone = null; // the deck's EQ and filter (#253): low, mid, high, filter
   let queue = [];
   let queued = 0;
   let queueT = null;
@@ -281,8 +282,25 @@
       const src = ctx.createMediaElementSource(v);
       out = ctx.createGain();
       out.gain.value = 0;
-      src.connect(out);
+      // The deck's EQ and filter sit between the video and the speakers;
+      // the tap below reads the untouched sound for the analysis.
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowshelf';
+      const mid = ctx.createBiquadFilter();
+      mid.type = 'peaking';
+      mid.Q.value = 0.7;
+      const high = ctx.createBiquadFilter();
+      high.type = 'highshelf';
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'allpass';
+      tone = { low, mid, high, filter };
+      src.connect(low);
+      low.connect(mid);
+      mid.connect(high);
+      high.connect(filter);
+      filter.connect(out);
       out.connect(ctx.destination);
+      applyTone();
       // The tap must be pulled by the graph, so it feeds a silent gain.
       const tap = ctx.createScriptProcessor(4096, 2, 1);
       const sink = ctx.createGain();
@@ -294,6 +312,27 @@
     } catch (err) {
       report('error', String(err));
     }
+  }
+
+  // Glides to the new values so a turned knob never clicks.
+  function setParam(p, v) {
+    if (!ctx || !Number.isFinite(v)) return;
+    p.setTargetAtTime(v, ctx.currentTime, 0.015);
+  }
+
+  function applyTone() {
+    const t = target.tone;
+    if (!tone || !t) return;
+    setParam(tone.low.frequency, t.lowHz);
+    setParam(tone.low.gain, t.lowDb);
+    setParam(tone.mid.frequency, t.midHz);
+    setParam(tone.mid.gain, t.midDb);
+    setParam(tone.high.frequency, t.highHz);
+    setParam(tone.high.gain, t.highDb);
+    const type = t.filter === 'lowpass' || t.filter === 'highpass' ? t.filter : 'allpass';
+    if (tone.filter.type !== type) tone.filter.type = type;
+    setParam(tone.filter.frequency, type === 'allpass' ? 1000 : t.filterHz);
+    setParam(tone.filter.Q, t.filterQ);
   }
 
   function tick() {
@@ -354,6 +393,7 @@
   window.__aiDisco = {
     apply(t) {
       target = Object.assign(target, t);
+      applyTone();
       tick();
     },
   };

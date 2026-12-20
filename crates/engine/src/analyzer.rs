@@ -148,6 +148,9 @@ pub struct DeckWave {
     pub key: Option<crate::key::KeyInfo>,
     /// The DJ's deck controls (#240): tempo in percent, gain trim in dB.
     pub tempo_pct: f64,
+    /// Song seconds per second right now (tempo, automix tempo matching,
+    /// sync bend): the live waveform scales its window by it (#254).
+    pub rate: f64,
     pub trim_db: f32,
     /// EQ, filter and channel fader (#242).
     pub strip: crate::strip::StripParams,
@@ -268,6 +271,7 @@ impl Engine {
                 bpm,
                 key,
                 tempo_pct: (c.tempo - 1.0) * 100.0,
+                rate: run.map_or(c.tempo, |d| d.rate),
                 trim_db: c.trim_db,
                 strip: c.strip,
                 synced,

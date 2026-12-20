@@ -16,6 +16,9 @@ const GAIN_GLIDE_SECS: f32 = 0.5;
 /// After a tempo-matched fade the new song returns to its own tempo by this
 /// much per second (1 %), too slow to notice.
 const SPEED_GLIDE_PER_SEC: f64 = 0.01;
+/// A moved tempo fader reaches its new tempo at this rate per second
+/// (50 %: the whole ±8 % range in a third of a second).
+const TEMPO_GLIDE_PER_SEC: f64 = 0.5;
 
 /// One deck: a loaded track and its play position.
 #[derive(Debug, Clone)]
@@ -33,6 +36,9 @@ pub struct Deck {
     pub speed: f64,
     /// The DJ's tempo fader (1.0 = original, #240); multiplies `speed`.
     pub tempo: f64,
+    /// Tempo the fader was moved to; `tempo` glides there so a moved
+    /// fader bends the sound smoothly instead of in clicks (#254).
+    pub tempo_target: f64,
     /// Short tempo bend that pulls a synced deck into phase (0 = none).
     pub bend: f64,
     /// The DJ's gain trim (linear, #240); multiplies the loudness gain.
@@ -66,6 +72,7 @@ impl Default for Deck {
             applied_gain: 1.0,
             speed: 1.0,
             tempo: 1.0,
+            tempo_target: 1.0,
             bend: 0.0,
             trim: 1.0,
             early: false,
@@ -177,6 +184,9 @@ pub struct LoadedDeck {
     pub speed: f64,
     /// Waits for a scheduled crossfade to start.
     pub waiting: bool,
+    /// The DJ's EQ, filter and channel fader (#242), for songs that play
+    /// outside the mixer (YouTube, #253).
+    pub strip: crate::strip::StripParams,
 }
 
 /// The DJ's controls of one song's deck (#240).
@@ -432,6 +442,11 @@ impl Mixer {
         }
     }
 
+    /// The DJ's main volume as it is applied right now (0..1).
+    pub fn main_volume(&self) -> f32 {
+        self.main_volume
+    }
+
     pub fn three_band(&self) -> bool {
         self.three_band
     }
@@ -464,7 +479,7 @@ impl Mixer {
         }
         for d in decks {
             if d.track_id.as_deref() == Some(track_id) {
-                d.tempo = c.tempo;
+                d.tempo_target = c.tempo;
                 d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
                 d.strip.set(c.strip, self.three_band);
             }
@@ -485,6 +500,7 @@ impl Mixer {
         let c = self.controls(&track_id);
         let mut d = Deck::new(track_id, pcm, position);
         d.tempo = c.tempo;
+        d.tempo_target = c.tempo;
         d.trim = crate::loudness::db_to_gain(c.trim_db as f64);
         d.applied_gain = d.gain * d.trim;
         d.strip = ChannelStrip::new(self.rate);
@@ -738,6 +754,7 @@ impl Mixer {
                     gain: gain * d.trim,
                     speed: d.rate(),
                     waiting,
+                    strip: d.strip.params(),
                 });
             }
         };
@@ -970,6 +987,7 @@ impl Mixer {
         let rate = self.rate.max(1) as f32;
         let glide_step = 1.0 / (GAIN_GLIDE_SECS * self.rate.max(1) as f32);
         let speed_step = SPEED_GLIDE_PER_SEC / self.rate.max(1) as f64;
+        let tempo_step = TEMPO_GLIDE_PER_SEC / self.rate.max(1) as f64;
         for f in 0..frames {
             if self
                 .pending
@@ -1020,6 +1038,9 @@ impl Mixer {
                 let gain = style_gain * d.applied_gain;
                 if !fading && d.speed != 1.0 {
                     d.speed += (1.0 - d.speed).clamp(-speed_step, speed_step);
+                }
+                if d.tempo != d.tempo_target {
+                    d.tempo += (d.tempo_target - d.tempo).clamp(-tempo_step, tempo_step);
                 }
                 if let Some(pcm) = &d.pcm {
                     if d.position < pcm.frames() {
@@ -1529,6 +1550,25 @@ mod tests {
         m.play_now("a".into(), constant(1.0, 1000));
         render_frames(&mut m, 100);
         assert_eq!(m.active_deck().position, 108);
+        assert!((m.running()[0].rate - 1.08).abs() < 1e-9);
+    }
+
+    #[test]
+    fn moved_tempo_glides_instead_of_jumping() {
+        let mut m = Mixer::new(1000);
+        m.play_now("a".into(), constant(1.0, 100_000));
+        let c = DeckControl {
+            tempo: 1.08,
+            ..Default::default()
+        };
+        m.set_controls("a", c);
+        // The fader shows the new tempo at once ...
+        assert!((m.controls("a").tempo - 1.08).abs() < 1e-9);
+        render_frames(&mut m, 10);
+        let rate = m.running()[0].rate;
+        // ... the sound bends there smoothly (0.5 per second).
+        assert!(rate > 1.0 && rate < 1.01, "{rate}");
+        render_frames(&mut m, 200);
         assert!((m.running()[0].rate - 1.08).abs() < 1e-9);
     }
 

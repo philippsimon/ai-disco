@@ -109,6 +109,30 @@ pub fn start_on(mixer: Arc<Mutex<Mixer>>, device: Option<String>) -> Result<Audi
     })
 }
 
+/// How long the audio thread waits for the mixer at most (a buffer lasts
+/// about 10 ms or more).
+const LOCK_WAIT_MICROS: u128 = 2_000;
+
+/// Takes the mixer lock, waiting up to [`LOCK_WAIT_MICROS`] while a control
+/// command (a fader that is being dragged, a status poll) holds it. Before
+/// #254 one missed `try_lock` meant a whole buffer of silence, which made a
+/// dragged tempo fader crackle.
+fn lock_briefly(mixer: &Mutex<Mixer>) -> Option<std::sync::MutexGuard<'_, Mixer>> {
+    let start = Instant::now();
+    loop {
+        match mixer.try_lock() {
+            Ok(m) => return Some(m),
+            Err(std::sync::TryLockError::Poisoned(_)) => return None,
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if start.elapsed().as_micros() >= LOCK_WAIT_MICROS {
+                    return None;
+                }
+                std::thread::yield_now();
+            }
+        }
+    }
+}
+
 fn build_stream(
     mixer: Arc<Mutex<Mixer>>,
     health: Arc<Health>,
@@ -183,14 +207,13 @@ where
                 health.last_callback_ms.store(now_ms(), Ordering::Relaxed);
                 let frames = data.len() / channels.max(1);
                 stereo.resize(frames * 2, 0.0);
-                match mixer.try_lock() {
-                    Ok(mut m) => {
+                match lock_briefly(&mixer) {
+                    Some(mut m) => {
                         m.render(&mut stereo);
                         m.record(&stereo);
                     }
-                    // The control side holds the lock very briefly; play
-                    // silence rather than block the audio thread.
-                    Err(_) => stereo.fill(0.0),
+                    // Never block the audio thread for long: silence instead.
+                    None => stereo.fill(0.0),
                 }
                 for (f, frame) in data.chunks_mut(channels).enumerate() {
                     for (c, s) in frame.iter_mut().enumerate() {
