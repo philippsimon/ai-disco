@@ -187,10 +187,6 @@ pub fn fixed_controls(model: Model) -> Vec<FixedControl> {
                 action: Action::PlayPause,
             },
             FixedControl {
-                control: "LOAD",
-                action: Action::Next,
-            },
-            FixedControl {
                 control: "SHIFT + PLAY",
                 action: Action::Cut,
             },
@@ -206,8 +202,7 @@ pub fn fixed_action(model: Model, t: MidiTrigger) -> Option<Action> {
                 return None;
             }
             match (t.channel, t.number) {
-                // Deck A / B (PLAY is a deck control, see `deck_input`).
-                (1 | 2, 0x0d) => Some(Action::Next),
+                // Deck A / B: PLAY and LOAD are deck controls (`deck_input`).
                 // SHIFT layer of deck A / B.
                 (4 | 5, 0x07) => Some(Action::Cut),
                 _ => None,
@@ -220,6 +215,8 @@ pub fn fixed_action(model: Model, t: MidiTrigger) -> Option<Action> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeckInput {
     Play,
+    /// LOAD: the next playlist song onto this deck, paused (#261).
+    Load,
     Sync,
     /// The deck's headphone button.
     Pfl,
@@ -241,7 +238,11 @@ impl DeckInput {
     pub fn is_button(self) -> bool {
         matches!(
             self,
-            DeckInput::Play | DeckInput::Sync | DeckInput::Pfl | DeckInput::HotCue(_)
+            DeckInput::Play
+                | DeckInput::Load
+                | DeckInput::Sync
+                | DeckInput::Pfl
+                | DeckInput::HotCue(_)
         )
     }
 }
@@ -272,6 +273,7 @@ pub fn deck_input(model: Model, t: MidiTrigger) -> Option<(u8, DeckInput)> {
             }
             match (t.channel, t.number) {
                 (1 | 2, 0x07) => Some((t.channel - 1, DeckInput::Play)),
+                (1 | 2, 0x0d) => Some((t.channel - 1, DeckInput::Load)),
                 (1 | 2, 0x05) => Some((t.channel - 1, DeckInput::Sync)),
                 (1 | 2, 0x0c) => Some((t.channel - 1, DeckInput::Pfl)),
                 // Hot cue pads (pad mode HOT CUE), without SHIFT.
@@ -557,7 +559,7 @@ mod tests {
         let m = Model::Inpulse200;
         // PLAY belongs to its deck now (#245).
         assert_eq!(fixed_action(m, t(1, 0x07)), None);
-        assert_eq!(fixed_action(m, t(2, 0x0d)), Some(Action::Next));
+        assert_eq!(fixed_action(m, t(2, 0x0d)), None);
         assert_eq!(fixed_action(m, t(4, 0x07)), Some(Action::Cut));
         // Cue, sync, jog touch, crossfader: ignored.
         assert_eq!(fixed_action(m, t(1, 0x06)), None);
@@ -574,7 +576,7 @@ mod tests {
             ),
             None
         );
-        assert_eq!(fixed_controls(m).len(), 3);
+        assert_eq!(fixed_controls(m).len(), 2);
         // Assigned pads run their action; music actions never run from a pad.
         let pads = vec![
             PadBinding {
@@ -592,7 +594,7 @@ mod tests {
         );
         assert_eq!(action_for(m, &pads, t(7, 0x32)), None);
         assert_eq!(action_for(m, &pads, t(7, 0x33)), None);
-        assert_eq!(action_for(m, &pads, t(2, 0x0d)), Some(Action::Next));
+        assert_eq!(action_for(m, &pads, t(4, 0x07)), Some(Action::Cut));
     }
 
     #[test]
@@ -610,6 +612,7 @@ mod tests {
         };
         assert_eq!(deck_input(m, note(1, 0x07)), Some((0, DeckInput::Play)));
         assert_eq!(deck_input(m, note(2, 0x05)), Some((1, DeckInput::Sync)));
+        assert_eq!(deck_input(m, note(2, 0x0d)), Some((1, DeckInput::Load)));
         assert_eq!(deck_input(m, note(2, 0x0c)), Some((1, DeckInput::Pfl)));
         assert_eq!(
             deck_input(m, note(6, 0x02)),

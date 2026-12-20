@@ -14,6 +14,9 @@ pads.
   HOT CUE), the volume faders, GAIN, the EQ knobs LOW and HIGH, FILTER, the
   pitch faders (14 bit) and the crossfader. They run the same deck
   commands as the screen.
+- LOAD on a deck loads the next song paused onto that deck (the same as
+  the screen's load button ▶|), instead of fading to the next song. It
+  does nothing on the deck that plays.
 - A value changed on screen stays until the knob or fader on the
   controller really moves; then the hardware value applies at once
   (Philipp 2026-12-20). Jitter of about two steps is ignored while the

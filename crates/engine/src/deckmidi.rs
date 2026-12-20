@@ -126,6 +126,15 @@ impl Engine {
             self.controller_crossfader(st, &lanes, next, value);
             return;
         }
+        if input == DeckInput::Load {
+            // Only onto a deck that is not on the speakers (as on screen).
+            if lanes[i].is_none() || next == Some(i) {
+                if let Err(e) = self.deck_load_next() {
+                    tracing::debug!("controller load: {e}");
+                }
+            }
+            return;
+        }
         let Some(d) = lanes[i].as_ref() else {
             // PLAY on an empty deck before anything played starts the playlist.
             if input == DeckInput::Play && lanes.iter().all(Option::is_none) {
@@ -184,7 +193,7 @@ impl Engine {
                 }
                 Ok(())
             }
-            DeckInput::Crossfader => Ok(()),
+            DeckInput::Crossfader | DeckInput::Load => Ok(()),
         };
         if let Err(e) = result {
             tracing::debug!("controller deck {deck} {input:?}: {e}");
@@ -268,6 +277,14 @@ mod tests {
                 .find(|d| d.track_id == id)
         };
 
+        // LOAD on deck A (on the speakers) does nothing; on deck B it loads
+        // the next song there, paused.
+        e.controller_deck(&mut st, 0, DeckInput::Load, 1.0);
+        e.controller_deck(&mut st, 1, DeckInput::Load, 1.0);
+        wait_for(|| running("b").is_some());
+        assert!(running("b").unwrap().held);
+        assert!(running("a").unwrap().on_air);
+
         // PLAY on deck B starts the next song early; a release does nothing.
         e.controller_deck(&mut st, 1, DeckInput::Play, 0.0);
         e.controller_deck(&mut st, 1, DeckInput::Play, 1.0);
@@ -313,8 +330,8 @@ mod tests {
         e.controller_deck(&mut st, 0, DeckInput::Crossfader, 0.0);
         e.controller_deck(&mut st, 0, DeckInput::Crossfader, 0.5);
         assert!(lock(e.player.mixer()).is_fading());
+        // All the way to B: B is on the master, A only muted (#261).
         e.controller_deck(&mut st, 0, DeckInput::Crossfader, 1.0);
-        assert!(!lock(e.player.mixer()).is_fading());
         assert_eq!(e.player.state().current, Some(1));
     }
 

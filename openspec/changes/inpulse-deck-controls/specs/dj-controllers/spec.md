@@ -7,6 +7,13 @@ On a connected Hercules DJControl Inpulse 200 MK2 the deck controls SHALL drive 
 - **WHEN** a song plays on deck A and the DJ presses PLAY on deck B
 - **THEN** the next song starts early on deck B and B's PLAY LED stops blinking and lights
 
+### Requirement: LOAD loads the next song onto its deck
+LOAD on a deck of the controller SHALL load the next song paused onto that deck, like the load button on screen, when that deck is empty or holds the coming song. LOAD on the deck that plays SHALL do nothing.
+
+#### Scenario: Load the next song onto deck B
+- **WHEN** a song plays on deck A and the DJ presses LOAD on deck B
+- **THEN** the next song is loaded onto deck B and waits there, and B's PLAY LED blinks
+
 ### Requirement: Screen values stay until the hardware moves
 A value changed on screen SHALL stay until the knob or fader on the controller really moves; then the hardware value SHALL apply at once. Changes of about two steps or less (jitter of a worn knob) SHALL be ignored while the control rests.
 
