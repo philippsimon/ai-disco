@@ -8,7 +8,7 @@ import { formatTime } from '../../shared/format'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import { adjustedBpm, formatTempo, type Lane } from '../wave'
-import { deckError, STEMS_READY } from '../deckView'
+import { deckError, SHOW_CUE_POINT, STEMS_READY } from '../deckView'
 
 const props = defineProps<{
   lane: Lane
@@ -20,6 +20,8 @@ const props = defineProps<{
   canStart: boolean
   /** Where the playing song mixes out (seconds), for its marker. */
   cueOutSecs?: number | null
+  /** Compact layout next to the waves: only the tempo fader with SYNC and PLAY under it. */
+  compact?: boolean
 }>()
 const emit = defineEmits<{
   /** PLAY on an empty deck while nothing plays: start the playlist. */
@@ -95,11 +97,11 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 <template>
   <section
     class="deck-panel"
-    :class="[`deck-${lane.key}`, { mirror, live: running }]"
+    :class="[`deck-${lane.key}`, { mirror, live: running, compact }]"
     :aria-label="t('desktop.waves.deck', { deck: lane.letter })"
     :data-testid="`deck-panel-${lane.key}`"
   >
-    <div class="body">
+    <div v-if="!compact" class="body">
       <header class="head">
         <span class="letter">{{ lane.letter }}</span>
         <template v-if="deck">
@@ -145,6 +147,7 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
           SYNC
         </button>
         <button
+          v-if="SHOW_CUE_POINT"
           type="button"
           class="cue has-tip"
           :disabled="!deck || onAir"
@@ -193,7 +196,16 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
       />
       <span class="end">+{{ range }}</span>
       <span class="val" :class="{ synced: deck?.synced }">{{ formatTempo(tempo, locale) }}</span>
+      <!-- Compact: SYNC and PLAY under the tempo fader. -->
+      <template v-if="compact">
+        <button type="button" class="sync small-btn" :class="{ on: deck?.synced }" :aria-pressed="!!deck?.synced" :disabled="!deck || deck.youtube" :data-testid="`sync-${lane.key}`" @click="sync">SYNC</button>
+        <button type="button" class="play small-btn" :class="{ on: running }" :aria-pressed="running" :aria-label="playTip" :disabled="!deck && !canStart" :data-testid="`play-${lane.key}`" @click="play">
+          <svg v-if="running" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+      </template>
     </div>
+    <p v-if="compact && error" class="error" role="alert">{{ error }}</p>
   </section>
 </template>
 
@@ -224,12 +236,16 @@ const STEMS = ['vocals', 'instruments', 'melody', 'bass', 'drums'] as const
 .controls button { min-inline-size: 3.2rem; block-size: 2.3rem; padding: 0 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
 .play svg { inline-size: 1.1rem; block-size: 1.1rem; fill: currentColor; }
 .sync.on { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-2)); border-color: var(--accent-2); color: var(--accent-2); }
-.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 22%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }
+.play.on, .small-btn.play.on { background: color-mix(in srgb, var(--ok, #4ade9b) 22%, var(--surface-2)); border-color: var(--ok, #4ade9b); color: var(--ok, #4ade9b); }
 .tempo { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.6rem; color: var(--muted); }
 .end { font-variant-numeric: tabular-nums; }
 /* Vertical tempo fader: minus at the top like on DJ players. */
 /* Physical size: in vertical writing the inline size is the height. */
 .vfader { writing-mode: vertical-lr; flex: 1 1 0; width: 1.1rem; height: auto; min-height: 4rem; margin: 0; accent-color: var(--accent-2); }
 .val { font-size: 0.7rem; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deck-panel.compact { grid-template-columns: 3.4rem; padding-inline: 0.35rem; }
+.compact .vfader { min-height: 6rem; }
+.small-btn { inline-size: 3.2rem; block-size: 1.8rem; padding: 0; font-size: 0.7rem; font-weight: 700; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; margin-block-start: 0.2rem; }
+.compact .error { inset-inline: auto; inline-size: 14rem; inset-block-start: 0.3rem; inset-block-end: auto; }
 .error { position: absolute; inset-inline: 0.6rem; inset-block-end: 0.3rem; margin: 0; padding: 0.3rem 0.5rem; border-radius: 6px; font-size: 0.75rem; background: color-mix(in srgb, var(--danger, #ff5b6e) 30%, var(--surface)); z-index: 5; }
 </style>

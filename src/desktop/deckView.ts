@@ -87,6 +87,9 @@ export function knobValue(pos: number, min: number, max: number): number {
 /** Stem buttons are planned (#244) but stay hidden until a stem model is chosen (ADR-0012). */
 export const STEMS_READY = false
 
+/** The deck's CUE (back to the start point) is hidden for now (Philipp 2026-12-20). */
+export const SHOW_CUE_POINT = false
+
 /** Text for an error code of a deck or mixer command. */
 export function deckError(e: unknown): string {
   const code = String(e)

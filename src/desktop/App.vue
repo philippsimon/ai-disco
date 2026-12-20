@@ -259,12 +259,13 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     />
     <!-- Deck (#242, layout A14): live waves of both decks on top, under them
          deck A | mixer | deck B. Every part hides with one click in the top bar. -->
-    <section v-if="view === 'music'" class="deck" data-testid="deck">
+    <section v-if="view === 'music'" class="deck" :class="{ compact: !deckView.channels }" data-testid="deck">
       <WaveDecks
         v-if="info"
         v-show="deckView.waves"
         class="deck-waves"
         :small="deckView.small"
+        :info="!deckView.channels"
         @fader="(p) => (fader = p)"
         @lanes="(l, r) => ((lanes = l), (tempoRange = r))"
       />
@@ -278,6 +279,7 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
           :paused="state.paused"
           :can-start="state.current === null && state.playlist.length > 0"
           :cue-out-secs="state.cueOutSecs"
+          :compact="!deckView.channels"
           @start="startPlaylist"
           @cues="setCues"
         />
@@ -370,6 +372,10 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .deck-waves { block-size: 10rem; }
 .deck-waves.small { block-size: auto; }
 .deck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1px; }
+/* Without the channel strips the mixer with both tempo faders sits left of the live waves (Philipp 2026-12-20). */
+.deck.compact { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.deck.compact .deck-row { grid-row: 1; grid-column: 1; grid-template-columns: auto auto auto; }
+.deck.compact .deck-waves { grid-row: 1; grid-column: 2; block-size: auto; }
 .live-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-width: 0; }
 .view-toggles { display: flex; gap: 0.2rem; }
 .view-toggles button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--muted); }

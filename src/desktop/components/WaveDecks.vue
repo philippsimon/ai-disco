@@ -5,9 +5,10 @@
 // the light show and the beat-matched mixes.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
-import { t } from '../../shared/i18n'
+import { locale, t } from '../../shared/i18n'
+import { formatTime } from '../../shared/format'
 import * as engine from '../engine'
-import { assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
+import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -24,8 +25,10 @@ withDefaults(
   defineProps<{
     /** Small live waveforms (space bar, #242). */
     small?: boolean
+    /** Title, BPM, key and time above each lane (compact layout without deck panels). */
+    info?: boolean
   }>(),
-  { small: false },
+  { small: false, info: false },
 )
 
 const emit = defineEmits<{
@@ -109,6 +112,9 @@ function draw() {
   })
 }
 
+const fmtBpm = (d: DeckWave) =>
+  d.bpm ? adjustedBpm(d.bpm, d.tempoPct ?? 0)?.toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null
+
 function status(d: DeckWave): string {
   if (decks.value.analysing === d.trackId)
     return t('desktop.waves.analysing', { pct: Math.round((decks.value.progress ?? 0) * 100) })
@@ -151,6 +157,14 @@ defineExpose({ settings })
       <!-- Only the deck letter (Philipp 2026-12-20): title, BPM and state are in the deck panels below. -->
       <span class="letter" :title="lane.label || undefined" :aria-label="t('desktop.waves.deck', { deck: lane.letter })">{{ lane.letter }}</span>
       <div class="body">
+        <!-- Compact layout: the deck info sits above its lane. -->
+        <div v-if="info && lane.deck" class="info" data-testid="wave-info">
+          <strong class="title" :title="lane.deck.title">{{ lane.deck.title }}</strong>
+          <span v-if="fmtBpm(lane.deck)" class="fig"><small>BPM</small><b :class="{ synced: lane.deck.synced }">{{ fmtBpm(lane.deck) }}</b></span>
+          <span v-if="lane.deck.key" class="fig"><small>{{ t('desktop.deck.key') }}</small><b>{{ lane.deck.key.camelot }}</b></span>
+          <span class="fig"><small>{{ t('desktop.deck.rest') }}</small><b>−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</b></span>
+          <span class="time">{{ formatTime(lane.deck.positionSecs) }} / {{ formatTime(lane.deck.durationSecs) }}</span>
+        </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
         <span v-if="lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
         <span v-else-if="!lane.deck" class="state">{{ t('desktop.waves.empty') }}</span>
@@ -168,7 +182,15 @@ defineExpose({ settings })
 <style scoped>
 .waves { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
 .lane { flex: 1; display: flex; align-items: flex-start; gap: 0.4rem; min-width: 0; min-height: 0; }
-.body { position: relative; flex: 1; align-self: stretch; display: flex; min-width: 0; min-height: 0; }
+.body { position: relative; flex: 1; align-self: stretch; display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; min-height: 0; }
+.info { display: flex; align-items: baseline; gap: 0.7rem; font-size: 0.78rem; color: var(--muted); min-width: 0; }
+.info .title { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fig { flex: none; display: flex; align-items: baseline; gap: 0.25rem; }
+.fig small { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.fig b { color: var(--text); font-variant-numeric: tabular-nums; }
+.fig b.synced { color: var(--accent-2); }
+.info .time { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
+.info ~ .tools { display: none; }
 .letter { flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.35rem; background: var(--surface-3); color: var(--muted); }
 .lane.live.deck-a .letter { background: var(--accent-2); color: #06121a; }
 .lane.live.deck-b .letter { background: var(--accent); color: #14061f; }
@@ -178,7 +200,7 @@ defineExpose({ settings })
 .tools { inset-inline-end: 0.3rem; display: flex; align-items: center; gap: 0.3rem; }
 .tools button { padding: 0 0.45rem; font-size: 0.75rem; line-height: 1.3; }
 .window { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: center; }
-.wave { width: 100%; height: 100%; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
+.wave { width: 100%; flex: 1 1 0; height: 0; min-height: 2.9rem; display: block; border-radius: 6px; background: rgb(0 0 0 / 0.35); }
 .lane:not(.live) .wave { opacity: 0.85; }
 /* Space bar: small live waves leave room for the playlist (#242). */
 .small .wave { min-height: 1.3rem; max-height: 1.3rem; }
