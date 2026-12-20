@@ -1,7 +1,7 @@
 ## 1. Engine
 
 - [x] 1.1 `assign_lanes` and `WaveDecks.lanes` with test
-- [x] 1.2 `deck_input`, deck LEDs and `Pickup` in `controller.rs` with tests
+- [x] 1.2 `deck_input`, deck LEDs and `Pickup` (move detection with jitter tolerance) in `controller.rs` with tests
 - [x] 1.3 `deckmidi.rs`: deck controls, crossfader, lights; engine test
 - [x] 1.4 MIDI loop runs deck controls and keeps the deck LEDs current
 

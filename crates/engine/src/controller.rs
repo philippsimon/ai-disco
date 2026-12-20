@@ -355,30 +355,40 @@ pub fn deck_led_messages(
     out
 }
 
-/// Soft takeover (#245): a knob or fader moves the app's value only after
-/// it reached that value, so a new song on a deck or a change on screen
-/// does not jump to where the hardware happens to be.
+/// Which knob and fader moves count (#245, Philipp 2026-12-20): a value
+/// set on screen stays until the hardware control really moves; then the
+/// hardware value applies at once. Small jitter of a worn knob is ignored.
 #[derive(Debug, Default)]
 pub struct Pickup {
-    /// Per control: the song it is attached to, and the last hardware value.
-    state: std::collections::HashMap<(u8, DeckInput), (Option<String>, f32)>,
+    /// Per control: the hardware value last used (or seen first), and when
+    /// it last moved.
+    state: std::collections::HashMap<(u8, DeckInput), (f32, Option<std::time::Instant>)>,
 }
 
-/// How close (0..1) the hardware must come to take over.
-const PICKUP_NEAR: f32 = 0.04;
+/// A change smaller than this (0..1, about 2 of 127 steps) is jitter.
+const JITTER: f32 = 0.016;
+/// While a control moved this recently, every step counts (fine moves).
+const MOVING: std::time::Duration = std::time::Duration::from_millis(1000);
 
 impl Pickup {
-    /// Whether hardware value `hw` (0..1) of `control` may set the value of
-    /// `track` whose current position is `current` (0..1).
-    pub fn take(&mut self, control: (u8, DeckInput), track: &str, hw: f32, current: f32) -> bool {
-        let entry = self.state.entry(control).or_insert((None, hw));
-        let (attached, last) = entry;
-        let ok = attached.as_deref() == Some(track)
-            || (hw - current).abs() <= PICKUP_NEAR
-            || (*last - current).signum() != (hw - current).signum();
+    /// Whether hardware value `hw` (0..1) of `control` should be used now.
+    pub fn take(&mut self, control: (u8, DeckInput), hw: f32) -> bool {
+        self.take_at(control, hw, std::time::Instant::now())
+    }
+
+    fn take_at(&mut self, control: (u8, DeckInput), hw: f32, now: std::time::Instant) -> bool {
+        let Some((last, moved)) = self.state.get_mut(&control) else {
+            // The first value only tells where the control stands.
+            self.state.insert(control, (hw, None));
+            return false;
+        };
+        let moving = moved.is_some_and(|t| now.duration_since(t) < MOVING);
+        if (hw - *last).abs() < JITTER && !(moving && hw != *last) {
+            return false;
+        }
         *last = hw;
-        *attached = ok.then(|| track.to_string());
-        ok
+        *moved = Some(now);
+        true
     }
 }
 
@@ -664,18 +674,24 @@ mod tests {
     }
 
     #[test]
-    fn knobs_take_over_only_after_reaching_the_value() {
+    fn hardware_counts_only_when_it_really_moves() {
+        use std::time::{Duration, Instant};
         let mut p = Pickup::default();
         let c = (0, DeckInput::Volume);
-        // Hardware at 0.2, the song at 0.8: nothing happens ...
-        assert!(!p.take(c, "a", 0.2, 0.8));
-        assert!(!p.take(c, "a", 0.5, 0.8));
-        // ... until it passes the value; then it follows.
-        assert!(p.take(c, "a", 0.85, 0.8));
-        assert!(p.take(c, "a", 0.3, 0.85));
-        // A new song on the deck needs a new pickup.
-        assert!(!p.take(c, "b", 0.31, 1.0));
-        assert!(p.take(c, "b", 0.98, 1.0));
+        let t0 = Instant::now();
+        let at = |ms| t0 + Duration::from_millis(ms);
+        // The first value only says where the knob stands.
+        assert!(!p.take_at(c, 0.2, at(0)));
+        // Jitter of one step is ignored ...
+        assert!(!p.take_at(c, 0.2 + 1.0 / 127.0, at(100)));
+        assert!(!p.take_at(c, 0.2, at(200)));
+        // ... a real move counts at once, and fine steps follow while it moves.
+        assert!(p.take_at(c, 0.25, at(300)));
+        assert!(p.take_at(c, 0.25 + 1.0 / 127.0, at(400)));
+        // After a rest, jitter is ignored again.
+        assert!(!p.take_at(c, 0.25, at(3000)));
+        // Other controls are separate.
+        assert!(!p.take_at((1, DeckInput::Volume), 0.9, at(3000)));
     }
 
     #[test]

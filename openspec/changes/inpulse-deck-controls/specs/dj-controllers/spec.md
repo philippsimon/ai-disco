@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Deck controls from the Inpulse 200 MK2
-On a connected Hercules DJControl Inpulse 200 MK2 the deck controls SHALL drive the app's decks A and B as the screen does: PLAY, SYNC, PFL, hot cue pads 1-4, volume fader, GAIN, LOW, HIGH, FILTER, pitch fader and crossfader. Knobs and faders SHALL take over a value only after reaching it. The LEDs of PLAY, SYNC, PFL and the hot cue pads SHALL show the state of their deck; PLAY SHALL blink while a song is on the deck but does not play.
+On a connected Hercules DJControl Inpulse 200 MK2 the deck controls SHALL drive the app's decks A and B as the screen does: PLAY, SYNC, PFL, hot cue pads 1-4, volume fader, GAIN, LOW, HIGH, FILTER, pitch fader and crossfader. A value changed on screen SHALL stay until the knob or fader on the controller really moves; then the hardware value SHALL apply at once. Changes of about two steps or less (jitter of a worn knob) SHALL be ignored unless the control is being moved. The LEDs of PLAY, SYNC, PFL and the hot cue pads SHALL show the state of their deck; PLAY SHALL blink while a song is on the deck but does not play.
 
 #### Scenario: Start the next song early
 - **WHEN** a song plays on deck A and the DJ presses PLAY on deck B
 - **THEN** the next song starts early on deck B and B's PLAY LED stops blinking and lights
 
-#### Scenario: Soft takeover
-- **WHEN** a new song comes onto deck B with full volume while B's volume fader is at the bottom
-- **THEN** moving the fader changes nothing until it reaches the top, and from there it follows
+#### Scenario: Screen value stays until the knob moves
+- **WHEN** the DJ turns deck A's LOW down on screen while the knob on the controller stays in the middle and jitters by one step
+- **THEN** the screen value stays; once the DJ turns the knob, the knob's value applies at once
 
 ### Requirement: Fixed decks for screen and controller
 The engine SHALL keep which song is on deck A and which on deck B: a song keeps its deck while it is shown, a new song takes the free deck, and the playing song starts on A.

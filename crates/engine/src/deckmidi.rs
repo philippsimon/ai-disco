@@ -1,7 +1,7 @@
 //! The decks A and B from a known DJ controller (#245): its deck buttons,
 //! knobs, faders and hot cue pads run the same deck commands as the screen,
-//! and its lights show the decks' state. Knobs and faders take over softly
-//! (see [`Pickup`]).
+//! and its lights show the decks' state. A value set on screen stays until
+//! the knob or fader on the controller really moves (see [`Pickup`]).
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -155,36 +155,26 @@ impl Engine {
                     st.tempo[i].1 = raw;
                 }
                 let hw = tempo_pos(st.tempo[i]);
-                let current = ((d.tempo_pct / range.max(1.0) + 1.0) / 2.0) as f32;
-                if d.youtube
-                    || !st
-                        .pickup
-                        .take((deck, DeckInput::TempoCoarse), id, hw, current)
-                {
+                if d.youtube || !st.pickup.take((deck, DeckInput::TempoCoarse), hw) {
                     return;
                 }
                 self.deck_tempo(id, ((hw * 2.0 - 1.0) as f64) * range)
             }
             DeckInput::Gain => {
-                if st.pickup.take(
-                    control,
-                    id,
-                    value,
-                    knob_pos(d.trim_db, -TRIM_RANGE_DB, TRIM_RANGE_DB),
-                ) {
+                if st.pickup.take(control, value) {
                     self.deck_trim(id, knob_value(value, -TRIM_RANGE_DB, TRIM_RANGE_DB));
                 }
                 Ok(())
             }
             DeckInput::Volume | DeckInput::Low | DeckInput::High | DeckInput::Filter => {
                 let mut s = d.strip;
-                let (current, set): (f32, &mut f32) = match input {
-                    DeckInput::Volume => (s.volume, &mut s.volume),
-                    DeckInput::Filter => (knob_pos(s.filter, -1.0, 1.0), &mut s.filter),
-                    DeckInput::Low => (knob_pos(s.eq_db[0], EQ_MIN_DB, EQ_MAX_DB), &mut s.eq_db[0]),
-                    _ => (knob_pos(s.eq_db[2], EQ_MIN_DB, EQ_MAX_DB), &mut s.eq_db[2]),
+                let set = match input {
+                    DeckInput::Volume => &mut s.volume,
+                    DeckInput::Filter => &mut s.filter,
+                    DeckInput::Low => &mut s.eq_db[0],
+                    _ => &mut s.eq_db[2],
                 };
-                if st.pickup.take(control, id, value, current) {
+                if st.pickup.take(control, value) {
                     *set = match input {
                         DeckInput::Volume => value,
                         DeckInput::Filter => knob_value(value, -1.0, 1.0),
@@ -201,9 +191,8 @@ impl Engine {
         }
     }
 
-    /// The crossfader: 0 = all deck A, 1 = all deck B. It moves the
-    /// transition into the deck that is not on the speakers yet, once it
-    /// reached the current mix.
+    /// The crossfader: 0 = all deck A, 1 = all deck B. When it moves, it
+    /// sets the transition into the deck that is not on the speakers yet.
     fn controller_crossfader(
         &self,
         st: &mut DeckMidi,
@@ -211,21 +200,10 @@ impl Engine {
         next: Option<usize>,
         value: f32,
     ) {
-        // Mix volume of a deck on the speakers (an early started one is not).
-        let gain = |l: &Option<DeckWave>| {
-            l.as_ref()
-                .filter(|d| !d.early)
-                .map_or(0.0, |d| d.gain.max(0.0))
-        };
-        let (a, b) = (gain(&lanes[0]), gain(&lanes[1]));
-        let current = if a + b > 0.0 { b / (a + b) } else { 0.0 };
         let Some((i, d)) = next.and_then(|i| lanes[i].as_ref().map(|d| (i, d))) else {
             return;
         };
-        if !st
-            .pickup
-            .take((0, DeckInput::Crossfader), &d.track_id, value, current)
-        {
+        if !st.pickup.take((0, DeckInput::Crossfader), value) {
             return;
         }
         let amount = if i == 1 { value } else { 1.0 - value };
@@ -298,13 +276,24 @@ mod tests {
         let lights = e.controller_lights();
         assert!(lights[0].playing && lights[1].playing);
 
-        // The volume fader of B takes over only once it reaches full volume.
+        // The volume fader of B: its first value only says where it stands,
+        // a real move then sets the volume at once.
         e.controller_deck(&mut st, 1, DeckInput::Volume, 0.3);
         assert_eq!(lock(e.player.mixer()).controls("b").strip.volume, 1.0);
-        e.controller_deck(&mut st, 1, DeckInput::Volume, 0.99);
         e.controller_deck(&mut st, 1, DeckInput::Volume, 0.5);
         assert_eq!(lock(e.player.mixer()).controls("b").strip.volume, 0.5);
-        // EQ low of A from the middle (0 dB) down; GAIN of A.
+        // A value set on screen stays while the fader only jitters.
+        e.deck_strip(
+            "b",
+            crate::strip::StripParams {
+                volume: 0.8,
+                ..Default::default()
+            },
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        e.controller_deck(&mut st, 1, DeckInput::Volume, 0.5 + 1.0 / 127.0);
+        assert_eq!(lock(e.player.mixer()).controls("b").strip.volume, 0.8);
+        // EQ low of A all the way down; GAIN of A all the way up.
         e.controller_deck(&mut st, 0, DeckInput::Low, 0.5);
         e.controller_deck(&mut st, 0, DeckInput::Low, 0.0);
         assert_eq!(
@@ -314,7 +303,7 @@ mod tests {
         e.controller_deck(&mut st, 0, DeckInput::Gain, 0.5);
         e.controller_deck(&mut st, 0, DeckInput::Gain, 1.0);
         assert_eq!(lock(e.player.mixer()).controls("a").trim_db, TRIM_RANGE_DB);
-        // Pitch fader of B: picks up at 0 % (the middle), then follows.
+        // Pitch fader of B (14 bit) to the bottom: +8 %.
         e.controller_deck(&mut st, 1, DeckInput::TempoCoarse, 64.0 / 127.0);
         e.controller_deck(&mut st, 1, DeckInput::TempoCoarse, 1.0);
         e.controller_deck(&mut st, 1, DeckInput::TempoFine, 1.0);

@@ -14,9 +14,10 @@ pads.
   HOT CUE), the volume faders, GAIN, the EQ knobs LOW and HIGH, FILTER, the
   pitch faders (14 bit) and the crossfader. They run the same deck
   commands as the screen.
-- Knobs and faders take over softly: they change a value only after they
-  reached it, so a new song on a deck does not jump to where the hardware
-  happens to be.
+- A value changed on screen stays until the knob or fader on the
+  controller really moves; then the hardware value applies at once
+  (Philipp 2026-12-20). Jitter of about two steps is ignored while the
+  control rests.
 - The LEDs of PLAY, SYNC, PFL and the hot cue pads show the decks' state;
   PLAY blinks while a song is loaded on the deck but does not play.
 - The engine keeps which song is on deck A and B (a song keeps its deck)
