@@ -686,7 +686,13 @@ const en = {
       mixOutTip: "Mix out of the playing song at this position",
       autoCuesTip: "Let the app choose where the song mixes in and out",
     },
+    overview: {
+      parts: "Song parts",
+      cueAt: "Hot cue {n} at {time}",
+    },
     view: {
+      overview: "Overview",
+      overviewTip: "Show or hide the overview of the whole song with its parts and hot cues",
       label: "Show",
       waves: "Live waves",
       wavesTip: "Show or hide the live waveforms of both decks",

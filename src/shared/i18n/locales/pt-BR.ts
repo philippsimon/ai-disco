@@ -677,7 +677,13 @@ const ptBR: Messages = {
       mixOutTip: "Sair da música atual nesta posição",
       autoCuesTip: "Deixar o app escolher onde a música entra e sai",
     },
+    overview: {
+      parts: "Partes da música",
+      cueAt: "Hot cue {n} em {time}",
+    },
     view: {
+      overview: "Visão geral",
+      overviewTip: "Mostrar ou ocultar a visão geral da música com suas partes e hot cues",
       label: "Mostrar",
       waves: "Ondas ao vivo",
       wavesTip: "Mostrar ou ocultar as ondas ao vivo dos dois decks",

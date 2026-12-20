@@ -1,6 +1,6 @@
 // Deck waveform data and drawing (#180). Pure helpers so they can be tested
 // without a canvas; WaveDecks.vue polls the engine and calls them.
-import type { DeckWave, WaveView } from '../shared/types'
+import type { SectionSummary, DeckWave, WaveView } from '../shared/types'
 
 export interface WaveData {
   pointsPerSec: number
@@ -15,6 +15,9 @@ export interface WaveData {
   downbeats: number[]
   /** Beats of the whole song (not those of the part analysed so far, #229). */
   analysed: boolean
+  /** Song parts and hot cues 1-4 (#243). */
+  sections: SectionSummary[]
+  hotCues: number[]
 }
 
 /** Decodes a hex lane (two digits per point). */
@@ -48,6 +51,8 @@ export function mergeWave(old: WaveData | undefined, v: WaveView): WaveData {
     beats: v.beats,
     downbeats: v.downbeats,
     analysed: v.analysed ?? v.beats.length > 0,
+    sections: v.sections ?? [],
+    hotCues: v.hotCues ?? [],
   }
 }
 
@@ -118,6 +123,39 @@ export function bandColor(low: number, mid: number, high: number): [number, numb
   if (sum === 0) return MID
   const mix = (c: 0 | 1 | 2) => Math.round((LOW[c] * low + MID[c] * mid + HIGH[c] * high) / sum)
   return [mix(0), mix(1), mix(2)]
+}
+
+/**
+ * Draws the overview of a whole song (#243): one column per pixel with the
+ * loudest point and the colour of its bands; the part played is dimmed.
+ */
+export function drawOverview(ctx: CanvasRenderingContext2D, width: number, height: number, d: WaveData | undefined, position: number, duration: number) {
+  ctx.clearRect(0, 0, width, height)
+  if (!d || duration <= 0 || width <= 0) return
+  const mid = height / 2
+  const pps = d.pointsPerSec
+  const secsPerPx = duration / width
+  for (let x = 0; x < width; x++) {
+    const i0 = Math.floor(x * secsPerPx * pps)
+    const i1 = Math.min(d.length, Math.max(i0 + 1, Math.floor((x + 1) * secsPerPx * pps)))
+    if (i0 >= d.length) break
+    let peak = 0
+    let lo = 0
+    let mi = 0
+    let hi = 0
+    for (let i = i0; i < i1; i++) {
+      peak = Math.max(peak, d.peak[i] ?? 0)
+      lo += d.low[i] ?? 0
+      mi += d.mid[i] ?? 0
+      hi += d.high[i] ?? 0
+    }
+    const a = (peak / 255) * (mid - 1)
+    const [r, g, b] = bandColor(lo, mi, hi)
+    ctx.fillStyle = `rgb(${r} ${g} ${b} / ${x * secsPerPx < position ? 0.4 : 0.9})`
+    ctx.fillRect(x, mid - a, 1, Math.max(1, 2 * a))
+  }
+  ctx.fillStyle = '#3fd0ff'
+  ctx.fillRect(Math.round((position / duration) * width) - 1, 0, 2, height)
 }
 
 /** Draws one lane: waveform around `center` seconds, beats, play head. */

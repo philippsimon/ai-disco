@@ -677,7 +677,13 @@ const es: Messages = {
       mixOutTip: "Salir de la canción actual en esta posición",
       autoCuesTip: "Dejar que la app elija dónde entra y sale la canción",
     },
+    overview: {
+      parts: "Partes de la canción",
+      cueAt: "Hot cue {n} en {time}",
+    },
     view: {
+      overview: "Vista general",
+      overviewTip: "Mostrar u ocultar la vista general de la canción con sus partes y hot cues",
       label: "Mostrar",
       waves: "Ondas en vivo",
       wavesTip: "Mostrar u ocultar las ondas en vivo de ambos decks",

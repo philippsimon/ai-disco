@@ -1345,6 +1345,10 @@ export interface WaveView {
   downbeats: number[]
   /** Beats of the whole song; false while they are those of the part analysed so far (#229). */
   analysed?: boolean
+  /** Song parts for the overview (#243); empty until the song is analysed. */
+  sections?: SectionSummary[]
+  /** Hot cues 1-4 in seconds (#243). */
+  hotCues?: number[]
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */

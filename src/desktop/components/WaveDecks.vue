@@ -3,12 +3,14 @@
 // outgoing) song and the incoming or next song, each as a window of a few
 // seconds around its play position, with the beat grid that also drives
 // the light show and the beat-matched mixes.
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { DeckWave, WaveDecks, WaveSettings } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import { formatTime } from '../../shared/format'
 import * as engine from '../engine'
-import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane, type WaveData } from '../wave'
+import { waveStore } from '../waveStore'
+import SongOverview from './SongOverview.vue'
+import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, zoom, type DeckSlots, type Lane } from '../wave'
 
 const POLL_MS = 250
 const FETCH_MS = 500
@@ -16,8 +18,8 @@ const FETCH_MS = 500
 const settings = ref<WaveSettings | null>(null)
 const decks = ref<WaveDecks>({ now: null, next: null, analysing: null, progress: null, tempoRangePct: 8 })
 const sampledAt = ref(0)
-/** Known waveforms by track id (not reactive: drawn every frame). */
-const waves = shallowRef(new Map<string, WaveData>())
+/** Known waveforms by track id, shared with the song overviews (#243). */
+const waves = waveStore
 const fetchedAt = new Map<string, number>()
 const canvases = ref<(HTMLCanvasElement | null)[]>([null, null])
 
@@ -27,8 +29,10 @@ withDefaults(
     small?: boolean
     /** Title, BPM, key and time above each lane (compact layout without deck panels). */
     info?: boolean
+    /** Overview of the whole song under each lane (compact layout, #243). */
+    overview?: boolean
   }>(),
-  { small: false, info: false },
+  { small: false, info: false, overview: false },
 )
 
 const emit = defineEmits<{
@@ -166,6 +170,7 @@ defineExpose({ settings })
           <span class="time">{{ formatTime(lane.deck.positionSecs) }} / {{ formatTime(lane.deck.durationSecs) }}</span>
         </div>
         <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
+        <SongOverview v-if="overview" :deck="lane.deck" />
         <span v-if="lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
         <span v-else-if="!lane.deck" class="state">{{ t('desktop.waves.empty') }}</span>
         <div v-if="i === 0" class="tools">

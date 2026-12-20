@@ -677,7 +677,13 @@ const fr: Messages = {
       mixOutTip: "Sortir du morceau en cours à cette position",
       autoCuesTip: "Laisser l'app choisir où le morceau entre et sort",
     },
+    overview: {
+      parts: "Parties du morceau",
+      cueAt: "Hot cue {n} à {time}",
+    },
     view: {
+      overview: "Vue d'ensemble",
+      overviewTip: "Afficher ou masquer la vue d'ensemble du morceau avec ses parties et hot cues",
       label: "Afficher",
       waves: "Ondes live",
       wavesTip: "Afficher ou masquer les ondes live des deux decks",

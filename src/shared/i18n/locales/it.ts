@@ -677,7 +677,13 @@ const it: Messages = {
       mixOutTip: "Esci dal brano in corso in questo punto",
       autoCuesTip: "Lascia scegliere all'app dove il brano entra ed esce",
     },
+    overview: {
+      parts: "Parti del brano",
+      cueAt: "Hot cue {n} a {time}",
+    },
     view: {
+      overview: "Panoramica",
+      overviewTip: "Mostra o nascondi la panoramica del brano con le sue parti e gli hot cue",
       label: "Mostra",
       waves: "Onde live",
       wavesTip: "Mostra o nascondi le onde live dei due deck",
