@@ -10,7 +10,11 @@ use crate::analyzer::DeckWave;
 use crate::controller::{DeckInput, DeckLights, Model, Pickup};
 use crate::decks::TRIM_RANGE_DB;
 use crate::engine::Engine;
+use crate::stems::Stem;
 use crate::strip::{EQ_MAX_DB, EQ_MIN_DB};
+
+/// Stem pads 1-4 in ROLL mode, in the order of the screen buttons (#292).
+const STEMS: [Stem; 4] = [Stem::Vocals, Stem::Melody, Stem::Bass, Stem::Drums];
 
 /// Controller state kept between MIDI messages.
 #[derive(Debug)]
@@ -156,6 +160,18 @@ impl Engine {
             DeckInput::Sync => self.deck_sync(id, !d.synced),
             DeckInput::Pfl => self.deck_cue(id, !d.cue),
             DeckInput::HotCue(n) => self.deck_hot_cue(id, n as usize),
+            DeckInput::Stem(n) => {
+                let on = d.stems.unwrap_or([true; 4]);
+                let n = (n as usize).min(3);
+                self.deck_stem(id, STEMS[n], !on[n])
+            }
+            DeckInput::Instruments => {
+                let on = d.stems.unwrap_or([true; 4]);
+                let to = !on[1..].iter().any(|s| *s);
+                STEMS[1..]
+                    .iter()
+                    .try_for_each(|&s| self.deck_stem(id, s, to))
+            }
             DeckInput::TempoCoarse | DeckInput::TempoFine => {
                 let raw = (value * 127.0).round() as u8;
                 if input == DeckInput::TempoCoarse {
@@ -231,6 +247,7 @@ impl Engine {
                 synced: d.synced,
                 pfl: d.cue,
                 cues: [0, 1, 2, 3].map(|n| d.hot_cues[n].is_some() && !d.youtube),
+                stems: d.stems.unwrap_or_default(),
             },
             None => DeckLights::default(),
         })
@@ -333,6 +350,33 @@ mod tests {
         // All the way to B: B is on the master, A only muted (#261).
         e.controller_deck(&mut st, 0, DeckInput::Crossfader, 1.0);
         assert_eq!(e.player.state().current, Some(1));
+    }
+
+    #[test]
+    fn stem_pads_mute_and_unmute_stems() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let a = tone(dir.path(), "a", 10.0);
+        e.player.set_playlist(vec![a.clone()]);
+        let mut st = DeckMidi::default();
+        e.controller_deck(&mut st, 0, DeckInput::Play, 1.0);
+        wait_for(|| !lock(e.player.mixer()).running().is_empty());
+        // Without stems the pads stay dark and do nothing.
+        e.controller_deck(&mut st, 0, DeckInput::Stem(0), 1.0);
+        assert_eq!(e.controller_lights()[0].stems, [false; 4]);
+        crate::stems::tests::give_stems(&e, &a);
+        wait_for(|| e.deck_stems("a").is_some());
+        assert_eq!(e.controller_lights()[0].stems, [true; 4]);
+        // Pad 1 mutes the vocals; pad 5 mutes all instruments, then again
+        // brings them back.
+        e.controller_deck(&mut st, 0, DeckInput::Stem(0), 1.0);
+        e.controller_deck(&mut st, 0, DeckInput::Stem(0), 0.0);
+        assert_eq!(e.deck_stems("a"), Some([false, true, true, true]));
+        e.controller_deck(&mut st, 0, DeckInput::Instruments, 1.0);
+        assert_eq!(e.deck_stems("a"), Some([false; 4]));
+        assert_eq!(e.controller_lights()[0].stems, [false; 4]);
+        e.controller_deck(&mut st, 0, DeckInput::Instruments, 1.0);
+        assert_eq!(e.deck_stems("a"), Some([false, true, true, true]));
     }
 
     #[test]
