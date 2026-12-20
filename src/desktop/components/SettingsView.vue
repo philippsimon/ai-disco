@@ -8,6 +8,7 @@ import GuestSettingsPanel from './GuestSettingsPanel.vue'
 import AudioPanel from './AudioPanel.vue'
 import WaveSettingsPanel from './WaveSettingsPanel.vue'
 import DeckSettingsPanel from './DeckSettingsPanel.vue'
+import StemSettingsPanel from './StemSettingsPanel.vue'
 import YouTubeSettingsPanel from './YouTubeSettingsPanel.vue'
 import McPanel from './McPanel.vue'
 import RulesPanel from './RulesPanel.vue'
@@ -72,6 +73,7 @@ const current = computed(() => props.section)
         <AudioPanel />
         <WaveSettingsPanel />
         <DeckSettingsPanel />
+        <StemSettingsPanel />
         <YouTubeSettingsPanel />
       </template>
       <McPanel v-else-if="current === 'mc'" />

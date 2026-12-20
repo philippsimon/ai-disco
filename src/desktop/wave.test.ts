@@ -1,4 +1,4 @@
-import { adjustedBpm, approach, assignDecks, bandColor, crossfadeTarget, crossfaderFrom, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, songWindow, tempoAt, visibleBeats, zoom } from './wave'
+import { adjustedBpm, approach, assignDecks, bandColor, crossfadeTarget, crossfaderFrom, faderPosition, formatTempo, hexBytes, laneState, livePosition, loadWave, mergeWave, needsMore, needsStems, songWindow, tempoAt, visibleBeats, zoom } from './wave'
 import type { WaveView } from '../shared/types'
 
 const view = (over: Partial<WaveView>): WaveView => ({
@@ -159,5 +159,25 @@ describe('tempoAt', () => {
     expect(formatTempo(0, 'en')).toBe('±0.0 %')
     expect(adjustedBpm(120, 2)).toBeCloseTo(122.4)
     expect(adjustedBpm(null, 2)).toBeNull()
+  })
+})
+
+describe('stem lanes (#244)', () => {
+  const stems = { vocals: '0a0b', melody: '0c0d', bass: '0e0f', drums: '1011' }
+  it('come with a view from the start and stay with the song', () => {
+    const d = mergeWave(undefined, view({ complete: true, analysed: true, stems }))
+    expect(Array.from(d.stems![0])).toEqual([10, 11])
+    expect(Array.from(d.stems![3])).toEqual([16, 17])
+    // A later view without stems keeps them.
+    expect(mergeWave(d, view({ from: 3, peak: '', low: '', mid: '', high: '' })).stems).toBe(d.stems)
+  })
+
+  it('are fetched again once the deck has its stems', () => {
+    const d = mergeWave(undefined, view({ complete: true, analysed: true }))
+    const deck = { stems: [true, true, true, true] } as never
+    expect(needsMore(d)).toBe(false)
+    expect(needsStems(d, deck)).toBe(true)
+    expect(needsStems(d, { stems: null } as never)).toBe(false)
+    expect(needsStems(mergeWave(undefined, view({ stems })), deck)).toBe(false)
   })
 })

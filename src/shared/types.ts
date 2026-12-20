@@ -1366,6 +1366,8 @@ export interface WaveView {
   sections?: SectionSummary[]
   /** Hot cues 1-4 in seconds (#243). */
   hotCues?: (number | null)[]
+  /** Peak lanes of the stems (hex) once the song is separated (#244). */
+  stems?: { vocals: string; melody: string; bass: string; drums: string } | null
 }
 
 /** Where a guest's song suggestion comes from (crates/engine/src/songsearch.rs). */

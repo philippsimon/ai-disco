@@ -496,6 +496,12 @@ impl Engine {
             let [l, r] = &sources[i];
             l.iter().zip(r).flat_map(|(a, b)| [*a, *b]).collect()
         };
+        // Peak lanes of the four stems for the coloured waveforms.
+        let waves: [Vec<u8>; 4] = [dsp::VOCALS, dsp::OTHER, dsp::BASS, dsp::DRUMS].map(|i| {
+            let mut b = crate::waveform::WaveBuilder::new();
+            b.push(&interleave(i), MODEL_RATE);
+            b.finish().peak
+        });
         let three = [
             interleave(dsp::VOCALS),
             interleave(dsp::DRUMS),
@@ -515,8 +521,37 @@ impl Engine {
             if let Err(e) = store.put(hash, model, &stored, s.limit_bytes()) {
                 return stems.fail(format!("cache: {e}"));
             }
+            if let Err(e) = store.put_waves(hash, model, &waves) {
+                tracing::warn!("stems: cannot store the stem waves: {e}");
+            }
         }
         stems.set_phase(StemPhase::Idle, 0.0, None);
+    }
+}
+
+/// Peak lanes of a song's stems from point `from` on (hex, like the
+/// waveform's lanes), for the coloured deck waves (#244).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StemLanes {
+    pub vocals: String,
+    pub melody: String,
+    pub bass: String,
+    pub drums: String,
+}
+
+impl Engine {
+    /// The stem lanes of a song (by content hash) for the chosen model.
+    pub(crate) fn stem_lanes(&self, hash: &str, from: usize) -> Option<StemLanes> {
+        let model = self.settings().stems.model;
+        let w = self.stems.store.as_ref()?.get_waves(hash, model)?;
+        let lane = |i: usize| hex::encode(w[i].get(from..).unwrap_or_default());
+        Some(StemLanes {
+            vocals: lane(0),
+            melody: lane(1),
+            bass: lane(2),
+            drums: lane(3),
+        })
     }
 }
 
@@ -591,6 +626,23 @@ mod tests {
             )
             .unwrap();
         assert_eq!(e.stem_status().ready, 1);
+        // The coloured waves come with the waveform once it is complete.
+        e.stems
+            .store
+            .as_ref()
+            .unwrap()
+            .put_waves(
+                &hash,
+                ModelId::Scnet,
+                &[vec![9; 5], vec![8; 5], vec![7; 5], vec![6; 5]],
+            )
+            .unwrap();
+        e.run_wave_job(&a, true);
+        let lanes = e.waveform("a", 2).unwrap().stems.unwrap();
+        assert_eq!(
+            (lanes.vocals.as_str(), lanes.drums.as_str()),
+            ("090909", "060606")
+        );
         // Turned off: the worker leaves it alone (and needs no download).
         e.set_stem_settings(StemSettings {
             enabled: false,

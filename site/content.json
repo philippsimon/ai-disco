@@ -185,6 +185,14 @@
       "screenshot": "desktop-decks"
     },
     {
+      "id": "stems",
+      "icon": "🎛️",
+      "title": "Mute vocals, melody, bass and drums",
+      "text": "The app splits the songs of the playlist into vocals, melody, bass and drums in the background before they play. Each deck mutes and brings back every stem with one click, and the waveforms show the stems in their colours. Pick the fast standard model, a high-quality one or Demucs; the model downloads on first use.",
+      "status": "in-progress",
+      "screenshot": "desktop-decks"
+    },
+    {
       "id": "inpulsedecks",
       "icon": "🎛️",
       "title": "Play the decks from the Inpulse 200 MK2",

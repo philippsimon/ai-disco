@@ -74,6 +74,41 @@ impl StemStore {
             .ok()
     }
 
+    fn wave_path(&self, hash: &str, model: ModelId) -> PathBuf {
+        self.dir.join(format!("{hash}.{}.stemwave", model.key()))
+    }
+
+    /// Stores the peak lanes of the four stems (vocals, melody, bass,
+    /// drums; one byte per waveform point) for the coloured waveforms.
+    pub fn put_waves(
+        &self,
+        hash: &str,
+        model: ModelId,
+        waves: &[Vec<u8>; 4],
+    ) -> Result<(), String> {
+        std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
+        let len = waves.iter().map(Vec::len).min().unwrap_or(0);
+        let mut out = Vec::with_capacity(4 + 4 * len);
+        out.extend_from_slice(&(len as u32).to_le_bytes());
+        for w in waves {
+            out.extend_from_slice(&w[..len]);
+        }
+        std::fs::write(self.wave_path(hash, model), out).map_err(|e| e.to_string())
+    }
+
+    /// The stems' peak lanes, if the song was separated with `model`.
+    pub fn get_waves(&self, hash: &str, model: ModelId) -> Option<[Vec<u8>; 4]> {
+        if !self.has(hash, model) {
+            return None;
+        }
+        let b = std::fs::read(self.wave_path(hash, model)).ok()?;
+        let len = u32::from_le_bytes(b.get(..4)?.try_into().ok()?) as usize;
+        let body = b.get(4..4 + 4 * len)?;
+        Some(std::array::from_fn(|i| {
+            body[i * len..(i + 1) * len].to_vec()
+        }))
+    }
+
     /// Bytes the cache takes.
     pub fn size(&self) -> u64 {
         self.files().iter().map(|(_, len, _)| len).sum()
@@ -84,7 +119,11 @@ impl StemStore {
             return Vec::new();
         };
         rd.flatten()
-            .filter(|e| e.path().extension().is_some_and(|x| x == "stems"))
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|x| x == "stems" || x == "stemwave")
+            })
             .filter_map(|e| {
                 let m = e.metadata().ok()?;
                 Some((e.path(), m.len(), m.modified().ok()?))

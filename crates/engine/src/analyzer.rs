@@ -213,6 +213,8 @@ pub struct WaveView {
     pub sections: Vec<crate::analysis::Section>,
     /// Hot cues 1-4 in seconds (#243); empty until the song is analysed.
     pub hot_cues: crate::hotcues::HotCues,
+    /// Peak lanes of the stems once the song is separated (#244).
+    pub stems: Option<crate::stems::StemLanes>,
 }
 
 impl Engine {
@@ -393,6 +395,7 @@ impl Engine {
                 .filter(|_| analysed)
                 .map(|a| self.hot_cues_of(&track, a))
                 .unwrap_or_default(),
+            stems: complete.then(|| self.stem_lanes(&hash, from)).flatten(),
             analysed,
         })
     }

@@ -18,7 +18,12 @@ export interface WaveData {
   /** Song parts and hot cues 1-4 (#243). */
   sections: SectionSummary[]
   hotCues: (number | null)[]
+  /** Peak lanes of the stems once the song is separated (#244). */
+  stems?: StemPeaks
 }
+
+/** Peak lanes of the four stems, in the order vocals, melody, bass, drums. */
+export type StemPeaks = [Uint8Array, Uint8Array, Uint8Array, Uint8Array]
 
 /** Decodes a hex lane (two digits per point). */
 export function hexBytes(hex: string): Uint8Array {
@@ -53,11 +58,24 @@ export function mergeWave(old: WaveData | undefined, v: WaveView): WaveData {
     analysed: v.analysed ?? v.beats.length > 0,
     sections: v.sections ?? [],
     hotCues: v.hotCues ?? [],
+    stems: v.stems
+      ? (() => {
+          const s = v.stems
+          const lanes: StemPeaks = [hexBytes(s.vocals), hexBytes(s.melody), hexBytes(s.bass), hexBytes(s.drums)]
+          // Only a view from the start carries the whole lanes.
+          if (v.from === 0) return lanes
+          const o = old?.stems
+          return o ? (lanes.map((l, i) => join(o[i]!, l)) as StemPeaks) : undefined
+        })()
+      : old?.stems,
   }
 }
 
 /** True while there is more to fetch: the waveform grows or the beats of the whole song are missing. */
 export const needsMore = (d: WaveData | undefined) => !d || !d.complete || !d.analysed
+
+/** True when the deck has its stems (#244) but the coloured lanes are not fetched yet. */
+export const needsStems = (d: WaveData | undefined, deck: DeckWave | null | undefined) => !!deck?.stems && !!d && !d.stems
 
 /**
  * Fetches what is new of a song's waveform and merges it. A waveform built
@@ -138,11 +156,57 @@ export function bandColor(low: number, mid: number, high: number): [number, numb
   return [mix(0), mix(1), mix(2)]
 }
 
+// Stem colours (#244): vocals, melody, bass, drums; a muted stem is grey.
+const STEM_COLORS: [number, number, number][] = [
+  [255, 95, 162],
+  [255, 194, 75],
+  [124, 140, 255],
+  [166, 232, 90],
+]
+const STEM_GREY: [number, number, number] = [74, 68, 90]
+/** Drawn back to front: drums, bass, melody, vocals. */
+const STEM_ORDER = [3, 2, 1, 0] as const
+
+/** One column of stems: each stem's loudest point in points i0..i1, layered. */
+function drawStemColumn(
+  ctx: CanvasRenderingContext2D,
+  s: StemPeaks,
+  x: number,
+  mid: number,
+  i0: number,
+  i1: number,
+  room: number,
+  alpha: number,
+  on: readonly boolean[] | null | undefined,
+) {
+  // Muted stems grey at the back, the heard ones in front of them.
+  const muted = (k: number) => !!on && on[k] === false
+  const order = [...STEM_ORDER.filter(muted), ...STEM_ORDER.filter((k) => !muted(k))]
+  for (const k of order) {
+    const lane = s[k]
+    let peak = 0
+    for (let i = Math.max(0, i0); i < Math.min(i1, lane.length); i++) peak = Math.max(peak, lane[i] ?? 0)
+    if (peak === 0) continue
+    const a = (peak / 255) * room
+    const [r, g, b] = muted(k) ? STEM_GREY : STEM_COLORS[k]!
+    ctx.fillStyle = `rgb(${r} ${g} ${b} / ${alpha})`
+    ctx.fillRect(x, mid - a, 1, Math.max(1, 2 * a))
+  }
+}
+
 /**
  * Draws the overview of a whole song (#243): one column per pixel with the
  * loudest point and the colour of its bands; the part played is dimmed.
  */
-export function drawOverview(ctx: CanvasRenderingContext2D, width: number, height: number, d: WaveData | undefined, position: number, duration: number) {
+export function drawOverview(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  d: WaveData | undefined,
+  position: number,
+  duration: number,
+  stemsOn?: readonly boolean[] | null,
+) {
   ctx.clearRect(0, 0, width, height)
   if (!d || duration <= 0 || width <= 0) return
   const mid = height / 2
@@ -152,6 +216,10 @@ export function drawOverview(ctx: CanvasRenderingContext2D, width: number, heigh
     const i0 = Math.floor(x * secsPerPx * pps)
     const i1 = Math.min(d.length, Math.max(i0 + 1, Math.floor((x + 1) * secsPerPx * pps)))
     if (i0 >= d.length) break
+    if (d.stems) {
+      drawStemColumn(ctx, d.stems, x, mid, i0, i1, mid - 1, x * secsPerPx < position ? 0.4 : 0.9, stemsOn)
+      continue
+    }
     let peak = 0
     let lo = 0
     let mi = 0
@@ -179,6 +247,7 @@ export function drawLane(
   d: WaveData | undefined,
   center: number,
   windowSecs: number,
+  stemsOn?: readonly boolean[] | null,
 ) {
   ctx.clearRect(0, 0, width, height)
   const mid = height / 2
@@ -193,6 +262,11 @@ export function drawLane(
       const i0 = Math.floor(t0 * pps)
       const i1 = Math.max(i0 + 1, Math.floor((t0 + secsPerPx) * pps))
       if (i1 <= 0 || i0 >= d.length) continue
+      if (d.stems) {
+        // Stems in their colours, the muted ones grey (#244).
+        drawStemColumn(ctx, d.stems, x, mid, i0, i1, mid - 2, t0 < center ? 0.45 : 0.95, stemsOn)
+        continue
+      }
       let peak = 0
       let lo = 0
       let mi = 0
