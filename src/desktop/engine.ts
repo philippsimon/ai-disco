@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  DeckSettings,
   UpdateProgress,
   YouTubeSettings,
   YouTubeSong,
@@ -371,6 +372,15 @@ export const setCueSettings = (settings: CueSettings) => invoke<void>('cue_set_s
 export const cuePlay = (trackId: string, from: number | null = null) => invoke<void>('cue_play', { trackId, from })
 export const cueStop = () => invoke<void>('cue_stop')
 export const cueSeek = (secs: number) => invoke<void>('cue_seek', { secs })
+// Deck controls (#240).
+export const deckSettings = () => invoke<DeckSettings>('deck_settings')
+export const setDeckSettings = (settings: DeckSettings) => invoke<void>('deck_set_settings', { settings })
+export const deckTempo = (trackId: string, pct: number) => invoke<void>('deck_tempo', { trackId, pct })
+export const deckTrim = (trackId: string, db: number) => invoke<void>('deck_trim', { trackId, db })
+export const deckSync = (trackId: string, on: boolean) => invoke<void>('deck_sync', { trackId, on })
+export const deckPlay = (trackId: string, play: boolean) => invoke<void>('deck_play', { trackId, play })
+export const deckCue = (trackId: string, on: boolean) => invoke<void>('deck_cue', { trackId, on })
+export const deckCrossfade = (trackId: string, amount: number) => invoke<void>('deck_crossfade', { trackId, amount })
 export const cueStatus = () => invoke<CueStatus>('cue_status')
 export const cueParts = (trackId: string) => invoke<CueParts | null>('cue_parts', { trackId })
 export const micSettings = () => invoke<MicSettings>('mic_settings')

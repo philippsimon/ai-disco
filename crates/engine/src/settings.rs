@@ -49,6 +49,8 @@ pub struct Settings {
     pub waves: crate::waveform::WaveSettings,
     /// YouTube links as a source (#183).
     pub youtube: crate::youtube::YouTubeSettings,
+    /// Manual deck controls (#240).
+    pub decks: crate::decks::DeckSettings,
 }
 
 /// Sound: loudness normalisation and the master limiter.
@@ -201,6 +203,7 @@ impl Default for Settings {
             cue: crate::cue::CueSettings::default(),
             waves: crate::waveform::WaveSettings::default(),
             youtube: crate::youtube::YouTubeSettings::default(),
+            decks: crate::decks::DeckSettings::default(),
             rules: crate::rules::ContentRules::default(),
             control: crate::control::ControlSettings::default(),
         }

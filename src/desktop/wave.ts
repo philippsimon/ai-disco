@@ -1,6 +1,6 @@
 // Deck waveform data and drawing (#180). Pure helpers so they can be tested
 // without a canvas; WaveDecks.vue polls the engine and calls them.
-import type { WaveView } from '../shared/types'
+import type { DeckWave, WaveView } from '../shared/types'
 
 export interface WaveData {
   pointsPerSec: number
@@ -190,11 +190,24 @@ export function assignDecks(prev: DeckSlots, now: string | null, next: string | 
 }
 
 /** Lane state shown next to the deck letter. */
-export type LaneState = 'playing' | 'outgoing' | 'incoming' | 'next' | 'empty'
+export type LaneState = 'playing' | 'outgoing' | 'incoming' | 'next' | 'early' | 'empty'
 
-export function laneState(deck: { playing: boolean; gain: number } | null, other: { playing: boolean; gain: number } | null, isNow: boolean): LaneState {
+type LaneDeck = { playing: boolean; gain: number; early?: boolean }
+
+/** One deck lane A or B as the waveforms and the deck mixer show it (#240). */
+export interface Lane {
+  key: 'a' | 'b'
+  letter: string
+  deck: DeckWave | null
+  state: LaneState
+  label: string
+}
+
+export function laneState(deck: LaneDeck | null, other: LaneDeck | null, isNow: boolean): LaneState {
   if (!deck) return 'empty'
-  const fading = !!deck.playing && !!other?.playing
+  // Started early (#240): runs silently next to the playing song.
+  if (deck.early) return 'early'
+  const fading = !!deck.playing && !!other?.playing && !other.early
   if (fading) return isNow ? 'outgoing' : 'incoming'
   return isNow ? 'playing' : 'next'
 }
@@ -205,3 +218,29 @@ export function faderPosition(gainA: number, gainB: number): number {
   const b = Math.max(0, gainB)
   return a + b > 0 ? b / (a + b) : 0
 }
+
+/**
+ * What moving the crossfader to `pos` (0 = all A .. 1 = all B) does (#240):
+ * fade towards the deck that is not the playing one, by how far the fader
+ * is on its side. Null when there is no such deck.
+ */
+export function crossfadeTarget(
+  lanes: { deck: { trackId: string } | null; state: LaneState }[],
+  pos: number,
+): { trackId: string; amount: number } | null {
+  const i = lanes.findIndex((l) => l.deck && (l.state === 'early' || l.state === 'incoming' || l.state === 'next'))
+  const lane = lanes[i]
+  if (i < 0 || !lane?.deck) return null
+  const p = Math.min(1, Math.max(0, pos))
+  return { trackId: lane.deck.trackId, amount: i === 1 ? p : 1 - p }
+}
+
+/** Tempo in percent as the fader shows it: sign, one decimal. */
+export function formatTempo(pct: number, locale?: string): string {
+  const v = Math.round(pct * 10) / 10
+  const n = Math.abs(v).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n} %`
+}
+
+/** BPM after the deck's tempo change. */
+export const adjustedBpm = (bpm: number | null, tempoPct: number) => (bpm ? bpm * (1 + tempoPct / 100) : null)

@@ -29,6 +29,8 @@ pub struct Engine {
     output_error: Option<String>,
     /// Headphone cue player (#83).
     pub(crate) cue: Arc<crate::cue::CuePlayer>,
+    /// Sync locks and the deck on the headphones (`decks.rs`, #240).
+    pub(crate) dj: Mutex<crate::decks::DjState>,
     /// False for headless engines; the watchdog then leaves output alone.
     audio_enabled: bool,
     settings: Mutex<Settings>,
@@ -238,6 +240,7 @@ impl Engine {
             output: Mutex::new(out),
             output_error,
             cue: Arc::new(crate::cue::CuePlayer::new(rate, audio)),
+            dj: Default::default(),
             audio_enabled: audio,
             settings: Mutex::new(settings),
             settings_path,
@@ -1535,6 +1538,7 @@ fn spawn_control_loop(engine: Weak<Engine>) {
             loop {
                 let Some(e) = engine.upgrade() else { break };
                 e.player.tick();
+                e.decks_tick();
                 e.mic_tick();
                 if n.is_multiple_of(10) {
                     e.audio_tick();

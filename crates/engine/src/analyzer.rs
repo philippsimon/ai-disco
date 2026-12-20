@@ -144,6 +144,19 @@ pub struct DeckWave {
     /// Current volume of the deck in the mix (0..1).
     pub gain: f32,
     pub bpm: Option<f64>,
+    /// The DJ's deck controls (#240): tempo in percent, gain trim in dB.
+    pub tempo_pct: f64,
+    pub trim_db: f32,
+    /// Locked to the other deck's tempo and beats.
+    pub synced: bool,
+    /// Plays on the headphones.
+    pub cue: bool,
+    /// Started early on the idle deck, not mixed in yet.
+    pub early: bool,
+    /// An early started deck that the DJ paused.
+    pub held: bool,
+    /// YouTube song: no tempo, sync or headphones.
+    pub youtube: bool,
 }
 
 /// Both lanes: the playing (or outgoing) song and the incoming or next one.
@@ -155,6 +168,8 @@ pub struct WaveDecks {
     /// Song analysed in the background right now, and how far (0..1).
     pub analysing: Option<String>,
     pub progress: Option<f64>,
+    /// Range of the tempo controls in percent (±, #240).
+    pub tempo_range_pct: f64,
 }
 
 /// Waveform and beats of one song from point `from` on. The lanes are hex
@@ -202,7 +217,14 @@ impl Engine {
     /// The two lanes of the deck display.
     pub fn wave_decks(&self) -> WaveDecks {
         let st = self.player.state();
-        let audible = lock(self.player.mixer()).audible();
+        let (audible, running, controls) = {
+            let mix = lock(self.player.mixer());
+            let running = mix.running();
+            let ids = st.playlist.iter().map(|t| t.id.clone());
+            let controls: std::collections::HashMap<String, crate::mixer::DeckControl> =
+                ids.map(|id| (id.clone(), mix.controls(&id))).collect();
+            (mix.audible(), running, controls)
+        };
         let lane = |id: &str, pos: f64, playing: bool, gain: f32| -> Option<DeckWave> {
             let t = st
                 .playlist
@@ -215,6 +237,9 @@ impl Engine {
                 .cached_analysis(&t)
                 .or_else(|| self.lights.partial(&t.id).map(|p| p.0))
                 .and_then(|a| a.display_bpm());
+            let c = controls.get(id).copied().unwrap_or_default();
+            let run = running.iter().find(|d| d.track_id == id);
+            let (synced, cue) = self.deck_flags(id);
             Some(DeckWave {
                 track_id: t.id.clone(),
                 title: t.title.clone(),
@@ -224,6 +249,13 @@ impl Engine {
                 playing,
                 gain,
                 bpm,
+                tempo_pct: (c.tempo - 1.0) * 100.0,
+                trim_db: c.trim_db,
+                synced,
+                cue,
+                early: run.is_some_and(|d| d.early),
+                held: run.is_some_and(|d| d.held),
+                youtube: crate::youtube::video_of_track(id).is_some(),
             })
         };
         let playing = !st.paused;
@@ -240,6 +272,13 @@ impl Engine {
                 )
             }
         };
+        if next.is_none() {
+            // The next song runs early on the idle deck (#240).
+            next = running
+                .iter()
+                .find(|d| d.early)
+                .and_then(|d| lane(&d.track_id, d.position, playing && !d.held, 0.0));
+        }
         if next.is_none() {
             let after = st.current.map_or(0, |i| i + 1);
             next = st.playlist.get(after).and_then(|t| {
@@ -260,6 +299,7 @@ impl Engine {
             next,
             analysing,
             progress,
+            tempo_range_pct: self.deck_settings().tempo_range_pct,
         }
     }
 

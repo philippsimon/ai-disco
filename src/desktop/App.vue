@@ -7,7 +7,8 @@ import LibraryPanel from './components/LibraryPanel.vue'
 import PlaylistPanel from './components/PlaylistPanel.vue'
 import TransportBar from './components/TransportBar.vue'
 import WaveDecks from './components/WaveDecks.vue'
-import DeckFader from './components/DeckFader.vue'
+import DeckMixer from './components/DeckMixer.vue'
+import type { Lane } from './wave'
 import PresetBar from './components/PresetBar.vue'
 import AiPlaylistPanel from './components/AiPlaylistPanel.vue'
 import YouTubePanel from './components/YouTubePanel.vue'
@@ -44,6 +45,9 @@ const state = ref<PlayerState>({
 const view = ref<'music' | 'lights' | 'settings'>('music')
 /** Crossfader position between deck A (0) and B (1), from the waveform decks (#198). */
 const fader = ref(0)
+/** Deck lanes A/B and the tempo range, for the deck mixer (#240). */
+const lanes = ref<Lane[]>([])
+const tempoRange = ref(8)
 const section = ref<SettingsSection>('ai')
 /** First-run setup; shown until finished or skipped once. */
 const SETUP_KEY = 'ai-disco.setupDone'
@@ -219,10 +223,15 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
         @crossfade="engine.setCrossfade"
         @cues="engine.setCuePoints"
       >
-        <template #deck><DeckFader v-if="info" :position="fader" /></template>
         <template #controls><PresetBar v-if="info" /></template>
       </TransportBar>
-      <WaveDecks v-if="view === 'music' && info" class="deck-waves" @fader="(p) => (fader = p)" />
+      <DeckMixer v-if="view === 'music' && info" class="deck-mixer" :lanes="lanes" :fader="fader" :range-pct="tempoRange" :paused="state.paused" />
+      <WaveDecks
+        v-if="view === 'music' && info"
+        class="deck-waves"
+        @fader="(p) => (fader = p)"
+        @lanes="(l, r) => ((lanes = l), (tempoRange = r))"
+      />
     </section>
     <main v-if="view === 'lights'" class="lights-main">
       <LightView />
@@ -306,7 +315,7 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .lights-main { display: flex; }
 /* Deck (#193): controls column left of both waveform lanes, 1px lines instead of gaps. */
 .deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--border); border-block-end: 1px solid var(--border); }
-.deck:has(.deck-waves) { grid-template-columns: 21rem minmax(0, 1fr); }
+.deck:has(.deck-waves) { grid-template-columns: 19rem 20rem minmax(0, 1fr); }
 .deck > :deep(*) { border: 0; border-radius: 0; box-shadow: none; min-width: 0; }
 .music {
   display: grid; gap: 1px; background: var(--border);
@@ -341,7 +350,7 @@ main { flex: 1; min-height: 0; min-width: 0; }
 .tab:hover::after, .tab:focus-visible::after { opacity: 1; }
 @media (max-width: 1179px) {
   .music { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
-  .deck:has(.deck-waves) { grid-template-columns: 18rem minmax(0, 1fr); }
+  .deck:has(.deck-waves) { grid-template-columns: 17rem 18rem minmax(0, 1fr); }
 }
 @media (max-width: 819px) {
   .app { height: auto; min-height: 100vh; overflow: visible; }
