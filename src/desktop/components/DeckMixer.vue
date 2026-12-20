@@ -18,6 +18,7 @@ const props = defineProps<{
 }>()
 
 const TRIM_DB = 12
+const METER_STEPS = 12
 
 const error = ref('')
 let errorTimer: ReturnType<typeof setTimeout> | undefined
@@ -52,6 +53,8 @@ const strips = computed(() =>
       deck: d,
       tempo: (id ? tempoDrag.value[id] : undefined) ?? d?.tempoPct ?? 0,
       trim: (id ? trimDrag.value[id] : undefined) ?? d?.trimDb ?? 0,
+      /** Volume of the deck on the master (0..1). */
+      level: d && lane.state !== 'next' && lane.state !== 'early' ? d.gain : 0,
       onAir: lane.state === 'playing' || lane.state === 'outgoing' || lane.state === 'incoming',
       running: !!d && (d.early ? !d.held : (lane.state === 'playing' || lane.state === 'outgoing' || lane.state === 'incoming') && !props.paused),
     }
@@ -115,6 +118,11 @@ function releaseFader() {
 
 const fmtDb = (db: number) =>
   `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dB`
+/** Lit level LEDs: full volume at 0 dB lights all but the top two (those only with gain added). */
+const meter = (level: number, trimDb: number) => {
+  const lit = Math.round(level * 10 ** (trimDb / 20) * (METER_STEPS - 2))
+  return Array.from({ length: METER_STEPS }, (_, i) => i < lit)
+}
 const range = computed(() => Math.round(props.rangePct))
 </script>
 
@@ -175,6 +183,16 @@ const range = computed(() => Math.round(props.rangePct))
             @input="setTempo(s.deck!.trackId, Number(($event.target as HTMLInputElement).value))"
             @dblclick="s.deck && setTempo(s.deck.trackId, 0)"
           />
+          <div
+            class="meter"
+            role="meter"
+            :aria-label="t('desktop.waves.level', { deck: s.lane.letter })"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="Math.round(s.level * 100)"
+          >
+            <span v-for="(on, i) in meter(s.level, s.trim)" :key="i" :class="{ on, hot: on && i >= METER_STEPS - 4, peak: on && i >= METER_STEPS - 2 }" />
+          </div>
         </div>
         <span class="val" :class="{ synced: s.deck?.synced }">{{ formatTempo(s.tempo, locale) }}</span>
         <div class="row">
@@ -259,6 +277,12 @@ const range = computed(() => Math.round(props.rangePct))
 /* Vertical: minimum (−) at the top like DJ tempo faders. */
 /* Physical size: in vertical writing the inline size is the height. */
 .vfader { writing-mode: vertical-lr; width: 1.1rem; height: 4.4rem; margin: 0; accent-color: var(--accent-2); }
+/* Level LEDs of the deck on the master (Philipp 2026-12-20). */
+.meter { display: flex; flex-direction: column-reverse; gap: 2px; inline-size: 0.45rem; }
+.meter span { flex: 1; border-radius: 1px; background: var(--surface-3); }
+.meter span.on { background: var(--ok, #4ade9b); }
+.meter span.hot { background: #ffd166; }
+.meter span.peak { background: #ff5b6e; }
 .row { display: flex; gap: 0.25rem; }
 .strip button { padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .strip svg { inline-size: 0.9rem; block-size: 0.9rem; }

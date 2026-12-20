@@ -86,7 +86,7 @@ allows.
   owner releases by hand after testing.
 - UI style: a simple, plain style is preferred (owner's rule): flat cards,
   plain buttons and the platform's own sliders and inputs, no imitation of
-  hardware (fader caps, 3D knobs, LED meters) or decoration. UI changes still
+  hardware (fader caps, 3D knobs) or decoration; simple level LEDs are fine. UI changes still
   start with several drafts as pictures for the owner to pick from.
 - Small commits, imperative messages, no unrelated reformatting.
 
