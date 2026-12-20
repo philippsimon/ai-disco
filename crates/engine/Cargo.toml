@@ -57,3 +57,7 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"
 
 [dev-dependencies]
 tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+# MIT/Apache-2.0: lowers the CPU priority of the stem worker process (#271).
+libc = "0.2"
