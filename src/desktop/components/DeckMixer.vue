@@ -365,7 +365,7 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .main .grid { display: grid; grid-template-columns: 2.9rem 0.5rem 0.5rem; column-gap: 0.2rem; flex: 1; }
 .main.slim .grid { grid-template-columns: 0.5rem 0.5rem; block-size: 7rem; flex: none; }
 .mk { grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.mk.top { grid-row: 1 / 4; align-self: start; }
+.mk.top { grid-row: 1 / 4; align-self: start; padding-block-start: 0.2rem; }
 .mk.bottom { grid-row: 4 / -1; align-self: end; }
 .lr0, .lr1 { grid-row: 1 / -1; padding-block: 0.2rem; }
 .main:not(.slim) .lr0 { grid-column: 2; }
