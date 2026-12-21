@@ -1303,6 +1303,8 @@ export interface DeckSettings {
   mainDb: number
   /** EQ with a mid knob (three bands) instead of high and low. */
   threeBand: boolean
+  /** Filter knob of deck A / B is the stem filter (#295). */
+  stemFilter?: [boolean, boolean]
 }
 
 /** Knobs of one channel strip (#242). */
@@ -1311,8 +1313,10 @@ export interface StripParams {
   volume: number
   /** EQ in dB (−26 = band off … +6): low, mid, high. */
   eqDb: [number, number, number]
-  /** −1 low-pass … 0 off … 1 high-pass. */
+  /** −1 low-pass … 0 off … 1 high-pass; as stem filter −1 no vocals … 1 no instruments. */
   filter: number
+  /** The filter knob turns stems down instead (#295). */
+  stem?: boolean
 }
 
 /** The mixer as the desktop shows it (#242). */
@@ -1322,6 +1326,8 @@ export interface MixerStatus {
   /** The master plays on the headphones (MASTER button). */
   masterCue: boolean
   threeBand: boolean
+  /** Filter knob of deck A / B is the stem filter (#295). */
+  stemFilter?: [boolean, boolean]
   /** Output level, left and right (1 = full scale). */
   mainLevel: [number, number]
   /** Level of each running deck before its channel fader. */

@@ -1,4 +1,4 @@
-import { DEFAULT_VIEW, deckError, fmtEq, fmtFilter, isSpaceToggle, knobPos, knobValue, loadView, meterLeds } from './deckView'
+import { DEFAULT_VIEW, deckError, fmtEq, fmtFilter, fmtStemFilter, isSpaceToggle, knobPos, knobValue, loadView, meterLeds, stemLevels } from './deckView'
 
 describe('deckView', () => {
   it('loads the saved view and falls back to the defaults', () => {
@@ -37,6 +37,12 @@ describe('deckView', () => {
     expect(fmtEq(2, 'en')).toBe('+2')
     expect(fmtFilter(0.01)).toBe('0')
     expect(fmtFilter(-0.6)).toBe('LP 60')
+    expect(fmtStemFilter(0.01, 'de')).toBe('0')
+    expect(fmtStemFilter(-0.4, 'de')).toBe('−40\u00a0%')
+    expect(fmtStemFilter(1, 'de')).toBe('+100\u00a0%')
+    expect(stemLevels([true, true, true, true], { filter: -0.4, stem: true })[0]).toBeCloseTo(0.6)
+    expect(stemLevels([true, true, true, true], { filter: -0.4 })).toEqual([1, 1, 1, 1])
+    expect(stemLevels([true, false, true, true], { filter: 1, stem: true })).toEqual([1, 0, 0, 0])
     expect(fmtFilter(0.2)).toBe('HP 20')
   })
 

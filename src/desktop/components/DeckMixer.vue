@@ -10,7 +10,7 @@ import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import { approach, crossfadeTarget, crossfaderFrom, type Lane } from '../wave'
 import { crossfaderPos, mixerStatus } from '../mixerStore'
-import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, knobPos, knobValue, meterLeds } from '../deckView'
+import { deckError, EQ_MAX_DB, EQ_MIN_DB, fmtDb, fmtEq, fmtFilter, fmtStemFilter, knobPos, knobValue, meterLeds } from '../deckView'
 import Knob from './Knob.vue'
 import ViewIcon from './ViewIcon.vue'
 import TalkButton from '../../shared/TalkButton.vue'
@@ -103,6 +103,26 @@ const strips = computed(() =>
 )
 type Strip = (typeof strips.value)[number]
 
+// Filter type per deck (#295, draft A): a small menu on the FILTER label.
+const typeHeld = ref<Partial<Record<'a' | 'b', boolean>>>({})
+const laneIndex = (s: Strip) => (s.lane.key === 'b' ? 1 : 0)
+const isStem = (s: Strip) => typeHeld.value[s.lane.key as 'a' | 'b'] ?? status.value?.stemFilter?.[laneIndex(s)] ?? false
+const menuFor = ref<string | null>(null)
+function pickType(s: Strip, stem: boolean) {
+  menuFor.value = null
+  typeHeld.value = { ...typeHeld.value, [s.lane.key]: stem }
+  setTimeout(() => {
+    const { [s.lane.key as 'a' | 'b']: _, ...rest } = typeHeld.value
+    typeHeld.value = rest
+  }, 1500)
+  void run(engine.deckFilterType(laneIndex(s), stem))
+}
+function closeMenu(e: PointerEvent) {
+  if (!(e.target as Element | null)?.closest?.('.ftype')) menuFor.value = null
+}
+onMounted(() => document.addEventListener('pointerdown', closeMenu))
+onUnmounted(() => document.removeEventListener('pointerdown', closeMenu))
+
 function setStrip(s: Strip, change: Partial<StripParams>) {
   if (!s.deck) return
   const next = { ...s.strip, ...change }
@@ -161,6 +181,8 @@ function knob(s: Strip, key: KnobKey) {
     case 'gain':
       return { pos: knobPos(s.trim, -TRIM_DB, TRIM_DB), text: fmtDb(s.trim, lang), color: 'var(--text)', set: (p: number) => setTrim(s, knobValue(p, -TRIM_DB, TRIM_DB)), reset: () => setTrim(s, 0), tip: t('desktop.mixer.gainTip', { deck }) }
     case 'filter':
+      if (isStem(s))
+        return { pos: knobPos(s.strip.filter, -1, 1), text: fmtStemFilter(s.strip.filter, lang), color: 'var(--accent)', set: (p: number) => setStrip(s, { filter: Math.round(knobValue(p, -1, 1) * 100) / 100 }), reset: () => setStrip(s, { filter: 0 }), tip: t('desktop.mixer.stemTip', { deck }) }
       return { pos: knobPos(s.strip.filter, -1, 1), text: fmtFilter(s.strip.filter), color: 'var(--accent)', set: (p: number) => setStrip(s, { filter: Math.round(knobValue(p, -1, 1) * 100) / 100 }), reset: () => setStrip(s, { filter: 0 }), tip: t('desktop.mixer.filterTip', { deck }) }
     default: {
       const band = ({ low: 0, mid: 1, high: 2 } as const)[key]
@@ -275,7 +297,28 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
             <div v-if="r.kind === 'line'" class="line" :style="{ gridRow: ri + 1 }" />
             <template v-else>
               <div class="lbl" :style="{ gridRow: ri + 1 }">
-                <span class="cap">{{ CAPS[r.key]() }}</span>
+                <span v-if="r.key === 'filter'" class="ftype">
+                  <button
+                    type="button"
+                    class="cap pick"
+                    :class="{ 'has-tip': menuFor !== s.lane.key }"
+                    :aria-expanded="menuFor === s.lane.key"
+                    :data-tip="menuFor === s.lane.key ? undefined : t('desktop.mixer.filterType')"
+                    :data-testid="`filter-type-${s.lane.key}`"
+                    @click="menuFor = menuFor === s.lane.key ? null : s.lane.key"
+                  >
+                    {{ isStem(s) ? t('desktop.mixer.stem') : CAPS.filter() }} ▾
+                  </button>
+                  <span v-if="menuFor === s.lane.key" class="menu" role="menu">
+                    <button type="button" role="menuitemradio" :aria-checked="!isStem(s)" :data-testid="`filter-type-${s.lane.key}-filter`" @click="pickType(s, false)">
+                      <span class="tick">{{ isStem(s) ? '' : '✓' }}</span>{{ CAPS.filter() }} <small>{{ t('desktop.mixer.filterHint') }}</small>
+                    </button>
+                    <button type="button" role="menuitemradio" :aria-checked="isStem(s)" :data-testid="`filter-type-${s.lane.key}-stem`" @click="pickType(s, true)">
+                      <span class="tick">{{ isStem(s) ? '✓' : '' }}</span>{{ t('desktop.mixer.stem') }} <small>{{ t('desktop.mixer.stemHint') }}</small>
+                    </button>
+                  </span>
+                </span>
+                <span v-else class="cap">{{ CAPS[r.key]() }}</span>
                 <span class="num">{{ knob(s, r.key).text }}</span>
               </div>
               <span class="kcell has-tip" :style="{ gridRow: ri + 1 }" :data-tip="knob(s, r.key).tip">
@@ -435,6 +478,16 @@ const ledClass = (i: number, lit: number) => ({ on: i < lit, hot: i < lit && i >
 .strip.mirror .grid { grid-template-columns: 0.5rem 1.4rem 1.9rem minmax(2.75rem, max-content); }
 .strip:not(.slim) { padding-inline-start: 0.3rem; }
 .strip.mirror:not(.slim) { padding-inline: 0.5rem 0.3rem; }
+.ftype { position: relative; display: flex; justify-content: flex-end; }
+.mirror .ftype { justify-content: flex-start; }
+.pick { padding: 0 0.25rem; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); line-height: 1.3; }
+.menu { position: absolute; inset-block-end: calc(100% + 0.3rem); inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; gap: 0.15rem; inline-size: max-content; padding: 0.25rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px #0008; text-align: start; }
+.mirror .menu { inset-inline-end: auto; inset-inline-start: 0; }
+.menu button { display: flex; align-items: baseline; gap: 0.35rem; padding: 0.3rem 0.5rem; border: 0; border-radius: 5px; background: none; color: var(--text); font-size: 0.75rem; text-align: start; }
+.menu button[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.menu small { color: var(--muted); white-space: nowrap; }
+.menu button { white-space: nowrap; }
+.menu .tick { inline-size: 0.8rem; flex: none; }
 .lbl { grid-column: 1; display: flex; flex-direction: column; justify-content: center; text-align: end; line-height: 1.1; }
 .kcell { grid-column: 2; align-self: center; }
 /* More room between channel fader and its LEDs (Philipp 2026-12-20): the fader sits on the knob side of its column. */

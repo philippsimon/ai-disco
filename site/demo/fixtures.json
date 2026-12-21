@@ -1680,6 +1680,7 @@
     "wave_decks": {"now": {"trackId": "t2", "title": "Golden Hour Groove", "artist": "Lena & The Lights", "positionSecs": 96, "durationSecs": 251, "playing": true, "gain": 1, "bpm": 124, "key": {"camelot": "9A", "name": "Em"}, "tempoPct": 1.6, "trimDb": 0, "strip": {"volume": 0.9, "eqDb": [-4, 0, 0], "filter": 0}, "synced": false, "cue": false, "early": false, "held": false, "youtube": false, "stems": [true, true, true, true]}, "next": {"trackId": "t3", "title": "Dance Floor Fever", "artist": "Pixel Parade", "positionSecs": 22.4, "durationSecs": 208, "playing": true, "gain": 0, "bpm": 126, "key": {"camelot": "9B", "name": "G"}, "tempoPct": 0.1, "trimDb": 3, "strip": {"volume": 0.75, "eqDb": [-8, 0, 2], "filter": 0.2}, "synced": true, "cue": true, "early": true, "held": false, "youtube": false, "stems": [false, true, true, true]}, "analysing": null, "progress": null, "tempoRangePct": 8},
     "deck_settings": {"tempoRangePct": 8, "mainDb": -2, "threeBand": false},
     "deck_strip": null,
+    "deck_filter_type": null,
     "deck_cue_point": null,
     "deck_hot_cue": null,
     "deck_stem": null,

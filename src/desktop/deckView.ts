@@ -63,6 +63,23 @@ export function fmtFilter(f: number): string {
   return `${f < 0 ? 'LP' : 'HP'} ${Math.round(Math.abs(f) * 100)}`
 }
 
+/** Stem filter (#295): only the value, −100 % … +100 %. */
+export function fmtStemFilter(f: number, lang: string): string {
+  if (Math.abs(f) < 0.03) return '0'
+  const n = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(Math.round(Math.abs(f) * 100))
+  return `${f < 0 ? '−' : '+'}${n}\u00a0%`
+}
+
+/** How loud each stem plays (vocals, melody, bass, drums), 0..1: muted
+ * stems 0, and the stem filter turns vocals (left) or instruments (right)
+ * down (#295). Same rule as the engine's mixer. */
+export function stemLevels(on: readonly boolean[], strip: { filter: number; stem?: boolean } | undefined): number[] {
+  const f = strip?.stem ? Math.max(-1, Math.min(1, strip.filter)) : 0
+  const vocals = 1 + Math.min(f, 0)
+  const inst = 1 - Math.max(f, 0)
+  return [vocals, inst, inst, inst].map((g, i) => (on[i] ? g : 0))
+}
+
 /** EQ knob range (dB): left removes the band, right boosts. */
 export const EQ_MIN_DB = -26
 export const EQ_MAX_DB = 6

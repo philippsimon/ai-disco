@@ -10,6 +10,7 @@ vi.mock('../engine', () => ({
   micTalk: vi.fn(async () => undefined),
   deckTrim: vi.fn(async () => undefined),
   deckStrip: vi.fn(async () => undefined),
+  deckFilterType: vi.fn(async () => undefined),
   deckCue: vi.fn(async () => undefined),
   deckCrossfade: vi.fn(async () => undefined),
   mixerStatus: vi.fn(async () => status),
@@ -66,6 +67,23 @@ describe('DeckMixer', () => {
     await w.get('[data-testid=cue-b]').trigger('click')
     expect(engine.deckCue).toHaveBeenCalledWith('b', true)
     w.unmount()
+  })
+
+  it('picks the filter type of a deck from the menu on FILTER (#295)', async () => {
+    vi.mocked(engine.mixerStatus).mockResolvedValue({ ...status, stemFilter: [false, true] })
+    const w = mountMixer(lanes(deck('a'), 'playing', deck('b', { strip: { volume: 1, eqDb: [0, 0, 0], filter: -0.4, stem: true } }), 'next'))
+    await flushPromises()
+    expect(w.get('[data-testid=filter-type-a]').text()).toContain('Filter')
+    expect(w.get('[data-testid=filter-type-b]').text()).toContain('Stem')
+    // Stem filter: only the value.
+    expect(w.get('[data-testid=mixer-b]').text()).toContain('−40\u00a0%')
+    await w.get('[data-testid=filter-type-a]').trigger('click')
+    await w.get('[data-testid=filter-type-a-stem]').trigger('click')
+    expect(engine.deckFilterType).toHaveBeenCalledWith(0, true)
+    expect(w.find('[data-testid=filter-type-a-stem]').exists()).toBe(false)
+    expect(w.get('[data-testid=filter-type-a]').text()).toContain('Stem')
+    w.unmount()
+    vi.mocked(engine.mixerStatus).mockResolvedValue(status)
   })
 
   it('shows a mid knob only with the three-band EQ', async () => {

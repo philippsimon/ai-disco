@@ -7,6 +7,7 @@ import type { DeckWave, Stem, StemStatus } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import StemIcon from './StemIcon.vue'
+import { stemLevels } from '../deckView'
 
 const props = defineProps<{ deck: DeckWave; lane: string; small?: boolean }>()
 const emit = defineEmits<{ error: [unknown] }>()
@@ -55,6 +56,11 @@ const on = computed(() => props.deck.stems ?? [true, true, true, true])
 const ORDER: Stem[] = ['vocals', 'melody', 'bass', 'drums']
 const isOn = (s: Stem) => on.value[ORDER.indexOf(s)]
 const instrumentsOn = computed(() => isOn('melody') || isOn('bass') || isOn('drums'))
+// The stem filter (#295) fades the colours out until a stem is silent.
+const levels = computed(() => stemLevels(on.value, props.deck.strip))
+const level = (s: Stem) => levels.value[ORDER.indexOf(s)] ?? 1
+const instrumentsLevel = computed(() => Math.max(level('melody'), level('bass'), level('drums')))
+const look = (l: number) => (l > 0 && l < 1 ? { filter: `saturate(${l.toFixed(2)})` } : undefined)
 
 
 async function set(stems: Stem[], value: boolean) {
@@ -73,7 +79,8 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
     <button
       type="button"
       class="stem vocals has-tip"
-      :class="{ off: !isOn('vocals') }"
+      :class="{ off: level('vocals') === 0 }"
+      :style="look(level('vocals'))"
       :aria-pressed="isOn('vocals')"
       :aria-label="t('desktop.deck.stems.vocals')"
       :data-tip="tip(t('desktop.deck.stems.vocals'))"
@@ -87,7 +94,8 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
       <button
         type="button"
         class="stem instruments has-tip"
-        :class="{ off: !instrumentsOn }"
+        :class="{ off: instrumentsLevel === 0 }"
+        :style="look(instrumentsLevel)"
         :aria-pressed="instrumentsOn"
         :aria-label="t('desktop.deck.stems.instruments')"
         :data-tip="tip(t('desktop.deck.stems.instruments'))"
@@ -103,7 +111,8 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
         :key="s"
         type="button"
         class="stem has-tip"
-        :class="[s, { off: !isOn(s) }]"
+        :class="[s, { off: level(s) === 0 }]"
+        :style="look(level(s))"
         :aria-pressed="isOn(s)"
         :aria-label="t(`desktop.deck.stems.${s}`)"
         :data-tip="tip(t(`desktop.deck.stems.${s}`))"
