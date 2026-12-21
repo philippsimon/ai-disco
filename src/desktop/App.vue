@@ -308,8 +308,9 @@ const useAi = (newIds: string[], mode: 'replace' | 'append') => {
     <section v-if="view === 'music'" class="deck" :class="{ compact: !deckView.channels }" data-testid="deck">
       <WaveDecks
         v-if="info"
-        v-show="deckView.waves"
+        v-show="deckView.waves || !deckView.channels"
         class="deck-waves"
+        :live="deckView.waves"
         :small="deckView.small"
         :info="!deckView.channels"
         :overview="!deckView.channels && deckView.overview"
