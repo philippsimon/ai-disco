@@ -118,7 +118,8 @@
       "0.4.0": { "title": "La crew DJ al completo", "summary": "Transizioni armoniche ricche di effetti, teste mobili che puntano a bersagli, pixel mapping, pulsanti live e MIDI per il light e video jockey, mix di clip VJ con l'IA e una telecamera dal vivo." },
       "0.5.0": { "title": "Collega il tuo controller DJ", "summary": "La Hercules DJControl Inpulse 200 MK2 funziona subito: play, brano successivo e taglio sui suoi tasti, e i tuoi set di luci sui pad FX e Sampler, che si accendono mentre sono attivi. Sullo schermo entrambi i deck diventano veri player da DJ con tempo, sync, preascolto e un mixer con EQ e filtro, più una panoramica di ogni brano con gli hot cue." },
       "0.6.0": { "title": "Stem e pad per gli hot cue", "summary": "Separa ogni brano in voce, melodia, basso e batteria per deck, salta agli hot cue con i pad e controlla il nuovo mixer con l'Inpulse 200 MK2." },
-      "0.7.0": { "title": "Stem ovunque", "summary": "Pulsanti degli stem sempre visibili, un download verificato del modello degli stem e una vista dei deck che mantiene la panoramica del brano quando le forme d'onda dal vivo sono nascoste." }
+      "0.7.0": { "title": "Stem ovunque", "summary": "Pulsanti degli stem sempre visibili, un filtro degli stem sulla manopola del filtro di ogni deck e una vista dei deck che mantiene la panoramica del brano quando le forme d'onda dal vivo sono nascoste." },
+      "0.8.0": { "title": "Modelli di stem verificati", "summary": "Ogni download di un modello di stem viene controllato con un checksum fisso, anche HT-Demucs." }
     },
     "later": { "title": "Più avanti", "summary": "Servizi di streaming come Amazon Music, appena uno offrirà un’API aperta che permetta il mixaggio. Idee e richieste sono benvenute come issue su GitHub." }
   }
