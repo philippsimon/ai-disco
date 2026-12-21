@@ -5,6 +5,8 @@ import type { DeckWave } from '../../shared/types'
 
 vi.mock('../engine', () => ({
   deckStem: vi.fn(async () => undefined),
+  stemStatus: vi.fn(async () => ({ phase: 'separating', progress: 0.42, title: 'T1', error: null, ready: 0, total: 1, cacheBytes: 0, models: [] })),
+  stemSettings: vi.fn(async () => ({ enabled: true, model: 'scnet', cacheGb: 4 })),
 }))
 
 const deck = (stems: DeckWave['stems']): DeckWave => ({
@@ -66,5 +68,17 @@ describe('StemButtons', () => {
     await w.get('[data-testid=stem-a-drums]').trigger('click')
     await flushPromises()
     expect(w.emitted('error')?.[0]).toEqual(['noStems'])
+  })
+
+  it('stays visible but greyed out with the reason until the stems are ready (#273)', async () => {
+    const w = mount(StemButtons, { props: { deck: deck(null), lane: 'a' } })
+    await flushPromises()
+    const voc = w.get('[data-testid=stem-a-vocals]')
+    expect(voc.attributes('disabled')).toBeDefined()
+    expect(voc.attributes('data-tip')).toContain('42')
+    const yt = mount(StemButtons, { props: { deck: { ...deck(null), youtube: true }, lane: 'b' } })
+    expect(yt.get('[data-testid=stem-b-drums]').attributes('data-tip')).toMatch(/legal/)
+    w.unmount()
+    yt.unmount()
   })
 })

@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.6.0](https://github.com/philippsimon/ai-disco/compare/v0.5.0...v0.6.0) (2026-12-20)
+
+### Features
+
+* **engine:** separate the whole library into stems after the playlist ([#281](https://github.com/philippsimon/ai-disco/pull/281))
+* stems per deck (vocals, melody, bass, drums) ([#268](https://github.com/philippsimon/ai-disco/pull/268))
+* **desktop:** load-next button in the compact deck layout ([#267](https://github.com/philippsimon/ai-disco/pull/267))
+* play decks and mixer from the Inpulse 200 MK2 ([#266](https://github.com/philippsimon/ai-disco/pull/266))
+* hot cue pads and AI hot cues ([#265](https://github.com/philippsimon/ai-disco/pull/265))
+* **playlist:** follow the decks when the song changes ([#259](https://github.com/philippsimon/ai-disco/pull/259))
+* **site:** tour video recorded live in the app ([#252](https://github.com/philippsimon/ai-disco/pull/252))
+
+### Bug fixes
+
+* **stems:** separate a song only once, whatever model made its stems ([#293](https://github.com/philippsimon/ai-disco/pull/293))
+* **engine:** switch stems from the Inpulse 200 pads ([#294](https://github.com/philippsimon/ai-disco/pull/294))
+* **desktop:** stem buttons in their own row ([#289](https://github.com/philippsimon/ai-disco/pull/289))
+* **desktop:** icons instead of text in the top bar ([#285](https://github.com/philippsimon/ai-disco/pull/285))
+* **desktop:** side tabs reach up to the top bar in the compact layout ([#287](https://github.com/philippsimon/ai-disco/pull/287))
+* **ui:** keep hover tooltips inside the window ([#283](https://github.com/philippsimon/ai-disco/pull/283))
+* **playlists:** never drop songs when the last session is restored ([#277](https://github.com/philippsimon/ai-disco/pull/277))
+* **app:** log to ai-disco.log and save the session when the window closes ([#275](https://github.com/philippsimon/ai-disco/pull/275))
+* **engine:** separate stems in a low-priority child process ([#272](https://github.com/philippsimon/ai-disco/pull/272))
+* **decks:** crossfader like on a DJ mixer, deck letters in the playlist ([#263](https://github.com/philippsimon/ai-disco/pull/263))
+* **decks:** smooth tempo fader that stretches the waveform ([#256](https://github.com/philippsimon/ai-disco/pull/256))
+* **decks:** level meter, EQ and filter for YouTube songs ([#257](https://github.com/philippsimon/ai-disco/pull/257))
+* **playlists:** keep saving the session when Windows holds the file ([#264](https://github.com/philippsimon/ai-disco/pull/264))
+
 ## [0.5.0](https://github.com/philippsimon/ai-disco/compare/v0.4.0...v0.5.0) (2026-12-20)
 
 ### Features

@@ -682,7 +682,7 @@ const ptBR: Messages = {
         fading: "Espere a transição terminar.",
         noNext: "Não há próxima música na playlist.",
         noStems: "Os stems desta música ainda não estão prontos.",
-        youtubeStems: "Músicas do YouTube não têm stems.",
+        youtubeStems: "Por motivos legais, músicas do YouTube não podem ser separadas em stems.",
       },
     },
     mixer: {
@@ -727,6 +727,9 @@ const ptBR: Messages = {
         melody: "Melodia liga/desliga",
         bass: "Baixo liga/desliga",
         drums: "Bateria liga/desliga",
+        pending: "A análise de stems desta música ainda está em andamento",
+        running: "Analisando os stems desta música ({pct} %)",
+        off: "Os stems estão desativados nas configurações",
       },
     },
     stems: {

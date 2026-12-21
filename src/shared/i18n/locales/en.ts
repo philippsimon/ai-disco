@@ -691,7 +691,7 @@ const en = {
         fading: "Wait until the crossfade has ended.",
         noNext: "There is no next song in the playlist.",
         noStems: "The stems of this song are not ready yet.",
-        youtubeStems: "YouTube songs have no stems.",
+        youtubeStems: "For legal reasons, YouTube songs cannot be split into stems.",
       },
     },
     mixer: {
@@ -736,6 +736,9 @@ const en = {
         melody: "Melody on/off",
         bass: "Bass on/off",
         drums: "Drums on/off",
+        pending: "Stem analysis for this song is still running",
+        running: "Stem analysis for this song is running ({pct} %)",
+        off: "Stems are turned off in the settings",
       },
     },
     stems: {

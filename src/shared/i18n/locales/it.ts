@@ -682,7 +682,7 @@ const it: Messages = {
         fading: "Aspetta che la dissolvenza sia finita.",
         noNext: "Nella playlist non c'è un brano successivo.",
         noStems: "Gli stem di questo brano non sono ancora pronti.",
-        youtubeStems: "I brani di YouTube non hanno stem.",
+        youtubeStems: "Per motivi legali, i brani di YouTube non possono essere separati in stem.",
       },
     },
     mixer: {
@@ -727,6 +727,9 @@ const it: Messages = {
         melody: "Melodia on/off",
         bass: "Basso on/off",
         drums: "Batteria on/off",
+        pending: "L’analisi degli stem di questo brano è ancora in corso",
+        running: "Analisi degli stem di questo brano in corso ({pct} %)",
+        off: "Gli stem sono disattivati nelle impostazioni",
       },
     },
     stems: {

@@ -682,7 +682,7 @@ const es: Messages = {
         fading: "Espera a que termine el fundido.",
         noNext: "No hay más canciones en la lista.",
         noStems: "Los stems de esta canción aún no están listos.",
-        youtubeStems: "Las canciones de YouTube no tienen stems.",
+        youtubeStems: "Por motivos legales, las canciones de YouTube no se pueden separar en stems.",
       },
     },
     mixer: {
@@ -727,6 +727,9 @@ const es: Messages = {
         melody: "Melodía sí/no",
         bass: "Bajo sí/no",
         drums: "Batería sí/no",
+        pending: "El análisis de stems de esta canción aún está en curso",
+        running: "Analizando los stems de esta canción ({pct} %)",
+        off: "Los stems están desactivados en los ajustes",
       },
     },
     stems: {
