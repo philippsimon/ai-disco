@@ -33,8 +33,10 @@ withDefaults(
     info?: boolean
     /** Overview of the whole song under each lane (compact layout, #243). */
     overview?: boolean
+    /** Live waveforms; off keeps the deck info and the song overview (compact layout). */
+    live?: boolean
   }>(),
-  { small: false, info: false, overview: false },
+  { small: false, info: false, overview: false, live: true },
 )
 
 const emit = defineEmits<{
@@ -178,11 +180,11 @@ defineExpose({ settings })
           <span class="time">{{ formatTime(lane.deck.positionSecs) }} / {{ formatTime(lane.deck.durationSecs) }}</span>
           <StemButtons :deck="lane.deck" :lane="lane.key" small />
         </div>
-        <canvas :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
+        <canvas v-if="live" :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
         <SongOverview v-if="overview" :deck="lane.deck" big />
-        <span v-if="lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
-        <span v-else-if="!lane.deck" class="state">{{ t('desktop.waves.empty') }}</span>
-        <div v-if="i === 0" class="tools">
+        <span v-if="live && lane.deck && status(lane.deck)" class="state" role="status">{{ status(lane.deck) }}</span>
+        <span v-else-if="!lane.deck" class="state" :class="{ inline: !live }">{{ t('desktop.waves.empty') }}</span>
+        <div v-if="live && i === 0" class="tools">
           <button type="button" data-testid="wave-zoom-in" :aria-label="t('desktop.waves.zoomIn')" @click="setZoom(-1)">+</button>
           <span class="window">{{ t('desktop.waves.window', { secs: settings?.windowSecs ?? 12 }) }}</span>
           <button type="button" data-testid="wave-zoom-out" :aria-label="t('desktop.waves.zoomOut')" @click="setZoom(1)">−</button>
@@ -212,6 +214,7 @@ defineExpose({ settings })
 /* Analysis state and the zoom tools sit on the waveform, so it gets the full height. */
 .state, .tools { position: absolute; inset-block-start: 0.2rem; font-size: 0.72rem; color: var(--muted); padding: 0.05rem 0.35rem; border-radius: 5px; background: rgb(0 0 0 / 0.55); }
 .state { inset-inline-start: 0.3rem; color: var(--accent); }
+.state.inline { position: static; align-self: flex-start; background: none; padding: 0; }
 .tools { inset-inline-end: 0.3rem; display: flex; align-items: center; gap: 0.3rem; }
 .tools button { padding: 0 0.45rem; font-size: 0.75rem; line-height: 1.3; }
 .window { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: center; }

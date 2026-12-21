@@ -48,6 +48,13 @@ Split each song into vocals, melody, bass and drums per deck, jump to hot cues w
 - Issues: [#243](https://github.com/philippsimon/ai-disco/issues/243), [#244](https://github.com/philippsimon/ai-disco/issues/244), [#245](https://github.com/philippsimon/ai-disco/issues/245), [#251](https://github.com/philippsimon/ai-disco/issues/251), [#253](https://github.com/philippsimon/ai-disco/issues/253), [#254](https://github.com/philippsimon/ai-disco/issues/254), [#255](https://github.com/philippsimon/ai-disco/issues/255), [#258](https://github.com/philippsimon/ai-disco/issues/258), [#261](https://github.com/philippsimon/ai-disco/issues/261), [#262](https://github.com/philippsimon/ai-disco/issues/262), [#279](https://github.com/philippsimon/ai-disco/issues/279)
 - Milestone: [v0.6.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.6.0)
 
+## v0.7.0: Stems everywhere
+
+Stem buttons that are always there, a verified stem model download and a deck view that keeps the song overview when the live waves are hidden.
+
+- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270), [#273](https://github.com/philippsimon/ai-disco/issues/273), [#280](https://github.com/philippsimon/ai-disco/issues/280)
+- Milestone: [v0.7.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.7.0)
+
 ## Later
 
 Streaming services such as Amazon Music, as soon as one offers an open API that allows mixing. Ideas and wishes are welcome as GitHub issues.

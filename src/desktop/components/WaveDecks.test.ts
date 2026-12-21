@@ -1,5 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import WaveDecks from './WaveDecks.vue'
+import SongOverview from './SongOverview.vue'
 import * as engine from '../engine'
 
 const deck = (trackId: string, title: string, playing: boolean) => ({
@@ -49,6 +50,16 @@ describe('WaveDecks', () => {
     expect(w.text()).not.toContain('Neon Skyline')
     expect(w.text()).toContain('Analysing 40 %')
     expect(engine.waveform).toHaveBeenCalledWith('a', 0)
+    w.unmount()
+  })
+
+  it('keeps deck info and song overview when the live waves are hidden (#280)', async () => {
+    const w = mount(WaveDecks, { props: { live: false, info: true, overview: true } })
+    await flushPromises()
+    expect(w.findAll('canvas.wave')).toHaveLength(0)
+    expect(w.find('[data-testid=wave-zoom-in]').exists()).toBe(false)
+    expect(w.text()).toContain('Neon Skyline')
+    expect(w.findAllComponents(SongOverview)).toHaveLength(2)
     w.unmount()
   })
 
