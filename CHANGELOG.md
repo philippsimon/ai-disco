@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/philippsimon/ai-disco/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+### Features
+
+* **library:** library tab with folder tree, stem model column and right-click re-split ([#299](https://github.com/philippsimon/ai-disco/pull/299))
+
+### Bug fixes
+
+* **desktop:** always show the stem buttons, greyed out until ready ([#296](https://github.com/philippsimon/ai-disco/pull/296))
+
 ## [0.6.0](https://github.com/philippsimon/ai-disco/compare/v0.5.0...v0.6.0) (2026-12-20)
 
 ### Features
