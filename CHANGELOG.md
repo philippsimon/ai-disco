@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/philippsimon/ai-disco/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+### Features
+
+* stem filter on the filter knob of each deck ([#298](https://github.com/philippsimon/ai-disco/pull/298))
+* **library:** library tab with folder tree, stem model column and right-click re-split ([#299](https://github.com/philippsimon/ai-disco/pull/299))
+
+### Bug fixes
+
+* **ui:** keep the song overview when the live waves are hidden ([#282](https://github.com/philippsimon/ai-disco/pull/282))
+* **desktop:** always show the stem buttons, greyed out until ready ([#296](https://github.com/philippsimon/ai-disco/pull/296))
+
+### Documentation
+
+* release 0.7.0 with the stem filter, pinned checksums in 0.8.0 ([#302](https://github.com/philippsimon/ai-disco/pull/302))
+
 ## [0.6.0](https://github.com/philippsimon/ai-disco/compare/v0.5.0...v0.6.0) (2026-12-20)
 
 ### Features
