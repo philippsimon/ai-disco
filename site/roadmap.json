@@ -46,9 +46,16 @@
     {
       "version": "0.7.0",
       "title": "Stems everywhere",
-      "summary": "Stem buttons that are always there, a verified stem model download and a deck view that keeps the song overview when the live waves are hidden.",
+      "summary": "Stem buttons that are always there, a stem filter on each deck's filter knob and a deck view that keeps the song overview when the live waves are hidden.",
       "features": [],
-      "issues": [270, 273, 280]
+      "issues": [273, 280, 295, 301]
+    },
+    {
+      "version": "0.8.0",
+      "title": "Verified stem models",
+      "summary": "Every stem model download is checked against a pinned checksum, HT-Demucs included.",
+      "features": [],
+      "issues": [270]
     }
   ],
   "later": {
