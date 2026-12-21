@@ -470,6 +470,15 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "desktop-library-tab",
+      "page": "index.html",
+      "viewport": "desktop",
+      "steps": [
+        { "click": "[data-testid=open-library]" },
+        { "waitMs": 400 }
+      ]
     }
   ],
   "video": {

@@ -163,6 +163,24 @@ fn library_get(engine: Eng) -> Vec<Track> {
     engine.library()
 }
 
+/// Splits a library song again with another stem model (#291).
+#[tauri::command(async)]
+fn stems_request(
+    engine: Eng,
+    track_id: String,
+    model: ai_disco_engine::stems::models::ModelId,
+) -> Result<(), String> {
+    engine.request_stems(&track_id, model)
+}
+
+/// Stem model and tempo per library song, for the library tab (#291).
+#[tauri::command(async)]
+fn library_songs(
+    engine: Eng,
+) -> std::collections::HashMap<String, ai_disco_engine::libview::LibrarySong> {
+    engine.library_songs()
+}
+
 #[tauri::command(async)]
 fn playlist_set(engine: Eng, ids: Vec<String>) {
     let tracks = engine.tracks_by_id(&ids);
@@ -1521,6 +1539,8 @@ pub fn run() {
             audio_error,
             library_scan,
             library_get,
+            library_songs,
+            stems_request,
             library_status,
             library_set_settings,
             updates_settings,

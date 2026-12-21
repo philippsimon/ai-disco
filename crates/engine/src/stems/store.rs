@@ -86,6 +86,15 @@ impl StemStore {
         self.dir.join(format!("{hash}.{}.stemwave", model.key()))
     }
 
+    /// Removes the song's stems of every model but `keep`: the DJ split it
+    /// again with another model (#291).
+    pub fn remove_others(&self, hash: &str, keep: ModelId) {
+        for m in ModelId::ALL.into_iter().filter(|&m| m != keep) {
+            let _ = std::fs::remove_file(self.path(hash, m));
+            let _ = std::fs::remove_file(self.wave_path(hash, m));
+        }
+    }
+
     /// Stores the peak lanes of the four stems (vocals, melody, bass,
     /// drums; one byte per waveform point) for the coloured waveforms.
     pub fn put_waves(

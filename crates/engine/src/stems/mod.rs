@@ -152,6 +152,10 @@ struct State {
     phase: StemPhase,
     progress: f64,
     title: Option<String>,
+    /// Track id of the song being separated.
+    separating: Option<String>,
+    /// Songs the DJ asked to split with a given model, oldest first (#291).
+    requests: VecDeque<(String, ModelId)>,
     error: Option<String>,
     failed_at: Option<Instant>,
     /// Songs that cannot be separated (decoding or the model failed).
@@ -166,7 +170,7 @@ struct State {
 pub struct Stems {
     /// Models and ONNX Runtime; `None` in tests without a settings folder.
     models_dir: Option<PathBuf>,
-    store: Option<StemStore>,
+    pub(crate) store: Option<StemStore>,
     state: Mutex<State>,
 }
 
@@ -203,12 +207,14 @@ impl Stems {
         st.phase = phase;
         st.progress = progress;
         st.title = title;
+        st.separating = None;
     }
 
     fn fail(&self, error: String) {
         tracing::warn!("stems: {error}");
         let mut st = lock(&self.state);
         st.phase = StemPhase::Error;
+        st.separating = None;
         st.error = Some(error);
         st.failed_at = Some(Instant::now());
     }
@@ -399,6 +405,19 @@ impl Engine {
                 return false;
             }
         }
+        // Songs the DJ asked to split again with another model come first.
+        let request = lock(&stems.state).requests.pop_front();
+        if let Some((id, model)) = request {
+            let Some(track) = self.tracks_by_id(std::slice::from_ref(&id)).pop() else {
+                return true;
+            };
+            let Some(hash) = crate::waveform::content_hash(&track.path) else {
+                return true;
+            };
+            let s = StemSettings { model, ..s };
+            self.separate_song(&track, &hash, false, false, true, &s);
+            return true;
+        }
         for (track, urgent) in self.stem_candidates() {
             if lock(&stems.state)
                 .failed
@@ -425,7 +444,7 @@ impl Engine {
                 }
                 continue;
             }
-            self.separate_song(&track, &hash, urgent, false, &s);
+            self.separate_song(&track, &hash, urgent, false, false, &s);
             return true;
         }
         self.stem_library_step(&store, &s)
@@ -437,7 +456,7 @@ impl Engine {
     fn stem_library_step(self: &Arc<Self>, store: &StemStore, s: &StemSettings) -> bool {
         match self.next_library_song(store, s) {
             Some((track, hash)) => {
-                self.separate_song(&track, &hash, false, true, s);
+                self.separate_song(&track, &hash, false, true, false, s);
                 true
             }
             None => {
@@ -480,6 +499,7 @@ impl Engine {
         hash: &str,
         urgent: bool,
         library: bool,
+        asked: bool,
         s: &StemSettings,
     ) {
         let stems = self.stems.clone();
@@ -496,12 +516,13 @@ impl Engine {
         } else {
             HashSet::new()
         };
-        // Stop when the DJ turns stems off or picks another model.
+        // Stop when the DJ turns stems off or picks another model (unless
+        // the DJ asked for this model for this song).
         let go_on = move || {
             weak.upgrade().is_some_and(|e| {
                 let now = e.settings().stems;
                 now.enabled
-                    && now.model == model
+                    && (asked || now.model == model)
                     && (!library
                         || e.player
                             .state()
@@ -519,6 +540,7 @@ impl Engine {
             Err(e) => return stems.fail(format!("download: {e}")),
         };
         stems.set_phase(StemPhase::Separating, 0.0, Some(track.title.clone()));
+        lock(&stems.state).separating = Some(track.id.clone());
         let (stereo, rate) = match crate::decode::decode_native(&track.path, |_, _| go_on()) {
             Ok(d) => d,
             Err(crate::Error::Cancelled) => return stems.set_phase(StemPhase::Idle, 0.0, None),
@@ -599,8 +621,65 @@ impl Engine {
             if let Err(e) = store.put_waves(hash, model, &waves) {
                 tracing::warn!("stems: cannot store the stem waves: {e}");
             }
+            if asked {
+                // The new stems replace the song's old ones.
+                store.remove_others(hash, model);
+                lock(&stems.state).decoded.retain(|(id, _)| *id != track.id);
+            }
         }
         stems.set_phase(StemPhase::Idle, 0.0, None);
+    }
+}
+
+/// Stems of a library song for the library view (#291).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SongStems {
+    /// The model whose stems are cached (the chosen one first).
+    pub model: Option<ModelId>,
+    /// 0..1 while the song is being separated.
+    pub separating: Option<f64>,
+    /// The model the DJ asked to split the song with, while it waits.
+    pub queued: Option<ModelId>,
+}
+
+impl Engine {
+    /// Stems of a song: which model separated it, or how far it is.
+    pub fn song_stems(&self, track: &Track) -> SongStems {
+        let st = lock(&self.stems.state);
+        let separating =
+            (st.separating.as_deref() == Some(track.id.as_str())).then_some(st.progress);
+        let queued = st
+            .requests
+            .iter()
+            .find(|(id, _)| *id == track.id)
+            .map(|(_, m)| *m);
+        drop(st);
+        let model = match &self.stems.store {
+            Some(store) if !crate::youtube::is_youtube(track) => {
+                crate::waveform::content_hash(&track.path)
+                    .and_then(|h| store.model_of(&h, self.settings().stems.model))
+            }
+            _ => None,
+        };
+        SongStems {
+            model,
+            separating,
+            queued,
+        }
+    }
+
+    /// Splits a song again with `model` (right-click in the library tab,
+    /// #291); its new stems replace the old ones.
+    pub fn request_stems(&self, track_id: &str, model: ModelId) -> Result<(), String> {
+        if crate::youtube::video_of_track(track_id).is_some() {
+            return Err("YouTube songs have no stems".into());
+        }
+        let mut st = lock(&self.stems.state);
+        st.failed.remove(&(track_id.to_string(), model));
+        st.requests.retain(|(id, _)| id != track_id);
+        st.requests.push_back((track_id.to_string(), model));
+        Ok(())
     }
 }
 

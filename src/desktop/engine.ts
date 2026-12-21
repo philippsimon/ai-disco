@@ -4,6 +4,8 @@ import { t } from '../shared/i18n'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
+  LibrarySong,
+  StemModel,
   DeckSettings,
   MixerStatus,
   Stem,
@@ -112,6 +114,8 @@ export async function pickFolder(): Promise<string | null> {
 
 export const scanLibrary = (dir: string) => invoke<Track[]>('library_scan', { dir })
 export const getLibrary = () => invoke<Track[]>('library_get')
+export const librarySongs = () => invoke<Record<string, LibrarySong>>('library_songs')
+export const requestStems = (trackId: string, model: StemModel) => invoke<void>('stems_request', { trackId, model })
 export const libraryStatus = () => invoke<LibraryStatus>('library_status')
 export const setLibrarySettings = (settings: LibrarySettings) => invoke<void>('library_set_settings', { settings })
 /** Fires when watched folders changed or metadata was found. */

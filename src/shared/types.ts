@@ -1423,3 +1423,16 @@ export interface StemStatus {
   cacheBytes: number
   models: StemModelStatus[]
 }
+
+/** Stems and tempo of a library song for the library tab (#291). */
+export interface LibrarySong {
+  stems: {
+    /** Model whose stems are cached, null without stems. */
+    model: StemModel | null
+    /** 0..1 while the song is being split. */
+    separating: number | null
+    /** Model the DJ asked to split the song with, while it waits. */
+    queued: StemModel | null
+  }
+  bpm: number | null
+}

@@ -416,6 +416,19 @@
       "version": "0.1.0"
     },
     "audio_error": null,
+    "library_songs": {
+      "t1": { "stems": { "model": "scnet", "separating": null, "queued": null }, "bpm": 124 },
+      "t2": { "stems": { "model": "scnetLarge", "separating": null, "queued": null }, "bpm": 118 },
+      "t3": { "stems": { "model": "scnet", "separating": null, "queued": null }, "bpm": 126 },
+      "t4": { "stems": { "model": null, "separating": 0.4, "queued": null }, "bpm": 122 },
+      "t5": { "stems": { "model": "demucs", "separating": null, "queued": null }, "bpm": 120 },
+      "t6": { "stems": { "model": "scnet", "separating": null, "queued": null }, "bpm": 128 },
+      "t7": { "stems": { "model": null, "separating": null, "queued": null }, "bpm": 125 },
+      "t8": { "stems": { "model": "scnet", "separating": null, "queued": null }, "bpm": 72 },
+      "t9": { "stems": { "model": null, "separating": null, "queued": null }, "bpm": 128 },
+      "t10": { "stems": { "model": "scnetLarge", "separating": null, "queued": null }, "bpm": 98 }
+    },
+    "stems_request": null,
     "library_get": [
       {
         "id": "t1",
