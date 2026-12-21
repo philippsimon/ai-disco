@@ -649,7 +649,7 @@ const fr: Messages = {
         fading: "Attends la fin du fondu enchaîné.",
         noNext: "Il n'y a plus de morceau dans la playlist.",
         noStems: "Les stems de ce morceau ne sont pas encore prêts.",
-        youtubeStems: "Les morceaux YouTube n'ont pas de stems.",
+        youtubeStems: "Pour des raisons juridiques, les morceaux YouTube ne peuvent pas être séparés en stems.",
       },
     },
     mixer: {
@@ -694,6 +694,9 @@ const fr: Messages = {
         melody: "Mélodie on/off",
         bass: "Basse on/off",
         drums: "Batterie on/off",
+        pending: "L’analyse des stems de ce morceau est encore en cours",
+        running: "Analyse des stems de ce morceau en cours ({pct} %)",
+        off: "Les stems sont désactivés dans les réglages",
       },
     },
     stems: {

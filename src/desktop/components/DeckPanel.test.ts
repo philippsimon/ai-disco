@@ -158,7 +158,8 @@ describe('DeckPanel', () => {
     expect(w.get('.controls').find('[data-testid^=stem-]').exists()).toBe(false)
     expect(w.get('.controls').find('[data-testid=pad-a-1]').exists()).toBe(true)
     expect(row.element.previousElementSibling?.classList.contains('controls')).toBe(true)
+    // Without stems yet: still there, but greyed out (#273).
     const none = mountPanel(lane('a', deck('a'), 'playing'))
-    expect(none.find('.stem-row').exists()).toBe(false)
+    expect(none.get('[data-testid=stem-a-vocals]').attributes('disabled')).toBeDefined()
   })
 })

@@ -2,14 +2,54 @@
 // Stem buttons of a deck (#244, layout A6): vocals, then the framed
 // instruments group (its head switches melody, bass and drums together).
 // The button's look shows on/off; the tooltip only names the action.
-import { computed } from 'vue'
-import type { DeckWave, Stem } from '../../shared/types'
-import { t } from '../../shared/i18n'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import type { DeckWave, Stem, StemStatus } from '../../shared/types'
+import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
 import StemIcon from './StemIcon.vue'
 
-const props = defineProps<{ deck: DeckWave; lane: string }>()
+const props = defineProps<{ deck: DeckWave; lane: string; small?: boolean }>()
 const emit = defineEmits<{ error: [unknown] }>()
+
+// Always shown (Philipp 2026-12-20, #273): greyed out with the reason as
+// tooltip until the song's stems are ready.
+const ready = computed(() => !!props.deck.stems)
+const status = ref<StemStatus | null>(null)
+const enabled = ref(true)
+let timer: ReturnType<typeof setInterval> | undefined
+async function poll() {
+  try {
+    const [st, set] = await Promise.all([engine.stemStatus(), engine.stemSettings()])
+    status.value = st
+    enabled.value = set.enabled
+  } catch {
+    status.value = null
+  }
+}
+watch(
+  ready,
+  (r) => {
+    clearInterval(timer)
+    timer = undefined
+    if (!r && !props.deck.youtube) {
+      void poll()
+      timer = setInterval(poll, 2000)
+    }
+  },
+  { immediate: true },
+)
+onUnmounted(() => clearInterval(timer))
+const pct = (p: number) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }).format(p * 100)
+const why = computed(() => {
+  if (ready.value) return null
+  if (props.deck.youtube) return t('desktop.decks.errors.youtubeStems')
+  if (!enabled.value) return t('desktop.deck.stems.off')
+  const st = status.value
+  if (st?.phase === 'unavailable') return t('desktop.stems.unavailable')
+  if (st?.phase === 'separating' && st.title === props.deck.title) return t('desktop.deck.stems.running', { pct: pct(st.progress) })
+  return t('desktop.deck.stems.pending')
+})
+const tip = (name: string) => why.value ?? name
 
 const on = computed(() => props.deck.stems ?? [true, true, true, true])
 const ORDER: Stem[] = ['vocals', 'melody', 'bass', 'drums']
@@ -29,14 +69,15 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
 </script>
 
 <template>
-  <div class="stems" data-testid="stems">
+  <div class="stems" :class="{ pending: !ready, small }" data-testid="stems">
     <button
       type="button"
       class="stem vocals has-tip"
       :class="{ off: !isOn('vocals') }"
       :aria-pressed="isOn('vocals')"
       :aria-label="t('desktop.deck.stems.vocals')"
-      :data-tip="t('desktop.deck.stems.vocals')"
+      :data-tip="tip(t('desktop.deck.stems.vocals'))"
+      :disabled="!ready"
       :data-testid="`stem-${lane}-vocals`"
       @click="toggle('vocals')"
     >
@@ -49,7 +90,8 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
         :class="{ off: !instrumentsOn }"
         :aria-pressed="instrumentsOn"
         :aria-label="t('desktop.deck.stems.instruments')"
-        :data-tip="t('desktop.deck.stems.instruments')"
+        :data-tip="tip(t('desktop.deck.stems.instruments'))"
+        :disabled="!ready"
         :data-testid="`stem-${lane}-instruments`"
         @click="toggleInstruments"
       >
@@ -64,7 +106,8 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
         :class="[s, { off: !isOn(s) }]"
         :aria-pressed="isOn(s)"
         :aria-label="t(`desktop.deck.stems.${s}`)"
-        :data-tip="t(`desktop.deck.stems.${s}`)"
+        :data-tip="tip(t(`desktop.deck.stems.${s}`))"
+        :disabled="!ready"
         :data-testid="`stem-${lane}-${s}`"
         @click="toggle(s)"
       >
@@ -85,4 +128,12 @@ const toggleInstruments = () => set(['melody', 'bass', 'drums'], !instrumentsOn.
 .stem.bass { --c: var(--stem-bass); }
 .stem.drums { --c: var(--stem-drums); }
 .stem.off { border-color: var(--border); color: var(--muted); background: var(--surface-2); }
+/* Not ready yet: grey and faint, the tooltip says why. */
+.pending .stem { border-color: var(--border); color: var(--muted); background: var(--surface-2); opacity: 0.5; cursor: help; }
+.pending .stem:disabled { pointer-events: auto; }
+.small { gap: 0.2rem; }
+.small .group { padding: 0.05rem; gap: 0.1rem; border-radius: 6px; }
+.small .sep { block-size: 1rem; }
+.small .stem { inline-size: 1.5rem; block-size: 1.3rem; border-radius: 5px; }
+.small .stem :deep(svg) { inline-size: 0.85rem; block-size: 0.85rem; }
 </style>

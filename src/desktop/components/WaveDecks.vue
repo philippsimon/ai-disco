@@ -10,6 +10,7 @@ import { formatTime } from '../../shared/format'
 import * as engine from '../engine'
 import { waveStore } from '../waveStore'
 import SongOverview from './SongOverview.vue'
+import StemButtons from './StemButtons.vue'
 import { mixerStatus } from '../mixerStore'
 import { adjustedBpm, assignDecks, drawLane, faderPosition, laneState, livePosition, loadWave, needsMore, needsStems, songWindow, zoom, type DeckSlots, type Lane } from '../wave'
 
@@ -177,6 +178,7 @@ defineExpose({ settings })
           <span v-if="lane.deck.key" class="fig"><small>{{ t('desktop.deck.key') }}</small><b>{{ lane.deck.key.camelot }}</b></span>
           <span class="fig"><small>{{ t('desktop.deck.rest') }}</small><b>−{{ formatTime(Math.max(0, lane.deck.durationSecs - lane.deck.positionSecs)) }}</b></span>
           <span class="time">{{ formatTime(lane.deck.positionSecs) }} / {{ formatTime(lane.deck.durationSecs) }}</span>
+          <StemButtons :deck="lane.deck" :lane="lane.key" small />
         </div>
         <canvas v-if="live" :ref="(el) => (canvases[i] = el as HTMLCanvasElement | null)" class="wave" aria-hidden="true" />
         <SongOverview v-if="overview" :deck="lane.deck" big />
@@ -203,6 +205,7 @@ defineExpose({ settings })
 .fig small { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .fig b { color: var(--text); font-variant-numeric: tabular-nums; }
 .fig b.synced { color: var(--accent-2); }
+.info .stems { align-self: center; }
 .info .time { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
 .info ~ .tools { display: none; }
 .letter { flex: none; font-weight: 800; font-size: 0.72rem; border-radius: 4px; padding: 0 0.35rem; background: var(--surface-3); color: var(--muted); }
