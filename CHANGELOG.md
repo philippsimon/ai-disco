@@ -4,6 +4,7 @@
 
 ### Features
 
+* stem filter on the filter knob of each deck ([#298](https://github.com/philippsimon/ai-disco/pull/298))
 * **library:** library tab with folder tree, stem model column and right-click re-split ([#299](https://github.com/philippsimon/ai-disco/pull/299))
 
 ### Bug fixes
