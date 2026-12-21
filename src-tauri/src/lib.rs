@@ -1026,6 +1026,12 @@ fn deck_strip(engine: Eng, track_id: String, strip: ai_disco_engine::strip::Stri
     engine.deck_strip(&track_id, strip)
 }
 
+/// Filter type of deck `lane` (0 = A, 1 = B): stem filter or low/high-pass (#295).
+#[tauri::command(async)]
+fn deck_filter_type(engine: Eng, lane: usize, stem: bool) {
+    engine.deck_filter_type(lane, stem)
+}
+
 #[tauri::command(async)]
 fn deck_cue_point(engine: Eng, track_id: String) -> Result<(), String> {
     engine
@@ -1580,6 +1586,7 @@ pub fn run() {
             deck_tempo,
             deck_trim,
             deck_strip,
+            deck_filter_type,
             deck_cue_point,
             deck_hot_cue,
             deck_stem,

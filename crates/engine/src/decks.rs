@@ -24,6 +24,8 @@ pub struct DeckSettings {
     pub main_db: f32,
     /// EQ with a mid knob (three bands) instead of high and low (#242).
     pub three_band: bool,
+    /// The filter knob of deck A / B is the stem filter (#295).
+    pub stem_filter: [bool; 2],
 }
 
 /// Main volume range in dB.
@@ -39,6 +41,8 @@ pub struct MixerStatus {
     /// The master plays on the headphones (MASTER button).
     pub master_cue: bool,
     pub three_band: bool,
+    /// Filter knob of deck A / B is the stem filter (#295).
+    pub stem_filter: [bool; 2],
     /// Output level, left and right (1.0 = full scale).
     pub main_level: [f32; 2],
     /// Level of each running deck before its channel fader.
@@ -71,6 +75,7 @@ impl Default for DeckSettings {
             tempo_range_pct: DEFAULT_TEMPO_RANGE_PCT,
             main_db: 0.0,
             three_band: false,
+            stem_filter: [false; 2],
         }
     }
 }
@@ -354,6 +359,7 @@ impl Engine {
             phones_db: s.cue.volume_db,
             master_cue: self.cue.master_on(),
             three_band: s.decks.three_band,
+            stem_filter: s.decks.stem_filter,
             main_level,
             decks: mix
                 .running()
@@ -482,6 +488,33 @@ impl Engine {
                 Ok(())
             }
             None => Ok(()),
+        }
+    }
+
+    /// Picks the filter type of deck `lane` (0 = A, 1 = B): the stem
+    /// filter or the usual low/high-pass filter (#295).
+    pub fn deck_filter_type(&self, lane: usize, stem: bool) {
+        let mut s = self.deck_settings();
+        if let Some(x) = s.stem_filter.get_mut(lane) {
+            *x = stem;
+        }
+        self.set_deck_settings(s);
+        self.apply_filter_types();
+    }
+
+    /// Gives the songs on decks A and B the filter type of their deck
+    /// (control loop), so a new song on a deck keeps the deck's choice.
+    pub fn apply_filter_types(&self) {
+        let types = self.settings().decks.stem_filter;
+        let lanes = lock(&self.dj).lanes.clone();
+        let mut mix = lock(self.player.mixer());
+        for (lane, stem) in lanes.iter().zip(types) {
+            let Some(id) = lane else { continue };
+            let mut c = mix.controls(id);
+            if c.strip.stem != stem {
+                c.strip.stem = stem;
+                mix.set_controls(id, c);
+            }
         }
     }
 
@@ -826,6 +859,27 @@ pub(crate) mod tests {
         let mut mix = lock(e.player.mixer());
         let mut buf = vec![0.0; 2 * (mix.rate as f64 * secs) as usize];
         mix.render(&mut buf);
+    }
+
+    #[test]
+    fn each_deck_keeps_its_filter_type() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
+        let (a, b) = (tone(dir.path(), "a", 20.0), tone(dir.path(), "b", 20.0));
+        e.player.set_playlist(vec![a, b]);
+        e.player
+            .switch_to(0, crate::player::Transition::Cut)
+            .unwrap();
+        wait_for(|| !lock(e.player.mixer()).running().is_empty());
+        assert_eq!(e.wave_decks().lanes, [Some("a".into()), Some("b".into())]);
+        e.deck_filter_type(1, true);
+        let stem = |id: &str| lock(e.player.mixer()).controls(id).strip.stem;
+        assert!(!stem("a") && stem("b"));
+        assert_eq!(e.deck_settings().stem_filter, [false, true]);
+        // A knob move from the screen that forgets the type keeps it.
+        e.deck_strip("b", crate::strip::StripParams::default());
+        e.apply_filter_types();
+        assert!(stem("b"));
     }
 
     #[test]

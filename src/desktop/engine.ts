@@ -389,6 +389,8 @@ export const deckTrim = (trackId: string, db: number) => invoke<void>('deck_trim
 export const deckSync = (trackId: string, on: boolean) => invoke<void>('deck_sync', { trackId, on })
 /** EQ, filter and channel fader of a deck (#242). */
 export const deckStrip = (trackId: string, strip: StripParams) => invoke<void>('deck_strip', { trackId, strip })
+/** Filter type of deck A (0) or B (1): stem filter or low/high-pass (#295). */
+export const deckFilterType = (lane: number, stem: boolean) => invoke<void>('deck_filter_type', { lane, stem })
 /** The deck's CUE button: back to the song's start, waiting there. */
 export const deckCuePoint = (trackId: string) => invoke<void>('deck_cue_point', { trackId })
 export const deckHotCue = (trackId: string, n: number) =>

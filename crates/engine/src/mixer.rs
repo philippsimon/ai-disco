@@ -116,8 +116,8 @@ impl Deck {
         };
         let step = 100.0 / rate.max(1) as f32;
         let mut all_on = true;
-        for (g, on) in self.stem_gain.iter_mut().zip(self.stems_on) {
-            let target = if on { 1.0 } else { 0.0 };
+        let targets = self.stem_targets();
+        for (g, target) in self.stem_gain.iter_mut().zip(targets) {
             if *g != target {
                 *g += (target - *g).clamp(-step, step);
             }
@@ -137,6 +137,12 @@ impl Deck {
         (out[0], out[1])
     }
 
+    /// Gain each stem glides to: muted stems 0; the stem filter (#295)
+    /// turns the vocals down to the left and the instruments to the right.
+    fn stem_targets(&self) -> [f32; 4] {
+        stem_targets(self.stems_on, &self.strip.params())
+    }
+
     /// Frames the deck advances per output frame.
     pub fn rate(&self) -> f64 {
         self.speed * self.tempo * (1.0 + self.bend)
@@ -148,6 +154,24 @@ impl Deck {
             .map(|p| p.frames().saturating_sub(self.position))
             .unwrap_or(0)
     }
+}
+
+/// Stem gains for the mute buttons `on` and the stem filter of `p`.
+pub fn stem_targets(on: [bool; 4], p: &StripParams) -> [f32; 4] {
+    let f = if p.stem {
+        p.filter.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
+    let vocals = 1.0 + f.min(0.0);
+    let instruments = 1.0 - f.max(0.0);
+    let mut out = [vocals, instruments, instruments, instruments];
+    for (g, on) in out.iter_mut().zip(on) {
+        if !on {
+            *g = 0.0;
+        }
+    }
+    out
 }
 
 /// How two songs are mixed (#105).
@@ -589,7 +613,7 @@ impl Mixer {
         d.strip.jump(c.strip, self.three_band);
         d.fader = c.strip.fader_gain();
         d.stems_on = c.stems;
-        d.stem_gain = c.stems.map(|on| if on { 1.0 } else { 0.0 });
+        d.stem_gain = stem_targets(c.stems, &c.strip);
         d
     }
 
@@ -1734,6 +1758,24 @@ mod tests {
         // Gliding, never a jump.
         assert!(out[0] > 0.97 && out[2] < out[0]);
         assert!((out[2 * 99] - 0.501).abs() < 0.01, "{}", out[2 * 99]);
+    }
+
+    #[test]
+    fn the_stem_filter_turns_vocals_or_instruments_down() {
+        let p = |filter: f32, stem: bool| StripParams {
+            filter,
+            stem,
+            ..Default::default()
+        };
+        assert_eq!(stem_targets([true; 4], &p(-0.4, false)), [1.0; 4]);
+        let left = stem_targets([true; 4], &p(-0.4, true));
+        assert!((left[0] - 0.6).abs() < 1e-6 && left[1..] == [1.0; 3]);
+        assert_eq!(stem_targets([true; 4], &p(1.0, true)), [1.0, 0.0, 0.0, 0.0]);
+        // A muted stem stays muted.
+        assert_eq!(
+            stem_targets([false, true, true, true], &p(0.5, true)),
+            [0.0, 0.5, 0.5, 0.5]
+        );
     }
 
     #[test]
