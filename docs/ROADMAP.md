@@ -50,10 +50,17 @@ Split each song into vocals, melody, bass and drums per deck, jump to hot cues w
 
 ## v0.7.0: Stems everywhere
 
-Stem buttons that are always there, a verified stem model download and a deck view that keeps the song overview when the live waves are hidden.
+Stem buttons that are always there, a stem filter on each deck's filter knob and a deck view that keeps the song overview when the live waves are hidden.
 
-- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270), [#273](https://github.com/philippsimon/ai-disco/issues/273), [#280](https://github.com/philippsimon/ai-disco/issues/280)
+- Issues: [#273](https://github.com/philippsimon/ai-disco/issues/273), [#280](https://github.com/philippsimon/ai-disco/issues/280), [#295](https://github.com/philippsimon/ai-disco/issues/295), [#301](https://github.com/philippsimon/ai-disco/issues/301)
 - Milestone: [v0.7.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.7.0)
+
+## v0.8.0: Verified stem models
+
+Every stem model download is checked against a pinned checksum, HT-Demucs included.
+
+- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270)
+- Milestone: [v0.8.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.8.0)
 
 ## Later
 
