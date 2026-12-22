@@ -342,8 +342,9 @@ impl Engine {
         if crate::youtube::video_of_track(track_id).is_some() {
             return Err(crate::decks::DeckError::YouTubeStems);
         }
+        let cached = self.has_cached_stems(track_id);
         let mut mix = lock(self.player.mixer());
-        if !on && !mix.has_stems(track_id) {
+        if !on && !mix.has_stems(track_id) && !cached {
             return Err(crate::decks::DeckError::NoStems);
         }
         let mut c = mix.controls(track_id);
@@ -352,11 +353,76 @@ impl Engine {
         Ok(())
     }
 
-    /// The deck's stem buttons: `None` while the song has no stems.
+    /// The deck's stem buttons: `None` while the song has no stems. A
+    /// song whose stems are in the cache counts too, also before its deck
+    /// plays (the next song) or while they are decoded.
     pub(crate) fn deck_stems(&self, track_id: &str) -> Option<[bool; 4]> {
-        let mix = lock(self.player.mixer());
-        mix.has_stems(track_id)
-            .then(|| mix.controls(track_id).stems)
+        let loaded = lock(self.player.mixer()).has_stems(track_id);
+        (loaded || self.has_cached_stems(track_id))
+            .then(|| lock(self.player.mixer()).controls(track_id).stems)
+    }
+
+    /// True when the stems of the song are in the cache (any model).
+    fn has_cached_stems(&self, track_id: &str) -> bool {
+        let Some(store) = &self.stems.store else {
+            return false;
+        };
+        self.tracks_by_id(&[track_id.to_string()])
+            .first()
+            .filter(|t| !crate::youtube::is_youtube(t))
+            .and_then(|t| crate::waveform::content_hash(&t.path))
+            .is_some_and(|h| store.model_of(&h, self.stem_settings().model).is_some())
+    }
+
+    /// Decodes the cached stems of the songs on the decks and the next one
+    /// (own thread, so a long separation never keeps a deck without its
+    /// stems). False when there was nothing to do.
+    pub(crate) fn stem_decode_step(&self) -> bool {
+        let s = self.stem_settings();
+        let Some(store) = self.stems.store.clone() else {
+            return false;
+        };
+        if !s.enabled {
+            return false;
+        }
+        for track in self.urgent_tracks() {
+            if crate::youtube::is_youtube(&track) || self.stems.decoded(&track.id).is_some() {
+                continue;
+            }
+            let Some(hash) = crate::waveform::content_hash(&track.path) else {
+                continue;
+            };
+            let Some(model) = store.model_of(&hash, s.model) else {
+                continue;
+            };
+            match store.get(&hash, model) {
+                Some(st) => {
+                    let pcm = Arc::new(to_deck_rate(st, store::RATE, self.rate));
+                    self.stems.keep_decoded(&track.id, pcm);
+                }
+                None => {
+                    let _ = std::fs::remove_file(store.path(&hash, model));
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    /// A song on a deck (or next) still needs separating: a job for
+    /// another song gives way to it.
+    fn urgent_needs_stems(&self, except: &str, model: ModelId) -> bool {
+        let Some(store) = &self.stems.store else {
+            return false;
+        };
+        let failed = lock(&self.stems.state).failed.clone();
+        self.urgent_tracks().iter().any(|t| {
+            t.id != except
+                && !crate::youtube::is_youtube(t)
+                && !failed.contains(&(t.id.clone(), model))
+                && crate::waveform::content_hash(&t.path)
+                    .is_some_and(|h| store.model_of(&h, model).is_none())
+        })
     }
 
     /// Hands decoded stems to the decks that wait for them (control loop).
@@ -429,19 +495,8 @@ impl Engine {
                 continue;
             };
             // Stems of any model count: a song is separated only once (#290).
-            if let Some(model) = store.model_of(&hash, s.model) {
-                if urgent && stems.decoded(&track.id).is_none() {
-                    match store.get(&hash, model) {
-                        Some(st) => {
-                            let pcm = Arc::new(to_deck_rate(st, store::RATE, self.rate));
-                            stems.keep_decoded(&track.id, pcm);
-                            return true;
-                        }
-                        None => {
-                            let _ = std::fs::remove_file(store.path(&hash, model));
-                        }
-                    }
-                }
+            // Cached stems of the decks are decoded by `stem_decode_step`.
+            if store.model_of(&hash, s.model).is_some() {
                 continue;
             }
             self.separate_song(&track, &hash, urgent, false, false, &s);
@@ -517,12 +572,15 @@ impl Engine {
             HashSet::new()
         };
         // Stop when the DJ turns stems off or picks another model (unless
-        // the DJ asked for this model for this song).
+        // the DJ asked for this model for this song). A song that is not on
+        // a deck gives way when a deck's song still needs its stems.
+        let id = track.id.clone();
         let go_on = move || {
             weak.upgrade().is_some_and(|e| {
                 let now = e.settings().stems;
                 now.enabled
                     && (asked || now.model == model)
+                    && (urgent || !e.urgent_needs_stems(&id, now.model))
                     && (!library
                         || e.player
                             .state()
@@ -723,6 +781,20 @@ fn to_deck_rate(st: [Vec<f32>; store::STORED], from: u32, to: u32) -> StemPcm {
 
 /// Starts the stems worker; it ends with the engine.
 pub(crate) fn spawn_worker(engine: Weak<Engine>) {
+    let decoder = engine.clone();
+    let spawned = std::thread::Builder::new()
+        .name("stem-decode".into())
+        .spawn(move || loop {
+            let Some(e) = decoder.upgrade() else { return };
+            let worked = e.stem_decode_step();
+            drop(e);
+            if !worked {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::warn!("cannot start the stems decoder: {e}");
+    }
     let spawned = std::thread::Builder::new()
         .name("stem-separation".into())
         .spawn(move || loop {
@@ -758,7 +830,7 @@ pub(crate) mod tests {
                 u64::MAX,
             )
             .unwrap();
-        assert!(e.stem_step());
+        assert!(e.stem_decode_step());
         e.attach_stems();
     }
     use crate::decks::tests::{tone, wait_for};
@@ -890,8 +962,12 @@ pub(crate) mod tests {
             ..Default::default()
         });
         assert!(!e.stem_step());
+        assert!(!e.stem_decode_step());
         e.set_stem_settings(StemSettings::default());
-        assert!(e.stem_step(), "decodes the cached stems of the deck");
+        // Cached stems already count before they are decoded (#305).
+        assert_eq!(e.deck_stems("a"), Some([true; 4]));
+        assert!(e.stem_decode_step(), "decodes the cached stems of the deck");
+        assert!(!e.stem_decode_step());
         e.attach_stems();
         assert_eq!(e.deck_stems("a"), Some([true; 4]));
         e.deck_stem("a", Stem::Drums, false).unwrap();
