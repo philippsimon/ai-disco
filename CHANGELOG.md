@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/philippsimon/ai-disco/compare/v0.7.0...v0.7.1) (2026-12-22)
+
+### Bug fixes
+
+* **engine:** decks get their cached stems at once ([#307](https://github.com/philippsimon/ai-disco/pull/307))
+* headphones hear the deck's gain, EQ, filter and stems ([#311](https://github.com/philippsimon/ai-disco/pull/311))
+* SYNC lines up bars, downbeat on downbeat ([#309](https://github.com/philippsimon/ai-disco/pull/309))
+
 ## [0.7.0](https://github.com/philippsimon/ai-disco/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 ### Features
