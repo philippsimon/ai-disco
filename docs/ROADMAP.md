@@ -59,7 +59,7 @@ Stem buttons that are always there, a stem filter on each deck's filter knob and
 
 Every stem model download is checked against a pinned checksum, HT-Demucs included.
 
-- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270)
+- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270), [#303](https://github.com/philippsimon/ai-disco/issues/303), [#304](https://github.com/philippsimon/ai-disco/issues/304), [#310](https://github.com/philippsimon/ai-disco/issues/310)
 - Milestone: [v0.8.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.8.0)
 
 ## Later
