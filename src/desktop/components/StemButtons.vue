@@ -47,6 +47,7 @@ const why = computed(() => {
   if (!enabled.value) return t('desktop.deck.stems.off')
   const st = status.value
   if (st?.phase === 'unavailable') return t('desktop.stems.unavailable')
+  if (st?.phase === 'error') return t('desktop.stems.failed', { error: st.error ?? '' })
   if (st?.phase === 'separating' && st.title === props.deck.title) return t('desktop.deck.stems.running', { pct: pct(st.progress) })
   return t('desktop.deck.stems.pending')
 })
