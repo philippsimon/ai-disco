@@ -17,7 +17,7 @@ use crate::llm::{Effort, Llm, Prompt};
 
 /// Bump when the prompt or the candidate rules change: older answers are
 /// asked again.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 const SYSTEM: &str = "You are an experienced club and wedding DJ. You set hot cues on songs: \
 places to jump to while mixing. Cue 1 is fixed at the end of the intro. Pick the three best \

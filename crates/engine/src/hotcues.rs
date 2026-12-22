@@ -15,22 +15,27 @@ const MIN_GAP: f64 = 8.0;
 /// (Philipp 2026-12-20).
 pub type HotCues = [Option<f64>; HOT_CUES];
 
-/// Cue 1: where the intro ends (or the first part change after the start),
-/// on its downbeat, if it lies inside the song.
+/// Cue 1: where the intro ends, on its downbeat. When that does not lie
+/// inside the playable song (no intro, or the DJ's start point comes after
+/// it), the first part change after the start point (#299: cue 1 is set
+/// whenever later cues are).
 fn first_cue(a: &Analysis) -> Option<f64> {
     let end = a.cue_out.unwrap_or(a.duration);
-    a.sections
+    let inside = |t: &f64| *t > a.cue_in && *t < end - MIN_GAP;
+    let intro = a
+        .sections
         .iter()
         .find(|s| s.kind == SectionKind::Intro)
-        .map(|s| s.end)
-        .or_else(|| {
-            a.sections
-                .iter()
-                .map(|s| s.start)
-                .find(|&t| t > a.cue_in + 1.0)
-        })
-        .map(|t| snap_to(&a.downbeats, t))
-        .filter(|&t| t > a.cue_in && t < end - MIN_GAP)
+        .map(|s| snap_to(&a.downbeats, s.end))
+        .filter(inside);
+    intro.or_else(|| {
+        a.sections
+            .iter()
+            .map(|s| s.start)
+            .filter(|&t| t > a.cue_in + 1.0)
+            .map(|t| snap_to(&a.downbeats, t))
+            .find(inside)
+    })
 }
 
 /// Whether `t` may become cue 2-4: inside the song, after cue 1 and away
@@ -213,8 +218,8 @@ mod tests {
 
     #[test]
     fn cues_never_come_before_cue_one() {
-        // The DJ's start point lies after the intro: no cue 1, and the
-        // other cues stay in song order instead of moving into slot 1.
+        // The DJ's start point lies after the intro: cue 1 is the first
+        // part change after it (#306), the others follow in song order.
         let mut a = song(&[
             (0.0, 15.1, SectionKind::Intro),
             (15.1, 45.0, SectionKind::Verse),
@@ -222,7 +227,7 @@ mod tests {
             (75.0, 200.0, SectionKind::Verse),
         ]);
         a.cue_in = 30.0;
-        assert_eq!(hot_cues(&a), [None, Some(44.0), Some(74.0), None]);
+        assert_eq!(hot_cues(&a), [Some(44.0), Some(74.0), None, None]);
         // Only one later part: cues 3 and 4 stay empty.
         let b = song(&[
             (0.0, 60.0, SectionKind::Intro),
