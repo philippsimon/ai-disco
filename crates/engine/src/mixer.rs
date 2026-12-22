@@ -584,6 +584,15 @@ impl Mixer {
             .collect()
     }
 
+    /// Separated stems of the deck playing `track_id` (#244).
+    pub fn deck_stems(&self, track_id: &str) -> Option<Arc<crate::stems::StemPcm>> {
+        self.decks
+            .iter()
+            .chain(self.pending.as_ref().map(|p| &p.deck))
+            .find(|d| d.track_id.as_deref() == Some(track_id))
+            .and_then(|d| d.stems.clone())
+    }
+
     /// True when the deck of `track_id` plays with stems (#244).
     pub fn has_stems(&self, track_id: &str) -> bool {
         self.decks
