@@ -4,6 +4,7 @@
 
 ### Bug fixes
 
+* **engine:** decks get their cached stems at once ([#307](https://github.com/philippsimon/ai-disco/pull/307))
 * headphones hear the deck's gain, EQ, filter and stems ([#311](https://github.com/philippsimon/ai-disco/pull/311))
 * SYNC lines up bars, downbeat on downbeat ([#309](https://github.com/philippsimon/ai-disco/pull/309))
 
