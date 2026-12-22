@@ -4,6 +4,7 @@
 
 ### Bug fixes
 
+* headphones hear the deck's gain, EQ, filter and stems ([#311](https://github.com/philippsimon/ai-disco/pull/311))
 * SYNC lines up bars, downbeat on downbeat ([#309](https://github.com/philippsimon/ai-disco/pull/309))
 
 ## [0.7.0](https://github.com/philippsimon/ai-disco/compare/v0.6.0...v0.7.0) (2026-12-21)
