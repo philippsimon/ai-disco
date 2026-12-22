@@ -144,13 +144,14 @@ impl CuePlayer {
     }
 
     /// Plays an already decoded deck on the headphones from `from` seconds
-    /// at `rate` (#240); [`CuePlayer::follow_step`] keeps it in time.
+    /// the way the deck sounds (#240, #310); [`CuePlayer::follow_step`]
+    /// keeps it in time.
     pub fn follow(
         &self,
         track: Track,
         pcm: Arc<crate::decode::Pcm>,
         from: f64,
-        rate: f64,
+        sound: &DeckSound,
         settings: &CueSettings,
     ) -> Result<(), CueError> {
         let device = settings.device.clone().ok_or(CueError::NoDevice)?;
@@ -172,35 +173,20 @@ impl CuePlayer {
         m.paused = false;
         m.play_now(track.id.clone(), pcm);
         m.seek(from);
-        m.set_controls(
-            &track.id,
-            crate::mixer::DeckControl {
-                tempo: rate,
-                trim_db: 0.0,
-                ..Default::default()
-            },
-        );
+        sound.apply(&mut m, &track.id);
         Ok(())
     }
 
-    /// Keeps the followed deck in time: same tempo, paused with it, and
-    /// moved when it is more than 40 ms off.
-    pub fn follow_step(&self, track_id: &str, position: f64, rate: f64, paused: bool) {
+    /// Keeps the followed deck in time and sounding like the deck: same
+    /// tempo, gain, EQ, filter and stems, paused with it, and moved when it
+    /// is more than 40 ms off.
+    pub fn follow_step(&self, track_id: &str, position: f64, sound: &DeckSound, paused: bool) {
         let mut m = lock(&self.mixer);
         if m.active_deck().track_id.as_deref() != Some(track_id) {
             return;
         }
         m.paused = paused;
-        if (m.active_deck().tempo - rate).abs() > 1e-6 {
-            m.set_controls(
-                track_id,
-                crate::mixer::DeckControl {
-                    tempo: rate,
-                    trim_db: 0.0,
-                    ..Default::default()
-                },
-            );
-        }
+        sound.apply(&mut m, track_id);
         if (m.position_secs() - position).abs() > 0.04 {
             m.seek(position);
         }
@@ -295,8 +281,46 @@ impl CuePlayer {
     }
 
     #[cfg(test)]
-    fn mixer(&self) -> &Arc<Mutex<Mixer>> {
+    pub(crate) fn mixer(&self) -> &Arc<Mutex<Mixer>> {
         &self.mixer
+    }
+}
+
+/// How a deck sounds, for the headphones that follow it (#310): its
+/// tempo (as `rate`), gain, EQ, filter and stems, independent of the
+/// crossfader. The channel fader is left out (pre-fader listening).
+#[derive(Clone)]
+pub struct DeckSound {
+    pub control: crate::mixer::DeckControl,
+    pub three_band: bool,
+    pub stems: Option<Arc<crate::stems::StemPcm>>,
+}
+
+impl DeckSound {
+    /// The sound of the deck playing `track_id` at `rate` on `mix`.
+    pub fn of(mix: &Mixer, track_id: &str, rate: f64) -> Self {
+        let mut control = mix.controls(track_id);
+        control.tempo = rate;
+        control.strip.volume = 1.0;
+        Self {
+            control,
+            three_band: mix.three_band(),
+            stems: mix.deck_stems(track_id),
+        }
+    }
+
+    fn apply(&self, m: &mut Mixer, track_id: &str) {
+        if m.three_band() != self.three_band {
+            m.set_three_band(self.three_band);
+        }
+        if let Some(st) = &self.stems {
+            if !m.has_stems(track_id) {
+                m.attach_stems(track_id, st);
+            }
+        }
+        if m.controls(track_id) != self.control {
+            m.set_controls(track_id, self.control);
+        }
     }
 }
 
@@ -383,6 +407,41 @@ impl Engine {
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn headphones_take_the_decks_stems_and_knobs() {
+        let pcm = Arc::new(crate::decode::Pcm {
+            rate: 100,
+            samples: vec![0.5; 2_000],
+        });
+        let mut deck = Mixer::new(100);
+        deck.play_now("a".into(), pcm.clone());
+        deck.attach_stems(
+            "a",
+            &Arc::new(crate::stems::StemPcm {
+                vocals: vec![0.1; 2_000],
+                drums: vec![0.1; 2_000],
+                bass: vec![0.1; 2_000],
+            }),
+        );
+        deck.set_three_band(true);
+        let mut c = deck.controls("a");
+        c.stems = [false, true, true, true];
+        c.strip.volume = 0.0;
+        c.strip.eq_db = [0.0, -6.0, 0.0];
+        deck.set_controls("a", c);
+        let sound = DeckSound::of(&deck, "a", 1.04);
+
+        let mut phones = Mixer::new(100);
+        phones.play_now("a".into(), pcm);
+        sound.apply(&mut phones, "a");
+        assert!(phones.has_stems("a") && phones.three_band());
+        let p = phones.controls("a");
+        assert_eq!(p.stems, [false, true, true, true]);
+        assert_eq!(p.strip.eq_db, [0.0, -6.0, 0.0]);
+        assert_eq!(p.strip.volume, 1.0, "the channel fader stays out");
+        assert!((p.tempo - 1.04).abs() < 1e-9);
+    }
 
     fn wav(dir: &std::path::Path) -> Track {
         let path = dir.join("tone.wav");

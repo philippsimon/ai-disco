@@ -673,16 +673,17 @@ impl Engine {
         }
         let (running, audio) = {
             let mix = lock(self.player.mixer());
-            (
-                mix.running().into_iter().find(|d| d.track_id == track_id),
-                mix.deck_audio(track_id),
-            )
+            let d = mix.running().into_iter().find(|d| d.track_id == track_id);
+            let sound = d
+                .as_ref()
+                .map(|d| crate::cue::DeckSound::of(&mix, track_id, d.rate));
+            (d.zip(sound), mix.deck_audio(track_id))
         };
         match (running, audio) {
-            (Some(d), Some((pcm, _))) => {
+            (Some((d, sound)), Some((pcm, _))) => {
                 let track = self.cue_track_by_id(track_id)?;
                 self.cue
-                    .follow(track, pcm, d.position, d.rate, &self.settings().cue)?;
+                    .follow(track, pcm, d.position, &sound, &self.settings().cue)?;
             }
             _ => {
                 let from = self.track_hints(track_id).cue_in;
@@ -768,11 +769,15 @@ impl Engine {
         let (deck, paused) = {
             let mix = lock(self.player.mixer());
             let deck = mix.running().into_iter().find(|d| d.track_id == cue);
+            let deck = deck.map(|d| {
+                let sound = crate::cue::DeckSound::of(&mix, &cue, d.rate);
+                (d, sound)
+            });
             (deck, mix.paused)
         };
-        let Some(d) = deck else { return };
+        let Some((d, sound)) = deck else { return };
         self.cue
-            .follow_step(&cue, d.position, d.rate, paused || d.held);
+            .follow_step(&cue, d.position, &sound, paused || d.held);
     }
 }
 
@@ -1015,6 +1020,29 @@ pub(crate) mod tests {
         e.decks_tick();
         let pos = early().unwrap().position;
         assert!((e.cue.status().position_secs - pos).abs() < 0.05);
+        // The headphones hear the deck's gain, EQ and filter, not its
+        // channel fader (#310).
+        let cue_control = || lock(e.cue.mixer()).controls("b");
+        assert_eq!(cue_control().trim_db, -TRIM_RANGE_DB);
+        e.deck_trim("b", 4.0);
+        let strip = crate::strip::StripParams {
+            volume: 0.2,
+            eq_db: [-8.0, 0.0, 3.0],
+            filter: -0.4,
+            stem: false,
+        };
+        e.deck_strip("b", strip);
+        e.decks_tick();
+        let c = cue_control();
+        assert_eq!(c.trim_db, 4.0);
+        assert_eq!(
+            c.strip,
+            crate::strip::StripParams {
+                volume: 1.0,
+                ..strip
+            }
+        );
+        assert!((c.tempo - early().unwrap().rate).abs() < 1e-9);
 
         // Pause the early deck, then mix it in by hand.
         e.deck_play("b", false).unwrap();
