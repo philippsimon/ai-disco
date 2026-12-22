@@ -55,7 +55,7 @@
       "title": "Verified stem models",
       "summary": "Every stem model download is checked against a pinned checksum, HT-Demucs included.",
       "features": [],
-      "issues": [270]
+      "issues": [270, 303, 304, 310]
     }
   ],
   "later": {

@@ -238,6 +238,23 @@ pub fn phase_offset(me: &Analysis, me_pos: f64, other: &Analysis, other_pos: f64
     Some(d * 60.0 / me.tempo_at(me_pos).max(1.0))
 }
 
+/// Seconds (of the song on deck `me`) to move it so its bars fall on the
+/// bars of `other`: downbeat on downbeat (#303). Within half a bar; `None`
+/// when a song has no downbeats or the bars have different lengths.
+pub fn bar_offset(me: &Analysis, me_pos: f64, other: &Analysis, other_pos: f64) -> Option<f64> {
+    let (pm, len) = me.bar_beat_at(me_pos)?;
+    let (po, other_len) = other.bar_beat_at(other_pos)?;
+    if len != other_len {
+        return None;
+    }
+    let len = len as f64;
+    let mut d = (po - pm).rem_euclid(len);
+    if d > len / 2.0 {
+        d -= len;
+    }
+    Some(d * 60.0 / me.tempo_at(me_pos).max(1.0))
+}
+
 impl Engine {
     pub fn deck_settings(&self) -> DeckSettings {
         self.settings().decks
@@ -433,11 +450,31 @@ impl Engine {
         let Some(me) = me.filter(|d| !d.held) else {
             return Ok(());
         };
-        let Some(delta) = phase_offset(&a_me, me.position, &a_other, other.position) else {
+        // Same tempo (not half or double time): the bars line up too, so
+        // downbeat falls on downbeat (#303). Only a deck that is not heard
+        // jumps whole beats; a deck on the master keeps its bar and the
+        // silent partner jumps instead.
+        let straight = (ratio * a_me.tempo_at(me_pos) - target).abs() < 1e-6 * target;
+        if straight && me.on_air && other.early && !other.held {
+            if let Some(d) = bar_offset(&a_other, other.position, &a_me, me.position) {
+                if d.abs() > PHASE_JUMP_SECS {
+                    mix.seek_track(&other.track_id, other.position + d);
+                    mix.set_bend(&other.track_id, 0.0);
+                    mix.set_bend(track_id, 0.0);
+                    return Ok(());
+                }
+            }
+        }
+        let bars = (straight && !me.on_air)
+            .then(|| bar_offset(&a_me, me.position, &a_other, other.position))
+            .flatten();
+        let Some(delta) =
+            bars.or_else(|| phase_offset(&a_me, me.position, &a_other, other.position))
+        else {
             mix.set_bend(track_id, 0.0);
             return Ok(());
         };
-        if me.early && delta.abs() > PHASE_JUMP_SECS {
+        if (me.early || !me.on_air) && delta.abs() > PHASE_JUMP_SECS {
             mix.seek_track(track_id, me.position + delta);
             mix.set_bend(track_id, 0.0);
         } else if delta.abs() > PHASE_OK_SECS {
@@ -757,6 +794,49 @@ pub(crate) mod tests {
         }
     }
 
+    /// A beat grid whose bars start on beat `first_down` (#303).
+    fn bars(bpm: f64, offset: f64, secs: f64, first_down: usize) -> Analysis {
+        let mut a = grid(bpm, offset, secs);
+        a.downbeats = a
+            .beats
+            .iter()
+            .skip(first_down)
+            .step_by(4)
+            .copied()
+            .collect();
+        a
+    }
+
+    #[test]
+    fn bar_beat_counts_from_the_downbeat() {
+        let a = bars(120.0, 0.0, 60.0, 1);
+        // Beat 20 (10 s) is the fourth beat of the bar that starts on beat 17.
+        let (pos, len) = a.bar_beat_at(10.25).unwrap();
+        assert_eq!(len, 4);
+        assert!((pos - 3.5).abs() < 1e-9, "{pos}");
+        // Before the first downbeat the bar is counted back from it.
+        let (pos, _) = a.bar_beat_at(0.0).unwrap();
+        assert!((pos - 3.0).abs() < 1e-9, "{pos}");
+        assert_eq!(grid(120.0, 0.0, 60.0).bar_beat_at(10.0), None);
+    }
+
+    #[test]
+    fn bar_offset_puts_downbeat_on_downbeat() {
+        let a = bars(120.0, 0.0, 60.0, 0);
+        let b = bars(120.0, 0.0, 60.0, 1);
+        // In phase by beat, but b's bar starts one beat later: a moves one
+        // beat back (closer than three ahead).
+        assert!(phase_offset(&a, 10.0, &b, 10.0).unwrap().abs() < 1e-9);
+        let d = bar_offset(&a, 10.0, &b, 10.0).unwrap();
+        assert!((d - (-0.5)).abs() < 1e-9, "{d}");
+        assert!(bar_offset(&a, 10.0 + d, &b, 10.0).unwrap().abs() < 1e-9);
+        // Half a beat off plus two beats.
+        let c = bars(120.0, 0.25, 60.0, 2);
+        let d = bar_offset(&a, 10.0, &c, 10.0).unwrap();
+        assert!(bar_offset(&a, 10.0 + d, &c, 10.0).unwrap().abs() < 1e-9);
+        assert!(phase_offset(&a, 10.0 + d, &c, 10.0).unwrap().abs() < 1e-9);
+    }
+
     #[test]
     fn songs_keep_their_deck() {
         let none = [None, None];
@@ -1046,8 +1126,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let e = Arc::new(Engine::headless(Some(dir.path().join("settings.json"))));
         let (a, b) = (tone(dir.path(), "a", 30.0), tone(dir.path(), "b", 30.0));
-        e.lights.store_analysis(&a, grid(124.0, 0.0, 30.0), true);
-        e.lights.store_analysis(&b, grid(122.0, 0.13, 30.0), true);
+        e.lights.store_analysis(&a, bars(124.0, 0.0, 30.0, 0), true);
+        e.lights
+            .store_analysis(&b, bars(122.0, 0.13, 30.0, 2), true);
         e.player.set_playlist(vec![a, b]);
         e.player
             .switch_to(0, crate::player::Transition::Cut)
@@ -1075,6 +1156,15 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert!(off.abs() < 0.01, "{off}");
+        // And the bars: downbeat on downbeat (#303).
+        let bar = bar_offset(
+            &e.deck_beats("b").unwrap(),
+            db.position,
+            &e.deck_beats("a").unwrap(),
+            da.position,
+        )
+        .unwrap();
+        assert!(bar.abs() < 0.01, "{bar}");
         // Moving the tempo by hand ends the sync.
         e.deck_tempo("b", 0.0).unwrap();
         assert_eq!(e.deck_flags("b"), (false, false));

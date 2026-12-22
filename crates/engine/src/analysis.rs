@@ -122,6 +122,40 @@ impl Analysis {
         self.sections.iter().find(|s| t >= s.start && t < s.end)
     }
 
+    /// Where `t` is in its bar, counted in beats from the bar's downbeat
+    /// (with the fraction of the current beat), and the beats of that bar.
+    /// `None` without downbeats (#303).
+    pub fn bar_beat_at(&self, t: f64) -> Option<(f64, usize)> {
+        let (i, frac) = self.beat_at(t)?;
+        // Beat index of every downbeat.
+        let starts: Vec<usize> = self
+            .downbeats
+            .iter()
+            .map(|d| self.beats.partition_point(|b| *b < d - 1e-6))
+            .collect();
+        let k = starts.partition_point(|j| *j <= i);
+        let bar_len = |a: usize, b: usize| b.saturating_sub(a).max(1);
+        let (start, len) = match (k.checked_sub(1).and_then(|k| starts.get(k)), starts.get(k)) {
+            (Some(&a), Some(&b)) => (a, bar_len(a, b)),
+            (Some(&a), None) => {
+                // After the last downbeat: the bar before tells its length.
+                let len = k
+                    .checked_sub(2)
+                    .and_then(|p| starts.get(p))
+                    .map_or(4, |&p| bar_len(p, a));
+                (a, len)
+            }
+            (None, Some(&b)) => {
+                // Before the first downbeat: count back from it.
+                let len = starts.get(1).map_or(4, |&n| bar_len(b, n));
+                let pos = (len - (b - i) % len) % len;
+                return Some((pos as f64 + frac, len));
+            }
+            (None, None) => return None,
+        };
+        Some(((i - start) as f64 + frac, len))
+    }
+
     /// True when beat `i` is a downbeat (first beat of a bar).
     pub fn is_downbeat(&self, i: usize) -> bool {
         self.beats
