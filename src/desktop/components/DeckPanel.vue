@@ -96,6 +96,12 @@ async function sendTempo() {
   tempoBusy = false
 }
 const range = computed(() => Math.round(props.rangePct))
+/** Fill of the tempo fader from 0 in the middle to the fader (#304): ends in percent from the top. */
+const tempoFill = computed(() => {
+  const r = props.rangePct > 0 ? props.rangePct : 1
+  const at = Math.min(100, Math.max(0, ((tempo.value + r) / (2 * r)) * 100))
+  return { '--from': String(Math.min(50, at) / 100), '--to': String(Math.max(50, at) / 100) }
+})
 
 function sync() {
   const d = deck.value
@@ -256,6 +262,7 @@ function loadNext() {
         :max="rangePct"
         step="0.1"
         :value="tempo"
+        :style="tempoFill"
         :disabled="!deck || deck.youtube"
         :aria-label="t('desktop.decks.tempoOf', { deck: lane.letter })"
         :aria-valuetext="formatTempo(tempo, locale)"
@@ -325,7 +332,24 @@ function loadNext() {
 .end { font-variant-numeric: tabular-nums; }
 /* Vertical tempo fader: minus at the top like on DJ players. */
 /* Physical size: in vertical writing the inline size is the height. */
-.vfader { writing-mode: vertical-lr; flex: 1 1 0; width: 1.1rem; height: auto; min-height: 4rem; margin: 0; accent-color: var(--accent-2); }
+.vfader {
+  --thumb: 0.85rem;
+  --fill: var(--accent-2);
+  --track: color-mix(in srgb, #fff 22%, var(--surface-3));
+  writing-mode: vertical-lr; flex: 1 1 0; width: 1.1rem; height: auto; min-height: 4rem; margin: 0;
+  appearance: none; cursor: pointer;
+  /* Plain track, filled from 0 in the middle to the fader: up for minus, down for plus. */
+  background: linear-gradient(to bottom,
+      var(--track) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from, 0.5)),
+      var(--fill) 0 calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to, 0.5)),
+      var(--track) 0)
+    center / 0.3rem 100% no-repeat;
+}
+.vfader::-webkit-slider-runnable-track { background: none; }
+.vfader::-webkit-slider-thumb { appearance: none; inline-size: var(--thumb); block-size: var(--thumb); border-radius: 50%; background: var(--fill); border: 0; }
+.vfader::-moz-range-track { background: none; }
+.vfader::-moz-range-thumb { inline-size: var(--thumb); block-size: var(--thumb); border-radius: 50%; background: var(--fill); border: 0; }
+.vfader:disabled { --fill: var(--muted); cursor: default; }
 .val { font-size: 0.7rem; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .deck-panel.compact { grid-template-columns: 3.4rem; padding-inline: 0.35rem; }
 .compact .vfader { min-height: 6rem; }
