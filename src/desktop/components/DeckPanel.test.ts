@@ -50,6 +50,14 @@ describe('DeckPanel', () => {
     expect(w.text()).toContain('−2:50')
   })
 
+  it('fills the tempo fader from 0 in the middle to the fader (#304)', () => {
+    const style = (pct: number) => mountPanel(lane('a', deck('a', { tempoPct: pct }), 'playing')).get('[data-testid=tempo-a]').attributes('style')
+    // Plus fills down from the middle, minus up to the middle.
+    expect(style(4)).toContain('--from: 0.5; --to: 0.75')
+    expect(style(-4)).toContain('--from: 0.25; --to: 0.5')
+    expect(style(0)).toContain('--from: 0.5; --to: 0.5')
+  })
+
   it('sets tempo and sync; CUE is hidden for now', async () => {
     const w = mountPanel(lane('b', deck('b', { playing: false, gain: 0 }), 'next'))
     const tempo = w.get('[data-testid=tempo-b]')
