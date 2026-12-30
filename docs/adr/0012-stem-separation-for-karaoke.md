@@ -1,6 +1,6 @@
 # 0012. Stem separation (DJ stems and karaoke)
 
-- Status: Accepted (C: SCNet ahead of play, SCNet-large and HT-Demucs selectable)
+- Status: Accepted (C: SCNet ahead of play, SCNet-large and HT-Demucs selectable; Stem Fission on GPUs, see amendment)
 - Date: 2026-12-20 (first written 2026-12-19, deferred, reopened for #244)
 - Deciders: Philipp (owner)
 
@@ -226,6 +226,27 @@ ready. The spike described under Recommendation comes first; swapping SCNet
 for HT-Demucs still needs the owner's OK. This replaces the deferral of
 2026-12-19.
 
+## Amendment 2026-12-30: Stem Fission on the GPU (#319)
+
+The owner asked for Meta's Stem Fission and chose to offer it **only on
+computers with a suitable GPU**.
+
+- Model: `v1-Small` (444 M parameters, 1.8 GB, 4 GB VRAM), four stems, code
+  and weights MIT. `v1-Large` (4.1 GB, 7 GB VRAM) is too big for the app.
+- Measured here: an ONNX export without STFT, mel and resampling matches
+  PyTorch (relative error 2e-6, random weights); the real weights load and
+  their stems add up to the song. On 4 CPU cores it takes 45 s per 8 s chunk
+  and 10 GB RAM, about 45 minutes for a 4-minute song. Hence no CPU mode.
+- Not measured yet: any GPU, fp16, and SDR. The paper's 14.97 dB is not
+  stated for `v1-Small`, so the app shows no quality bars for it until we
+  have numbers.
+- GPU runtime: ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` 0.6,
+  MIT, 5-18 MB, downloaded on demand). It works with the ONNX Runtime 1.31 we
+  already load, covers NVIDIA, AMD, Intel and Apple GPUs and is registered at
+  run time through `ort`. CUDA would be NVIDIA only and far larger; the
+  DirectML package stopped at ONNX Runtime 1.24.
+- The converted ONNX file has to be hosted by us, as none is published.
+
 ## Consequences
 
 C adds the second download and a setting to pick the model; stems are cached
@@ -252,3 +273,5 @@ are ready. The same stems can later drive the lights (drums → strobes, vocals
 - StemgenRT (5.8 ms latency): https://github.com/sweetspotsoundsystem/StemgenRT-5.8
 - Streaming offline models (latency vs SDR, RTF): https://arxiv.org/abs/2609.35397
 - `ort` crate: https://docs.rs/crate/ort
+- Stem Fission (code, weights, licence, model sizes): https://github.com/facebookresearch/stem-fission, paper https://arxiv.org/abs/2612.27694
+- ONNX Runtime WebGPU plugin: https://pypi.org/project/onnxruntime-ep-webgpu/
