@@ -53,9 +53,9 @@
     {
       "version": "0.8.0",
       "title": "Verified stem models",
-      "summary": "Every stem model download is checked against a pinned checksum, HT-Demucs included.",
+      "summary": "Every stem model download is checked against a pinned checksum, HT-Demucs included. The models can run on the graphics card, and Stem Fission is a new one with cleaner stems.",
       "features": [],
-      "issues": [270, 303, 304, 310]
+      "issues": [270, 303, 304, 310, 319]
     }
   ],
   "later": {

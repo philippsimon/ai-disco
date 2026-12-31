@@ -1,6 +1,6 @@
 # 0012. Stem separation (DJ stems and karaoke)
 
-- Status: Accepted (C: SCNet ahead of play, SCNet-large and HT-Demucs selectable)
+- Status: Accepted (C: SCNet ahead of play, SCNet-large and HT-Demucs selectable; Stem Fission on GPUs, see amendment)
 - Date: 2026-12-20 (first written 2026-12-19, deferred, reopened for #244)
 - Deciders: Philipp (owner)
 
@@ -226,6 +226,41 @@ ready. The spike described under Recommendation comes first; swapping SCNet
 for HT-Demucs still needs the owner's OK. This replaces the deferral of
 2026-12-19.
 
+## Amendment 2026-12-30: Stem Fission on the GPU (#319)
+
+The owner asked for Meta's Stem Fission and chose to offer it **only on
+computers with a suitable GPU**.
+
+- Model: `v1-Small` (444 M parameters, 1.8 GB, 4 GB VRAM), four stems, code
+  and weights MIT. `v1-Large` (4.1 GB, 7 GB VRAM) is too big for the app.
+- The ONNX graph matches PyTorch (relative error 2e-6). Its weights stay in
+  Meta's own `.pt` files, which the app downloads: a `.pt` file is an
+  uncompressed zip, so the graph (0.3 MB, part of the app) points into it.
+  Nothing has to be hosted by us (`scripts/stems/export-stem-fission.py`).
+- GPU runtime: ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` 0.6,
+  MIT, 5-18 MB, downloaded on demand). It works with the ONNX Runtime 1.31 we
+  already load, covers NVIDIA, AMD, Intel and Apple GPUs and is registered at
+  run time through `ort`. CUDA would be NVIDIA only and far larger; the
+  DirectML package stopped at ONNX Runtime 1.24.
+- The owner also wants SCNet, SCNet-large and HT-Demucs on the GPU, as an
+  option, and a benchmark with a song of the user's choice. Those three fall
+  back to the CPU when the GPU fails (on Macs they use CoreML).
+
+Our own comparison (16 s each of 10 MUSDB18-HQ test songs, mean SDR in dB;
+CPU time for a 4-minute song on 4 cores of a 2.6 GHz Xeon, 4 threads):
+
+| Model | Vocals | Drums | Bass | Other | Average | CPU time |
+| --- | --- | --- | --- | --- | --- | --- |
+| SCNet | 8.2 | 8.6 | 9.3 | 4.9 | 7.7 | 2.9 min |
+| SCNet-large | 9.1 | 9.3 | 9.9 | 5.4 | 8.4 | 11.6 min |
+| HT-Demucs | 7.2 | 9.4 | 10.4 | 4.7 | 7.9 | 1.8 min |
+| Stem Fission v1-Small | 12.0 | 14.4 | 13.9 | 9.7 | 12.5 | 22 min, 10 GB RAM |
+
+SCNet, SCNet-large and HT-Demucs ran through the app's own engine, Stem
+Fission through Meta's code. Ten excerpts are a small sample: they show the
+clear lead of Stem Fission, not small differences between the others. No GPU
+has been measured yet; the memory limit (8 GB) is a cautious guess.
+
 ## Consequences
 
 C adds the second download and a setting to pick the model; stems are cached
@@ -252,3 +287,5 @@ are ready. The same stems can later drive the lights (drums → strobes, vocals
 - StemgenRT (5.8 ms latency): https://github.com/sweetspotsoundsystem/StemgenRT-5.8
 - Streaming offline models (latency vs SDR, RTF): https://arxiv.org/abs/2609.35397
 - `ort` crate: https://docs.rs/crate/ort
+- Stem Fission (code, weights, licence, model sizes): https://github.com/facebookresearch/stem-fission, paper https://arxiv.org/abs/2612.27694
+- ONNX Runtime WebGPU plugin: https://pypi.org/project/onnxruntime-ep-webgpu/

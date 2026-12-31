@@ -1374,7 +1374,7 @@ impl LightShow {
             }
             None if wanted => {
                 let mut opening = lock(&self.hue_opening);
-                if opening.as_ref().is_some_and(&same) {
+                if opening.as_ref().is_some_and(same) {
                     return;
                 }
                 *opening = Some(want.clone());

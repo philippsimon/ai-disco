@@ -1,7 +1,7 @@
 //! ONNX Runtime, loaded at run time from the library the app downloads on
-//! first use (`ort` with `load-dynamic`, ADR-0012). On macOS the CoreML
-//! execution provider (GPU and Neural Engine) is tried first; everywhere
-//! the CPU runs what it cannot.
+//! first use (`ort` with `load-dynamic`, ADR-0012). A model runs on the
+//! CPU, on a Mac's GPU and Neural Engine (CoreML) or on the graphics card
+//! through ONNX Runtime's WebGPU plugin, a library of its own (#319).
 
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -9,19 +9,28 @@ use std::sync::{Mutex, OnceLock};
 use ort::session::Session;
 use ort::value::Tensor;
 
-use super::dsp::Net;
+use super::dsp::{Input, Net};
+use super::worker::Accel;
 
 /// The environment, created once per process from the first library path
 /// (ONNX Runtime cannot be loaded twice).
 static ENV: OnceLock<Result<ort::environment::Environment, String>> = OnceLock::new();
 static INIT: Mutex<()> = Mutex::new(());
 
-fn environment(lib: &Path) -> Result<&'static ort::environment::Environment, String> {
+fn environment(
+    lib: &Path,
+    accel: &Accel,
+) -> Result<&'static ort::environment::Environment, String> {
     let _g = INIT.lock().unwrap_or_else(|e| e.into_inner());
     let env = ENV.get_or_init(|| {
         let builder = ort::init_from(lib).map_err(|e| e.to_string())?;
         #[cfg(target_os = "macos")]
-        let builder = builder.with_execution_providers([ort::ep::CoreML::default().build()]);
+        let builder = match accel {
+            Accel::CoreMl => builder.with_execution_providers([ort::ep::CoreML::default().build()]),
+            _ => builder,
+        };
+        #[cfg(not(target_os = "macos"))]
+        let _ = accel;
         builder
             .with_name("ai-disco-stems")
             .build()
@@ -33,30 +42,46 @@ fn environment(lib: &Path) -> Result<&'static ort::environment::Environment, Str
 /// A model loaded into ONNX Runtime.
 pub struct OrtNet {
     session: Session,
-    input: String,
+    inputs: Vec<String>,
     output: String,
 }
 
 impl OrtNet {
-    /// Loads the model file with the runtime library `lib`.
-    pub fn load(lib: &Path, model: &Path) -> Result<Self, String> {
-        let env = environment(lib)?;
+    /// Loads the model file with the runtime library `lib` to run on
+    /// `accel`; fails when WebGPU finds no graphics card.
+    pub fn load(lib: &Path, model: &Path, accel: &Accel) -> Result<Self, String> {
+        let env = environment(lib, accel)?;
         let threads = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(4);
         // Leave room for audio, waveforms and the UI.
         let threads = threads.saturating_sub(2).max(1);
-        let session = Session::builder(env)
+        let mut builder = Session::builder(env)
             .map_err(|e| e.to_string())?
             .with_intra_threads(threads)
-            .map_err(|e| e.to_string())?
-            .commit_from_file(model)
             .map_err(|e| e.to_string())?;
-        let input = session
+        if let Accel::WebGpu(plugin) = accel {
+            env.register_ep_library("webgpu", plugin)
+                .map_err(|e| e.to_string())?;
+            let device = env
+                .devices()
+                .find(|d| d.ep().is_ok_and(|n| n.to_lowercase().contains("webgpu")))
+                .ok_or("no graphics card found by WebGPU")?;
+            // The fast card of a laptop with two.
+            let options = [(
+                format!("{}.powerPreference", device.ep().unwrap_or_default()),
+                "high-performance".to_string(),
+            )];
+            builder = builder
+                .with_devices([device], Some(&options))
+                .map_err(|e| e.to_string())?;
+        }
+        let session = builder.commit_from_file(model).map_err(|e| e.to_string())?;
+        let inputs: Vec<String> = session
             .inputs()
-            .first()
+            .iter()
             .map(|i| i.name().to_string())
-            .ok_or("model has no input")?;
+            .collect();
         let output = session
             .outputs()
             .first()
@@ -64,19 +89,23 @@ impl OrtNet {
             .ok_or("model has no output")?;
         Ok(Self {
             session,
-            input,
+            inputs,
             output,
         })
     }
 }
 
 impl Net for OrtNet {
-    fn run(&mut self, input: Vec<f32>, shape: &[usize]) -> Result<Vec<f32>, String> {
-        let t = Tensor::from_array((shape.to_vec(), input)).map_err(|e| e.to_string())?;
-        let out = self
-            .session
-            .run(ort::inputs![self.input.as_str() => t])
-            .map_err(|e| e.to_string())?;
+    fn run(&mut self, inputs: Vec<Input>) -> Result<Vec<f32>, String> {
+        if inputs.len() != self.inputs.len() {
+            return Err(format!("model takes {} inputs", self.inputs.len()));
+        }
+        let mut named = Vec::with_capacity(inputs.len());
+        for (name, (values, shape)) in self.inputs.iter().zip(inputs) {
+            let t = Tensor::from_array((shape, values)).map_err(|e| e.to_string())?;
+            named.push((name.as_str(), t));
+        }
+        let out = self.session.run(named).map_err(|e| e.to_string())?;
         let (_, data) = out[self.output.as_str()]
             .try_extract_tensor::<f32>()
             .map_err(|e| e.to_string())?;
@@ -97,7 +126,7 @@ mod tests {
             return;
         };
         let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-scnet.onnx");
-        let mut net = OrtNet::load(Path::new(&lib), &model).unwrap();
+        let mut net = OrtNet::load(Path::new(&lib), &model, &Accel::Cpu).unwrap();
         let (l, r): (Vec<f32>, Vec<f32>) = (0..600_000)
             .map(|i| ((i as f32 * 0.01).sin() * 0.3, (i as f32 * 0.02).cos() * 0.2))
             .unzip();

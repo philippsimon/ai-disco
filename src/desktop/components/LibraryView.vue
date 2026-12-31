@@ -9,7 +9,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { LibrarySong, LibraryStatus, StemModel, Track } from '../../shared/types'
 import { formatTime } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { cuePlay, cueSettings, cueStop, libraryStatus, librarySongs, requestStems } from '../engine'
+import { cuePlay, cueSettings, cueStop, libraryStatus, librarySongs, requestStems, stemStatus } from '../engine'
 import { isTyping } from '../shortcuts'
 import LibraryPreview from './LibraryPreview.vue'
 import { buildTree, inFolder, placeOf, YOUTUBE_KEY } from '../libraryTree'
@@ -18,7 +18,7 @@ const props = defineProps<{ tracks: Track[]; inPlaylist: Set<string> }>()
 const emit = defineEmits<{ next: [id: string]; end: [id: string]; openLibrarySettings: []; openSound: [] }>()
 
 // Product names of the models; not translated.
-const MODEL_NAMES: Record<StemModel, string> = { scnet: 'SCNet', scnetLarge: 'SCNet-large', demucs: 'HT-Demucs' }
+const MODEL_NAMES: Record<StemModel, string> = { scnet: 'SCNet', scnetLarge: 'SCNet-large', demucs: 'HT-Demucs', stemFission: 'Stem Fission' }
 
 const status = ref<LibraryStatus | null>(null)
 const songs = ref<Record<string, LibrarySong>>({})
@@ -237,7 +237,12 @@ async function splitWith(model: StemModel) {
     cueError.value = String(e)
   }
 }
-const MODELS: StemModel[] = ['scnet', 'scnetLarge', 'demucs']
+// Models this computer can run (Stem Fission needs a graphics card, #319).
+const MODELS = ref<StemModel[]>(['scnet', 'scnetLarge', 'demucs'])
+onMounted(async () => {
+  const s = await stemStatus().catch(() => null)
+  if (s?.models) MODELS.value = s.models.filter((m) => m.available).map((m) => m.id)
+})
 </script>
 
 <template>

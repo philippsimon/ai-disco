@@ -21,6 +21,7 @@ vi.mock('../engine', () => ({
     c: { stems: { model: null, separating: null, queued: 'demucs' }, bpm: 90 },
   })),
   requestStems: vi.fn(async () => undefined),
+  stemStatus: vi.fn(async () => null),
   cueSettings: vi.fn(async () => ({ device: 'Headphones', volumeDb: 0 })),
   cuePlay: vi.fn(async () => undefined),
   cueStop: vi.fn(async () => undefined),

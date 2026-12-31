@@ -2,7 +2,7 @@
 //! segmenting a song, the STFT and iSTFT the network does not contain, and
 //! the overlap-add of the segments' results.
 //!
-//! Two network contracts are supported:
+//! Three network contracts are supported:
 //!
 //! - [`Kind::Complex`] (SCNet, SCNet-large as exported by
 //!   `@audio/neural-separate`): the complex spectrogram of one segment in
@@ -15,8 +15,13 @@
 //!   (`[1, S, C, L]`), segments overlapping by a quarter under triangular
 //!   weights, as `demucs.apply` runs them.
 //!
-//! Both models give the sources in the order drums, bass, other, vocals.
-//! The input is normalised by the mean and deviation of the mono mix and
+//! - [`Kind::Masks`] (Stem Fission v1-Small, #319): the Hann-windowed
+//!   spectrogram and a log-mel spectrogram at 24 kHz in, a complex mask per
+//!   source out. Segments of 8 s every 4 s with the same fades, as
+//!   `StemSeparator` of facebookresearch/stem-fission runs them.
+//!
+//! The models give the sources in the order drums, bass, other, vocals.
+//! Except for masks, the input is normalised by the mean and deviation of the mono mix and
 //! the sources are scaled back (without the mean, which stays in no stem).
 
 use rustfft::{num_complex::Complex32, FftPlanner};
@@ -51,6 +56,13 @@ pub enum Kind {
         /// Distance between segment starts as a fraction of a segment.
         step: f64,
     },
+    /// Spectrogram and log-mel in, masks out (Stem Fission).
+    Masks {
+        /// Samples per segment.
+        segment: usize,
+        /// Distance between segment starts as a fraction of a segment.
+        step: f64,
+    },
 }
 
 impl Kind {
@@ -67,13 +79,21 @@ impl Kind {
         segment: 343_980,
         step: 0.75,
     };
+    /// Stem Fission v1-Small at its default quality.
+    pub const STEM_FISSION: Kind = Kind::Masks {
+        segment: 352_800,
+        step: 0.5,
+    };
 }
 
-/// A network that maps one input tensor to one output tensor.
+/// An input tensor: its values in row-major order and its shape.
+pub type Input = (Vec<f32>, Vec<usize>);
+
+/// A network that maps its input tensors to one output tensor.
 pub trait Net {
-    /// Runs the network on `input` of `shape`; returns the output values
-    /// in row-major order.
-    fn run(&mut self, input: Vec<f32>, shape: &[usize]) -> Result<Vec<f32>, String>;
+    /// Runs the network on `inputs` (in the network's order); returns the
+    /// output values in row-major order.
+    fn run(&mut self, inputs: Vec<Input>) -> Result<Vec<f32>, String>;
 }
 
 /// Why a separation stopped.
@@ -102,9 +122,15 @@ pub fn separate(
     if n_in == 0 {
         return Ok((0..SOURCES).map(|_| [Vec::new(), Vec::new()]).collect());
     }
-    let (norm, std) = normalize(&[&left[..n_in], &right[..n_in]]);
+    let (norm, std) = match kind {
+        Kind::Masks { .. } => (vec![left[..n_in].to_vec(), right[..n_in].to_vec()], 1.0),
+        _ => normalize(&[&left[..n_in], &right[..n_in]]),
+    };
+    // Spectrogram networks share the borders and the linear fades.
     let (segment, step_frac, complex) = match kind {
-        Kind::Complex { segment, step, .. } => (segment, step, true),
+        Kind::Complex { segment, step, .. } | Kind::Masks { segment, step } => {
+            (segment, step, true)
+        }
         Kind::Wave { segment, step } => (segment, step, false),
     };
     let step = ((segment as f64 * step_frac).floor() as usize).max(1);
@@ -138,8 +164,9 @@ pub fn separate(
     let mut wsum = vec![0.0f64; m];
     let mut stft = Stft::new(match kind {
         Kind::Complex { n, .. } => n,
-        Kind::Wave { .. } => 4,
+        Kind::Wave { .. } | Kind::Masks { .. } => 4,
     });
+    let mut masks = matches!(kind, Kind::Masks { .. }).then(super::fission::Fission::new);
     for (k, &start) in starts.iter().enumerate() {
         let len = segment.min(m - start);
         let reflect = complex && len > segment / 2;
@@ -164,6 +191,10 @@ pub fn separate(
                 complex_segment(net, &mut stft, &seg, n, hop, frames)?
             }
             Kind::Wave { .. } => wave_segment(net, &seg)?,
+            Kind::Masks { .. } => match masks.as_mut() {
+                Some(f) => f.segment(net, &seg)?,
+                None => unreachable!("made above"),
+            },
         };
         let last = k + 1 == starts.len();
         for i in 0..len {
@@ -241,7 +272,7 @@ fn normalize(channels: &[&[f32]]) -> (Vec<Vec<f32>>, f64) {
 
 /// torch's reflect padding: index `i` of a signal of `n` samples mirrored
 /// at both ends (without repeating the edge sample).
-fn reflect_index(i: isize, n: usize) -> usize {
+pub(super) fn reflect_index(i: isize, n: usize) -> usize {
     if n == 1 {
         return 0;
     }
@@ -370,7 +401,7 @@ fn complex_segment(
         stft.forward(&padded, hop, frames, scale, re, im);
     }
     let z = net
-        .run(spec, &[1, 2 * c, bins, frames])
+        .run(vec![(spec, vec![1, 2 * c, bins, frames])])
         .map_err(SeparateError::Net)?;
     if z.len() != 2 * SOURCES * c * plane {
         return Err(SeparateError::Net(format!(
@@ -402,7 +433,9 @@ fn complex_segment(
 fn wave_segment(net: &mut dyn Net, seg: &[Vec<f32>]) -> Result<Vec<[Vec<f32>; 2]>, SeparateError> {
     let (c, len) = (seg.len(), seg[0].len());
     let input: Vec<f32> = seg.iter().flatten().copied().collect();
-    let z = net.run(input, &[1, c, len]).map_err(SeparateError::Net)?;
+    let z = net
+        .run(vec![(input, vec![1, c, len])])
+        .map_err(SeparateError::Net)?;
     if z.len() != SOURCES * c * len {
         return Err(SeparateError::Net(format!(
             "output has {} values, expected {}",
@@ -425,7 +458,8 @@ mod tests {
     /// Splits its input into four equal quarters (a fake network).
     struct Quarter;
     impl Net for Quarter {
-        fn run(&mut self, input: Vec<f32>, _shape: &[usize]) -> Result<Vec<f32>, String> {
+        fn run(&mut self, mut inputs: Vec<Input>) -> Result<Vec<f32>, String> {
+            let input = inputs.swap_remove(0).0;
             // Both layouts put the sources first: [1, 2C, F, T] becomes
             // [1, 2·4·C, F, T] and [1, C, L] becomes [1, 4, C, L].
             let mut out = Vec::with_capacity(input.len() * SOURCES);

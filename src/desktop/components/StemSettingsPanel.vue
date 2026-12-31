@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// Stem settings (#244, draft C): the three models as cards with their
-// quality per stem, the separation progress and the cache limit.
+// Stem settings (#244, draft C; #319, draft B): the models as cards, two by
+// two, with their quality per stem, the graphics card, the speed comparison,
+// the separation progress and the cache limit.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { StemModel, StemSettings, StemStatus } from '../../shared/types'
 import { locale, t } from '../../shared/i18n'
 import * as engine from '../engine'
+import StemBenchmarkDialog from './StemBenchmarkDialog.vue'
 
 const settings = ref<StemSettings | null>(null)
 const status = ref<StemStatus | null>(null)
+const comparing = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function poll() {
@@ -34,7 +37,7 @@ function pick(id: StemModel) {
   void save()
 }
 
-/** Quality bars: vocals, drums, bass, melody (SDR in dB, 11 dB = full). */
+/** Quality bars: vocals, drums, bass, melody (SDR in dB, the best one = full). */
 const BARS = [
   ['vocals', 'var(--stem-vocals)'],
   ['drums', 'var(--stem-drums)'],
@@ -42,8 +45,11 @@ const BARS = [
   ['melody', 'var(--stem-melody)'],
 ] as const
 
+const full = computed(() => Math.max(11, ...(status.value?.models ?? []).flatMap((m) => m.sdr)))
+
 const num = (n: number) => new Intl.NumberFormat(locale.value).format(n)
 const mb = (bytes: number) => num(Math.round(bytes / 1e6))
+const size = (bytes: number) => (bytes >= 1e9 ? `${gb(bytes)} GB` : `${mb(bytes)} MB`)
 const gb = (bytes: number) => num(Math.round(bytes / 1e8) / 10)
 
 const pct = computed(() => Math.round((status.value?.progress ?? 0) * 100))
@@ -82,30 +88,39 @@ const bar = computed(() => {
       <input v-model="settings.enabled" type="checkbox" data-testid="stems-enabled" @change="save" />
       {{ t('desktop.stems.enabled') }}
     </label>
+    <label v-if="status?.gpu" class="check">
+      <input v-model="settings.gpu" type="checkbox" data-testid="stems-gpu" @change="save" />
+      {{ t('desktop.stems.gpu', { name: status.gpu.name, gb: num(Math.round(status.gpu.memory / 2 ** 30)) }) }}
+    </label>
     <div class="cards">
       <label
         v-for="m in status?.models ?? []"
         :key="m.id"
         class="card"
-        :class="{ sel: settings.model === m.id }"
+        :class="{ sel: settings.model === m.id, off: !m.available }"
         :data-testid="`stem-model-${m.id}`"
       >
         <span class="top">
-          <input type="radio" name="stem-model" :checked="settings.model === m.id" @change="pick(m.id)" />
+          <input type="radio" name="stem-model" :checked="settings.model === m.id" :disabled="!m.available" @change="pick(m.id)" />
           <b>{{ t(`desktop.stems.models.${m.id}`) }}</b>
         </span>
-        <span v-for="(b, i) in BARS" :key="b[0]" class="q">
-          <span>{{ t(`desktop.stems.stem.${b[0]}`) }}</span>
-          <i><em :style="{ inlineSize: `${Math.min(100, ((m.sdr[i] ?? 0) / 11) * 100)}%`, background: b[1] }" /></i>
-        </span>
+        <template v-if="m.sdr.some((v) => v > 0)">
+          <span v-for="(b, i) in BARS" :key="b[0]" class="q">
+            <span>{{ t(`desktop.stems.stem.${b[0]}`) }}</span>
+            <i><em :style="{ inlineSize: `${Math.min(100, ((m.sdr[i] ?? 0) / full) * 100)}%`, background: b[1] }" /></i>
+          </span>
+        </template>
         <small>{{ t(`desktop.stems.modelNote.${m.id}`) }}</small>
         <small>
-          {{ mb(m.bytes) }} MB ·
+          {{ size(m.bytes) }} ·
           {{ m.downloaded ? t('desktop.stems.downloaded') : t('desktop.stems.notDownloaded') }}
         </small>
+        <small v-if="!m.available">{{ t('desktop.stems.noGpu') }}</small>
         <small v-if="m.licenceUnclear" class="warn">{{ t('desktop.stems.licenceUnclear') }}</small>
       </label>
     </div>
+    <button type="button" data-testid="stems-compare" @click="comparing = true">{{ t('desktop.stems.benchmark.open') }}</button>
+    <StemBenchmarkDialog v-if="comparing && status" :models="status.models" @close="comparing = false" />
     <div class="status" data-testid="stem-status">
       <span>{{ line }}</span>
       <i class="bar"><em :style="{ inlineSize: `${bar}%` }" /></i>
@@ -123,9 +138,10 @@ const bar = computed(() => {
 .muted { color: var(--muted); margin: 0; flex-basis: 100%; }
 .small { flex-basis: auto; font-size: 0.8rem; align-self: center; }
 .check { flex-basis: 100%; display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); }
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; flex-basis: 100%; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; flex-basis: 100%; }
 .card { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .card.sel { border-color: var(--accent-2); }
+.card.off { opacity: 0.5; cursor: default; }
 .card small { color: var(--muted); }
 .top { display: flex; gap: 0.4rem; align-items: center; }
 .q { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--muted); }

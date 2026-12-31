@@ -1398,7 +1398,7 @@ export interface SongPick {
 export type Stem = 'vocals' | 'melody' | 'bass' | 'drums'
 
 /** Stem separation model (ADR-0012). */
-export type StemModel = 'scnet' | 'scnetLarge' | 'demucs'
+export type StemModel = 'scnet' | 'scnetLarge' | 'demucs' | 'stemFission'
 
 /** Stem settings (#244). */
 export interface StemSettings {
@@ -1406,6 +1406,8 @@ export interface StemSettings {
   model: StemModel
   /** Size limit of the stems cache in GB. */
   cacheGb: number
+  /** Run the models on the graphics card where there is a suitable one (#319). */
+  gpu: boolean
 }
 
 export type StemPhase = 'idle' | 'runtime' | 'model' | 'separating' | 'error' | 'unavailable'
@@ -1417,6 +1419,27 @@ export interface StemModelStatus {
   /** SDR in dB: vocals, drums, bass, melody. */
   sdr: [number, number, number, number]
   licenceUnclear: boolean
+  /** Runs only on a graphics card (#319). */
+  needsGpu: boolean
+  /** False when it needs a graphics card this computer does not have. */
+  available: boolean
+}
+
+/** One model on one device in the stem benchmark (#319). */
+export interface StemBenchmarkRun {
+  model: StemModel
+  device: 'cpu' | 'gpu'
+  /** Seconds for the whole song, once measured. */
+  secs: number | null
+  error: string | null
+}
+
+export interface StemBenchmark {
+  trackId: string
+  title: string
+  songSecs: number
+  runs: StemBenchmarkRun[]
+  running: boolean
 }
 
 export interface StemStatus {
@@ -1428,6 +1451,8 @@ export interface StemStatus {
   total: number
   cacheBytes: number
   models: StemModelStatus[]
+  /** The graphics card the models can run on, memory in bytes. */
+  gpu: { name: string; memory: number } | null
 }
 
 /** Stems and tempo of a library song for the library tab (#291). */
