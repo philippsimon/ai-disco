@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import type {
   LibrarySong,
+  StemBenchmark,
   StemModel,
   DeckSettings,
   MixerStatus,
@@ -401,6 +402,11 @@ export const deckStem = (trackId: string, stem: Stem, on: boolean) =>
 export const stemSettings = () => invoke<StemSettings>('stem_settings')
 export const setStemSettings = (settings: StemSettings) => invoke<void>('stem_set_settings', { settings })
 export const stemStatus = () => invoke<StemStatus>('stem_status')
+/** Compares the speed of stem models with one song (#319). */
+export const startStemBenchmark = (trackId: string, models: StemModel[]) =>
+  invoke<void>('stem_benchmark_start', { trackId, models })
+export const stopStemBenchmark = () => invoke<void>('stem_benchmark_stop')
+export const stemBenchmark = () => invoke<StemBenchmark | null>('stem_benchmark')
 export const mixerStatus = () => invoke<MixerStatus>('mixer_status')
 export const mixerMainVolume = (db: number) => invoke<void>('mixer_main_volume', { db })
 export const mixerPhonesVolume = (db: number) => invoke<void>('mixer_phones_volume', { db })
