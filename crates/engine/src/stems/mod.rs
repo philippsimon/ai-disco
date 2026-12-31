@@ -4,10 +4,14 @@
 //! caches them per content hash and model, and hands them to the decks,
 //! where the DJ mutes and unmutes them.
 //!
-//! The model (SCNet by default, SCNet-large or HT-Demucs) and ONNX Runtime
-//! are downloaded on first use. Without stems a deck plays as before.
+//! The model (SCNet by default, SCNet-large, HT-Demucs or Stem Fission) and
+//! ONNX Runtime are downloaded on first use. With a suitable graphics card
+//! the models run on it (#319). Without stems a deck plays as before.
 
+pub mod benchmark;
 pub mod dsp;
+mod fission;
+pub mod gpu;
 pub mod models;
 pub mod runtime;
 pub mod store;
@@ -66,6 +70,8 @@ pub struct StemSettings {
     pub model: ModelId,
     /// Size limit of the stems cache in GB.
     pub cache_gb: f64,
+    /// Run the models on the graphics card where there is a suitable one.
+    pub gpu: bool,
 }
 
 impl Default for StemSettings {
@@ -74,6 +80,7 @@ impl Default for StemSettings {
             enabled: true,
             model: ModelId::Scnet,
             cache_gb: 4.0,
+            gpu: true,
         }
     }
 }
@@ -129,6 +136,10 @@ pub struct ModelStatus {
     /// SDR in dB: vocals, drums, bass, melody.
     pub sdr: [f32; 4],
     pub licence_unclear: bool,
+    /// Runs only on a graphics card.
+    pub needs_gpu: bool,
+    /// False when it needs a graphics card this computer does not have.
+    pub available: bool,
 }
 
 /// State of the stems for the settings.
@@ -145,6 +156,8 @@ pub struct StemStatus {
     pub total: usize,
     pub cache_bytes: u64,
     pub models: Vec<ModelStatus>,
+    /// The graphics card the models can run on.
+    pub gpu: Option<gpu::Gpu>,
 }
 
 #[derive(Default)]
@@ -164,6 +177,10 @@ struct State {
     decoded: VecDeque<(String, Arc<StemPcm>)>,
     /// The library pass found nothing to do; look again after this.
     library_idle_until: Option<Instant>,
+    /// The graphics card failed: SCNet and HT-Demucs run on the CPU until
+    /// the DJ changes the stem settings.
+    gpu_failed: bool,
+    benchmark: benchmark::State,
 }
 
 /// The stems service of the engine.
@@ -229,38 +246,116 @@ impl Stems {
         )
     }
 
-    /// Downloads ONNX Runtime and the model when missing; their paths.
+    fn plugin_path(&self) -> Option<PathBuf> {
+        let (_, libs) = models::gpu_plugin_download()?;
+        Some(
+            self.models_dir
+                .as_ref()?
+                .join(format!("webgpu-{}", models::GPU_PLUGIN_VERSION))
+                .join(libs.first()?),
+        )
+    }
+
+    /// Downloads `d`, a package, and unpacks `inner` files of it.
+    fn fetch_libs(
+        &self,
+        d: &models::Download,
+        inner: &[(String, PathBuf)],
+        go_on: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
+        let dir = self.models_dir.as_ref().ok_or("no data folder")?;
+        self.set_phase(StemPhase::Runtime, 0.0, None);
+        let archive = dir.join(d.url.rsplit('/').next().unwrap_or("package.tgz"));
+        models::fetch(d, &archive, &mut |p| {
+            lock(&self.state).progress = p;
+            go_on()
+        })?;
+        let unpacked = inner.iter().try_for_each(|(name, to)| {
+            std::fs::create_dir_all(to.parent().unwrap_or(dir)).map_err(|e| e.to_string())?;
+            models::unpack(&archive, name, to)
+        });
+        let _ = std::fs::remove_file(&archive);
+        unpacked
+    }
+
+    /// Downloads ONNX Runtime, the model and what the GPU needs when
+    /// missing; their paths.
     fn ensure_files(
         &self,
         model: ModelId,
+        gpu: bool,
         go_on: &dyn Fn() -> bool,
-    ) -> Result<(PathBuf, PathBuf), String> {
+    ) -> Result<Files, String> {
         let dir = self.models_dir.clone().ok_or("no data folder")?;
         let (rt, inner) = models::runtime_download().ok_or("unavailable")?;
         let lib = self.runtime_path().ok_or("unavailable")?;
         if !lib.is_file() {
-            self.set_phase(StemPhase::Runtime, 0.0, None);
-            let name = rt.url.rsplit('/').next().unwrap_or("onnxruntime.tgz");
-            let archive = dir.join(name);
-            models::fetch(&rt, &archive, &mut |p| {
-                lock(&self.state).progress = p;
-                go_on()
-            })?;
-            std::fs::create_dir_all(lib.parent().unwrap_or(&dir)).map_err(|e| e.to_string())?;
-            let unpacked = models::unpack(&archive, inner, &lib);
-            let _ = std::fs::remove_file(&archive);
-            unpacked?;
+            self.fetch_libs(&rt, &[(inner.to_string(), lib.clone())], go_on)?;
         }
-        let file = models::model_path(&dir, model);
-        if !file.is_file() {
+        let accel = if !gpu {
+            worker::Accel::Cpu
+        } else if cfg!(target_os = "macos") && !model.info().needs_gpu {
+            // CoreML is part of ONNX Runtime on Macs.
+            worker::Accel::CoreMl
+        } else {
+            let (package, libs) = models::gpu_plugin_download().ok_or("unavailable")?;
+            let plugin = self.plugin_path().ok_or("unavailable")?;
+            if !plugin.is_file() {
+                // The plugin itself last: when it is there, all are.
+                let files: Vec<(String, PathBuf)> = libs
+                    .iter()
+                    .rev()
+                    .map(|l| {
+                        (
+                            format!("onnxruntime_ep_webgpu/{l}"),
+                            plugin.with_file_name(l),
+                        )
+                    })
+                    .collect();
+                self.fetch_libs(&package, &files, go_on)?;
+            }
+            worker::Accel::WebGpu(plugin)
+        };
+        let missing = model.missing(&dir);
+        if !missing.is_empty() {
             self.set_phase(StemPhase::Model, 0.0, None);
-            models::fetch(&model.info().download, &file, &mut |p| {
-                lock(&self.state).progress = p;
-                go_on()
-            })?;
+            let total: u64 = missing.iter().map(|f| f.download.bytes).sum();
+            let mut done = 0;
+            for f in missing {
+                models::fetch(&f.download, &dir.join(f.name), &mut |p| {
+                    lock(&self.state).progress =
+                        (done as f64 + p * f.download.bytes as f64) / total as f64;
+                    go_on()
+                })?;
+                done += f.download.bytes;
+            }
         }
-        Ok((lib, file))
+        models::write_graph(&dir, model)?;
+        Ok(Files {
+            lib,
+            model: models::model_path(&dir, model),
+            accel,
+        })
     }
+
+    /// Whether `model` should run on the graphics card now.
+    fn use_gpu(&self, model: ModelId, s: &StemSettings) -> bool {
+        model.info().needs_gpu || (s.gpu && gpu::best().is_some() && !lock(&self.state).gpu_failed)
+    }
+}
+
+/// What a separation needs on disk, and where it runs.
+struct Files {
+    lib: PathBuf,
+    model: PathBuf,
+    accel: worker::Accel,
+}
+
+/// The app itself as a stem worker.
+fn worker_command() -> std::io::Result<std::process::Command> {
+    let mut c = std::process::Command::new(std::env::current_exe()?);
+    c.arg(worker::ARG);
+    Ok(c)
 }
 
 impl Engine {
@@ -269,12 +364,16 @@ impl Engine {
     }
 
     pub fn set_stem_settings(&self, s: StemSettings) {
-        let s = s.clamped();
+        let mut s = s.clamped();
+        if !s.model.available() {
+            s.model = ModelId::Scnet;
+        }
         self.update_settings(|x| x.stems = s.clone());
         let mut st = lock(&self.stems.state);
         // A new model or a retry: forget the last error.
         st.error = None;
         st.failed_at = None;
+        st.gpu_failed = false;
         if st.phase == StemPhase::Error {
             st.phase = StemPhase::Idle;
         }
@@ -292,10 +391,12 @@ impl Engine {
                     downloaded: stems
                         .models_dir
                         .as_ref()
-                        .is_some_and(|d| models::model_path(d, id).is_file()),
-                    bytes: info.download.bytes,
+                        .is_some_and(|d| id.missing(d).is_empty()),
+                    bytes: id.bytes(),
                     sdr: info.sdr,
                     licence_unclear: info.licence_unclear,
+                    needs_gpu: info.needs_gpu,
+                    available: id.available(),
                 }
             })
             .collect();
@@ -329,6 +430,7 @@ impl Engine {
             total: songs.len(),
             cache_bytes: stems.store.as_ref().map_or(0, StemStore::size),
             models,
+            gpu: gpu::best().cloned(),
         }
     }
 
@@ -458,11 +560,19 @@ impl Engine {
 
     /// One step of the stems worker; false when there was nothing to do.
     fn stem_step(self: &Arc<Self>) -> bool {
-        let s = self.stem_settings();
+        let mut s = self.stem_settings();
+        if !s.model.available() {
+            // The settings come from a computer with another card.
+            s.model = ModelId::Scnet;
+        }
         let stems = self.stems.clone();
         let Some(store) = stems.store.clone() else {
             return false;
         };
+        // The DJ waits for a benchmark: it goes first, also with stems off.
+        if self.benchmark_step() {
+            return true;
+        }
         if !s.enabled || models::runtime_download().is_none() {
             return false;
         }
@@ -579,7 +689,8 @@ impl Engine {
             weak.upgrade().is_some_and(|e| {
                 let now = e.settings().stems;
                 now.enabled
-                    && (asked || now.model == model)
+                    && !e.benchmark_waits()
+                    && (asked || now.model == model || !now.model.available())
                     && (urgent || !e.urgent_needs_stems(&id, now.model))
                     && (!library
                         || e.player
@@ -589,7 +700,8 @@ impl Engine {
                             .all(|t| playlist.contains(&t.id)))
             })
         };
-        let (lib, file) = match stems.ensure_files(model, &go_on) {
+        let on_gpu = stems.use_gpu(model, s);
+        let files = match stems.ensure_files(model, on_gpu, &go_on) {
             Ok(p) => p,
             Err(e) if e == "cancelled" => {
                 stems.set_phase(StemPhase::Idle, 0.0, None);
@@ -619,15 +731,11 @@ impl Engine {
         let Some(dir) = stems.models_dir.as_ref().map(|d| d.join("jobs")) else {
             return;
         };
-        let command = match std::env::current_exe() {
-            Ok(exe) => {
-                let mut c = std::process::Command::new(exe);
-                c.arg(worker::ARG);
-                c
-            }
+        let command = match worker_command() {
+            Ok(c) => c,
             Err(e) => return stems.fail(format!("worker: {e}")),
         };
-        let result = worker::separate(command, &lib, &file, model, &dir, &l, &r, &mut |p| {
+        let result = worker::separate(command, &files, model, &dir, &l, &r, &mut |p| {
             lock(&stems.state).progress = p;
             go_on()
         });
@@ -637,9 +745,20 @@ impl Engine {
             Err(worker::WorkerError::Cancelled) => {
                 return stems.set_phase(StemPhase::Idle, 0.0, None)
             }
+            // The graphics card cannot run it: the CPU does, from now on.
+            Err(worker::WorkerError::Load(e) | worker::WorkerError::Failed(e))
+                if on_gpu && !model.info().needs_gpu =>
+            {
+                tracing::warn!("stems: the graphics card failed, using the CPU: {e}");
+                lock(&stems.state).gpu_failed = true;
+                return stems.set_phase(StemPhase::Idle, 0.0, None);
+            }
+            Err(worker::WorkerError::Load(e)) if on_gpu => {
+                return stems.fail(format!("graphics card: {e}"));
+            }
             Err(worker::WorkerError::Load(e)) => {
                 // A broken download is fetched again next time.
-                let _ = std::fs::remove_file(&file);
+                let _ = std::fs::remove_file(&files.model);
                 return stems.fail(format!("model: {e}"));
             }
             Err(worker::WorkerError::Failed(e)) => {
@@ -732,6 +851,9 @@ impl Engine {
     pub fn request_stems(&self, track_id: &str, model: ModelId) -> Result<(), String> {
         if crate::youtube::video_of_track(track_id).is_some() {
             return Err("YouTube songs have no stems".into());
+        }
+        if !model.available() {
+            return Err("this model needs a graphics card".into());
         }
         let mut st = lock(&self.stems.state);
         st.failed.remove(&(track_id.to_string(), model));

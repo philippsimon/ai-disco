@@ -21,10 +21,17 @@ pub enum ModelId {
     ScnetLarge,
     /// HT-Demucs, 166 MB, best bass; the licence of its weights is unclear.
     Demucs,
+    /// Stem Fission v1-Small by Meta, 1.8 GB, only on a graphics card (#319).
+    StemFission,
 }
 
 impl ModelId {
-    pub const ALL: [ModelId; 3] = [ModelId::Scnet, ModelId::ScnetLarge, ModelId::Demucs];
+    pub const ALL: [ModelId; 4] = [
+        ModelId::Scnet,
+        ModelId::ScnetLarge,
+        ModelId::Demucs,
+        ModelId::StemFission,
+    ];
 
     /// Short name used in file names of the stems cache.
     pub fn key(self) -> &'static str {
@@ -32,6 +39,7 @@ impl ModelId {
             ModelId::Scnet => "scnet",
             ModelId::ScnetLarge => "scnet-large",
             ModelId::Demucs => "htdemucs",
+            ModelId::StemFission => "stem-fission",
         }
     }
 
@@ -40,7 +48,27 @@ impl ModelId {
             ModelId::Scnet => &SCNET,
             ModelId::ScnetLarge => &SCNET_LARGE,
             ModelId::Demucs => &DEMUCS,
+            ModelId::StemFission => &STEM_FISSION,
         }
+    }
+
+    /// Whether this computer can run the model at all.
+    pub fn available(self) -> bool {
+        !self.info().needs_gpu || super::gpu::has(super::gpu::LARGE)
+    }
+
+    /// Size of the model's downloads.
+    pub fn bytes(self) -> u64 {
+        self.info().files.iter().map(|f| f.download.bytes).sum()
+    }
+
+    /// The model's downloads that are not in `dir` yet.
+    pub fn missing(self, dir: &Path) -> Vec<&'static ModelFile> {
+        self.info()
+            .files
+            .iter()
+            .filter(|f| !dir.join(f.name).is_file())
+            .collect()
     }
 }
 
@@ -55,12 +83,25 @@ pub struct Download {
     pub bytes: u64,
 }
 
-/// One model: its file, network contract and quality.
+/// A downloaded file of a model.
+#[derive(Debug)]
+pub struct ModelFile {
+    pub name: &'static str,
+    pub download: Download,
+}
+
+/// One model: its files, network contract and quality.
 #[derive(Debug)]
 pub struct ModelInfo {
     pub id: ModelId,
+    /// The file ONNX Runtime opens.
     pub file: &'static str,
-    pub download: Download,
+    pub files: &'static [ModelFile],
+    /// The network's graph (gzip) when `files` hold only its weights: it is
+    /// written to `file` and points into them.
+    pub graph: Option<&'static [u8]>,
+    /// Too slow for the CPU: runs on a graphics card or not at all.
+    pub needs_gpu: bool,
     pub kind: Kind,
     /// Median SDR in dB on MUSDB18-HQ (vocals, drums, bass, melody) as
     /// measured by `@audio/neural-separate` (README, 2026).
@@ -73,11 +114,16 @@ pub struct ModelInfo {
 static SCNET: ModelInfo = ModelInfo {
     id: ModelId::Scnet,
     file: "scnet.int8.onnx",
-    download: Download {
-        url: "https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx",
-        sha256: Some("98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845"),
-        bytes: 12_900_277,
-    },
+    files: &[ModelFile {
+        name: "scnet.int8.onnx",
+        download: Download {
+            url: "https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx",
+            sha256: Some("98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845"),
+            bytes: 12_900_277,
+        },
+    }],
+    graph: None,
+    needs_gpu: false,
     kind: Kind::SCNET,
     sdr: [9.88, 9.43, 8.35, 6.15],
     licence_unclear: false,
@@ -86,11 +132,16 @@ static SCNET: ModelInfo = ModelInfo {
 static SCNET_LARGE: ModelInfo = ModelInfo {
     id: ModelId::ScnetLarge,
     file: "scnet-large.int8.onnx",
-    download: Download {
-        url: "https://huggingface.co/audiojs/scnet-large/resolve/95f22d9e68f6cab78aef358f1a0de248d4edf805/scnet-large.int8.onnx",
-        sha256: Some("b2dc586a1e0e6c0afe4915e9057ea29111397b7bbf589edc3d85de91de79cd72"),
-        bytes: 45_100_000,
-    },
+    files: &[ModelFile {
+        name: "scnet-large.int8.onnx",
+        download: Download {
+            url: "https://huggingface.co/audiojs/scnet-large/resolve/95f22d9e68f6cab78aef358f1a0de248d4edf805/scnet-large.int8.onnx",
+            sha256: Some("b2dc586a1e0e6c0afe4915e9057ea29111397b7bbf589edc3d85de91de79cd72"),
+            bytes: 45_100_000,
+        },
+    }],
+    graph: None,
+    needs_gpu: false,
     kind: Kind::SCNET,
     sdr: [11.00, 10.27, 8.21, 6.87],
     licence_unclear: false,
@@ -99,14 +150,50 @@ static SCNET_LARGE: ModelInfo = ModelInfo {
 static DEMUCS: ModelInfo = ModelInfo {
     id: ModelId::Demucs,
     file: "htdemucs_fp16weights.onnx",
-    download: Download {
-        url: "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx",
-        sha256: None,
-        bytes: 166_000_000,
-    },
+    files: &[ModelFile {
+        name: "htdemucs_fp16weights.onnx",
+        download: Download {
+            url: "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx",
+            sha256: Some("d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a"),
+            bytes: 165_612_636,
+        },
+    }],
+    graph: None,
+    needs_gpu: false,
     kind: Kind::DEMUCS,
     sdr: [8.86, 9.55, 9.30, 5.69],
     licence_unclear: true,
+};
+
+/// The weights are Meta's own files (MIT). A `.pt` file is an uncompressed
+/// zip, so the graph refers to each tensor by its place in them
+/// (`scripts/stems/export-stem-fission.py`).
+static STEM_FISSION: ModelInfo = ModelInfo {
+    id: ModelId::StemFission,
+    file: "stem-fission-v1-small.onnx",
+    files: &[
+        ModelFile {
+            name: "stem-fission-v1-Small-encoder-da2aaa09.pt",
+            download: Download {
+                url: "https://huggingface.co/facebook/stem-fission/resolve/42d524af9997186360cc6a5dcc227c6100ac178a/stem-fission-v1-Small-encoder-da2aaa09.pt",
+                sha256: Some("da2aaa09c546e89a4cb7329797e0dc8c7430befb42652e62fe184f6b71b3ceee"),
+                bytes: 1_612_655_987,
+            },
+        },
+        ModelFile {
+            name: "stem-fission-v1-Small-separator-967e9642.pt",
+            download: Download {
+                url: "https://huggingface.co/facebook/stem-fission/resolve/42d524af9997186360cc6a5dcc227c6100ac178a/stem-fission-v1-Small-separator-967e9642.pt",
+                sha256: Some("967e9642af28005e741453542be00846cccb0dbd58bff67c0164514f60ebcef3"),
+                bytes: 161_745_483,
+            },
+        },
+    ],
+    graph: Some(include_bytes!("assets/stem-fission-v1-small.onnx.gz")),
+    needs_gpu: true,
+    kind: Kind::STEM_FISSION,
+    sdr: [0.0; 4],
+    licence_unclear: false,
 };
 
 /// ONNX Runtime version the engine is built against (`ort` api-31).
@@ -166,6 +253,64 @@ pub fn runtime_download() -> Option<(Download, &'static str)> {
             36_549_009,
             "onnxruntime-osx-arm64-1.31.0/lib/libonnxruntime.1.31.0.dylib"
         )
+    } else {
+        None
+    }
+}
+
+/// Version of ONNX Runtime's WebGPU plugin (MIT), which runs models on
+/// NVIDIA, AMD, Intel and Apple graphics.
+pub const GPU_PLUGIN_VERSION: &str = "0.6.0";
+
+/// The WebGPU plugin for this platform: the package and the libraries in
+/// its `onnxruntime_ep_webgpu/` folder, the plugin itself first. (The
+/// D3D12 preview runtime in it needs Windows' developer mode: left out.)
+pub fn gpu_plugin_download() -> Option<(Download, &'static [&'static str])> {
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some((
+            Download {
+                url: "https://files.pythonhosted.org/packages/98/57/656e7b4071d754674fc9f749bcd9dc0229efc685b084ca71932a34d7cad4/onnxruntime_ep_webgpu-0.6.0-py3-none-manylinux_2_28_x86_64.whl",
+                sha256: Some("791d991f2779ae23cdd273d4689413e798080cfa4b736012ec53da8cd14a7c79"),
+                bytes: 7_244_584,
+            },
+            &["libonnxruntime_providers_webgpu.so"],
+        ))
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        Some((
+            Download {
+                url: "https://files.pythonhosted.org/packages/0b/03/9386f307447c5805774f8a870bd1eb0e853db0848a3213d419e17f6f113c/onnxruntime_ep_webgpu-0.6.0-py3-none-manylinux_2_28_aarch64.whl",
+                sha256: Some("974d8d2cdc280bdb962ef19a306e5bd98ed17bfdfd40c8f540010fb48283740a"),
+                bytes: 6_404_194,
+            },
+            &["libonnxruntime_providers_webgpu.so"],
+        ))
+    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        Some((
+            Download {
+                url: "https://files.pythonhosted.org/packages/0e/12/25312b2220bdf969a6cdc937e0faad9d6456cadbd602e88bced36f1011af/onnxruntime_ep_webgpu-0.6.0-py3-none-win_amd64.whl",
+                sha256: Some("00853e242f74f4b9072e1620bce9222547c2f988265eb674b5749680c8d62fb9"),
+                bytes: 18_122_790,
+            },
+            &["onnxruntime_providers_webgpu.dll", "dxcompiler.dll"],
+        ))
+    } else if cfg!(all(target_os = "windows", target_arch = "aarch64")) {
+        Some((
+            Download {
+                url: "https://files.pythonhosted.org/packages/22/bf/4633c7635bdc690ac881ac6a7ae56975721753aad3742d2b5a750d77575f/onnxruntime_ep_webgpu-0.6.0-py3-none-win_arm64.whl",
+                sha256: Some("f7a32f04edd5cb9d2b43f60f64d6f186ac93f32029b066f243c04b6e4bac24a3"),
+                bytes: 18_903_622,
+            },
+            &["onnxruntime_providers_webgpu.dll", "dxcompiler.dll"],
+        ))
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some((
+            Download {
+                url: "https://files.pythonhosted.org/packages/b7/36/87398c782af00f7f49efbff0b2e17f650b22788939e9b440a3e576ff73db/onnxruntime_ep_webgpu-0.6.0-py3-none-macosx_14_0_universal2.whl",
+                sha256: Some("a4cb7f57f74dcebf6b420413dbc6c7624fa8153ff546dbff2a21109935274cc5"),
+                bytes: 5_069_045,
+            },
+            &["libonnxruntime_providers_webgpu.dylib"],
+        ))
     } else {
         None
     }
@@ -232,7 +377,10 @@ pub fn fetch(
 pub fn unpack(archive: &Path, inner: &str, dest: &Path) -> Result<(), String> {
     let part = dest.with_extension("part");
     let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
-    let found = if archive.extension().is_some_and(|e| e == "zip") {
+    let found = if archive
+        .extension()
+        .is_some_and(|e| e == "zip" || e == "whl")
+    {
         let f = std::fs::File::open(archive).map_err(|e| e.to_string())?;
         let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
         let mut entry = z.by_name(inner).map_err(|e| e.to_string())?;
@@ -261,6 +409,23 @@ pub fn unpack(archive: &Path, inner: &str, dest: &Path) -> Result<(), String> {
     std::fs::rename(&part, dest).map_err(|e| e.to_string())
 }
 
+/// Writes the model's graph next to its weights, when it has one. Always
+/// anew, so an app update brings its own.
+pub fn write_graph(dir: &Path, id: ModelId) -> Result<(), String> {
+    let Some(gz) = id.info().graph else {
+        return Ok(());
+    };
+    let mut graph = Vec::new();
+    flate2::read::GzDecoder::new(gz)
+        .read_to_end(&mut graph)
+        .map_err(|e| e.to_string())?;
+    let file = model_path(dir, id);
+    if std::fs::read(&file).is_ok_and(|old| old == graph) {
+        return Ok(());
+    }
+    std::fs::write(file, graph).map_err(|e| e.to_string())
+}
+
 /// Folder of the models and the runtime under the app's data folder.
 pub fn model_path(dir: &Path, id: ModelId) -> PathBuf {
     dir.join(id.info().file)
@@ -275,15 +440,31 @@ mod tests {
         let files: std::collections::HashSet<_> =
             ModelId::ALL.iter().map(|m| m.info().file).collect();
         let keys: std::collections::HashSet<_> = ModelId::ALL.iter().map(|m| m.key()).collect();
-        assert_eq!(files.len(), 3);
-        assert_eq!(keys.len(), 3);
+        assert_eq!(files.len(), 4);
+        assert_eq!(keys.len(), 4);
         for m in ModelId::ALL {
             assert_eq!(m.info().id, m);
-            assert!(m.info().download.url.starts_with("https://"));
+            for f in m.info().files {
+                assert!(f.download.url.starts_with("https://"));
+                assert!(f.download.sha256.is_some(), "{}", f.name);
+            }
         }
         // Only Demucs carries the licence notice.
         assert!(ModelId::Demucs.info().licence_unclear);
         assert!(!ModelId::Scnet.info().licence_unclear);
+    }
+
+    /// The graph names Meta's files, and every weight lies inside them.
+    #[test]
+    fn stem_fission_graph_points_into_the_weights() {
+        let dir = tempfile::tempdir().unwrap();
+        write_graph(dir.path(), ModelId::StemFission).unwrap();
+        let graph = std::fs::read(model_path(dir.path(), ModelId::StemFission)).unwrap();
+        for f in ModelId::StemFission.info().files {
+            let name = f.name.as_bytes();
+            assert!(graph.windows(name.len()).any(|w| w == name), "{}", f.name);
+        }
+        assert_eq!(ModelId::StemFission.missing(dir.path()).len(), 2);
     }
 
     #[test]

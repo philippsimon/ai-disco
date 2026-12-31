@@ -1074,6 +1074,27 @@ fn stem_status(engine: Eng) -> ai_disco_engine::stems::StemStatus {
     engine.stem_status()
 }
 
+/// Compares the speed of stem models with one song (#319).
+#[tauri::command(async)]
+fn stem_benchmark_start(
+    engine: Eng,
+    track_id: String,
+    models: Vec<ai_disco_engine::stems::models::ModelId>,
+) -> Result<(), String> {
+    engine.start_stem_benchmark(&track_id, &models)
+}
+
+#[tauri::command(async)]
+fn stem_benchmark_stop(engine: Eng) {
+    engine.stop_stem_benchmark()
+}
+
+/// The running or the last stem benchmark.
+#[tauri::command(async)]
+fn stem_benchmark(engine: Eng) -> Option<ai_disco_engine::stems::benchmark::Benchmark> {
+    engine.stem_benchmark()
+}
+
 #[tauri::command(async)]
 fn mixer_status(engine: Eng) -> ai_disco_engine::decks::MixerStatus {
     engine.mixer_status()
@@ -1593,6 +1614,9 @@ pub fn run() {
             stem_settings,
             stem_set_settings,
             stem_status,
+            stem_benchmark,
+            stem_benchmark_start,
+            stem_benchmark_stop,
             mixer_status,
             mixer_main_volume,
             mixer_phones_volume,

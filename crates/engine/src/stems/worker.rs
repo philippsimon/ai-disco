@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::dsp::{self, Net, SeparateError, Sources, SOURCES};
 use super::models::ModelId;
+use super::Files;
 
 /// First argument that turns the app into a stem worker.
 pub const ARG: &str = "--stem-worker";
@@ -36,12 +37,46 @@ pub enum WorkerError {
     Failed(String),
 }
 
+/// Where a model runs.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Accel {
+    Cpu,
+    /// GPU and Neural Engine of a Mac; the CPU runs what they cannot.
+    CoreMl,
+    /// The graphics card through ONNX Runtime's plugin library.
+    WebGpu(PathBuf),
+}
+
+impl Accel {
+    const COREML: &str = "coreml";
+
+    fn arg(&self) -> Option<&std::ffi::OsStr> {
+        match self {
+            Accel::Cpu => None,
+            Accel::CoreMl => Some(Self::COREML.as_ref()),
+            Accel::WebGpu(p) => Some(p.as_os_str()),
+        }
+    }
+
+    fn from_arg(arg: &str) -> Self {
+        match arg {
+            Self::COREML => Accel::CoreMl,
+            p => Accel::WebGpu(p.into()),
+        }
+    }
+}
+
 /// Entry point of the child: `app --stem-worker <runtime lib> <model file>
-/// <model key> <input> <output>`. Returns the process exit code.
+/// <model key> <input> <output> [<accel>]`. Returns the process exit
+/// code.
 pub fn main(args: &[String]) -> i32 {
     lowest_priority();
+    let (args, accel) = match args {
+        [rest @ .., a] if args.len() == 6 => (rest, Accel::from_arg(a)),
+        _ => (args, Accel::Cpu),
+    };
     let [lib, model_file, key, input, output] = args else {
-        eprintln!("usage: {ARG} <runtime> <model> <model key> <input> <output>");
+        eprintln!("usage: {ARG} <runtime> <model> <model key> <input> <output> [<accel>]");
         return 64;
     };
     let Some(model) = ModelId::ALL.into_iter().find(|m| m.key() == key) else {
@@ -49,7 +84,8 @@ pub fn main(args: &[String]) -> i32 {
         return 64;
     };
     let mut out = std::io::stdout().lock();
-    let mut net = match super::runtime::OrtNet::load(Path::new(lib), Path::new(model_file)) {
+    let mut net = match super::runtime::OrtNet::load(Path::new(lib), Path::new(model_file), &accel)
+    {
         Ok(n) => n,
         Err(e) => {
             let _ = writeln!(out, "{ERROR}{e}");
@@ -80,6 +116,9 @@ fn serve(
             return EXIT_NET;
         }
     };
+    // Loaded: the benchmark tells loading from separating.
+    let _ = writeln!(out, "{PROGRESS}0");
+    let _ = out.flush();
     // A failed write means the app is gone: stop then.
     let result = dsp::separate(net, model.info().kind, &l, &r, &mut |p| {
         writeln!(out, "{PROGRESS}{p}").is_ok() && out.flush().is_ok()
@@ -116,10 +155,9 @@ fn lowest_priority() {
 /// [`ARG`] in production). Files are exchanged in `dir`. `progress` gets
 /// the done fraction and returns false to stop the child.
 #[allow(clippy::too_many_arguments)]
-pub fn separate(
+pub(super) fn separate(
     mut command: Command,
-    lib: &Path,
-    model_file: &Path,
+    run: &Files,
     model: ModelId,
     dir: &Path,
     left: &[f32],
@@ -137,11 +175,12 @@ pub fn separate(
     std::fs::create_dir_all(dir).map_err(failed)?;
     write_input(&files.input, left, right).map_err(failed)?;
     command
-        .arg(lib)
-        .arg(model_file)
+        .arg(&run.lib)
+        .arg(&run.model)
         .arg(model.key())
         .arg(&files.input)
         .arg(&files.output)
+        .args(run.accel.arg())
         .stdin(Stdio::null())
         .stdout(Stdio::piped());
     #[cfg(windows)]
@@ -258,12 +297,29 @@ mod tests {
     /// Gives every source a quarter of the mix (as in the dsp tests).
     struct Quarter;
     impl Net for Quarter {
-        fn run(&mut self, input: Vec<f32>, _shape: &[usize]) -> Result<Vec<f32>, String> {
+        fn run(&mut self, mut inputs: Vec<dsp::Input>) -> Result<Vec<f32>, String> {
+            let input = inputs.swap_remove(0).0;
             let mut out = Vec::with_capacity(input.len() * SOURCES);
             for _ in 0..SOURCES {
                 out.extend(input.iter().map(|v| v / SOURCES as f32));
             }
             Ok(out)
+        }
+    }
+
+    fn files() -> Files {
+        Files {
+            lib: "lib".into(),
+            model: "model".into(),
+            accel: Accel::Cpu,
+        }
+    }
+
+    #[test]
+    fn accel_survives_the_command_line() {
+        assert_eq!(Accel::Cpu.arg(), None);
+        for a in [Accel::CoreMl, Accel::WebGpu("/x/webgpu.dll".into())] {
+            assert_eq!(Accel::from_arg(a.arg().unwrap().to_str().unwrap()), a);
         }
     }
 
@@ -326,8 +382,7 @@ mod tests {
         let mut seen = Vec::new();
         let sources = separate(
             child("ok"),
-            Path::new("lib"),
-            Path::new("model"),
+            &files(),
             ModelId::Scnet,
             dir.path(),
             &l,
@@ -360,8 +415,7 @@ mod tests {
         let run = |mode: &str, go: bool| {
             separate(
                 child(mode),
-                Path::new("lib"),
-                Path::new("model"),
+                &files(),
                 ModelId::Scnet,
                 dir.path(),
                 &l,
