@@ -18,7 +18,7 @@ const MEL_HOP: usize = 240;
 const MEL_BINS: usize = MEL_N / 2 + 1;
 const MELS: usize = 128;
 const MEL_RATE: f64 = 24_000.0;
-const MEL_MEAN: f32 = -4.089_994_8;
+const MEL_MEAN: f32 = -4.089_995;
 const MEL_STD: f32 = 2.024_227_7;
 
 /// 44.1 kHz to 24 kHz is 147 to 80.
