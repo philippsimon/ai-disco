@@ -57,9 +57,9 @@ Stem buttons that are always there, a stem filter on each deck's filter knob and
 
 ## v0.8.0: Verified stem models
 
-Every stem model download is checked against a pinned checksum, HT-Demucs included.
+Every stem model download is checked against a pinned checksum, HT-Demucs included. The models can run on the graphics card, and Stem Fission is a new one with cleaner stems.
 
-- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270), [#303](https://github.com/philippsimon/ai-disco/issues/303), [#304](https://github.com/philippsimon/ai-disco/issues/304), [#310](https://github.com/philippsimon/ai-disco/issues/310)
+- Issues: [#270](https://github.com/philippsimon/ai-disco/issues/270), [#303](https://github.com/philippsimon/ai-disco/issues/303), [#304](https://github.com/philippsimon/ai-disco/issues/304), [#310](https://github.com/philippsimon/ai-disco/issues/310), [#319](https://github.com/philippsimon/ai-disco/issues/319)
 - Milestone: [v0.8.0](https://github.com/philippsimon/ai-disco/milestones?state=all&q=v0.8.0)
 
 ## Later

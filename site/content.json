@@ -188,7 +188,7 @@
       "id": "stems",
       "icon": "🎛️",
       "title": "Mute vocals, melody, bass and drums",
-      "text": "The app splits the songs of the playlist into vocals, melody, bass and drums in the background before they play. Each deck mutes and brings back every stem with one click, and the waveforms show the stems in their colours. Pick the fast standard model, a high-quality one or Demucs; the model downloads on first use.",
+      "text": "The app splits the songs of the playlist into vocals, melody, bass and drums in the background before they play. Each deck mutes and brings back every stem with one click, and the waveforms show the stems in their colours. Pick the fast standard model, a high-quality one or Demucs; the model downloads on first use. With a suitable graphics card the models can run on it, and Stem Fission joins them with the cleanest stems. A benchmark compares their speed with one of your songs.",
       "status": "in-progress",
       "screenshot": "desktop-decks"
     },

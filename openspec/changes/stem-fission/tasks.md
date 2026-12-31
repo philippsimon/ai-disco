@@ -17,4 +17,4 @@
 - [x] 3.1 Model cards two by two, greyed out without a graphics card
 - [ ] 3.2 Benchmark in the layout the owner picks
 - [x] 3.3 Locales, demo fixtures
-- [ ] 3.4 Site texts
+- [x] 3.4 Site texts and release plan
