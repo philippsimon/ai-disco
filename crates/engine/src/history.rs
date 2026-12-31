@@ -140,7 +140,7 @@ pub fn stats(records: &[PlayRecord]) -> HashMap<String, SongStats> {
     }
     out.into_iter()
         .map(|(k, (mut s, sum, n))| {
-            s.crowd = (n > 0).then(|| sum / n as f32);
+            s.crowd = (n > 0).then_some(sum / n as f32);
             (k, s)
         })
         .collect()
@@ -345,7 +345,7 @@ impl History {
         }
         let done = self.playing.take().map(|mut p| {
             p.record.skipped = was_skipped(p.record.played_secs, p.record.duration_secs);
-            p.record.crowd = (p.crowd_n > 0).then(|| p.crowd_sum / p.crowd_n as f32);
+            p.record.crowd = (p.crowd_n > 0).then_some(p.crowd_sum / p.crowd_n as f32);
             p.record
         });
         if let Some(r) = &done {
