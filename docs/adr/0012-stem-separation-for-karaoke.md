@@ -233,19 +233,33 @@ computers with a suitable GPU**.
 
 - Model: `v1-Small` (444 M parameters, 1.8 GB, 4 GB VRAM), four stems, code
   and weights MIT. `v1-Large` (4.1 GB, 7 GB VRAM) is too big for the app.
-- Measured here: an ONNX export without STFT, mel and resampling matches
-  PyTorch (relative error 2e-6, random weights); the real weights load and
-  their stems add up to the song. On 4 CPU cores it takes 45 s per 8 s chunk
-  and 10 GB RAM, about 45 minutes for a 4-minute song. Hence no CPU mode.
-- Not measured yet: any GPU, fp16, and SDR. The paper's 14.97 dB is not
-  stated for `v1-Small`, so the app shows no quality bars for it until we
-  have numbers.
+- The ONNX graph matches PyTorch (relative error 2e-6). Its weights stay in
+  Meta's own `.pt` files, which the app downloads: a `.pt` file is an
+  uncompressed zip, so the graph (0.3 MB, part of the app) points into it.
+  Nothing has to be hosted by us (`scripts/stems/export-stem-fission.py`).
 - GPU runtime: ONNX Runtime's WebGPU plugin (`onnxruntime-ep-webgpu` 0.6,
   MIT, 5-18 MB, downloaded on demand). It works with the ONNX Runtime 1.31 we
   already load, covers NVIDIA, AMD, Intel and Apple GPUs and is registered at
   run time through `ort`. CUDA would be NVIDIA only and far larger; the
   DirectML package stopped at ONNX Runtime 1.24.
-- The converted ONNX file has to be hosted by us, as none is published.
+- The owner also wants SCNet, SCNet-large and HT-Demucs on the GPU, as an
+  option, and a benchmark with a song of the user's choice. Those three fall
+  back to the CPU when the GPU fails (on Macs they use CoreML).
+
+Our own comparison (16 s each of 10 MUSDB18-HQ test songs, mean SDR in dB;
+CPU time for a 4-minute song on 4 cores of a 2.6 GHz Xeon, 4 threads):
+
+| Model | Vocals | Drums | Bass | Other | Average | CPU time |
+| --- | --- | --- | --- | --- | --- | --- |
+| SCNet | 8.2 | 8.6 | 9.3 | 4.9 | 7.7 | 2.9 min |
+| SCNet-large | 9.1 | 9.3 | 9.9 | 5.4 | 8.4 | 11.6 min |
+| HT-Demucs | 7.2 | 9.4 | 10.4 | 4.7 | 7.9 | 1.8 min |
+| Stem Fission v1-Small | 12.0 | 14.4 | 13.9 | 9.7 | 12.5 | 22 min, 10 GB RAM |
+
+SCNet, SCNet-large and HT-Demucs ran through the app's own engine, Stem
+Fission through Meta's code. Ten excerpts are a small sample: they show the
+clear lead of Stem Fission, not small differences between the others. No GPU
+has been measured yet; the memory limit (8 GB) is a cautious guess.
 
 ## Consequences
 

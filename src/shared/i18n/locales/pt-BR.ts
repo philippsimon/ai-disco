@@ -746,14 +746,14 @@ const ptBR: Messages = {
       models: {
         scnet: "Padrão (SCNet)",
         scnetLarge: "Alta qualidade (SCNet-large)",
-        demucs: "Demucs (melhor baixo)",
+        demucs: "Demucs (baixo forte)",
         stemFission: "Estúdio (Stem Fission)",
       },
       modelNote: {
         scnet: "Rápido, roda em qualquer notebook",
-        scnetLarge: "Melhores vozes e bateria, mais demorado",
-        demucs: "Melhor baixo, maior download",
-        stemFission: "Novo modelo da Meta, roda só na placa de vídeo",
+        scnetLarge: "Vozes e melodia melhores, mais demorado",
+        demucs: "Baixo forte, rápido",
+        stemFission: "A melhor qualidade, só na placa de vídeo",
       },
       stem: {
         vocals: "Voz",

@@ -17,9 +17,9 @@ pub enum ModelId {
     /// SCNet, 13 MB (default).
     #[default]
     Scnet,
-    /// SCNet-large, 45 MB, better on every stem but bass.
+    /// SCNet-large, 45 MB, better on every stem.
     ScnetLarge,
-    /// HT-Demucs, 166 MB, best bass; the licence of its weights is unclear.
+    /// HT-Demucs, 166 MB, strong bass; the licence of its weights is unclear.
     Demucs,
     /// Stem Fission v1-Small by Meta, 1.8 GB, only on a graphics card (#319).
     StemFission,
@@ -103,8 +103,8 @@ pub struct ModelInfo {
     /// Too slow for the CPU: runs on a graphics card or not at all.
     pub needs_gpu: bool,
     pub kind: Kind,
-    /// Median SDR in dB on MUSDB18-HQ (vocals, drums, bass, melody) as
-    /// measured by `@audio/neural-separate` (README, 2026).
+    /// Mean SDR in dB (vocals, drums, bass, melody) of our own comparison:
+    /// all models on the same 16 s of 10 MUSDB18-HQ test songs (ADR-0012).
     pub sdr: [f32; 4],
     /// The licence of the weights is not clear (shown as a notice).
     pub licence_unclear: bool,
@@ -125,7 +125,7 @@ static SCNET: ModelInfo = ModelInfo {
     graph: None,
     needs_gpu: false,
     kind: Kind::SCNET,
-    sdr: [9.88, 9.43, 8.35, 6.15],
+    sdr: [8.2, 8.6, 9.3, 4.9],
     licence_unclear: false,
 };
 
@@ -143,7 +143,7 @@ static SCNET_LARGE: ModelInfo = ModelInfo {
     graph: None,
     needs_gpu: false,
     kind: Kind::SCNET,
-    sdr: [11.00, 10.27, 8.21, 6.87],
+    sdr: [9.1, 9.3, 9.9, 5.4],
     licence_unclear: false,
 };
 
@@ -161,7 +161,7 @@ static DEMUCS: ModelInfo = ModelInfo {
     graph: None,
     needs_gpu: false,
     kind: Kind::DEMUCS,
-    sdr: [8.86, 9.55, 9.30, 5.69],
+    sdr: [7.2, 9.4, 10.4, 4.7],
     licence_unclear: true,
 };
 
@@ -192,7 +192,7 @@ static STEM_FISSION: ModelInfo = ModelInfo {
     graph: Some(include_bytes!("assets/stem-fission-v1-small.onnx.gz")),
     needs_gpu: true,
     kind: Kind::STEM_FISSION,
-    sdr: [0.0; 4],
+    sdr: [12.0, 14.4, 13.9, 9.7],
     licence_unclear: false,
 };
 

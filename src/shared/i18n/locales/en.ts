@@ -755,14 +755,14 @@ const en = {
       models: {
         scnet: "Standard (SCNet)",
         scnetLarge: "High quality (SCNet-large)",
-        demucs: "Demucs (best bass)",
+        demucs: "Demucs (strong bass)",
         stemFission: "Studio (Stem Fission)",
       },
       modelNote: {
         scnet: "Fast, runs on any laptop",
-        scnetLarge: "Best vocals and drums, takes longer",
-        demucs: "Best bass, largest download",
-        stemFission: "New model from Meta, runs only on a graphics card",
+        scnetLarge: "Better vocals and melody, takes longer",
+        demucs: "Strong bass, fast",
+        stemFission: "Best quality, runs only on a graphics card",
       },
       stem: {
         vocals: "Vocals",

@@ -753,14 +753,14 @@ const ar: Messages = {
       models: {
         scnet: "قياسي (SCNet)",
         scnetLarge: "جودة عالية (SCNet-large)",
-        demucs: "Demucs (أفضل باص)",
+        demucs: "Demucs (باص قوي)",
         stemFission: "ستوديو (Stem Fission)",
       },
       modelNote: {
         scnet: "سريع، يعمل على أي حاسوب محمول",
-        scnetLarge: "أفضل غناء وطبول، يستغرق وقتًا أطول",
-        demucs: "أفضل باص، أكبر تنزيل",
-        stemFission: "نموذج جديد من Meta، يعمل على بطاقة الرسوم فقط",
+        scnetLarge: "غناء ولحن أفضل، يستغرق وقتًا أطول",
+        demucs: "باص قوي، سريع",
+        stemFission: "أفضل جودة، يعمل على بطاقة الرسوم فقط",
       },
       stem: {
         vocals: "الغناء",

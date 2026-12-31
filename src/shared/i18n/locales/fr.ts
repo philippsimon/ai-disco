@@ -746,14 +746,14 @@ const fr: Messages = {
       models: {
         scnet: "Standard (SCNet)",
         scnetLarge: "Haute qualité (SCNet-large)",
-        demucs: "Demucs (meilleure basse)",
+        demucs: "Demucs (basse puissante)",
         stemFission: "Studio (Stem Fission)",
       },
       modelNote: {
         scnet: "Rapide, tourne sur tout portable",
-        scnetLarge: "Meilleures voix et batterie, plus lent",
-        demucs: "Meilleure basse, plus gros téléchargement",
-        stemFission: "Nouveau modèle de Meta, uniquement sur carte graphique",
+        scnetLarge: "Meilleures voix et mélodie, plus lent",
+        demucs: "Basse puissante, rapide",
+        stemFission: "Meilleure qualité, uniquement sur carte graphique",
       },
       stem: {
         vocals: "Voix",
